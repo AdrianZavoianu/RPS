@@ -43,9 +43,13 @@ def test_get_config_returns_default_for_unknown_key() -> None:
         ("Forces", None, "Story Forces [kN]"),
         ("Forces", "X", "Story Forces [kN] - X Direction"),
         ("Displacements", "Y", "Floor Displacements [mm] - Y Direction"),
-        ("Drifts", "X", "Story Drifts - X Direction"),
+        ("Drifts", "X", "Story Drifts [%] - X Direction"),
+        ("Drifts", None, "Story Drifts [%]"),
+        ("ColumnRotations", None, "Column Rotations [%]"),
+        ("BeamRotations", None, "Beam Rotations [%]"),
+        ("QuadRotations", None, "Quad Rotations [%]"),
     ],
 )
 def test_format_result_type_with_unit(result_type: str, direction: str, expected: str) -> None:
-    """format_result_type_with_unit should include units except for unitless types."""
+    """format_result_type_with_unit should include units for all result types."""
     assert format_result_type_with_unit(result_type, direction) == expected

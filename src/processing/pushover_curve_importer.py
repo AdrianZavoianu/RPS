@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from database.models import Project, ResultSet
 from database.repository import ProjectRepository, ResultSetRepository
-from .pushover_parser import PushoverParser
+from .pushover_curve_parser import PushoverParser
 from .pushover_transformer import PushoverTransformer
 
 

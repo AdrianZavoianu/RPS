@@ -1,6 +1,7 @@
 import pytest
 
 from processing.result_service import ResultDataService
+from processing.result_service.providers import ElementDatasetProvider
 from processing.result_service.maxmin_builder import (
     build_drift_maxmin_dataset,
     build_generic_maxmin_dataset,
@@ -146,6 +147,12 @@ class FakeQuery:
     def filter(self, *args, **kwargs):
         return self
 
+    def outerjoin(self, *args, **kwargs):
+        return self
+
+    def order_by(self, *args, **kwargs):
+        return self
+
     def all(self):
         return list(self._records)
 
@@ -176,6 +183,21 @@ class GenericRecordStub:
         self.min_force = min_value
         self.max_displacement = max_value
         self.min_displacement = min_value
+
+
+class ElementCacheEntryStub:
+    def __init__(self, story_id, results_matrix, story_sort_order=0):
+        self.story_id = story_id
+        self.results_matrix = results_matrix
+        self.story_sort_order = story_sort_order
+
+
+class ElementCacheRepoStub:
+    def __init__(self, entries_by_type):
+        self.entries_by_type = entries_by_type
+
+    def get_cache_for_display(self, project_id, element_id, result_type, result_set_id):
+        return list(self.entries_by_type.get(result_type, []))
 
 
 def test_build_drift_maxmin_dataset_produces_expected_columns():
@@ -245,3 +267,69 @@ def test_build_generic_maxmin_dataset_shapes_data():
     assert "Max_TH01_X" in dataset.data.columns
     assert "Min_TH01_X" in dataset.data.columns
     assert list(dataset.data["Story"]) == ["Roof", "GFL"]
+
+
+def test_element_dataset_provider_resolves_beam_rotation_cache():
+    stories = [StoryStub(1, "L1", 0)]
+    story_repo = StoryRepoStub(stories)
+    story_provider = StoryProvider(story_repo, project_id=1)
+
+    entries_by_type = {
+        "BeamRotations_R3Plastic": [
+            ElementCacheEntryStub(1, {"LC1": 0.01}, story_sort_order=0)
+        ]
+    }
+    element_cache_repo = ElementCacheRepoStub(entries_by_type)
+
+    provider = ElementDatasetProvider(
+        project_id=1,
+        element_cache_repo=element_cache_repo,
+        story_provider=story_provider,
+    )
+
+    dataset = provider.get(
+        element_id=99, result_type="BeamRotations", direction="", result_set_id=7
+    )
+
+    assert dataset is not None
+    assert dataset.meta.direction == "R3Plastic"
+    assert pytest.approx(dataset.data.loc[0, "LC1"]) == 1.0  # multiplier applied
+
+
+class BeamRotationStub:
+    def __init__(self, r3_plastic, hinge=None, generated_hinge=None, rel_dist=0.0):
+        self.r3_plastic = r3_plastic
+        self.hinge = hinge
+        self.generated_hinge = generated_hinge
+        self.rel_dist = rel_dist
+        self.max_r3_plastic = None
+        self.min_r3_plastic = None
+
+
+def test_get_beam_rotations_table_dataset_handles_query_tuple_shape():
+    element = type("ElementStub", (), {"name": "B1"})()
+    story = StoryStub(10, "L1", sort_order=1)
+    lc1 = LoadCaseStub(1, "LC1")
+    lc2 = LoadCaseStub(2, "LC2")
+
+    records = [
+        (BeamRotationStub(0.01, hinge="H1", generated_hinge="G1", rel_dist=0.25), lc1, story, element, object()),
+        (BeamRotationStub(0.02, hinge="H1", generated_hinge="G1", rel_dist=0.25), lc2, story, element, object()),
+    ]
+
+    service = ResultDataService(
+        project_id=1,
+        cache_repo=CacheRepoStub([]),
+        story_repo=StoryRepoStub([]),
+        load_case_repo=LoadCaseRepoStub(),
+        session=FakeSession(records),
+        element_repo=object(),
+    )
+
+    df = service.get_beam_rotations_table_dataset(result_set_id=99)
+
+    assert df is not None
+    assert set(["LC1", "LC2", "Avg", "Max", "Min"]).issubset(df.columns)
+    assert pytest.approx(df.loc[0, "LC1"]) == 1.0  # stored in percent
+    assert pytest.approx(df.loc[0, "LC2"]) == 2.0
+    assert pytest.approx(df.loc[0, "Avg"]) == 1.5
