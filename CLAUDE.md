@@ -2,7 +2,7 @@
 
 **RPS (Results Processing System)** - Structural engineering results processor (ETABS/SAP2000)
 **Stack**: PyQt6 + PyQtGraph + SQLite + SQLAlchemy + Pandas
-**Status**: Production-ready (v2.22 - January 2025)
+**Status**: Production-ready (v2.23 - July 2026)
 
 ---
 
@@ -17,8 +17,10 @@
 ## Development Commands
 
 ```bash
-# Setup
+# Setup (DBs are auto-created from the models on first run)
 pipenv install --dev
+
+# Migrations (dev only: keeps data/migration_schema.db in sync when models change)
 pipenv run alembic upgrade head
 
 # Run
@@ -57,7 +59,7 @@ class MyRepository(BaseRepository[MyModel]):
         return self.session.query(self.model).filter(...).all()
 ```
 
-### Registry Pattern (v2.22)
+### Registry Pattern
 ```python
 # Use PushoverRegistry for lazy loading importers/parsers
 from processing import get_pushover_importer, get_pushover_parser
@@ -65,14 +67,15 @@ importer_cls = get_pushover_importer("beam")
 parser_cls = get_pushover_parser("soil_pressure")
 ```
 
-### Data Model (27 tables)
-- **Catalog**: CatalogProject
-- **Core**: Project, Story, LoadCase, ResultSet, ComparisonSet, Element
+### Data Model (28 tables: 27 per-project + 1 catalog)
+- **Catalog** (separate catalog DB): CatalogProject
+- **Core**: Project, Story, LoadCase, ResultSet, ComparisonSet, ResultCategory, Element
 - **Global Results**: StoryDrift, StoryAcceleration, StoryForce, StoryDisplacement
-- **Element Results**: WallShear, QuadRotation, ColumnShear, ColumnAxial, ColumnRotation, BeamRotation
+- **Element Results**: WallShear, QuadRotation, ColumnShear, ColumnAxial, BraceAxial, ColumnRotation, BeamRotation
 - **Foundation**: SoilPressure, VerticalDisplacement
 - **Pushover**: PushoverCase, PushoverCurvePoint
 - **Cache**: GlobalResultsCache, ElementResultsCache, JointResultsCache, AbsoluteMaxMinDrift, TimeSeriesGlobalCache
+- Joint reactions have no dedicated table - they live in JointResultsCache as `JointReactions_Max`/`JointReactions_Min`
 
 ---
 
@@ -83,17 +86,17 @@ parser_cls = get_pushover_parser("soil_pressure")
 - `config/visual_config.py` - Colors, styling
 
 ### Data Access
-- `database/models.py` - All ORM models
+- `database/models/` - All ORM models (core, structure, element_results, cache, pushover, ...)
 - `database/repositories/` - Domain repositories (project, story, element, cache, etc.)
-- `database/base_repository.py` - Generic CRUD operations
-- `processing/result_service/` - Data retrieval layer (service.py, providers.py, cache_builder.py)
+- `database/repositories/base.py` - Generic CRUD operations (BaseRepository)
+- `services/result_service/` - Data retrieval layer (service.py, providers.py, dataset_builder.py)
 
 ### Import System
-- `services/import_preparation.py` - Prescan service with parallel scanning
-- `processing/enhanced_folder_importer.py` - Main import with conflict resolution
+- `processing/import_preparation.py` - Prescan service with parallel scanning
+- `processing/folder_importer.py` - Main import with conflict resolution
 - `processing/excel_parser.py` - Excel sheet parsing
 - `processing/result_transformers.py` - Data transformation
-- `processing/pushover_registry.py` - Centralized pushover importer/parser registry
+- `processing/pushover/pushover_registry.py` - Centralized pushover importer/parser registry
 
 ### UI
 - `gui/project_detail/` - Project detail window (window.py, view_loaders.py, event_handlers.py)
@@ -105,7 +108,7 @@ parser_cls = get_pushover_parser("soil_pressure")
 
 ### Utilities
 - `utils/color_utils.py` - Gradient colors
-- `utils/plot_builder.py` - Declarative plotting
+- `gui/components/plot_builder.py` - Declarative plotting
 - `utils/pushover_utils.py` - Shorthand mapping, direction detection
 
 ---
@@ -116,7 +119,7 @@ parser_cls = get_pushover_parser("soil_pressure")
 - **Context-Aware**: Filters by NLTHA/Pushover tab automatically
 - **Multi-Format**: Combined Excel or Per-File (Excel/CSV)
 - **Multi-Result-Set**: Export multiple result sets with single timestamp
-- Location: `gui/export/dialogs.py`, `services/export_service.py`
+- Location: `gui/export/` (comprehensive_dialog.py, project_excel_dialog.py), `services/export/` package
 
 ### Import System
 - **Folder Import**: Batch import with load case selection, conflict resolution
@@ -132,6 +135,7 @@ parser_cls = get_pushover_parser("soil_pressure")
 - Direction from Output Case NAME (regex: `[_/]{direction}[+-]`)
 - Joints imported automatically with global results
 - Result types use `_Min` suffix: `SoilPressures_Min`, `VerticalDisplacements_Min`
+- Joint reactions (foundation FZ envelopes): `JointReactions_Max` (compression) / `JointReactions_Min` (tension), joint list from FOU sheet
 
 ### Time-Series Analysis
 1. Create result set via "Load NLTHA Data"
@@ -143,7 +147,7 @@ parser_cls = get_pushover_parser("soil_pressure")
 - Compare multiple result sets (DES vs MCE vs SLE)
 - Supports Global, Element, and Joint results
 - Ratio columns show last/first (e.g., MCE/DES = 1.68)
-- Location: `gui/comparison_set_dialog.py`, `processing/result_service/comparison_builder.py`
+- Location: `gui/dialogs/comparison/comparison_set_dialog.py`, `services/result_service/comparison_builder.py`
 
 ### Adding UI Components
 Follow DESIGN.md:
@@ -163,7 +167,7 @@ Follow DESIGN.md:
 
 ## Troubleshooting
 
-- **"No such table"**: `pipenv run alembic upgrade head`
+- **"No such table"**: project DBs are created from the models via `create_all` on open; delete the broken DB under `data/projects/<slug>/` and re-import
 - **Import fails**: Check sheet names (case-sensitive): "Story Drifts", "Pier Forces", etc.
 - **Dark title bar**: Requires Windows 10+ (WSL shows light bar)
 - **Cache issues**: Delete `src/**/__pycache__` and restart
@@ -179,5 +183,5 @@ Follow DESIGN.md:
 
 ---
 
-**Last Updated**: 2025-01-23
-**Version**: 2.22
+**Last Updated**: 2026-07-10
+**Version**: 2.23

@@ -7,28 +7,28 @@
 - `src/processing/` contains import/parsing and result transformers.
 - `src/database/` contains SQLAlchemy models (`database/models/`), repositories, and session utilities.
 - `src/config/` holds runtime settings and result type configuration; `src/utils/` holds shared helpers.
-- `alembic/` and `alembic.ini` track database migrations; run them before using new features.
+- `alembic/` and `alembic.ini` track schema history against the dev template `data/migration_schema.db`; runtime DBs are created from the models via `create_all`, so migrations are only needed when changing models.
 - `tests/` mirrors core modules with pytest suites and shared fixtures in `tests/conftest.py`.
-- `data/` is a scratch area for local exports, `resources/` stores bundled assets, and `test_input/` contains reference Excel folders for tests.
+- `data/` holds local databases (catalog.db, per-project DBs under `data/projects/`, the migration template) and logs; `resources/` stores bundled assets, and `test_input/` contains reference Excel folders for tests.
 - Product docs live at the repo root: `ARCHITECTURE.md`, `DESIGN.md`, and `PRD.md`.
 
 ## Build, Test, and Development Commands
 - `pipenv install --dev` — install application and development dependencies.
-- `pipenv run alembic upgrade head` — apply the latest schema to the SQLite database.
+- `pipenv run alembic upgrade head` — sync the dev migration template (`data/migration_schema.db`) after model changes.
 - `pipenv run python src/main.py` — launch the desktop client.
 - `pipenv run python dev_watch.py` — enable hot-reload when iterating on UI code.
 - `pipenv run pytest` — execute all automated tests.
 - `pipenv run black src tests` and `pipenv run flake8` — format and lint before pushing.
 
 ## Coding Style & Naming Conventions
-- Target Python 3.11+, four-space indentation, Black formatting, and Flake8 cleanliness; keep imports sorted to Black’s profile.
+- Target Python 3.11+, four-space indentation, Black formatting, and Flake8 cleanliness; keep imports grouped (stdlib / third-party / local).
 - Use `snake_case` for modules/functions, `PascalCase` for classes, and suffix Qt components with `_widget.py` or `_window.py` (e.g., `results_table_widget.py`).
 - Add type hints for new APIs; prefer dataclasses or TypedDicts when moving structured data across layers.
 - Centralize reusable UI styling in `gui/styles.py` and `gui/design_tokens.py` rather than scattering constants.
 - When updating UI, align with `DESIGN.md` and reuse helpers in `gui/ui_helpers.py`.
 
 ## Testing Guidelines
-- Name test modules `test_<feature>.py` and keep them aligned with the feature under test (see `tests/test_cache.py` mirroring `processing/cache` logic).
+- Name test modules `test_<feature>.py` and keep them aligned with the feature under test (see `tests/processing/test_cache_builder_config.py` mirroring `processing/cache_builder.py`).
 - Reuse fixtures from `tests/conftest.py` for temporary SQLite databases; place new shared fixtures there.
 - For parsers or plotting logic, add regression samples under `test_input/` or `resources/` and assert dataframe shape and key metrics.
 - Aim for coverage parity with touched modules and include at least one failure-mode test for new ETABS data transforms.

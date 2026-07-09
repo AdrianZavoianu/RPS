@@ -12,9 +12,9 @@ We actively maintain and provide security patches for the following versions:
 
 | Version | Supported | Notes |
 | :--- | :--- | :--- |
-| **v2.22.x** |  Active / Supported | Main active branch for NGI Zero development. |
-| **v2.21.x** |  Security-only patches | Supported until next major release. |
-| **< v2.20** |  Unsupported | We recommend upgrading to v2.22+ immediately. |
+| **v2.23.x** |  Active / Supported | Main active branch for NGI Zero development. |
+| **v2.22.x** |  Security-only patches | Supported until next major release. |
+| **< v2.21** |  Unsupported | We recommend upgrading to v2.23+ immediately. |
 
 ---
 

@@ -2,8 +2,8 @@
 
 ## Document info
 - Status: production-ready
-- Current release: v2.22 (2025-01-18)
-- Last updated: 2026-01-24
+- Current release: v2.23 (2026-07-10)
+- Last updated: 2026-07-10
 - Owner: Structural engineering tools team (internal)
 
 ## Product summary
@@ -47,7 +47,7 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 - Prescan folders to discover load cases, detect conflicts, and collect foundation joints.
 - Allow conflict resolution and selective load case import.
 - Import NLTHA global results, element results, and foundation/joint results.
-- Import pushover curves (first) and pushover results (second) into existing result sets.
+- Import pushover curves (first) and pushover results (second) into existing result sets, including foundation joint reactions (FZ compression/tension envelopes).
 - Import time-series NLTHA data and associate with existing result sets.
 - Provide progress updates and structured log events for each import phase.
 
@@ -61,7 +61,7 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 - Tree browser navigation for result sets, comparisons, and time-series.
 - Standard result view: table + building profile plot for directional results.
 - Max/min envelope view where applicable (e.g., drifts).
-- Element views for walls/columns/beams; joint views for foundation results.
+- Element views for walls/columns/beams/braces; joint views for foundation results (soil pressures, vertical displacements, joint reactions).
 - Pushover curve view with table and plot plus load case mapping.
 - Time-series animated view with playback controls and envelopes.
 

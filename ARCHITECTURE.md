@@ -1,6 +1,6 @@
 # RPS Architecture
 
-**Version**: 2.22 | **Date**: 2026-01-25
+**Version**: 2.23 | **Date**: 2026-07-10
 
 > Full implementation details in code comments and docstrings. This doc covers key patterns only.
 
@@ -18,7 +18,7 @@
 - UI/widgets do not talk directly to repositories; services own data access
 - Sessions via `database.session.project_session_factory` / `catalog_session_factory`
 - Controller dependencies typed in `gui.controllers.types`
-- Export pipeline lives in `services/export/`; legacy `services/export_*` shims remain for compatibility
+- Export pipeline lives in `services/export/`
 
 ### Session Management
 - **GUI queries**: Route through `DataAccessService` with short-lived sessions via `_session_scope()`
@@ -28,7 +28,7 @@
 
 ---
 
-## 2. Data Model (27 Tables)
+## 2. Data Model (27 per-project tables + 1 catalog table)
 
 ### Catalog Database (`data/catalog.db`)
 - `catalog_projects` - Project metadata + DB paths
@@ -41,11 +41,12 @@
 | **Result Sets** | result_sets, comparison_sets, result_categories |
 | **Elements** | elements |
 | **Global Results** | story_drifts, story_accelerations, story_forces, story_displacements |
-| **Element Results** | wall_shears, quad_rotations, column_shears, column_axials, column_rotations, beam_rotations |
+| **Element Results** | wall_shears, quad_rotations, column_shears, column_axials, brace_axials, column_rotations, beam_rotations |
 | **Joint Results** | soil_pressures, vertical_displacements |
 | **Pushover** | pushover_cases, pushover_curve_points |
 | **Cache** | global_results_cache, element_results_cache, joint_results_cache, absolute_maxmin_drifts, time_series_global_cache |
-| **Time History** | time_history_data |
+
+Joint reactions (foundation FZ envelopes) have no dedicated table - they are cached in `joint_results_cache` with `result_type='JointReactions_Max'` / `'JointReactions_Min'`.
 
 ### Key Model Notes
 
@@ -70,9 +71,6 @@
 - JSON columns: `time_steps`, `values` (arrays)
 - Story ordering: ETABS exports top-to-bottom, query with `.desc()` on `story_sort_order`
 
-**TimeHistoryData**:
-- Raw time-history table for granular storage; UI currently consumes `TimeSeriesGlobalCache` for animated views
-
 ---
 
 ## 3. Database Connection Management
@@ -92,6 +90,11 @@ def dispose_project_engine(db_path: Path) -> None:
 ```
 
 **Key**: `NullPool` = connections close immediately (critical for SQLite on Windows)
+
+### Schema Creation vs Migrations
+- Runtime DBs (catalog + per-project) are created from the models via `Base.metadata.create_all` when opened - the models are the source of truth.
+- Alembic maintains only the dev template `data/migration_schema.db` (gitignored) as schema history; run `alembic upgrade head` + `alembic check` after model changes.
+- Existing per-project DBs pick up new *tables* automatically via `create_all`, but column changes do not propagate (one-off scripts under `scripts/` have been used for that).
 
 ---
 
@@ -126,15 +129,15 @@ RESULT_CONFIGS = {
 ```python
 class PushoverRegistry:
     GLOBAL_TYPES = frozenset({"global"})
-    ELEMENT_TYPES = frozenset({"wall", "beam", "column", "column_shear"})
-    JOINT_TYPES = frozenset({"soil_pressure", "vert_displacement", "joint"})
+    ELEMENT_TYPES = frozenset({"wall", "beam", "column", "column_shear", "brace"})
+    JOINT_TYPES = frozenset({"soil_pressure", "vert_displacement", "joint_reactions", "joint"})
 
     @classmethod
     def get_importer(cls, result_type: str) -> Optional[Type]:
         # Lazy-load and cache importer class
 ```
 
-### Repository Pattern (`database/base_repository.py`)
+### Repository Pattern (`database/repositories/base.py`)
 
 ```python
 class BaseRepository(Generic[ModelT]):
@@ -209,7 +212,7 @@ Registration: `TRANSFORMERS['Drifts_X'] = DriftTransformer()`
 **Type Expansion**:
 - Global: `Drifts` → `Drifts_X`, `Drifts_Y`
 - Element: Query cache for `_V2`, `_V3`, `_R2`, `_R3` variants
-- Joint: Query for `_Min`, `_Ux`, `_Uy`, `_Uz` variants
+- Joint: Query for `_Min`, `_Max`, `_Ux`, `_Uy`, `_Uz` variants (incl. `JointReactions_Max`/`_Min`)
 
 ---
 
@@ -234,7 +237,7 @@ Results
       ├─ Envelopes
       │   ├─ Global Results (Drifts, Forces, etc.)
       │   ├─ Elements (Walls, Columns, Beams)
-      │   └─ Joints (Soil Pressures, Vertical Displacements)
+      │   └─ Joints (Soil Pressures, Vertical Displacements, Joint Reactions)
       └─ Time-Series
           └─ TH02 (load case)
               └─ Global → X/Y Direction
@@ -263,7 +266,7 @@ Results
 
 ## 10. Testing
 
-- **675 tests** (8 skipped) as of 2026-01-24
+- **694 tests** (0 skipped) as of 2026-07-10
 - Test organization: `tests/config/`, `tests/database/`, `tests/gui/`, `tests/processing/`, `tests/services/`, `tests/utils/`
 - Full coverage for: `pushover_registry`, `data_utils`, `slug`, `env`, `pushover_utils`
 

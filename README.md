@@ -8,10 +8,7 @@ A modern desktop application for processing and visualizing structural engineeri
 # Install dependencies
 pipenv install --dev
 
-# Run database migrations
-pipenv run alembic upgrade head
-
-# Run the application
+# Run the application (databases are auto-created on first run)
 pipenv run python src/main.py
 
 # Or use hot-reload for development
@@ -22,6 +19,7 @@ pipenv run python dev_watch.py
 
 - Detect stray top-level folders (e.g., accidental extracted paths): `pipenv run python scripts/check_repo_hygiene.py`
 - Layering audit report (package-level import edges): `pipenv run python scripts/layering_audit.py`
+- After model changes, sync the dev migration template: `pipenv run alembic upgrade head && pipenv run alembic check`
 
 ## Features
 
