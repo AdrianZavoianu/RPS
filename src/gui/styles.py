@@ -19,12 +19,12 @@ COLORS = {
     'hover': PALETTE['bg_hover'],
     'selected': PALETTE['accent_selected'],
     'danger': PALETTE['error'],
-    'danger_hover': '#b91c1c',
+    'danger_hover': PALETTE['error_hover'],
     'success': PALETTE['success'],
     'warning': PALETTE['warning'],
-    'warning_bg': '#18130a',
+    'warning_bg': PALETTE['warning_bg'],
     'red_600': PALETTE['error'],
-    'red_700': '#b91c1c',
+    'red_700': PALETTE['error_hover'],
 }
 
 DARK_THEME_STYLESHEET = f"""

@@ -19,7 +19,7 @@ from .global_results import (
 )
 
 # Structural elements
-from .structure import Element, TimeHistoryData
+from .structure import Element
 
 # Result sets and categories
 from .result_sets import ResultSet, ComparisonSet, ResultCategory
@@ -64,7 +64,6 @@ __all__ = [
     "StoryDisplacement",
     # Structure
     "Element",
-    "TimeHistoryData",
     # Result sets
     "ResultSet",
     "ComparisonSet",

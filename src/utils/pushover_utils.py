@@ -150,22 +150,3 @@ def create_pushover_shorthand_mapping(load_case_names: list, direction: str = No
 def get_reverse_mapping(mapping: Dict[str, str]) -> Dict[str, str]:
     """Get reverse mapping (shorthand -> full name)."""
     return {v: k for k, v in mapping.items()}
-
-
-def is_pushover_result(result_type: str, category: str = None) -> bool:
-    """
-    Check if a result type is a pushover result.
-
-    Args:
-        result_type: Result type name
-        category: Category name (e.g., "Pushover", "NLTHA")
-
-    Returns:
-        True if this is a pushover result
-    """
-    if category == "Pushover":
-        return True
-
-    # Fallback check based on result type name
-    pushover_types = ["Curves", "AllCurves"]
-    return result_type in pushover_types

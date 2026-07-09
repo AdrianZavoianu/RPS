@@ -79,9 +79,13 @@ class ResultCategory(Base):
     accelerations = relationship("StoryAcceleration", back_populates="result_category", cascade="all, delete-orphan")
     forces = relationship("StoryForce", back_populates="result_category", cascade="all, delete-orphan")
     displacements = relationship("StoryDisplacement", back_populates="result_category", cascade="all, delete-orphan")
-    wall_shears = relationship("WallShear", cascade="all, delete-orphan")
-    column_shears = relationship("ColumnShear", cascade="all, delete-orphan")
-    column_rotations = relationship("ColumnRotation", cascade="all, delete-orphan")
+    wall_shears = relationship("WallShear", back_populates="result_category", cascade="all, delete-orphan")
+    column_shears = relationship("ColumnShear", back_populates="result_category", cascade="all, delete-orphan")
+    column_axials = relationship("ColumnAxial", back_populates="result_category", cascade="all, delete-orphan")
+    brace_axials = relationship("BraceAxial", back_populates="result_category", cascade="all, delete-orphan")
+    column_rotations = relationship("ColumnRotation", back_populates="result_category", cascade="all, delete-orphan")
+    beam_rotations = relationship("BeamRotation", back_populates="result_category", cascade="all, delete-orphan")
+    quad_rotations = relationship("QuadRotation", back_populates="result_category", cascade="all, delete-orphan")
 
     # Composite unique constraint
     __table_args__ = (

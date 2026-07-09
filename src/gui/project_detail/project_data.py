@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import logging
 
+from .dataset_loaders import get_available_result_types
+
 logger = logging.getLogger(__name__)
 
 
@@ -42,7 +44,7 @@ def load_project_data(window):
                 if cases:
                     window.controller.get_pushover_mapping(rs_id)
 
-        available_result_types = window._get_available_result_types(result_sets)
+        available_result_types = get_available_result_types(window, result_sets)
 
         # Query time series load cases for each result set
         time_series_load_cases = data_service.get_time_series_load_cases(

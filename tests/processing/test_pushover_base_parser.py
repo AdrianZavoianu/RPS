@@ -20,11 +20,9 @@ class MockResults:
 class ConcretePushoverParser(BasePushoverParser):
     """Concrete implementation for testing abstract base class."""
 
-    def _get_primary_sheet(self) -> str:
-        return "Test Sheet"
+    PRIMARY_SHEET = "Test Sheet"
 
-    def parse(self, direction: str) -> MockResults:
-        direction = self._validate_direction(direction)
+    def _parse_direction(self, direction: str) -> MockResults:
         return MockResults(direction=direction)
 
 

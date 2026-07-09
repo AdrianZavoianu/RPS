@@ -26,6 +26,10 @@ from .loaders.foundation import (
     load_soil_pressures_table,
     load_all_vertical_displacements,
     load_vertical_displacements_table,
+    load_joint_reactions_compression,
+    load_joint_reactions_compression_table,
+    load_joint_reactions_tension,
+    load_joint_reactions_tension_table,
 )
 from .loaders.pushover import (
     load_pushover_curve,
@@ -54,6 +58,10 @@ __all__ = [
     "load_soil_pressures_table",
     "load_all_vertical_displacements",
     "load_vertical_displacements_table",
+    "load_joint_reactions_compression",
+    "load_joint_reactions_compression_table",
+    "load_joint_reactions_tension",
+    "load_joint_reactions_tension_table",
     "load_pushover_curve",
     "load_all_pushover_curves",
     "load_time_series_global",

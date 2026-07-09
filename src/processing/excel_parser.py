@@ -7,7 +7,7 @@ import pandas as pd
 from pathlib import Path
 from typing import List, Tuple, Optional, Dict, Any
 
-from utils.error_handling import timed
+from utils.timing import timed
 
 
 class ExcelParser:

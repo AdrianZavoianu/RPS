@@ -1,6 +1,7 @@
 """Cache repositories for GlobalResultsCache, ElementResultsCache, JointResultsCache operations."""
 
-from typing import List, Optional
+from typing import List, Optional, Tuple, TypeVar
+
 from sqlalchemy import and_
 
 from ..models import (
@@ -11,10 +12,73 @@ from ..models import (
     ResultCategory,
     Story,
 )
-from ..base_repository import BaseRepository
+from .base import BaseRepository
+
+ModelT = TypeVar("ModelT")
 
 
-class CacheRepository(BaseRepository[GlobalResultsCache]):
+class BaseResultsCacheRepository(BaseRepository[ModelT]):
+    """Shared operations for wide-format results cache tables.
+
+    All cache tables share the (project_id, result_set_id, result_type)
+    identity used for bulk replacement, which is the only write path used
+    in production (see processing.cache_builder).
+    """
+
+    def replace_cache_entries(
+        self,
+        project_id: int,
+        result_set_id: Optional[int],
+        result_type: str,
+        entries: List[dict],
+    ) -> int:
+        """Replace all cache entries for a result type in a result set."""
+        self.session.query(self.model).filter(
+            and_(
+                self.model.project_id == project_id,
+                self.model.result_set_id == result_set_id,
+                self.model.result_type == result_type,
+            )
+        ).delete(synchronize_session=False)
+
+        if entries:
+            self.session.bulk_insert_mappings(self.model, entries)
+        self.session.commit()
+        return len(entries)
+
+    def _get_display_entries(
+        self,
+        project_id: int,
+        result_type: str,
+        result_set_id: Optional[int],
+        extra_filters: Tuple = (),
+    ) -> List[ModelT]:
+        """Get cache entries joined to Story, ordered by story_sort_order (bottom to top).
+
+        Each result type preserves its own sheet-specific story ordering.
+        """
+        query = (
+            self.session.query(self.model, Story)
+            .join(Story, self.model.story_id == Story.id)
+            .filter(
+                and_(
+                    self.model.project_id == project_id,
+                    self.model.result_type == result_type,
+                    *extra_filters,
+                )
+            )
+        )
+
+        if result_set_id is not None:
+            query = query.filter(self.model.result_set_id == result_set_id)
+
+        records = query.order_by(
+            self.model.story_sort_order.desc(), Story.name.desc()
+        ).all()
+        return [cache for cache, _ in records]
+
+
+class CacheRepository(BaseResultsCacheRepository[GlobalResultsCache]):
     """Repository for GlobalResultsCache operations - optimized for tabular display."""
 
     model = GlobalResultsCache
@@ -43,197 +107,20 @@ class CacheRepository(BaseRepository[GlobalResultsCache]):
 
         return []
 
-    def upsert_cache_entry(
-        self,
-        project_id: int,
-        story_id: int,
-        result_type: str,
-        results_matrix: dict,
-        result_set_id: Optional[int] = None,
-        story_sort_order: Optional[int] = None,
-    ) -> GlobalResultsCache:
-        """Create or update cache entry for a story's results."""
-        cache_entry = (
-            self.session.query(GlobalResultsCache)
-            .filter(
-                and_(
-                    GlobalResultsCache.project_id == project_id,
-                    GlobalResultsCache.story_id == story_id,
-                    GlobalResultsCache.result_type == result_type,
-                    GlobalResultsCache.result_set_id == result_set_id,
-                )
-            )
-            .first()
-        )
-
-        if cache_entry:
-            cache_entry.results_matrix = results_matrix
-            if story_sort_order is not None:
-                cache_entry.story_sort_order = story_sort_order
-        else:
-            cache_entry = GlobalResultsCache(
-                project_id=project_id,
-                result_set_id=result_set_id,
-                result_type=result_type,
-                story_id=story_id,
-                results_matrix=results_matrix,
-                story_sort_order=story_sort_order,
-            )
-            self.session.add(cache_entry)
-
-        self.session.commit()
-        self.session.refresh(cache_entry)
-        return cache_entry
-
-    def replace_cache_entries(
-        self,
-        project_id: int,
-        result_set_id: Optional[int],
-        result_type: str,
-        entries: List[dict],
-    ) -> int:
-        """Replace all cache entries for a result type in a result set."""
-        self.session.query(GlobalResultsCache).filter(
-            and_(
-                GlobalResultsCache.project_id == project_id,
-                GlobalResultsCache.result_set_id == result_set_id,
-                GlobalResultsCache.result_type == result_type,
-            )
-        ).delete(synchronize_session=False)
-
-        if entries:
-            self.session.bulk_insert_mappings(GlobalResultsCache, entries)
-        self.session.commit()
-        return len(entries)
-
     def get_cache_for_display(
         self,
         project_id: int,
         result_type: str,
         result_set_id: Optional[int] = None,
     ) -> List[GlobalResultsCache]:
-        """Get all cache entries for a result type, ordered by story_sort_order from cache (bottom to top).
-
-        Returns list of cache entries ordered by story_sort_order from the cache entry.
-        Each result type preserves its own sheet-specific story ordering.
-        """
-        query = (
-            self.session.query(GlobalResultsCache, Story)
-            .join(Story, GlobalResultsCache.story_id == Story.id)
-            .filter(
-                and_(
-                    GlobalResultsCache.project_id == project_id,
-                    GlobalResultsCache.result_type == result_type,
-                )
-            )
-        )
-
-        if result_set_id is not None:
-            query = query.filter(GlobalResultsCache.result_set_id == result_set_id)
-
-        records = query.order_by(
-            GlobalResultsCache.story_sort_order.desc(), Story.name.desc()
-        ).all()
-        return [cache for cache, _ in records]
-
-    def clear_cache_for_project(self, project_id: int, result_type: Optional[str] = None):
-        """Clear cache entries for a project, optionally filtered by result type."""
-        query = self.session.query(GlobalResultsCache).filter(
-            GlobalResultsCache.project_id == project_id
-        )
-        if result_type:
-            query = query.filter(GlobalResultsCache.result_type == result_type)
-
-        query.delete()
-        self.session.commit()
-
-    def bulk_upsert_cache(self, cache_entries: List[dict]):
-        """Bulk upsert cache entries for better performance.
-
-        Args:
-            cache_entries: List of dicts with keys: project_id, story_id, result_type,
-                          results_matrix, result_set_id (optional)
-        """
-        for entry_data in cache_entries:
-            self.upsert_cache_entry(
-                project_id=entry_data['project_id'],
-                story_id=entry_data['story_id'],
-                result_type=entry_data['result_type'],
-                results_matrix=entry_data['results_matrix'],
-                result_set_id=entry_data.get('result_set_id'),
-            )
+        """Get all cache entries for a result type, ordered by story_sort_order from cache."""
+        return self._get_display_entries(project_id, result_type, result_set_id)
 
 
-class ElementCacheRepository(BaseRepository[ElementResultsCache]):
+class ElementCacheRepository(BaseResultsCacheRepository[ElementResultsCache]):
     """Repository for ElementResultsCache operations - optimized for element-level tabular display."""
 
     model = ElementResultsCache
-
-    def upsert_cache_entry(
-        self,
-        project_id: int,
-        element_id: int,
-        story_id: int,
-        result_type: str,
-        results_matrix: dict,
-        result_set_id: Optional[int] = None,
-        story_sort_order: Optional[int] = None,
-    ) -> ElementResultsCache:
-        """Create or update cache entry for an element's results at a specific story."""
-        cache_entry = (
-            self.session.query(ElementResultsCache)
-            .filter(
-                and_(
-                    ElementResultsCache.project_id == project_id,
-                    ElementResultsCache.element_id == element_id,
-                    ElementResultsCache.story_id == story_id,
-                    ElementResultsCache.result_type == result_type,
-                    ElementResultsCache.result_set_id == result_set_id,
-                )
-            )
-            .first()
-        )
-
-        if cache_entry:
-            cache_entry.results_matrix = results_matrix
-            if story_sort_order is not None:
-                cache_entry.story_sort_order = story_sort_order
-        else:
-            cache_entry = ElementResultsCache(
-                project_id=project_id,
-                result_set_id=result_set_id,
-                result_type=result_type,
-                element_id=element_id,
-                story_id=story_id,
-                results_matrix=results_matrix,
-                story_sort_order=story_sort_order,
-            )
-            self.session.add(cache_entry)
-
-        self.session.commit()
-        self.session.refresh(cache_entry)
-        return cache_entry
-
-    def replace_cache_entries(
-        self,
-        project_id: int,
-        result_set_id: Optional[int],
-        result_type: str,
-        entries: List[dict],
-    ) -> int:
-        """Replace all element cache entries for a result type in a result set."""
-        self.session.query(ElementResultsCache).filter(
-            and_(
-                ElementResultsCache.project_id == project_id,
-                ElementResultsCache.result_set_id == result_set_id,
-                ElementResultsCache.result_type == result_type,
-            )
-        ).delete(synchronize_session=False)
-
-        if entries:
-            self.session.bulk_insert_mappings(ElementResultsCache, entries)
-        self.session.commit()
-        return len(entries)
 
     def get_cache_for_display(
         self,
@@ -250,68 +137,18 @@ class ElementCacheRepository(BaseRepository[ElementResultsCache]):
             result_type: Result type (e.g., 'WallShears_V22')
             result_set_id: Optional result set ID filter
         """
-        query = (
-            self.session.query(ElementResultsCache, Story)
-            .join(Story, ElementResultsCache.story_id == Story.id)
-            .filter(
-                and_(
-                    ElementResultsCache.project_id == project_id,
-                    ElementResultsCache.element_id == element_id,
-                    ElementResultsCache.result_type == result_type,
-                )
-            )
+        return self._get_display_entries(
+            project_id,
+            result_type,
+            result_set_id,
+            extra_filters=(ElementResultsCache.element_id == element_id,),
         )
 
-        if result_set_id is not None:
-            query = query.filter(ElementResultsCache.result_set_id == result_set_id)
 
-        records = query.order_by(
-            ElementResultsCache.story_sort_order.desc(), Story.name.desc()
-        ).all()
-        return [cache for cache, _ in records]
-
-    def clear_cache_for_project(self, project_id: int, result_type: Optional[str] = None):
-        """Clear cache entries for a project, optionally filtered by result type."""
-        query = self.session.query(ElementResultsCache).filter(
-            ElementResultsCache.project_id == project_id
-        )
-        if result_type:
-            query = query.filter(ElementResultsCache.result_type == result_type)
-
-        query.delete()
-        self.session.commit()
-
-    def bulk_upsert_cache(self, cache_entries: List[dict]):
-        """Bulk upsert cache entries for better performance."""
-        for entry_data in cache_entries:
-            self.upsert_cache_entry(**entry_data)
-
-
-class JointCacheRepository(BaseRepository[JointResultsCache]):
+class JointCacheRepository(BaseResultsCacheRepository[JointResultsCache]):
     """Repository for joint-level results cache operations."""
 
     model = JointResultsCache
-
-    def get_cache_entry(
-        self,
-        project_id: int,
-        result_set_id: int,
-        result_type: str,
-        unique_name: str,
-    ) -> Optional[JointResultsCache]:
-        """Get cache entry for a specific foundation element."""
-        return (
-            self.session.query(JointResultsCache)
-            .filter(
-                and_(
-                    JointResultsCache.project_id == project_id,
-                    JointResultsCache.result_set_id == result_set_id,
-                    JointResultsCache.result_type == result_type,
-                    JointResultsCache.unique_name == unique_name,
-                )
-            )
-            .first()
-        )
 
     def get_all_for_type(
         self,
@@ -331,57 +168,6 @@ class JointCacheRepository(BaseRepository[JointResultsCache]):
             )
             .all()
         )
-
-    def upsert_cache_entry(
-        self,
-        project_id: int,
-        result_set_id: int,
-        result_type: str,
-        shell_object: str,
-        unique_name: str,
-        results_matrix: dict,
-    ) -> JointResultsCache:
-        """Insert or update a cache entry."""
-        entry = self.get_cache_entry(project_id, result_set_id, result_type, unique_name)
-
-        if entry:
-            entry.results_matrix = results_matrix
-            entry.shell_object = shell_object
-            self.session.commit()
-        else:
-            entry = JointResultsCache(
-                project_id=project_id,
-                result_set_id=result_set_id,
-                result_type=result_type,
-                shell_object=shell_object,
-                unique_name=unique_name,
-                results_matrix=results_matrix,
-            )
-            self.session.add(entry)
-        self.session.commit()
-
-        return entry
-
-    def replace_cache_entries(
-        self,
-        project_id: int,
-        result_set_id: int,
-        result_type: str,
-        entries: List[dict],
-    ) -> int:
-        """Replace all joint cache entries for a result type in a result set."""
-        self.session.query(JointResultsCache).filter(
-            and_(
-                JointResultsCache.project_id == project_id,
-                JointResultsCache.result_set_id == result_set_id,
-                JointResultsCache.result_type == result_type,
-            )
-        ).delete(synchronize_session=False)
-
-        if entries:
-            self.session.bulk_insert_mappings(JointResultsCache, entries)
-        self.session.commit()
-        return len(entries)
 
 
 class AbsoluteMaxMinDriftRepository(BaseRepository[AbsoluteMaxMinDrift]):

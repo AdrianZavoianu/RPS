@@ -367,3 +367,85 @@ def get_existing_load_cases_by_task_for_result_set(
             existing_by_task[task_label].update(matrix.keys())
 
     return existing_by_task
+
+
+def detect_existing_result_set_conflicts(
+    session,
+    project_name: str,
+    result_set_name: str,
+    selected_load_cases: Set[str],
+    prescan_result: Optional[PrescanResult] = None,
+    result_types: Optional[Sequence[str]] = None,
+) -> Dict[str, Set[str]]:
+    """Find selected load cases that already exist in a result set.
+
+    Returns {load_case: {task labels with existing data}}. When a prescan is
+    available, only tasks whose sheets are actually present in the incoming
+    files are considered; otherwise all tasks with existing data are checked.
+    """
+    from database.repositories import ProjectRepository, ResultSetRepository
+    from processing.import_runner import task_sheets_available
+    from processing.import_tasks import DEFAULT_IMPORT_TASKS
+
+    project = ProjectRepository(session).get_by_name(project_name)
+    if not project:
+        return {}
+
+    result_repo = ResultSetRepository(session)
+    result_set = (
+        session.query(result_repo.model)
+        .filter_by(project_id=project.id, name=result_set_name)
+        .first()
+    )
+    if not result_set:
+        return {}
+
+    existing_by_task = get_existing_load_cases_by_task_for_result_set(
+        session, project.id, result_set.id
+    )
+
+    result_type_filter = (
+        {label.strip().lower() for label in result_types if label.strip()}
+        if result_types
+        else None
+    )
+    conflicts: Dict[str, Set[str]] = {}
+
+    if prescan_result:
+        for file_sheets in prescan_result.file_load_cases.values():
+            available_sheets = set(file_sheets)
+            for task in DEFAULT_IMPORT_TASKS:
+                if (
+                    result_type_filter
+                    and task.label.strip().lower() not in result_type_filter
+                ):
+                    continue
+                task_available = task_sheets_available(
+                    task, lambda sheet_name: sheet_name in available_sheets
+                )
+                if (
+                    task.label == "Vertical Displacements"
+                    and "Vertical Displacements" in available_sheets
+                ):
+                    task_available = True
+                if not task_available:
+                    continue
+
+                task_cases: Set[str] = set()
+                for sheet_name in task.sheets:
+                    task_cases.update(file_sheets.get(sheet_name, []))
+                if task.label == "Vertical Displacements":
+                    task_cases.update(file_sheets.get("Vertical Displacements", []))
+
+                for load_case in (
+                    selected_load_cases
+                    & task_cases
+                    & existing_by_task.get(task.label, set())
+                ):
+                    conflicts.setdefault(load_case, set()).add(task.label)
+    else:
+        for task_label, existing_cases in existing_by_task.items():
+            for load_case in selected_load_cases & existing_cases:
+                conflicts.setdefault(load_case, set()).add(task_label)
+
+    return conflicts

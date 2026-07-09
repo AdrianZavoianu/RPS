@@ -1,17 +1,23 @@
 """Tests for database models and repositories."""
 
 import pytest
-from database.base import get_session
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from database.base import Base
 from database.models import Project, LoadCase, Story
-from database.repository import ProjectRepository, LoadCaseRepository, StoryRepository
+from database.repositories import ProjectRepository, LoadCaseRepository, StoryRepository
 
 
 @pytest.fixture
 def session():
     """Create a test database session."""
-    session = get_session()
+    engine = create_engine("sqlite:///:memory:", echo=False)
+    Base.metadata.create_all(bind=engine)
+    session = sessionmaker(bind=engine)()
     yield session
     session.close()
+    engine.dispose()
 
 
 def test_create_project(session):

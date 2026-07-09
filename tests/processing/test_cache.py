@@ -1,12 +1,14 @@
 """Test cache repository and wide-format data model."""
 
 import pytest
-from database.base import Base, engine, get_session
-from database.repository import (
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from database.base import Base
+from database.repositories import (
     ProjectRepository,
     StoryRepository,
     LoadCaseRepository,
-    ResultRepository,
     ResultSetRepository,
     CacheRepository,
 )
@@ -16,11 +18,12 @@ from database.models import StoryDrift
 @pytest.fixture(scope="function")
 def test_session():
     """Create a test database session."""
+    engine = create_engine("sqlite:///:memory:", echo=False)
     Base.metadata.create_all(bind=engine)
-    session = get_session()
+    session = sessionmaker(bind=engine)()
     yield session
     session.close()
-    Base.metadata.drop_all(bind=engine)
+    engine.dispose()
 
 
 def test_create_result_set(test_session):
@@ -42,8 +45,8 @@ def test_create_result_set(test_session):
     assert result_set.project_id == project.id
 
 
-def test_cache_upsert(test_session):
-    """Test upserting cache entries."""
+def test_cache_replace(test_session):
+    """Test replacing cache entries for a result type."""
     project_repo = ProjectRepository(test_session)
     story_repo = StoryRepository(test_session)
     cache_repo = CacheRepository(test_session)
@@ -53,30 +56,48 @@ def test_cache_upsert(test_session):
 
     # Create cache entry
     results_matrix = {"TH01_X": 0.0023, "TH01_Y": 0.0019, "MCR1_X": 0.0021}
-    cache_entry = cache_repo.upsert_cache_entry(
+    count = cache_repo.replace_cache_entries(
         project_id=project.id,
-        story_id=story.id,
+        result_set_id=None,
         result_type="Drifts",
-        results_matrix=results_matrix,
+        entries=[
+            {
+                "project_id": project.id,
+                "result_set_id": None,
+                "result_type": "Drifts",
+                "story_id": story.id,
+                "results_matrix": results_matrix,
+            }
+        ],
     )
+    assert count == 1
 
-    assert cache_entry.id is not None
-    assert cache_entry.results_matrix == results_matrix
-    assert cache_entry.result_type == "Drifts"
+    entries = cache_repo.get_cache_for_display(project_id=project.id, result_type="Drifts")
+    assert len(entries) == 1
+    assert entries[0].results_matrix == results_matrix
+    assert entries[0].result_type == "Drifts"
 
-    # Update same entry
+    # Replace with updated matrix
     updated_matrix = {"TH01_X": 0.0025, "TH01_Y": 0.0020, "MCR1_X": 0.0022, "MCR2_X": 0.0018}
-    updated_entry = cache_repo.upsert_cache_entry(
+    cache_repo.replace_cache_entries(
         project_id=project.id,
-        story_id=story.id,
+        result_set_id=None,
         result_type="Drifts",
-        results_matrix=updated_matrix,
+        entries=[
+            {
+                "project_id": project.id,
+                "result_set_id": None,
+                "result_type": "Drifts",
+                "story_id": story.id,
+                "results_matrix": updated_matrix,
+            }
+        ],
     )
 
-    # Should be same entry (updated)
-    assert updated_entry.id == cache_entry.id
-    assert updated_entry.results_matrix == updated_matrix
-    assert len(updated_entry.results_matrix) == 4
+    entries = cache_repo.get_cache_for_display(project_id=project.id, result_type="Drifts")
+    assert len(entries) == 1
+    assert entries[0].results_matrix == updated_matrix
+    assert len(entries[0].results_matrix) == 4
 
 
 def test_get_cache_for_display(test_session):
@@ -93,23 +114,25 @@ def test_get_cache_for_display(test_session):
     story3 = story_repo.create(project_id=project.id, name="Story3", sort_order=3)
 
     # Create cache entries
-    cache_repo.upsert_cache_entry(
+    cache_repo.replace_cache_entries(
         project_id=project.id,
-        story_id=story1.id,
+        result_set_id=None,
         result_type="Drifts",
-        results_matrix={"TH01_X": 0.0023, "TH01_Y": 0.0019},
-    )
-    cache_repo.upsert_cache_entry(
-        project_id=project.id,
-        story_id=story2.id,
-        result_type="Drifts",
-        results_matrix={"TH01_X": 0.0031, "TH01_Y": 0.0028},
-    )
-    cache_repo.upsert_cache_entry(
-        project_id=project.id,
-        story_id=story3.id,
-        result_type="Drifts",
-        results_matrix={"TH01_X": 0.0045, "TH01_Y": 0.0041},
+        entries=[
+            {
+                "project_id": project.id,
+                "result_set_id": None,
+                "result_type": "Drifts",
+                "story_id": story.id,
+                "story_sort_order": sort_order,
+                "results_matrix": matrix,
+            }
+            for story, sort_order, matrix in [
+                (story1, 1, {"TH01_X": 0.0023, "TH01_Y": 0.0019}),
+                (story2, 2, {"TH01_X": 0.0031, "TH01_Y": 0.0028}),
+                (story3, 3, {"TH01_X": 0.0045, "TH01_Y": 0.0041}),
+            ]
+        ],
     )
 
     # Retrieve for display (should be ordered by sort_order descending)
@@ -130,7 +153,6 @@ def test_cache_integration_with_normalized_data(test_session):
     project_repo = ProjectRepository(test_session)
     story_repo = StoryRepository(test_session)
     load_case_repo = LoadCaseRepository(test_session)
-    result_repo = ResultRepository(test_session)
     cache_repo = CacheRepository(test_session)
 
     # Create test data
@@ -150,7 +172,8 @@ def test_cache_integration_with_normalized_data(test_session):
         StoryDrift(story_id=story2.id, load_case_id=lc1.id, direction="Y", drift=0.0028),
         StoryDrift(story_id=story2.id, load_case_id=lc2.id, direction="X", drift=0.0029),
     ]
-    result_repo.bulk_create_drifts(drifts)
+    test_session.bulk_save_objects(drifts)
+    test_session.commit()
 
     # Generate cache from normalized data
     from database.models import LoadCase, Story
@@ -172,14 +195,22 @@ def test_cache_integration_with_normalized_data(test_session):
         key = f"{load_case_name}_{drift.direction}"
         story_matrices[story_id][key] = drift.drift
 
-    # Upsert cache
-    for story_id, results_matrix in story_matrices.items():
-        cache_repo.upsert_cache_entry(
-            project_id=project.id,
-            story_id=story_id,
-            result_type="Drifts",
-            results_matrix=results_matrix,
-        )
+    # Replace cache entries in one batch (mirrors production cache_builder)
+    cache_repo.replace_cache_entries(
+        project_id=project.id,
+        result_set_id=None,
+        result_type="Drifts",
+        entries=[
+            {
+                "project_id": project.id,
+                "result_set_id": None,
+                "result_type": "Drifts",
+                "story_id": story_id,
+                "results_matrix": results_matrix,
+            }
+            for story_id, results_matrix in story_matrices.items()
+        ],
+    )
 
     # Verify cache
     cache_entries = cache_repo.get_cache_for_display(project_id=project.id, result_type="Drifts")

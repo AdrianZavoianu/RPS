@@ -33,8 +33,8 @@ class WallShear(Base):
     # Relationships
     element = relationship("Element", back_populates="wall_shears")
     story = relationship("Story")
-    load_case = relationship("LoadCase", overlaps="wall_shears")
-    result_category = relationship("ResultCategory", overlaps="wall_shears")
+    load_case = relationship("LoadCase", back_populates="wall_shears")
+    result_category = relationship("ResultCategory", back_populates="wall_shears")
 
     # Indexes
     __table_args__ = (
@@ -70,8 +70,8 @@ class QuadRotation(Base):
     # Relationships
     element = relationship("Element", back_populates="quad_rotations")
     story = relationship("Story")
-    load_case = relationship("LoadCase", overlaps="quad_rotations")
-    result_category = relationship("ResultCategory", overlaps="quad_rotations")
+    load_case = relationship("LoadCase", back_populates="quad_rotations")
+    result_category = relationship("ResultCategory", back_populates="quad_rotations")
 
     # Indexes
     __table_args__ = (
@@ -105,10 +105,10 @@ class ColumnShear(Base):
     story_sort_order = Column(Integer, nullable=True)  # Story order from Column Forces sheet (per element)
 
     # Relationships
-    element = relationship("Element", overlaps="column_shears")
+    element = relationship("Element", back_populates="column_shears")
     story = relationship("Story")
-    load_case = relationship("LoadCase", overlaps="column_shears")
-    result_category = relationship("ResultCategory", overlaps="column_shears")
+    load_case = relationship("LoadCase", back_populates="column_shears")
+    result_category = relationship("ResultCategory", back_populates="column_shears")
 
     # Indexes
     __table_args__ = (
@@ -140,10 +140,10 @@ class ColumnAxial(Base):
     story_sort_order = Column(Integer, nullable=True)  # Story order from Column Forces sheet (per element)
 
     # Relationships
-    element = relationship("Element", overlaps="column_axials")
+    element = relationship("Element", back_populates="column_axials")
     story = relationship("Story")
-    load_case = relationship("LoadCase", overlaps="column_axials")
-    result_category = relationship("ResultCategory", overlaps="column_axials")
+    load_case = relationship("LoadCase", back_populates="column_axials")
+    result_category = relationship("ResultCategory", back_populates="column_axials")
 
     # Indexes
     __table_args__ = (
@@ -174,10 +174,10 @@ class BraceAxial(Base):
     story_sort_order = Column(Integer, nullable=True)
 
     # Relationships
-    element = relationship("Element", overlaps="brace_axials")
+    element = relationship("Element", back_populates="brace_axials")
     story = relationship("Story")
-    load_case = relationship("LoadCase", overlaps="brace_axials")
-    result_category = relationship("ResultCategory", overlaps="brace_axials")
+    load_case = relationship("LoadCase", back_populates="brace_axials")
+    result_category = relationship("ResultCategory", back_populates="brace_axials")
 
     # Indexes
     __table_args__ = (
@@ -211,10 +211,10 @@ class ColumnRotation(Base):
     story_sort_order = Column(Integer, nullable=True)  # Story order from Fiber Hinge States sheet (per element)
 
     # Relationships
-    element = relationship("Element", overlaps="column_rotations")
+    element = relationship("Element", back_populates="column_rotations")
     story = relationship("Story")
-    load_case = relationship("LoadCase", overlaps="column_rotations")
-    result_category = relationship("ResultCategory", overlaps="column_rotations")
+    load_case = relationship("LoadCase", back_populates="column_rotations")
+    result_category = relationship("ResultCategory", back_populates="column_rotations")
 
     # Indexes
     __table_args__ = (
@@ -250,10 +250,10 @@ class BeamRotation(Base):
     story_sort_order = Column(Integer, nullable=True)  # Source row order from Hinge States sheet
 
     # Relationships
-    element = relationship("Element", overlaps="beam_rotations")
+    element = relationship("Element", back_populates="beam_rotations")
     story = relationship("Story")
-    load_case = relationship("LoadCase", overlaps="beam_rotations")
-    result_category = relationship("ResultCategory", overlaps="beam_rotations")
+    load_case = relationship("LoadCase", back_populates="beam_rotations")
+    result_category = relationship("ResultCategory", back_populates="beam_rotations")
 
     # Indexes
     __table_args__ = (

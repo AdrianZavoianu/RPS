@@ -125,6 +125,13 @@ def load_time_series_global(
         accelerations = build_plot_data("Accelerations", "g")
         forces = build_plot_data("Forces", "kN")
 
+        # Drifts are stored as raw fractions; display them as percentages like
+        # the Combined Responses page (config multiplier = 100).
+        if drifts is not None:
+            from config.result_config import get_config
+
+            drifts.values_matrix = drifts.values_matrix * get_config("Drifts").multiplier
+
         # Convert accelerations from mm/s² to g (1g = 9810 mm/s²)
         if accelerations is not None:
             accelerations.values_matrix = accelerations.values_matrix / 9810.0

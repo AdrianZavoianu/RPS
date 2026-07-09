@@ -9,6 +9,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QFont, QPen
 
 from .constants import PRINT_COLORS
+from .paint_primitives import nice_ticks
 
 
 class PushoverSectionDrawer:
@@ -238,31 +239,7 @@ class PushoverSectionDrawer:
         def to_px_y(v):
             return plot_y + plot_h - (v - y_data_min) / (y_data_max - y_data_min) * plot_h
 
-        # Vertical gridlines - calculate nice tick values
-        def nice_ticks(data_min, data_max, num_ticks=5):
-            """Generate nice round tick values for the axis."""
-            data_range = data_max - data_min
-            rough_step = data_range / num_ticks
-            # Round to nice value
-            magnitude = 10 ** np.floor(np.log10(rough_step))
-            residual = rough_step / magnitude
-            if residual > 5:
-                nice_step = 10 * magnitude
-            elif residual > 2:
-                nice_step = 5 * magnitude
-            elif residual > 1:
-                nice_step = 2 * magnitude
-            else:
-                nice_step = magnitude
-            # Generate ticks
-            start = np.ceil(data_min / nice_step) * nice_step
-            ticks = []
-            t = start
-            while t <= data_max:
-                ticks.append(t)
-                t += nice_step
-            return ticks
-
+        # Vertical gridlines
         grid_ticks = nice_ticks(x_data_min, x_data_max, 6)
         painter.setPen(QPen(QColor(PRINT_COLORS["grid"]), 1, Qt.PenStyle.DotLine))
         for tick in grid_ticks:
@@ -572,27 +549,6 @@ class PushoverSectionDrawer:
             return plot_y + plot_h - (v - y_data_min) / (y_data_max - y_data_min) * plot_h
 
         # Vertical gridlines
-        def nice_ticks(data_min, data_max, num_ticks=5):
-            data_range = data_max - data_min
-            rough_step = data_range / num_ticks
-            magnitude = 10 ** np.floor(np.log10(rough_step))
-            residual = rough_step / magnitude
-            if residual > 5:
-                nice_step = 10 * magnitude
-            elif residual > 2:
-                nice_step = 5 * magnitude
-            elif residual > 1:
-                nice_step = 2 * magnitude
-            else:
-                nice_step = magnitude
-            start = np.ceil(data_min / nice_step) * nice_step
-            ticks = []
-            t = start
-            while t <= data_max:
-                ticks.append(t)
-                t += nice_step
-            return ticks
-
         grid_ticks = nice_ticks(x_data_min, x_data_max, 6)
         painter.setPen(QPen(QColor(PRINT_COLORS["grid"]), 1, Qt.PenStyle.DotLine))
         for tick in grid_ticks:
@@ -870,29 +826,6 @@ class PushoverSectionDrawer:
             return plot_y + plot_h - (v - y_min) / (y_max - y_min) * plot_h
 
         # Calculate nice Y-axis tick values
-        def nice_ticks(data_min, data_max, num_ticks=5):
-            data_range = data_max - data_min
-            if data_range == 0:
-                return [data_min]
-            rough_step = data_range / num_ticks
-            magnitude = 10 ** np.floor(np.log10(rough_step))
-            residual = rough_step / magnitude
-            if residual > 5:
-                nice_step = 10 * magnitude
-            elif residual > 2:
-                nice_step = 5 * magnitude
-            elif residual > 1:
-                nice_step = 2 * magnitude
-            else:
-                nice_step = magnitude
-            start = np.ceil(data_min / nice_step) * nice_step
-            ticks = []
-            t = start
-            while t <= data_max:
-                ticks.append(t)
-                t += nice_step
-            return ticks
-
         y_ticks = nice_ticks(y_min, y_max, 5)
 
         # Horizontal gridlines

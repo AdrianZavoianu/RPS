@@ -1,10 +1,9 @@
-"""Standardized error handling and performance utilities.
+"""Standardized error handling utilities.
 
 This module provides:
 1. Consistent error handling patterns for workers and UI components
-2. Performance timing decorator for profiling hot paths
-3. Structured context logging for errors
-4. User-friendly error message formatting
+2. Structured context logging for errors
+3. User-friendly error message formatting
 
 Usage in QThread workers:
     from utils.error_handling import handle_worker_error
@@ -27,100 +26,14 @@ Usage in UI components:
     except Exception as e:
         log_exception(e, "Failed to load data")
         QMessageBox.critical(self, "Error", format_error_message(e))
-
-Performance timing usage:
-    from utils.error_handling import timed
-
-    @timed
-    def expensive_operation():
-        # ... do work ...
-        pass
-
-    # Enable timing with: RPS_PERF_DEBUG=1
 """
 
 from __future__ import annotations
 
 import logging
-import os
-import time
-import traceback
-from functools import wraps
-from typing import Any, Callable, Optional, TypeVar
+from typing import Any, Callable, Optional
 
 logger = logging.getLogger(__name__)
-
-# Environment variable to enable performance timing
-PERF_DEBUG = os.environ.get("RPS_PERF_DEBUG", "0") == "1"
-
-F = TypeVar("F", bound=Callable[..., Any])
-
-
-def timed(func: F) -> F:
-    """Decorator to log execution time of functions.
-
-    Only active when RPS_PERF_DEBUG=1 environment variable is set.
-    Logs timing at DEBUG level to avoid noise in production.
-
-    Args:
-        func: Function to wrap with timing
-
-    Returns:
-        Wrapped function that logs execution time
-
-    Example:
-        @timed
-        def build_cache(result_set_id: int) -> dict:
-            # ... expensive operation ...
-            return cache_data
-
-        # Enable timing:
-        # RPS_PERF_DEBUG=1 python src/main.py
-    """
-    @wraps(func)
-    def wrapper(*args: Any, **kwargs: Any) -> Any:
-        if not PERF_DEBUG:
-            return func(*args, **kwargs)
-
-        start = time.perf_counter()
-        try:
-            result = func(*args, **kwargs)
-            elapsed = time.perf_counter() - start
-            logger.debug(f"PERF: {func.__module__}.{func.__name__} took {elapsed:.3f}s")
-            return result
-        except Exception:
-            elapsed = time.perf_counter() - start
-            logger.debug(f"PERF: {func.__module__}.{func.__name__} failed after {elapsed:.3f}s")
-            raise
-
-    return wrapper  # type: ignore
-
-
-class TimingContext:
-    """Context manager for timing code blocks.
-
-    Only active when RPS_PERF_DEBUG=1 environment variable is set.
-
-    Example:
-        with TimingContext("cache_build"):
-            build_cache()
-            validate_cache()
-    """
-
-    def __init__(self, name: str):
-        self.name = name
-        self.start: float = 0
-
-    def __enter__(self) -> "TimingContext":
-        if PERF_DEBUG:
-            self.start = time.perf_counter()
-        return self
-
-    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
-        if PERF_DEBUG:
-            elapsed = time.perf_counter() - self.start
-            status = "failed" if exc_val else "completed"
-            logger.debug(f"PERF: {self.name} {status} in {elapsed:.3f}s")
 
 
 def format_error_message(

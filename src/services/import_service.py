@@ -20,7 +20,7 @@ from services.import_results import (
     import_result_data as import_result_data_sheets,
 )
 from services.project_service import ProjectContext, ensure_project_context
-from utils.error_handling import timed
+from utils.timing import timed
 
 
 logger = logging.getLogger(__name__)

@@ -5,7 +5,7 @@ from sqlalchemy import and_
 from sqlalchemy.orm import Session
 
 from ..models import Story, StoryDrift, StoryAcceleration, StoryForce, StoryDisplacement
-from ..base_repository import BaseRepository
+from .base import BaseRepository
 
 
 class StoryRepository(BaseRepository[Story]):
@@ -198,44 +198,3 @@ class StoryDisplacementDataRepository(BaseRepository[StoryDisplacement]):
         self.session.bulk_save_objects(displacements)
         self.session.commit()
 
-
-class ResultRepository:
-    """Facade over story-level result repositories."""
-
-    def __init__(self, session: Session):
-        self.drifts = StoryDriftDataRepository(session)
-        self.accelerations = StoryAccelerationDataRepository(session)
-        self.forces = StoryForceDataRepository(session)
-        self.displacements = StoryDisplacementDataRepository(session)
-
-    def create_story_drift(self, *args, **kwargs) -> StoryDrift:
-        return self.drifts.create_drift(*args, **kwargs)
-
-    def create_story_acceleration(self, *args, **kwargs) -> StoryAcceleration:
-        return self.accelerations.create_acceleration(*args, **kwargs)
-
-    def create_story_force(self, *args, **kwargs) -> StoryForce:
-        return self.forces.create_force(*args, **kwargs)
-
-    def create_story_displacement(self, *args, **kwargs) -> StoryDisplacement:
-        return self.displacements.create_displacement(*args, **kwargs)
-
-    def bulk_create_drifts(self, drifts: List[StoryDrift]) -> None:
-        self.drifts.bulk_create(drifts)
-
-    def bulk_create_accelerations(self, accelerations: List[StoryAcceleration]) -> None:
-        self.accelerations.bulk_create(accelerations)
-
-    def bulk_create_forces(self, forces: List[StoryForce]) -> None:
-        self.forces.bulk_create(forces)
-
-    def bulk_create_displacements(self, displacements: List[StoryDisplacement]) -> None:
-        self.displacements.bulk_create(displacements)
-
-    def get_drifts_by_project(self, project_id: int) -> List[StoryDrift]:
-        return self.drifts.get_by_project(project_id)
-
-    def get_drifts_by_case(
-        self, load_case_id: int, direction: Optional[str] = None
-    ) -> List[StoryDrift]:
-        return self.drifts.get_drifts_by_case(load_case_id, direction)

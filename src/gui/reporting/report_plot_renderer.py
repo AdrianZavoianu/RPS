@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPainter, QColor, QFont, QPen
 
 from .constants import PRINT_COLORS, PLOT_COLORS, AVERAGE_COLOR
+from .paint_primitives import nice_ticks, nice_ticks_range
 
 
 class ReportPlotRenderer:
@@ -76,33 +77,7 @@ class ReportPlotRenderer:
         n_stories = len(stories)
 
         # Calculate nice tick values (round numbers)
-        def nice_ticks(vmin, vmax, n_ticks=5):
-            """Generate nicely rounded tick values."""
-            if vmax <= vmin:
-                return [vmin], vmin, vmax
-            raw_step = (vmax - vmin) / (n_ticks - 1)
-            # Round to nice values: 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5...
-            magnitude = 10 ** np.floor(np.log10(raw_step))
-            residual = raw_step / magnitude
-            if residual <= 1.5:
-                nice_step = magnitude
-            elif residual <= 3:
-                nice_step = 2 * magnitude
-            elif residual <= 7:
-                nice_step = 5 * magnitude
-            else:
-                nice_step = 10 * magnitude
-            # Extend range to include nice boundaries
-            nice_min = np.floor(vmin / nice_step) * nice_step
-            nice_max = np.ceil(vmax / nice_step) * nice_step
-            ticks = []
-            v = nice_min
-            while v <= nice_max + nice_step * 0.01:
-                ticks.append(round(v, 10))
-                v += nice_step
-            return ticks, nice_min, nice_max
-
-        tick_values, x_min, x_max = nice_ticks(v_min, v_max)
+        tick_values, x_min, x_max = nice_ticks_range(v_min, v_max)
 
         def to_px_x(v):
             if x_max == x_min:
@@ -324,30 +299,6 @@ class ReportPlotRenderer:
             return plot_y + plot_h - (v - y_min) / (y_max - y_min) * plot_h
 
         # Vertical gridlines - calculate nice tick values
-        def nice_ticks(data_min, data_max, num_ticks=5):
-            """Generate nice round tick values for the axis."""
-            data_range = data_max - data_min
-            rough_step = data_range / num_ticks
-            # Round to nice value
-            magnitude = 10 ** np.floor(np.log10(rough_step))
-            residual = rough_step / magnitude
-            if residual > 5:
-                nice_step = 10 * magnitude
-            elif residual > 2:
-                nice_step = 5 * magnitude
-            elif residual > 1:
-                nice_step = 2 * magnitude
-            else:
-                nice_step = magnitude
-            # Generate ticks
-            start = np.ceil(data_min / nice_step) * nice_step
-            ticks = []
-            t = start
-            while t <= data_max:
-                ticks.append(t)
-                t += nice_step
-            return ticks
-
         grid_ticks = nice_ticks(x_min, x_max, 6)
         painter.setPen(QPen(QColor(PRINT_COLORS["grid"]), 1, Qt.PenStyle.DotLine))
         for tick in grid_ticks:
@@ -526,30 +477,6 @@ class ReportPlotRenderer:
             return plot_y + plot_h - (v - y_min) / (y_max - y_min) * plot_h
 
         # Vertical gridlines - calculate nice tick values
-        def nice_ticks(data_min, data_max, num_ticks=5):
-            """Generate nice round tick values for the axis."""
-            data_range = data_max - data_min
-            rough_step = data_range / num_ticks
-            # Round to nice value
-            magnitude = 10 ** np.floor(np.log10(rough_step))
-            residual = rough_step / magnitude
-            if residual > 5:
-                nice_step = 10 * magnitude
-            elif residual > 2:
-                nice_step = 5 * magnitude
-            elif residual > 1:
-                nice_step = 2 * magnitude
-            else:
-                nice_step = magnitude
-            # Generate ticks
-            start = np.ceil(data_min / nice_step) * nice_step
-            ticks = []
-            t = start
-            while t <= data_max:
-                ticks.append(t)
-                t += nice_step
-            return ticks
-
         grid_ticks = nice_ticks(x_min, x_max, 6)
         painter.setPen(QPen(QColor(PRINT_COLORS["grid"]), 1, Qt.PenStyle.DotLine))
         for tick in grid_ticks:
@@ -712,29 +639,6 @@ class ReportPlotRenderer:
             return plot_y + plot_h - (v - y_min) / (y_max - y_min) * plot_h
 
         # Calculate nice Y-axis tick values
-        def nice_ticks(data_min, data_max, num_ticks=5):
-            data_range = data_max - data_min
-            if data_range == 0:
-                return [data_min], data_min, data_max
-            rough_step = data_range / num_ticks
-            magnitude = 10 ** np.floor(np.log10(rough_step))
-            residual = rough_step / magnitude
-            if residual > 5:
-                nice_step = 10 * magnitude
-            elif residual > 2:
-                nice_step = 5 * magnitude
-            elif residual > 1:
-                nice_step = 2 * magnitude
-            else:
-                nice_step = magnitude
-            start = np.ceil(data_min / nice_step) * nice_step
-            ticks = []
-            t = start
-            while t <= data_max:
-                ticks.append(t)
-                t += nice_step
-            return ticks
-
         y_ticks = nice_ticks(y_min, y_max, 5)
 
         # Horizontal gridlines

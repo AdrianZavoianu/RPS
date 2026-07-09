@@ -1,6 +1,6 @@
 import pandas as pd
 
-from services.export_writer import ExportWriter
+from services.export.writer import ExportWriter
 
 
 def test_export_writer_writes_excel_and_csv(tmp_path):

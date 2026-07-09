@@ -15,6 +15,7 @@ def build_drift_maxmin_dataset(
     abs_maxmin_repo,
     story_provider: StoryProvider,
     load_case_repo=None,
+    cache_repo=None,
 ) -> Optional[MaxMinDataset]:
     drifts = abs_maxmin_repo.get_by_result_set(
         project_id=project_id,
@@ -28,6 +29,15 @@ def build_drift_maxmin_dataset(
     story_lookup = {story.id: story for story in story_provider.stories}
     load_case_cache: Dict[int, object] = {}
 
+    # The AbsoluteMaxMinDrift table has no per-result story_sort_order, and the
+    # global Story.sort_order can contain duplicates/collisions for special
+    # stories (e.g. MRM/PEN created from other sheets). Borrow the canonical
+    # per-result ordering from the Drifts cache so the Max/Min plot matches the
+    # normal drift page exactly. See gui/results_plot_widget (standard page).
+    canonical_sort_orders = _drift_cache_sort_orders(
+        cache_repo, project_id, result_set_id
+    )
+
     data_by_story: Dict[int, Dict[str, object]] = {}
     story_sort_orders: Dict[int, int] = {}
     directions_seen: Set[str] = set()
@@ -40,7 +50,9 @@ def build_drift_maxmin_dataset(
         row = data_by_story.setdefault(drift.story_id, {"Story": story.name})
 
         if drift.story_id not in story_sort_orders:
-            story_sort_orders[drift.story_id] = story.sort_order or 0
+            story_sort_orders[drift.story_id] = canonical_sort_orders.get(
+                drift.story_id, story.sort_order or 0
+            )
 
         if load_case_repo and drift.load_case_id not in load_case_cache:
             load_case_cache[drift.load_case_id] = load_case_repo.get_by_id(drift.load_case_id)
@@ -190,6 +202,28 @@ def build_generic_maxmin_dataset(
         directions=tuple(sorted(directions_seen)) or ("X", "Y"),
         source_type=base_result_type,
     )
+
+
+def _drift_cache_sort_orders(
+    cache_repo, project_id: int, result_set_id: int
+) -> Dict[int, int]:
+    """Return {story_id: story_sort_order} from the Drifts cache.
+
+    This is the same canonical, per-result ordering used by the normal drift
+    page, ensuring the Max/Min drift plot lists stories in identical order.
+    Returns an empty dict when no cache is available so callers fall back to
+    Story.sort_order.
+    """
+    if cache_repo is None:
+        return {}
+
+    entries = cache_repo.get_cache_for_display(project_id, "Drifts", result_set_id)
+    sort_orders: Dict[int, int] = {}
+    for entry in entries:
+        sort_order = getattr(entry, "story_sort_order", None)
+        if sort_order is not None:
+            sort_orders[entry.story_id] = sort_order
+    return sort_orders
 
 
 def _normalize_direction(direction: Optional[str]) -> Optional[str]:

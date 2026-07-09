@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-from services.export_excel_sections import write_readme_sheet, write_metadata_sheets
+from services.export.excel_sections import write_readme_sheet, write_metadata_sheets
 
 
 def _build_metadata():

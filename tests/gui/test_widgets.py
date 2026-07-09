@@ -5,7 +5,6 @@ from __future__ import annotations
 import pyqtgraph as pg
 
 from gui.all_rotations_widget import AllRotationsWidget
-from gui.beam_rotations_widget import BeamRotationsWidget
 from gui.maxmin_drifts_widget import MaxMinDriftsWidget
 from gui.results_plot_widget import ResultsPlotWidget
 from gui.results_table_widget import ResultsTableWidget
@@ -52,7 +51,7 @@ def test_maxmin_drifts_widget_data_binding(qt_app, sample_maxmin_dataset):
     widget.load_dataset(sample_maxmin_dataset)
 
     assert widget.current_base_type == "Drifts"
-    assert widget.x_plot_items
+    assert widget._state.items("X")
     assert widget.x_min_table.rowCount() > 0
     assert widget.x_max_table.rowCount() > 0
 
@@ -76,16 +75,3 @@ def test_all_rotations_widget_can_hide_average_markers(qt_app, rotations_df_max,
 
     assert len(scatter_items) == 2
 
-
-def test_beam_rotations_widget_tabs(qt_app, beam_rotations_df_max, beam_rotations_df_min):
-    """BeamRotationsWidget tab switching updates current mode."""
-    widget = BeamRotationsWidget()
-    widget.load_dataset(beam_rotations_df_max, beam_rotations_df_min, "Beam-1")
-
-    widget.set_active_tab("plot")
-    assert widget.tab_widget.currentIndex() == 1
-    assert widget.current_mode == "plot"
-
-    widget.set_active_tab("table")
-    assert widget.tab_widget.currentIndex() == 0
-    assert widget.current_mode == "table"

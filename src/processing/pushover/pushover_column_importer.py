@@ -21,7 +21,7 @@ from processing.pushover.pushover_column_parser import PushoverColumnParser
 logger = logging.getLogger(__name__)
 
 
-class PushoverColumnImporterV2(PushoverElementBaseImporter):
+class PushoverColumnImporter(PushoverElementBaseImporter):
     """Importer for pushover column hinge rotations.
 
     Imports column rotation values (R2 and R3) from Excel files
@@ -82,7 +82,3 @@ class PushoverColumnImporterV2(PushoverElementBaseImporter):
     def _get_cache_query_filters(self, config: ResultTypeConfig, model_class) -> list:
         """Filter by direction for column rotations."""
         return [model_class.direction == config.name]
-
-
-# Alias for backward compatibility
-PushoverColumnImporter = PushoverColumnImporterV2

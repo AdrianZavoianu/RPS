@@ -6,8 +6,8 @@ import pandas as pd
 from sqlalchemy import or_
 
 from config.result_config import get_config
-from database.element_result_repository import ElementResultQueryRepository
-from utils.error_handling import timed
+from database.repositories.element_results import ElementResultQueryRepository
+from utils.timing import timed
 
 from .comparison_builder import (
     build_element_comparison,
@@ -16,6 +16,11 @@ from .comparison_builder import (
 )
 from .maxmin_builder import build_drift_maxmin_dataset, build_generic_maxmin_dataset
 from .metadata import build_display_label
+from .rotation_builder import (
+    build_beam_rotations_dataset,
+    build_column_rotations_dataset,
+    build_quad_rotations_dataset,
+)
 from .models import ComparisonDataset, MaxMinDataset, ResultDataset, ResultDatasetMeta
 from .providers import (
     ElementDatasetProvider,
@@ -154,6 +159,7 @@ class ResultDataService:
                 abs_maxmin_repo=self.abs_maxmin_repo,
                 story_provider=self._stories,
                 load_case_repo=self.load_case_repo,
+                cache_repo=self.cache_repo,
             )
         else:
             if not self.session:
@@ -277,88 +283,9 @@ class ResultDataService:
         """Return quad rotation points (all elements) for scatter visuals."""
         if not self.session or not self.element_repo:
             return None
-
-        from database.models import (
-            Element,
-            ElementResultsCache,
-            LoadCase,
-            QuadRotation,
-            ResultCategory,
-            Story,
+        return build_quad_rotations_dataset(
+            self.session, self.project_id, result_set_id, max_min
         )
-
-        records = (
-            self.session.query(QuadRotation, LoadCase, Story, Element)
-            .join(LoadCase, QuadRotation.load_case_id == LoadCase.id)
-            .join(Story, QuadRotation.story_id == Story.id)
-            .join(Element, QuadRotation.element_id == Element.id)
-            .join(ResultCategory, QuadRotation.result_category_id == ResultCategory.id)
-            .filter(
-                Story.project_id == self.project_id,
-                ResultCategory.result_set_id == result_set_id,
-            )
-            .all()
-        )
-
-        data_rows: List[Dict[str, object]] = []
-        for rotation, load_case, story, element in records:
-            value = rotation.max_rotation if max_min == "Max" else rotation.min_rotation
-            if value is None:
-                value = rotation.rotation
-            if value is None:
-                continue
-
-            data_rows.append(
-                {
-                    "Element": element.name,
-                    "Story": story.name,
-                    "LoadCase": load_case.name,
-                    "Rotation": value * 100.0,
-                    "StoryOrder": story.sort_order or 0,
-                    "StoryIndex": story.sort_order or 0,
-                }
-            )
-
-        if not data_rows:
-            cache_rows = (
-                self.session.query(ElementResultsCache, Story, Element)
-                .join(Story, ElementResultsCache.story_id == Story.id)
-                .join(Element, ElementResultsCache.element_id == Element.id)
-                .filter(
-                    ElementResultsCache.project_id == self.project_id,
-                    ElementResultsCache.result_set_id == result_set_id,
-                    ElementResultsCache.result_type.in_(["QuadRotations", "QuadRotations_Pier"]),
-                )
-                .all()
-            )
-
-            for cache_entry, story, element in cache_rows:
-                if cache_entry.result_type == "QuadRotations_Pier" and max_min != "Max":
-                    continue
-
-                for load_case_name, value in (cache_entry.results_matrix or {}).items():
-                    if value is None:
-                        continue
-                    data_rows.append(
-                        {
-                            "Element": element.name,
-                            "Story": story.name,
-                            "LoadCase": load_case_name,
-                            "Rotation": float(value) * 100.0,
-                            "StoryOrder": (
-                                cache_entry.story_sort_order
-                                if cache_entry.story_sort_order is not None
-                                else story.sort_order or 0
-                            ),
-                            "StoryIndex": story.sort_order or 0,
-                        }
-                    )
-
-        if not data_rows:
-            return None
-
-        df = pd.DataFrame(data_rows)
-        return df.sort_values(by="StoryOrder", ascending=True).reset_index(drop=True)
 
     def get_all_column_rotations_dataset(
         self, result_set_id: int, max_min: str = "Max"
@@ -366,136 +293,19 @@ class ResultDataService:
         """Return column rotation points (all elements) for scatter visuals."""
         if not self.session or not self.element_repo:
             return None
-
-        from database.models import ColumnRotation, LoadCase, Story, Element, ResultCategory
-
-        records = (
-            self.session.query(ColumnRotation, LoadCase, Story, Element, ResultCategory)
-            .join(LoadCase, ColumnRotation.load_case_id == LoadCase.id)
-            .join(Story, ColumnRotation.story_id == Story.id)
-            .join(Element, ColumnRotation.element_id == Element.id)
-            .outerjoin(ResultCategory, ColumnRotation.result_category_id == ResultCategory.id)
-            .filter(
-                Story.project_id == self.project_id,
-                or_(
-                    ResultCategory.result_set_id == result_set_id,
-                    ResultCategory.result_set_id.is_(None),
-                ),
-            )
-            .all()
+        return build_column_rotations_dataset(
+            self.session, self.project_id, result_set_id, max_min
         )
-
-        if not records:
-            return None
-
-        data_rows: List[Dict[str, object]] = []
-        for rotation, load_case, story, element, _ in records:
-            # For pushover data, max_rotation and min_rotation are None, use rotation field
-            # For NLTHA envelope data, use max_rotation or min_rotation
-            if rotation.max_rotation is not None or rotation.min_rotation is not None:
-                # NLTHA envelope data
-                value = rotation.max_rotation if max_min == "Max" else rotation.min_rotation
-            else:
-                # Pushover data (or NLTHA single case) - use rotation field for both calls
-                value = rotation.rotation
-
-            if value is None:
-                continue
-
-            data_rows.append(
-                {
-                    "Element": element.name,
-                    "Story": story.name,
-                    "LoadCase": load_case.name,
-                    "Direction": rotation.direction,  # R2 or R3
-                    "Rotation": value * 100.0,
-                    "StoryOrder": story.sort_order or 0,
-                    "StoryIndex": story.sort_order or 0,
-                }
-            )
-
-        if not data_rows:
-            return None
-
-        df = pd.DataFrame(data_rows)
-        return df.sort_values(by="StoryOrder", ascending=True).reset_index(drop=True)
 
     def get_all_beam_rotations_dataset(
         self, result_set_id: int, max_min: str = "Max"
     ) -> Optional[pd.DataFrame]:
-        """Return beam rotation points (all elements) for scatter visuals.
-
-        Args:
-            result_set_id: ID of the result set
-            max_min: "Max" or "Min" to filter by step_type
-
-        Returns:
-            DataFrame with columns: Element, Story, LoadCase, Rotation, StoryOrder, StoryIndex
-        """
+        """Return beam rotation points (all elements) for scatter visuals."""
         if not self.session or not self.element_repo:
             return None
-
-        from database.models import BeamRotation, LoadCase, Story, Element, ResultCategory
-
-        # Build base query
-        query = (
-            self.session.query(BeamRotation, LoadCase, Story, Element, ResultCategory)
-            .join(LoadCase, BeamRotation.load_case_id == LoadCase.id)
-            .join(Story, BeamRotation.story_id == Story.id)
-            .join(Element, BeamRotation.element_id == Element.id)
-            .outerjoin(ResultCategory, BeamRotation.result_category_id == ResultCategory.id)
-            .filter(
-                Story.project_id == self.project_id,
-                or_(
-                    ResultCategory.result_set_id == result_set_id,
-                    ResultCategory.result_set_id.is_(None),
-                ),
-            )
+        return build_beam_rotations_dataset(
+            self.session, self.project_id, result_set_id, max_min
         )
-
-        # Filter by step_type if column exists and has values
-        # This handles both new data (with step_type) and legacy data (without)
-        records = query.all()
-
-        if not records:
-            return None
-
-        data_rows: List[Dict[str, object]] = []
-        for rotation, load_case, story, element, _ in records:
-            # Check if this record has step_type set
-            step_type = getattr(rotation, "step_type", None)
-
-            # If step_type is set, filter by it
-            if step_type is not None and step_type != "":
-                if step_type != max_min:
-                    continue  # Skip records that don't match requested step type
-                value = rotation.r3_plastic
-            # For legacy data without step_type, use max_r3_plastic/min_r3_plastic if available
-            elif rotation.max_r3_plastic is not None or rotation.min_r3_plastic is not None:
-                value = rotation.max_r3_plastic if max_min == "Max" else rotation.min_r3_plastic
-            else:
-                # No step_type and no max/min fields - include in both Max and Min datasets
-                value = rotation.r3_plastic
-
-            if value is None:
-                continue
-
-            data_rows.append(
-                {
-                    "Element": element.name,
-                    "Story": story.name,
-                    "LoadCase": load_case.name,
-                    "Rotation": value * 100.0,
-                    "StoryOrder": story.sort_order or 0,
-                    "StoryIndex": story.sort_order or 0,
-                }
-            )
-
-        if not data_rows:
-            return None
-
-        df = pd.DataFrame(data_rows)
-        return df.sort_values(by="StoryOrder", ascending=True).reset_index(drop=True)
 
     def get_beam_rotations_table_dataset(self, result_set_id: int) -> Optional[pd.DataFrame]:
         """Return beam rotation data in wide format for table display."""

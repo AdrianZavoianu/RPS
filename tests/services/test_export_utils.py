@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from services.export_utils import (
+from services.export.utils import (
     extract_direction,
     extract_base_type,
     build_filename,

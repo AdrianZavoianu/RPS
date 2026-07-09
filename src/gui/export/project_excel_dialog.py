@@ -13,7 +13,7 @@ from gui.design_tokens import FormStyles
 from gui.ui_helpers import create_styled_button
 from gui.styles import COLORS
 
-from .workers import ExportProjectExcelWorker
+from .project_excel_worker import ExportProjectExcelWorker
 
 
 class ExportProjectExcelDialog(QDialog):

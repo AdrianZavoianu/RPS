@@ -111,28 +111,3 @@ def rotations_df_min():
         }
     )
 
-
-@pytest.fixture
-def beam_rotations_df_max():
-    """Sample beam rotations dataset (Max)."""
-    return pd.DataFrame(
-        {
-            "Story": ["Level 1", "Level 2"],
-            "LoadCase": ["LC1", "LC2"],
-            "Rotation": [0.6, 0.8],
-            "StoryOrder": [1, 2],
-        }
-    )
-
-
-@pytest.fixture
-def beam_rotations_df_min():
-    """Sample beam rotations dataset (Min)."""
-    return pd.DataFrame(
-        {
-            "Story": ["Level 1", "Level 2"],
-            "LoadCase": ["LC1", "LC2"],
-            "Rotation": [-0.55, -0.75],
-            "StoryOrder": [1, 2],
-        }
-    )

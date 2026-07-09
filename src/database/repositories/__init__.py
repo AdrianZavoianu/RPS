@@ -3,6 +3,7 @@
 All repositories are re-exported here for backward compatibility.
 """
 
+from .base import BaseRepository
 from .project import ProjectRepository
 from .load_case import LoadCaseRepository
 from .story import (
@@ -11,7 +12,6 @@ from .story import (
     StoryAccelerationDataRepository,
     StoryForceDataRepository,
     StoryDisplacementDataRepository,
-    ResultRepository,
 )
 from .result_set import ResultSetRepository, ComparisonSetRepository
 from .element import ElementRepository
@@ -22,10 +22,12 @@ from .cache import (
     AbsoluteMaxMinDriftRepository,
     ResultCategoryRepository,
 )
-from .foundation import SoilPressureRepository, VerticalDisplacementRepository
 from .pushover import PushoverCaseRepository
+from .element_results import ElementResultQueryRepository
 
 __all__ = [
+    # Base
+    "BaseRepository",
     # Project
     "ProjectRepository",
     # Load Case
@@ -36,21 +38,18 @@ __all__ = [
     "StoryAccelerationDataRepository",
     "StoryForceDataRepository",
     "StoryDisplacementDataRepository",
-    "ResultRepository",
     # Result Set
     "ResultSetRepository",
     "ComparisonSetRepository",
     # Element
     "ElementRepository",
+    "ElementResultQueryRepository",
     # Cache
     "CacheRepository",
     "ElementCacheRepository",
     "JointCacheRepository",
     "AbsoluteMaxMinDriftRepository",
     "ResultCategoryRepository",
-    # Foundation
-    "SoilPressureRepository",
-    "VerticalDisplacementRepository",
     # Pushover
     "PushoverCaseRepository",
 ]

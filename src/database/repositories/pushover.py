@@ -3,7 +3,7 @@
 from typing import Iterable, List, Optional
 
 from ..models import PushoverCase, PushoverCurvePoint
-from ..base_repository import BaseRepository
+from .base import BaseRepository
 
 
 class PushoverCaseRepository(BaseRepository[PushoverCase]):

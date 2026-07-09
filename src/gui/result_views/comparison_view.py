@@ -426,7 +426,7 @@ class ComparisonResultView(QWidget):
 
         import pyqtgraph as pg
         from PyQt6.QtCore import Qt
-        from utils.plot_builder import PlotBuilder
+        from gui.components.plot_builder import PlotBuilder
         import pandas as pd
 
         # Get plot widget's main plot

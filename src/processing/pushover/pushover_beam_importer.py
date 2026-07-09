@@ -21,7 +21,7 @@ from processing.pushover.pushover_beam_parser import PushoverBeamParser
 logger = logging.getLogger(__name__)
 
 
-class PushoverBeamImporterV2(PushoverElementBaseImporter):
+class PushoverBeamImporter(PushoverElementBaseImporter):
     """Importer for pushover beam hinge rotations.
 
     Imports beam plastic rotation values (R3 Plastic) from Excel files
@@ -70,7 +70,3 @@ class PushoverBeamImporterV2(PushoverElementBaseImporter):
 
     def _get_cache_base_name(self) -> str:
         return 'BeamRotations'
-
-
-# Alias for backward compatibility
-PushoverBeamImporter = PushoverBeamImporterV2

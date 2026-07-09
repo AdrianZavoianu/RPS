@@ -4,7 +4,7 @@ from typing import List, Optional
 from sqlalchemy import and_
 
 from ..models import LoadCase
-from ..base_repository import BaseRepository
+from .base import BaseRepository
 
 
 class LoadCaseRepository(BaseRepository[LoadCase]):

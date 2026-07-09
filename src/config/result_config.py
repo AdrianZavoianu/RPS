@@ -342,6 +342,26 @@ RESULT_TYPE_SPECS: Tuple[ResultTypeSpec, ...] = (
         plot_mode="tabs",
         color_scheme="orange_blue",
     ),
+    ResultTypeSpec(
+        key="JointReactions_Max",
+        direction_suffix="",
+        unit="kN",
+        decimal_places=0,
+        multiplier=1.0,
+        y_label="Reaction FZ - Compression (kN)",
+        plot_mode="tabs",
+        color_scheme="blue_orange",
+    ),
+    ResultTypeSpec(
+        key="JointReactions_Min",
+        direction_suffix="",
+        unit="kN",
+        decimal_places=0,
+        multiplier=1.0,
+        y_label="Reaction FZ - Tension (kN)",
+        plot_mode="tabs",
+        color_scheme="orange_blue",
+    ),
 )
 
 
@@ -382,6 +402,8 @@ def format_result_type_with_unit(result_type: str, direction: str = None) -> str
         'BeamRotations': 'Beam Rotations',
         'SoilPressures_Min': 'Min Soil Pressures',
         'VerticalDisplacements_Min': 'Min Vertical Displacements',
+        'JointReactions_Max': 'Joint Reactions - Compression (Max FZ)',
+        'JointReactions_Min': 'Joint Reactions - Tension (Min FZ)',
     }
 
     # Get display name

@@ -9,6 +9,8 @@ from PyQt6.QtWidgets import QTreeWidgetItem
 
 from typing import TYPE_CHECKING, List
 
+from gui.tree_browser.joint_reactions_builders import add_joint_reactions_section
+
 if TYPE_CHECKING:
     from gui.tree_browser import ResultsTreeBrowser
 
@@ -125,6 +127,7 @@ def add_result_set(browser: "ResultsTreeBrowser", parent_item: QTreeWidgetItem, 
 
     add_soil_pressures_section(browser, joints_item, result_set.id)
     add_vertical_displacements_section(browser, joints_item, result_set.id)
+    add_joint_reactions_section(browser, joints_item, result_set.id, category="Envelopes")
 
     if joints_item.childCount() == 0:
         envelopes_item.removeChild(joints_item)

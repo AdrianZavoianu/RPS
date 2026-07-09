@@ -3,7 +3,7 @@ from sqlalchemy.orm import sessionmaker
 
 from database.base import Base
 import database.models as models
-from database.repository import CacheRepository, StoryRepository, LoadCaseRepository, ElementRepository, ResultSetRepository
+from database.repositories import CacheRepository, StoryRepository, LoadCaseRepository, ElementRepository, ResultSetRepository
 from services.result_service import ResultDataService
 
 

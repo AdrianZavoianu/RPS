@@ -63,6 +63,14 @@ def on_item_clicked(
         _handle_vertical_displacement_plot(browser, data)
     elif item_type == "vertical_displacement_table":
         _handle_vertical_displacement_table(browser, data)
+    elif item_type == "joint_reactions_compression_plot":
+        _handle_joint_reactions(browser, data, "AllJointReactionsMax", -8)
+    elif item_type == "joint_reactions_compression_table":
+        _handle_joint_reactions(browser, data, "JointReactionsMaxTable", -9)
+    elif item_type == "joint_reactions_tension_plot":
+        _handle_joint_reactions(browser, data, "AllJointReactionsMin", -10)
+    elif item_type == "joint_reactions_tension_table":
+        _handle_joint_reactions(browser, data, "JointReactionsMinTable", -11)
 
     # Comparison set clicks
     elif item_type == "comparison_result_type":
@@ -218,6 +226,19 @@ def _handle_vertical_displacement_table(browser: "ResultsTreeBrowser", data: dic
     result_set_id = data.get("result_set_id")
     category = data.get("category")
     browser.selection_changed.emit(result_set_id, category, "VerticalDisplacementsTable", "", -6)
+
+
+def _handle_joint_reactions(
+    browser: "ResultsTreeBrowser", data: dict, result_type: str, marker_id: int
+) -> None:
+    """Handle Joint Reactions (FZ) plot/table clicks (Compression/Tension).
+
+    Shared between NLTHA and Pushover contexts; the emitted result_type drives
+    which envelope/view the event handler loads.
+    """
+    result_set_id = data.get("result_set_id")
+    category = data.get("category")
+    browser.selection_changed.emit(result_set_id, category, result_type, "", marker_id)
 
 
 # ============================================================================

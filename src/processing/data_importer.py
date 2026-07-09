@@ -10,7 +10,7 @@ from .excel_parser import ExcelParser
 from .base_importer import BaseImporter
 from .import_tasks import DEFAULT_IMPORT_TASKS, ImportTask
 from utils.timing import PhaseTimer
-from utils.error_handling import timed
+from utils.timing import timed
 from .metadata_importer import MetadataImporter
 from .import_runner import run_import_tasks, task_sheets_available, merge_task_stats
 from .import_logging import (

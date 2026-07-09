@@ -27,7 +27,9 @@ PALETTE: Final[Dict[str, str]] = {
     "border_subtle": "rgba(255, 255, 255, 0.05)",
     "success": "#10b981",
     "warning": "#f59e0b",
+    "warning_bg": "#18130a",
     "error": "#ef4444",
+    "error_hover": "#b91c1c",
     "info": "#3b82f6",
 }
 
@@ -175,6 +177,32 @@ class FormStyles:
         QCheckBox:hover {{
             background-color: {c['bg_hover']};
             border-radius: 4px;
+        }}
+        """
+
+    @staticmethod
+    def line_edit() -> str:
+        """Style for QLineEdit with an `empty="true"` dynamic-property highlight.
+
+        Fields marked empty (via setProperty) get an orange border until filled.
+        """
+        c = PALETTE
+        return f"""
+        QLineEdit {{
+            background-color: {c['bg_primary']};
+            border: 2px solid {c['border_default']};
+            border-radius: 4px;
+            padding: 6px 10px;
+            color: {c['text_primary']};
+        }}
+        QLineEdit:focus {{
+            border-color: {c['accent_primary']};
+        }}
+        QLineEdit[empty="true"] {{
+            border-color: #ff8c00;
+        }}
+        QLineEdit[empty="true"]:focus {{
+            border-color: {c['accent_primary']};
         }}
         """
 

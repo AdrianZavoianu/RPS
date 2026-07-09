@@ -6,19 +6,23 @@ from pathlib import Path
 import openpyxl
 import pytest
 
-from database.base import Base, engine, get_session
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from database.base import Base
 from database.models import PushoverCase, PushoverCurvePoint, ResultSet
-from database.repository import ProjectRepository, ResultSetRepository
-from services.export_service import ExportService
+from database.repositories import ProjectRepository, ResultSetRepository
+from services.export.service import ExportService
 
 
 @pytest.fixture()
 def session():
+    engine = create_engine("sqlite:///:memory:", echo=False)
     Base.metadata.create_all(bind=engine)
-    session = get_session()
+    session = sessionmaker(bind=engine)()
     yield session
     session.close()
-    Base.metadata.drop_all(bind=engine)
+    engine.dispose()
 
 
 class DummyContext:
@@ -65,7 +69,7 @@ def test_pushover_curve_export_uses_shorthand_sheet_names(session):
     )
     session.commit()
 
-    context = DummyContext(get_session)
+    context = DummyContext(lambda: session)
     export_service = ExportService(context, result_service=None)
 
     with tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx") as tmp:

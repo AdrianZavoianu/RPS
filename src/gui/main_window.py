@@ -13,8 +13,6 @@ from PyQt6.QtWidgets import (
     QScrollArea,
     QFrame,
     QSizePolicy,
-    QStatusBar,
-    QGridLayout,
     QDialog,
     QDialogButtonBox,
     QFormLayout,

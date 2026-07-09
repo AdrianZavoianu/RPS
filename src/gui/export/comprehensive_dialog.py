@@ -13,12 +13,13 @@ from typing import Dict, List
 
 from gui.components.export_selectors import ResultSetSelector, ResultTypeSelector
 from services.export.service import ExportService, ExportOptions
+from services.export.discovery import ExportDiscoveryService
 from services.data_access import DataAccessService
 from gui.design_tokens import FormStyles
 from gui.ui_helpers import create_styled_button
 from gui.styles import COLORS
 
-from .workers import ComprehensiveExportWorker
+from .comprehensive_worker import ComprehensiveExportWorker
 
 
 class ComprehensiveExportDialog(QDialog):
@@ -45,8 +46,7 @@ class ComprehensiveExportDialog(QDialog):
         self.current_result_set_id = current_result_set_id
         self.project_name = project_name
         self.analysis_context = analysis_context  # 'NLTHA' or 'Pushover'
-        from gui.export import dialogs as dialogs_module
-        self.discovery_service = dialogs_module.ExportDiscoveryService(self.context.session)
+        self.discovery_service = ExportDiscoveryService(self.context.session)
 
         # Discovered result types (populated on init)
         self.available_types: Dict[str, List[str]] = {

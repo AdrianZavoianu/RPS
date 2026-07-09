@@ -25,14 +25,6 @@ class ExportDiscovery:
         result_sets: list,
         progress_callback,
     ) -> Dict[str, List[str]]:
-        from database.models import (
-            StoryDrift,
-            StoryAcceleration,
-            StoryForce,
-            StoryDisplacement,
-            ElementResultsCache,
-        )
-
         result_sheets: Dict[str, List[str]] = {"global": [], "element": []}
 
         with self.context.session() as session:
@@ -49,57 +41,52 @@ class ExportDiscovery:
         result_sheets: Dict[str, List[str]],
         progress_callback,
     ) -> None:
-        from database.models import StoryDrift, StoryAcceleration, StoryForce, StoryDisplacement, ResultCategory
+        from database.models import (
+            LoadCase,
+            ResultCategory,
+            Story,
+            StoryAcceleration,
+            StoryDisplacement,
+            StoryDrift,
+            StoryForce,
+        )
 
-        # Query directions filtered by result_set_id through ResultCategory
-        directions = session.query(StoryDrift.direction).join(
-            ResultCategory, StoryDrift.result_category_id == ResultCategory.id
-        ).filter(ResultCategory.result_set_id == result_set_id).distinct().all()
-        for direction, in directions:
-            config_key = f"Drifts_{direction}"
-            df = self._get_normalized_drift_dataframe(session, result_set_id, direction)
-            if df is not None and not df.empty:
-                sheet_name = config_key[:31]
-                df.to_excel(writer, sheet_name=sheet_name, index=False)
-                result_sheets["global"].append(config_key)
-                if progress_callback:
-                    progress_callback(f"Exported {config_key}", 0, 1)
+        specs = [
+            ("Drifts", StoryDrift, StoryDrift.drift),
+            ("Accelerations", StoryAcceleration, StoryAcceleration.acceleration),
+            ("Forces", StoryForce, StoryForce.force),
+            ("Displacements", StoryDisplacement, StoryDisplacement.displacement),
+        ]
 
-        directions = session.query(StoryAcceleration.direction).join(
-            ResultCategory, StoryAcceleration.result_category_id == ResultCategory.id
-        ).filter(ResultCategory.result_set_id == result_set_id).distinct().all()
-        for direction, in directions:
-            config_key = f"Accelerations_{direction}"
-            df = self._get_normalized_acceleration_dataframe(session, result_set_id, direction)
-            if df is not None and not df.empty:
-                sheet_name = config_key[:31]
-                df.to_excel(writer, sheet_name=sheet_name, index=False)
-                result_sheets["global"].append(config_key)
-                if progress_callback:
-                    progress_callback(f"Exported {config_key}", 0, 1)
+        for prefix, model, value_column in specs:
+            # One query per result type; rows arrive grouped by direction with
+            # source Excel row order preserved within each direction.
+            rows = (
+                session.query(
+                    model.direction,
+                    Story.name,
+                    LoadCase.name,
+                    value_column,
+                )
+                .join(Story, model.story_id == Story.id)
+                .join(LoadCase, model.load_case_id == LoadCase.id)
+                .join(ResultCategory, model.result_category_id == ResultCategory.id)
+                .filter(ResultCategory.result_set_id == result_set_id)
+                .order_by(model.direction, model.story_sort_order, LoadCase.name)
+                .all()
+            )
 
-        directions = session.query(StoryForce.direction).join(
-            ResultCategory, StoryForce.result_category_id == ResultCategory.id
-        ).filter(ResultCategory.result_set_id == result_set_id).distinct().all()
-        for direction, in directions:
-            config_key = f"Forces_{direction}"
-            df = self._get_normalized_force_dataframe(session, result_set_id, direction)
-            if df is not None and not df.empty:
-                sheet_name = config_key[:31]
-                df.to_excel(writer, sheet_name=sheet_name, index=False)
-                result_sheets["global"].append(config_key)
-                if progress_callback:
-                    progress_callback(f"Exported {config_key}", 0, 1)
+            by_direction: Dict[str, Dict[str, dict]] = {}
+            for direction, story, load_case, value in rows:
+                data = by_direction.setdefault(direction, {})
+                data.setdefault(story, {"Story": story})[load_case] = value
 
-        directions = session.query(StoryDisplacement.direction).join(
-            ResultCategory, StoryDisplacement.result_category_id == ResultCategory.id
-        ).filter(ResultCategory.result_set_id == result_set_id).distinct().all()
-        for direction, in directions:
-            config_key = f"Displacements_{direction}"
-            df = self._get_normalized_displacement_dataframe(session, result_set_id, direction)
-            if df is not None and not df.empty:
-                sheet_name = config_key[:31]
-                df.to_excel(writer, sheet_name=sheet_name, index=False)
+            for direction, data in by_direction.items():
+                df = pd.DataFrame(list(data.values()))
+                if df.empty:
+                    continue
+                config_key = f"{prefix}_{direction}"
+                df.to_excel(writer, sheet_name=config_key[:31], index=False)
                 result_sheets["global"].append(config_key)
                 if progress_callback:
                     progress_callback(f"Exported {config_key}", 0, 1)
@@ -278,136 +265,11 @@ class ExportDiscovery:
         if progress_callback:
             progress_callback("Exported BeamRotations_R3Plastic", 0, 1)
 
-    def _get_normalized_drift_dataframe(self, session, result_set_id: int, direction: str) -> pd.DataFrame:
-        from database.models import StoryDrift, Story, LoadCase, ResultCategory
-
-        query = session.query(
-            Story.name.label("Story"),
-            LoadCase.name.label("LoadCase"),
-            StoryDrift.drift
-        ).join(
-            Story, StoryDrift.story_id == Story.id
-        ).join(
-            LoadCase, StoryDrift.load_case_id == LoadCase.id
-        ).join(
-            ResultCategory, StoryDrift.result_category_id == ResultCategory.id
-        ).filter(
-            StoryDrift.direction == direction,
-            ResultCategory.result_set_id == result_set_id
-        ).order_by(
-            StoryDrift.story_sort_order,
-            LoadCase.name
-        )
-
-        results = query.all()
-        if not results:
-            return None
-
-        data = {}
-        for story, load_case, value in results:
-            data.setdefault(story, {"Story": story})[load_case] = value
-        return pd.DataFrame(list(data.values()))
-
-
-    def _get_normalized_acceleration_dataframe(self, session, result_set_id: int, direction: str) -> pd.DataFrame:
-        from database.models import StoryAcceleration, Story, LoadCase, ResultCategory
-
-        query = session.query(
-            Story.name.label("Story"),
-            LoadCase.name.label("LoadCase"),
-            StoryAcceleration.acceleration
-        ).join(
-            Story, StoryAcceleration.story_id == Story.id
-        ).join(
-            LoadCase, StoryAcceleration.load_case_id == LoadCase.id
-        ).join(
-            ResultCategory, StoryAcceleration.result_category_id == ResultCategory.id
-        ).filter(
-            StoryAcceleration.direction == direction,
-            ResultCategory.result_set_id == result_set_id
-        ).order_by(
-            StoryAcceleration.story_sort_order,
-            LoadCase.name
-        )
-
-        results = query.all()
-        if not results:
-            return None
-
-        data = {}
-        for story, load_case, value in results:
-            data.setdefault(story, {"Story": story})[load_case] = value
-        return pd.DataFrame(list(data.values()))
-
-
-    def _get_normalized_force_dataframe(self, session, result_set_id: int, direction: str) -> pd.DataFrame:
-        from database.models import StoryForce, Story, LoadCase, ResultCategory
-
-        query = session.query(
-            Story.name.label("Story"),
-            LoadCase.name.label("LoadCase"),
-            StoryForce.force
-        ).join(
-            Story, StoryForce.story_id == Story.id
-        ).join(
-            LoadCase, StoryForce.load_case_id == LoadCase.id
-        ).join(
-            ResultCategory, StoryForce.result_category_id == ResultCategory.id
-        ).filter(
-            StoryForce.direction == direction,
-            ResultCategory.result_set_id == result_set_id
-        ).order_by(
-            StoryForce.story_sort_order,
-            LoadCase.name
-        )
-
-        results = query.all()
-        if not results:
-            return None
-
-        data = {}
-        for story, load_case, value in results:
-            data.setdefault(story, {"Story": story})[load_case] = value
-        return pd.DataFrame(list(data.values()))
-
-    def _get_normalized_displacement_dataframe(self, session, result_set_id: int, direction: str) -> pd.DataFrame:
-        from database.models import StoryDisplacement, Story, LoadCase, ResultCategory
-
-        query = session.query(
-            Story.name.label("Story"),
-            LoadCase.name.label("LoadCase"),
-            StoryDisplacement.displacement
-        ).join(
-            Story, StoryDisplacement.story_id == Story.id
-        ).join(
-            LoadCase, StoryDisplacement.load_case_id == LoadCase.id
-        ).join(
-            ResultCategory, StoryDisplacement.result_category_id == ResultCategory.id
-        ).filter(
-            StoryDisplacement.direction == direction,
-            ResultCategory.result_set_id == result_set_id
-        ).order_by(
-            StoryDisplacement.story_sort_order,
-            LoadCase.name
-        )
-
-        results = query.all()
-        if not results:
-            return None
-
-        data = {}
-        for story, load_case, value in results:
-            data.setdefault(story, {"Story": story})[load_case] = value
-        return pd.DataFrame(list(data.values()))
-
-
-# Backward compatibility for older tests/imports
-ExportDiscoveryService = ExportDiscovery
 __all__ = ["ExportDiscovery", "ExportDiscoveryService"]
 
 
 class ExportDiscoveryService:
-    """Backward-compatible discovery service used by legacy tests."""
+    """Lightweight discovery of available result sets/types for export dialogs."""
 
     def __init__(self, session_factory):
         self.session_factory = session_factory

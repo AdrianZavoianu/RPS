@@ -4,7 +4,7 @@ from typing import Iterable, List, Optional
 from sqlalchemy import and_
 
 from ..models import ResultSet, ComparisonSet
-from ..base_repository import BaseRepository
+from .base import BaseRepository
 
 
 class ResultSetRepository(BaseRepository[ResultSet]):

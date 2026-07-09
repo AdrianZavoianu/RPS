@@ -10,26 +10,10 @@ from alembic import context
 # Add src directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-# Import database base and models
+# Import database base and models (all models must be imported so
+# Base.metadata is fully populated for autogenerate support)
 from database.base import Base, DATA_DIR
-from database.models import (
-    Project,
-    LoadCase,
-    Story,
-    StoryDrift,
-    StoryAcceleration,
-    StoryForce,
-    Element,
-    TimeHistoryData,
-    StoryDisplacement,
-    WallShear,
-    QuadRotation,
-    GlobalResultsCache,
-    ElementResultsCache,
-    ResultSet,
-    ResultCategory,
-    AbsoluteMaxMinDrift,
-)
+import database.models  # noqa: F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

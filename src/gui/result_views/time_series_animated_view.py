@@ -7,7 +7,9 @@ through time steps, showing the building response over the duration of the analy
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass
+from types import MethodType
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -37,13 +39,52 @@ class TimeSeriesPlotData:
     unit: str  # Display unit
 
 
+def _nice_tick_interval(data_range: float, num_intervals: int = 4) -> Optional[float]:
+    """Return a clean 1-2-5 tick interval covering ``data_range``.
+
+    Mirrors ``PlotBuilder.set_dynamic_tick_spacing`` so the time-series value
+    axes use the same round tick positions as the Combined Responses page.
+    """
+    data_range = abs(data_range)
+    if data_range == 0:
+        return None
+
+    raw_interval = data_range / num_intervals
+    magnitude = 10 ** math.floor(math.log10(raw_interval))
+    normalized = raw_interval / magnitude
+
+    if normalized <= 1.5:
+        nice = 1.0
+    elif normalized <= 3.5:
+        nice = 2.0
+    else:
+        nice = 5.0
+
+    return nice * magnitude
+
+
 class AnimatedBuildingProfilePlot(QWidget):
     """Single animated plot showing building profile at each time step."""
 
-    def __init__(self, title: str, unit: str, parent=None):
+    def __init__(
+        self,
+        title: str,
+        unit: str,
+        parent=None,
+        *,
+        show_stories: bool = True,
+        decimals: int = 2,
+    ):
         super().__init__(parent)
         self.title = title
         self.unit = unit
+        # Only the leftmost plot keeps the story (Y) axis; the rest hide it so
+        # the building height is shown once and the columns stay tight together
+        # (matches the Combined Responses page).
+        self.show_stories = show_stories
+        # Fixed decimal places for the value (X) axis - avoids PyQtGraph's
+        # "x0.001" SI-prefix scaling on small drift/acceleration values.
+        self.decimals = decimals
         self.data: Optional[TimeSeriesPlotData] = None
         self.current_step = 0
 
@@ -55,8 +96,10 @@ class AnimatedBuildingProfilePlot(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
 
-        # Title label
-        self.title_label = QLabel(self.title)
+        # Title label - carries the unit (e.g. "Drifts [%]") so the value axis
+        # only needs to show numbers, matching the Combined Responses page.
+        title_text = f"{self.title} [{self.unit}]" if self.unit else self.title
+        self.title_label = QLabel(title_text)
         self.title_label.setStyleSheet(f"""
             color: {COLORS['text']};
             font-weight: bold;
@@ -70,6 +113,23 @@ class AnimatedBuildingProfilePlot(QWidget):
         pg.setConfigOptions(antialias=True)
         from gui.components.plot_factory import create_plot_widget
         self.plot_widget = create_plot_widget(grid_alpha=0.3)
+
+        # Format the value (bottom) axis in real units: disable SI-prefix
+        # scaling and use fixed decimals so drifts/accelerations read cleanly.
+        bottom_axis = self.plot_widget.getAxis('bottom')
+        bottom_axis.enableAutoSIPrefix(False)
+        decimals = self.decimals
+
+        def fixed_tick_strings(axis_self, values, scale, spacing):
+            return [f"{float(value):.{decimals}f}" for value in values]
+
+        bottom_axis.tickStrings = MethodType(fixed_tick_strings, bottom_axis)
+
+        # Hide the story axis on all but the leftmost plot.
+        if not self.show_stories:
+            left_axis = self.plot_widget.getAxis('left')
+            left_axis.setStyle(showValues=False)
+            left_axis.setWidth(0)
 
         layout.addWidget(self.plot_widget)
 
@@ -110,13 +170,13 @@ class AnimatedBuildingProfilePlot(QWidget):
         num_stories = len(data.stories)
         story_positions = list(range(num_stories))
 
-        # Configure y-axis with story labels (position 0 = bottom = lowest floor)
-        y_axis = self.plot_widget.getAxis('left')
-        ticks = [(i, data.stories[i]) for i in story_positions]
-        y_axis.setTicks([ticks])
-
-        # Set x-axis label
-        self.plot_widget.setLabel('bottom', self.unit)
+        # Configure y-axis with story labels (position 0 = bottom = lowest floor).
+        # Only the leftmost plot shows them; the rest stay hidden so the
+        # building height is labelled once across the row.
+        if self.show_stories:
+            y_axis = self.plot_widget.getAxis('left')
+            ticks = [(i, data.stories[i]) for i in story_positions]
+            y_axis.setTicks([ticks])
 
         # Calculate x-range from envelope
         x_min = np.min(self.min_envelope)
@@ -124,6 +184,15 @@ class AnimatedBuildingProfilePlot(QWidget):
         x_padding = (x_max - x_min) * 0.1 if x_max != x_min else 1.0
         self.plot_widget.setXRange(x_min - x_padding, x_max + x_padding)
         self.plot_widget.setYRange(-0.5, num_stories - 0.5)
+
+        # Pin the value-axis ticks to clean 1-2-5 intervals so the labels sit at
+        # fixed, round positions (matches the Combined Responses page) instead of
+        # PyQtGraph's auto-chosen, range-dependent positions.
+        interval = _nice_tick_interval(x_max - x_min)
+        if interval:
+            self.plot_widget.getAxis('bottom').setTickSpacing(
+                major=interval, minor=interval / 2
+            )
 
         # Draw envelope lines (data already in correct order)
         self.max_line.setData(self.max_envelope, story_positions)
@@ -225,10 +294,20 @@ class TimeSeriesAnimatedView(QWidget):
         plot_layout = QHBoxLayout()
         plot_layout.setSpacing(12)
 
-        self.displacement_plot = AnimatedBuildingProfilePlot("Displacements", "mm")
-        self.drift_plot = AnimatedBuildingProfilePlot("Drifts", "%")
-        self.acceleration_plot = AnimatedBuildingProfilePlot("Accelerations", "g")
-        self.force_plot = AnimatedBuildingProfilePlot("Shears", "kN")
+        # Stories are shown once on the leftmost (Displacements) plot; the other
+        # three hide the story axis. Decimals match the Combined Responses page.
+        self.displacement_plot = AnimatedBuildingProfilePlot(
+            "Displacements", "mm", show_stories=True, decimals=0
+        )
+        self.drift_plot = AnimatedBuildingProfilePlot(
+            "Drifts", "%", show_stories=False, decimals=2
+        )
+        self.acceleration_plot = AnimatedBuildingProfilePlot(
+            "Accelerations", "g", show_stories=False, decimals=2
+        )
+        self.force_plot = AnimatedBuildingProfilePlot(
+            "Shears", "kN", show_stories=False, decimals=0
+        )
 
         plot_layout.addWidget(self.displacement_plot)
         plot_layout.addWidget(self.drift_plot)
@@ -386,8 +465,8 @@ class TimeSeriesAnimatedView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(2)
 
-        # Title
-        title = QLabel("Base Story Acceleration")
+        # Title - response name + unit, matching the Combined Responses convention.
+        title = QLabel("Base Story Acceleration [g]")
         title.setStyleSheet(f"""
             color: {COLORS['text']};
             font-weight: bold;
@@ -401,7 +480,17 @@ class TimeSeriesAnimatedView(QWidget):
         from gui.components.plot_factory import create_plot_widget, configure_time_series
         plot_widget = create_plot_widget(grid_alpha=0.3)
         plot_widget.setFixedHeight(112)  # Reduced height (75% of 150px)
-        configure_time_series(plot_widget, x_label='Time [s]', y_label='Accel [g]')
+        configure_time_series(plot_widget, x_label='Time [s]', y_label='Acceleration [g]')
+
+        # Format the acceleration (Y) axis like the building-profile plots:
+        # no SI-prefix scaling, fixed 2-decimal values.
+        accel_axis = plot_widget.getAxis('left')
+        accel_axis.enableAutoSIPrefix(False)
+
+        def fixed_accel_ticks(axis_self, values, scale, spacing):
+            return [f"{float(value):.2f}" for value in values]
+
+        accel_axis.tickStrings = MethodType(fixed_accel_ticks, accel_axis)
 
         # Elapsed time shading region (from start to current time)
         self._elapsed_region = pg.LinearRegionItem(

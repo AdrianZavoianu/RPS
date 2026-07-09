@@ -1,6 +1,7 @@
 """Tests for pushover brace force parsing."""
 
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pandas as pd
@@ -9,7 +10,10 @@ from processing.pushover.pushover_brace_parser import PushoverBraceParser
 
 
 def _parser_with_sheet(df: pd.DataFrame) -> PushoverBraceParser:
-    with patch("processing.pushover.pushover_brace_parser.pd.ExcelFile", return_value=object()):
+    excel_stub = SimpleNamespace(sheet_names=["Element Forces - Braces"])
+    with patch(
+        "processing.pushover.pushover_base_parser.pd.ExcelFile", return_value=excel_stub
+    ):
         parser = PushoverBraceParser(Path("brace_results.xlsx"))
     parser._sheet_cache[("Element Forces - Braces", 1, True)] = df
     return parser

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from services.export_service import ExportService, ProjectExportExcelOptions
+from services.export.service import ExportService, ProjectExportExcelOptions
 
 
 class _ContextStub:
@@ -50,7 +50,7 @@ def _fake_metadata():
 def test_export_project_excel_writes_basic_sheets(monkeypatch, tmp_path):
     # Stub helpers to avoid hitting real DB
     monkeypatch.setattr(
-        "services.export_metadata.ExportMetadataBuilder.build_metadata",
+        "services.export.metadata.ExportMetadataBuilder.build_metadata",
         lambda self: _fake_metadata(),
     )
 
@@ -59,12 +59,12 @@ def test_export_project_excel_writes_basic_sheets(monkeypatch, tmp_path):
         df.to_excel(writer, sheet_name="Drifts_X", index=False)
         return {"global": ["Drifts_X"], "element": []}
 
-    monkeypatch.setattr("services.export_discovery.ExportDiscovery.discover_and_write", _fake_discover_and_write)
+    monkeypatch.setattr("services.export.discovery.ExportDiscovery.discover_and_write", _fake_discover_and_write)
 
     def _fake_import_data_sheet(self, writer, metadata, result_sheets):
         pd.DataFrame([{"import_metadata": "{}"}]).to_excel(writer, sheet_name="IMPORT_DATA", index=False)
 
-    monkeypatch.setattr("services.export_import_data.ImportDataBuilder.write_import_data_sheet", _fake_import_data_sheet)
+    monkeypatch.setattr("services.export.import_data.ImportDataBuilder.write_import_data_sheet", _fake_import_data_sheet)
 
     ctx = _ContextStub()
     result_service = _ResultServiceStub()

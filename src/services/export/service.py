@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import pandas as pd
 
 from utils.timing import PhaseTimer
-from utils.error_handling import timed
+from utils.timing import timed
 from .utils import (
     extract_direction,
     extract_base_type,

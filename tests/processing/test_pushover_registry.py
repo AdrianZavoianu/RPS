@@ -30,7 +30,7 @@ class TestPushoverRegistryTypes:
         assert PushoverRegistry.ELEMENT_TYPES == expected
 
     def test_joint_types_contains_expected(self):
-        expected = {"soil_pressure", "vert_displacement", "joint"}
+        expected = {"soil_pressure", "vert_displacement", "joint_reactions", "joint"}
         assert PushoverRegistry.JOINT_TYPES == expected
 
     def test_curve_types_contains_curve(self):

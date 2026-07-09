@@ -9,7 +9,7 @@ from PyQt6.QtGui import QColor
 
 from config.visual_config import AVERAGE_SERIES_COLOR, ZERO_LINE_COLOR, STORY_PADDING_MAXMIN, series_color
 from gui.components.legend import InteractiveLegendItem, create_static_legend_item
-from utils.plot_builder import PlotBuilder
+from gui.components.plot_builder import PlotBuilder
 
 from .maxmin_data_processor import MaxMinDataProcessor
 
@@ -46,7 +46,12 @@ class MaxMinPlotBuilder:
         if not story_names:
             return
 
-        include_base_anchor = base_result_type == "Displacements"
+        # Displacement profiles are anchored at the base (0 displacement at
+        # ground). Only synthesize that "Base" row when the data doesn't already
+        # contain one - some projects export a real "Base" story, and adding the
+        # anchor on top of it produced a duplicate "Base" entry.
+        has_existing_base = any(str(name).strip().lower() == "base" for name in story_names)
+        include_base_anchor = base_result_type == "Displacements" and not has_existing_base
         num_stories = len(story_names)
         story_indices = list(range(num_stories))
         if include_base_anchor:

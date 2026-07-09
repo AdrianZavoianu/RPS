@@ -1,9 +1,82 @@
-"""Simple timing helpers for collecting phase durations with optional context."""
+"""Timing utilities: performance decorator, timing context, and phase timers.
+
+Performance timing usage:
+    from utils.timing import timed
+
+    @timed
+    def expensive_operation():
+        # ... do work ...
+        pass
+
+    # Enable timing with: RPS_PERF_DEBUG=1
+"""
 
 from __future__ import annotations
 
+import logging
+import os
+from functools import wraps
 from time import perf_counter
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, TypeVar
+
+logger = logging.getLogger(__name__)
+
+# Environment variable to enable performance timing
+PERF_DEBUG = os.environ.get("RPS_PERF_DEBUG", "0") == "1"
+
+F = TypeVar("F", bound=Callable[..., Any])
+
+
+def timed(func: F) -> F:
+    """Decorator to log execution time of functions.
+
+    Only active when RPS_PERF_DEBUG=1 environment variable is set.
+    Logs timing at DEBUG level to avoid noise in production.
+    """
+    @wraps(func)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        if not PERF_DEBUG:
+            return func(*args, **kwargs)
+
+        start = perf_counter()
+        try:
+            result = func(*args, **kwargs)
+            elapsed = perf_counter() - start
+            logger.debug(f"PERF: {func.__module__}.{func.__name__} took {elapsed:.3f}s")
+            return result
+        except Exception:
+            elapsed = perf_counter() - start
+            logger.debug(f"PERF: {func.__module__}.{func.__name__} failed after {elapsed:.3f}s")
+            raise
+
+    return wrapper  # type: ignore
+
+
+class TimingContext:
+    """Context manager for timing code blocks.
+
+    Only active when RPS_PERF_DEBUG=1 environment variable is set.
+
+    Example:
+        with TimingContext("cache_build"):
+            build_cache()
+            validate_cache()
+    """
+
+    def __init__(self, name: str):
+        self.name = name
+        self.start: float = 0
+
+    def __enter__(self) -> "TimingContext":
+        if PERF_DEBUG:
+            self.start = perf_counter()
+        return self
+
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+        if PERF_DEBUG:
+            elapsed = perf_counter() - self.start
+            status = "failed" if exc_val else "completed"
+            logger.debug(f"PERF: {self.name} {status} in {elapsed:.3f}s")
 
 
 class PhaseTimer:

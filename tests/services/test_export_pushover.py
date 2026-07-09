@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-from services.export_pushover import PushoverExporter
+from services.export.pushover import PushoverExporter
 
 
 class _SessionStub:

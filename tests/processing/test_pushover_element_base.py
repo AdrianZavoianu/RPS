@@ -113,21 +113,21 @@ class TestPushoverElementBaseImporter:
         assert "y_r3" in stats
 
 
-class TestPushoverBeamImporterV2:
+class TestPushoverBeamImporter:
     """Tests for the refactored beam importer."""
 
     def test_import(self):
         """Test that beam importer can be imported."""
-        from processing.pushover.pushover_beam_importer_v2 import PushoverBeamImporterV2
+        from processing.pushover.pushover_beam_importer import PushoverBeamImporter
 
-        assert PushoverBeamImporterV2 is not None
+        assert PushoverBeamImporter is not None
 
     def test_get_element_type(self):
         """Test that element type is 'Beam'."""
-        from processing.pushover.pushover_beam_importer_v2 import PushoverBeamImporterV2
+        from processing.pushover.pushover_beam_importer import PushoverBeamImporter
 
         mock_session = MagicMock()
-        importer = PushoverBeamImporterV2(
+        importer = PushoverBeamImporter(
             project_id=1,
             session=mock_session,
             result_set_id=1,
@@ -140,10 +140,10 @@ class TestPushoverBeamImporterV2:
 
     def test_get_cache_base_name(self):
         """Test cache base name is 'BeamRotations'."""
-        from processing.pushover.pushover_beam_importer_v2 import PushoverBeamImporterV2
+        from processing.pushover.pushover_beam_importer import PushoverBeamImporter
 
         mock_session = MagicMock()
-        importer = PushoverBeamImporterV2(
+        importer = PushoverBeamImporter(
             project_id=1,
             session=mock_session,
             result_set_id=1,
@@ -156,11 +156,11 @@ class TestPushoverBeamImporterV2:
 
     def test_result_types_config(self):
         """Test that result types are configured correctly."""
-        from processing.pushover.pushover_beam_importer_v2 import PushoverBeamImporterV2
+        from processing.pushover.pushover_beam_importer import PushoverBeamImporter
         from database.models import BeamRotation
 
         mock_session = MagicMock()
-        importer = PushoverBeamImporterV2(
+        importer = PushoverBeamImporter(
             project_id=1,
             session=mock_session,
             result_set_id=1,
@@ -180,14 +180,14 @@ class TestPushoverBeamImporterV2:
         assert config.model_class == BeamRotation
 
 
-class TestPushoverWallImporterV2:
+class TestPushoverWallImporter:
     """Tests for pushover wall and quad rotation importer behavior."""
 
     def test_ensure_entities_uses_quad_rotation_stories_from_both_directions(self):
         """Quad stories can differ by direction and must not depend on pier shears."""
-        from processing.pushover.pushover_wall_importer_v2 import PushoverWallImporterV2
+        from processing.pushover.pushover_wall_importer import PushoverWallImporter
 
-        importer = PushoverWallImporterV2(
+        importer = PushoverWallImporter(
             project_id=1,
             session=MagicMock(),
             result_set_id=1,
@@ -221,21 +221,21 @@ class TestPushoverWallImporterV2:
         assert story_names == ["Level 1", "Level 2"]
 
 
-class TestPushoverColumnImporterV2:
+class TestPushoverColumnImporter:
     """Tests for the refactored column importer."""
 
     def test_import(self):
         """Test that column importer can be imported."""
-        from processing.pushover.pushover_column_importer_v2 import PushoverColumnImporterV2
+        from processing.pushover.pushover_column_importer import PushoverColumnImporter
 
-        assert PushoverColumnImporterV2 is not None
+        assert PushoverColumnImporter is not None
 
     def test_get_element_type(self):
         """Test that element type is 'Column'."""
-        from processing.pushover.pushover_column_importer_v2 import PushoverColumnImporterV2
+        from processing.pushover.pushover_column_importer import PushoverColumnImporter
 
         mock_session = MagicMock()
-        importer = PushoverColumnImporterV2(
+        importer = PushoverColumnImporter(
             project_id=1,
             session=mock_session,
             result_set_id=1,
@@ -248,10 +248,10 @@ class TestPushoverColumnImporterV2:
 
     def test_get_cache_base_name(self):
         """Test cache base name is 'ColumnRotations'."""
-        from processing.pushover.pushover_column_importer_v2 import PushoverColumnImporterV2
+        from processing.pushover.pushover_column_importer import PushoverColumnImporter
 
         mock_session = MagicMock()
-        importer = PushoverColumnImporterV2(
+        importer = PushoverColumnImporter(
             project_id=1,
             session=mock_session,
             result_set_id=1,
@@ -264,11 +264,11 @@ class TestPushoverColumnImporterV2:
 
     def test_result_types_config(self):
         """Test that result types are configured correctly for R2 and R3."""
-        from processing.pushover.pushover_column_importer_v2 import PushoverColumnImporterV2
+        from processing.pushover.pushover_column_importer import PushoverColumnImporter
         from database.models import ColumnRotation
 
         mock_session = MagicMock()
-        importer = PushoverColumnImporterV2(
+        importer = PushoverColumnImporter(
             project_id=1,
             session=mock_session,
             result_set_id=1,
@@ -294,11 +294,11 @@ class TestPushoverColumnImporterV2:
 
     def test_cache_query_filters(self):
         """Test that cache query filters by direction."""
-        from processing.pushover.pushover_column_importer_v2 import PushoverColumnImporterV2
+        from processing.pushover.pushover_column_importer import PushoverColumnImporter
         from database.models import ColumnRotation
 
         mock_session = MagicMock()
-        importer = PushoverColumnImporterV2(
+        importer = PushoverColumnImporter(
             project_id=1,
             session=mock_session,
             result_set_id=1,
@@ -342,34 +342,17 @@ class TestPushoverBraceImporter:
         assert stats["result_set_id"] == 1
 
 
-class TestBackwardCompatibility:
-    """Tests for backward compatibility between v1 and v2 importers."""
+class TestImporterModuleExports:
+    """Tests that importer modules export their expected classes."""
 
-    def test_beam_importer_alias_exists(self):
-        """Test that v2 module exports PushoverBeamImporter alias."""
-        from processing.pushover.pushover_beam_importer_v2 import PushoverBeamImporter
-        from processing.pushover.pushover_beam_importer_v2 import PushoverBeamImporterV2
-
-        assert PushoverBeamImporter is PushoverBeamImporterV2
-
-    def test_column_importer_alias_exists(self):
-        """Test that v2 module exports PushoverColumnImporter alias."""
-        from processing.pushover.pushover_column_importer_v2 import PushoverColumnImporter
-        from processing.pushover.pushover_column_importer_v2 import PushoverColumnImporterV2
-
-        assert PushoverColumnImporter is PushoverColumnImporterV2
-
-    def test_v2_importers_have_backward_compat_aliases(self):
-        """Test that v2 importers export backward-compatible class names."""
-        # V2 modules export non-V2 names for backward compatibility
-        from processing.pushover.pushover_beam_importer_v2 import PushoverBeamImporter
-        from processing.pushover.pushover_column_importer_v2 import PushoverColumnImporter
-        from processing.pushover.pushover_column_shear_importer_v2 import (
+    def test_element_importers_importable(self):
+        from processing.pushover.pushover_beam_importer import PushoverBeamImporter
+        from processing.pushover.pushover_column_importer import PushoverColumnImporter
+        from processing.pushover.pushover_column_shear_importer import (
             PushoverColumnShearImporter,
         )
-        from processing.pushover.pushover_wall_importer_v2 import PushoverWallImporter
+        from processing.pushover.pushover_wall_importer import PushoverWallImporter
 
-        # All should be importable (aliased to V2 classes)
         assert PushoverBeamImporter is not None
         assert PushoverColumnImporter is not None
         assert PushoverColumnShearImporter is not None

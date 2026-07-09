@@ -7,7 +7,7 @@ from sqlalchemy.orm import sessionmaker, Session
 from database.models import Base, Project, Story, ResultSet, GlobalResultsCache
 from database.repositories.project import ProjectRepository
 from database.repositories.cache import CacheRepository
-from database.base_repository import BaseRepository
+from database.repositories.base import BaseRepository
 
 
 @pytest.fixture
@@ -162,61 +162,92 @@ class TestCacheRepository:
             "story_id": story.id,
         }
 
-    def test_upsert_creates_new_entry(self, test_session, setup_project_and_story):
-        """Test upsert_cache_entry creates new entry."""
+    def _entry(self, data, result_type, results_matrix):
+        return {
+            "project_id": data["project_id"],
+            "result_set_id": data["result_set_id"],
+            "result_type": result_type,
+            "story_id": data["story_id"],
+            "results_matrix": results_matrix,
+        }
+
+    def test_replace_creates_entries(self, test_session, setup_project_and_story):
+        """Test replace_cache_entries inserts new entries."""
         repo = CacheRepository(test_session)
         data = setup_project_and_story
 
-        cache = repo.upsert_cache_entry(
+        count = repo.replace_cache_entries(
             project_id=data["project_id"],
-            story_id=data["story_id"],
-            result_type="Drifts_X",
-            results_matrix={"TH01": 0.1, "TH02": 0.15},
             result_set_id=data["result_set_id"],
+            result_type="Drifts_X",
+            entries=[self._entry(data, "Drifts_X", {"TH01": 0.1, "TH02": 0.15})],
         )
+        assert count == 1
 
-        assert cache.id is not None
-        assert cache.result_type == "Drifts_X"
-        assert cache.results_matrix == {"TH01": 0.1, "TH02": 0.15}
+        entries = repo.get_cache_for_display(
+            data["project_id"], "Drifts_X", data["result_set_id"]
+        )
+        assert len(entries) == 1
+        assert entries[0].result_type == "Drifts_X"
+        assert entries[0].results_matrix == {"TH01": 0.1, "TH02": 0.15}
 
-    def test_upsert_updates_existing_entry(self, test_session, setup_project_and_story):
-        """Test upsert_cache_entry updates existing entry."""
+    def test_replace_overwrites_existing_entries(self, test_session, setup_project_and_story):
+        """Test replace_cache_entries replaces prior entries for the result type."""
         repo = CacheRepository(test_session)
         data = setup_project_and_story
 
-        # Create initial entry
-        cache1 = repo.upsert_cache_entry(
+        repo.replace_cache_entries(
             project_id=data["project_id"],
-            story_id=data["story_id"],
-            result_type="Drifts_X",
-            results_matrix={"TH01": 0.1},
             result_set_id=data["result_set_id"],
+            result_type="Drifts_X",
+            entries=[self._entry(data, "Drifts_X", {"TH01": 0.1})],
+        )
+        repo.replace_cache_entries(
+            project_id=data["project_id"],
+            result_set_id=data["result_set_id"],
+            result_type="Drifts_X",
+            entries=[self._entry(data, "Drifts_X", {"TH01": 0.2, "TH02": 0.25})],
         )
 
-        # Upsert with new values
-        cache2 = repo.upsert_cache_entry(
+        entries = repo.get_cache_for_display(
+            data["project_id"], "Drifts_X", data["result_set_id"]
+        )
+        assert len(entries) == 1
+        assert entries[0].results_matrix == {"TH01": 0.2, "TH02": 0.25}
+
+    def test_replace_scoped_to_result_type(self, test_session, setup_project_and_story):
+        """Test replace_cache_entries does not touch other result types."""
+        repo = CacheRepository(test_session)
+        data = setup_project_and_story
+
+        repo.replace_cache_entries(
             project_id=data["project_id"],
-            story_id=data["story_id"],
-            result_type="Drifts_X",
-            results_matrix={"TH01": 0.2, "TH02": 0.25},
             result_set_id=data["result_set_id"],
+            result_type="Forces_X",
+            entries=[self._entry(data, "Forces_X", {"TH01": 100})],
+        )
+        repo.replace_cache_entries(
+            project_id=data["project_id"],
+            result_set_id=data["result_set_id"],
+            result_type="Drifts_X",
+            entries=[],
         )
 
-        # Should be same record with updated values
-        assert cache1.id == cache2.id
-        assert cache2.results_matrix == {"TH01": 0.2, "TH02": 0.25}
+        entries = repo.get_cache_for_display(
+            data["project_id"], "Forces_X", data["result_set_id"]
+        )
+        assert len(entries) == 1
 
     def test_get_distinct_load_cases(self, test_session, setup_project_and_story):
         """Test get_distinct_load_cases extracts keys from results_matrix."""
         repo = CacheRepository(test_session)
         data = setup_project_and_story
 
-        repo.upsert_cache_entry(
+        repo.replace_cache_entries(
             project_id=data["project_id"],
-            story_id=data["story_id"],
-            result_type="Drifts_X",
-            results_matrix={"TH01": 0.1, "TH02": 0.15, "TH03": 0.2},
             result_set_id=data["result_set_id"],
+            result_type="Drifts_X",
+            entries=[self._entry(data, "Drifts_X", {"TH01": 0.1, "TH02": 0.15, "TH03": 0.2})],
         )
 
         load_cases = repo.get_distinct_load_cases(
@@ -233,97 +264,9 @@ class TestCacheRepository:
 
         assert load_cases == []
 
-    def test_clear_cache_for_project(self, test_session, setup_project_and_story):
-        """Test clear_cache_for_project removes all entries."""
-        repo = CacheRepository(test_session)
-        data = setup_project_and_story
-
-        # Create some cache entries
-        repo.upsert_cache_entry(
-            project_id=data["project_id"],
-            story_id=data["story_id"],
-            result_type="Drifts_X",
-            results_matrix={"TH01": 0.1},
-            result_set_id=data["result_set_id"],
-        )
-        repo.upsert_cache_entry(
-            project_id=data["project_id"],
-            story_id=data["story_id"],
-            result_type="Drifts_Y",
-            results_matrix={"TH01": 0.05},
-            result_set_id=data["result_set_id"],
-        )
-
-        # Clear all cache for project
-        repo.clear_cache_for_project(data["project_id"])
-
-        # Verify cleared
-        load_cases = repo.get_distinct_load_cases(
-            data["project_id"], data["result_set_id"]
-        )
-        assert load_cases == []
-
-    def test_clear_cache_for_project_with_filter(
-        self, test_session, setup_project_and_story
-    ):
-        """Test clear_cache_for_project with result_type filter."""
-        repo = CacheRepository(test_session)
-        data = setup_project_and_story
-
-        # Create cache entries for different result types
-        repo.upsert_cache_entry(
-            project_id=data["project_id"],
-            story_id=data["story_id"],
-            result_type="Drifts_X",
-            results_matrix={"TH01": 0.1},
-            result_set_id=data["result_set_id"],
-        )
-        repo.upsert_cache_entry(
-            project_id=data["project_id"],
-            story_id=data["story_id"],
-            result_type="Forces_X",
-            results_matrix={"TH01": 100},
-            result_set_id=data["result_set_id"],
-        )
-
-        # Clear only Drifts_X
-        repo.clear_cache_for_project(data["project_id"], result_type="Drifts_X")
-
-        # Verify Drifts_X cleared but Forces_X remains
-        entries = repo.get_cache_for_display(
-            data["project_id"], "Forces_X", data["result_set_id"]
-        )
-        assert len(entries) == 1
-
-        drifts = repo.get_cache_for_display(
-            data["project_id"], "Drifts_X", data["result_set_id"]
-        )
-        assert len(drifts) == 0
-
 
 class TestRepositoryImports:
     """Tests for repository module imports and re-exports."""
-
-    def test_main_repository_module_exports(self):
-        """Test that main repository module re-exports all repositories."""
-        from database.repository import (
-            ProjectRepository,
-            LoadCaseRepository,
-            StoryRepository,
-            ResultSetRepository,
-            ElementRepository,
-            CacheRepository,
-            PushoverCaseRepository,
-        )
-
-        # Just verify imports work
-        assert ProjectRepository is not None
-        assert LoadCaseRepository is not None
-        assert StoryRepository is not None
-        assert ResultSetRepository is not None
-        assert ElementRepository is not None
-        assert CacheRepository is not None
-        assert PushoverCaseRepository is not None
 
     def test_repositories_package_imports(self):
         """Test that repositories package exports all repositories."""

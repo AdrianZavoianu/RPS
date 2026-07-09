@@ -7,9 +7,10 @@ from typing import Dict, List
 
 import pytest
 
-from services.import_preparation import (
+from processing.import_preparation import (
     ImportPreparationService,
     detect_conflicts,
+    detect_existing_result_set_conflicts,
     determine_allowed_load_cases,
     get_existing_load_cases_by_task_for_result_set,
 )
@@ -196,3 +197,64 @@ def test_get_existing_load_cases_by_task_groups_cache_result_types(
 
     assert existing["Story Drifts"] == {"LC1_X"}
     assert existing["Quad Rotations"] == {"LC2"}
+
+
+def test_detect_existing_result_set_conflicts_no_project_returns_empty() -> None:
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from database.base import Base
+
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    session = sessionmaker(bind=engine)()
+    try:
+        assert detect_existing_result_set_conflicts(session, "missing", "DES", {"LC1"}) == {}
+    finally:
+        session.close()
+        engine.dispose()
+
+
+def test_detect_existing_result_set_conflicts_finds_cached_load_cases() -> None:
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from database.base import Base
+    import database.models as models
+
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    session = sessionmaker(bind=engine)()
+    try:
+        project = models.Project(name="P1")
+        session.add(project)
+        session.commit()
+
+        result_set = models.ResultSet(project_id=project.id, name="DES")
+        session.add(result_set)
+        session.commit()
+
+        story = models.Story(project_id=project.id, name="S1", sort_order=1)
+        session.add(story)
+        session.commit()
+
+        session.add(
+            models.GlobalResultsCache(
+                project_id=project.id,
+                result_set_id=result_set.id,
+                result_type="Drifts",
+                story_id=story.id,
+                results_matrix={"LC1": 0.1, "LC2": 0.2},
+            )
+        )
+        session.commit()
+
+        # Without a prescan, all tasks with existing data are checked.
+        conflicts = detect_existing_result_set_conflicts(
+            session, "P1", "DES", {"LC1", "LC9"}
+        )
+        assert "LC1" in conflicts
+        assert "LC9" not in conflicts
+    finally:
+        session.close()
+        engine.dispose()

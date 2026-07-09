@@ -104,7 +104,7 @@ class ComprehensiveExportWorker(QThread):
 
                         # Determine if this is a global, element, or joint result
                         is_element = any(x in result_type for x in ['Wall', 'Quad', 'Column', 'Beam', 'Brace'])
-                        is_joint = any(x in result_type for x in ['SoilPressures', 'VerticalDisplacements', 'JointDisplacements'])
+                        is_joint = any(x in result_type for x in ['SoilPressures', 'VerticalDisplacements', 'JointDisplacements', 'JointReactions'])
                         is_pushover = self.analysis_context == 'Pushover'
 
                         if is_element:
@@ -137,8 +137,9 @@ class ComprehensiveExportWorker(QThread):
                                 skipped.append(f"{result_set_name}_{result_type}")
                                 continue
 
-                            # Write to sheet (remove _Min from sheet name for cleaner display)
-                            display_type = result_type.replace('_Min', '')
+                            # Remove _Min for cleaner names, but keep _Max/_Min for
+                            # Joint Reactions so Compression/Tension stay distinct.
+                            display_type = result_type if 'JointReactions' in result_type else result_type.replace('_Min', '')
                             sheet_name = f"{result_set_name}_{display_type}"[:31]
                             dataset.data.to_excel(writer, sheet_name=sheet_name, index=False)
                             exported_count += 1
@@ -172,6 +173,13 @@ class ComprehensiveExportWorker(QThread):
                         log_exception(e, f"Error exporting {result_set_name} - {result_type}")
                         skipped.append(f"{result_set_name}_{result_type}")
                         continue
+
+            # openpyxl drops its default sheet on open; a workbook with zero sheets
+            # is written as a corrupt file. Guarantee at least one valid sheet.
+            if exported_count == 0:
+                pd.DataFrame(
+                    {"Message": ["No data available for the selected result types / result sets."]}
+                ).to_excel(writer, sheet_name="No Data", index=False)
 
         # Build success message
         message = f"Successfully exported {exported_count} sheets ({len(self.result_set_ids)} result sets × {len(self.result_types)} result types)!"
@@ -269,7 +277,7 @@ class ComprehensiveExportWorker(QThread):
 
                             # Determine if this is a global, element, or joint result
                             is_element = any(x in result_type for x in ['Wall', 'Quad', 'Column', 'Beam', 'Brace'])
-                            is_joint = any(x in result_type for x in ['SoilPressures', 'VerticalDisplacements', 'JointDisplacements'])
+                            is_joint = any(x in result_type for x in ['SoilPressures', 'VerticalDisplacements', 'JointDisplacements', 'JointReactions'])
                             is_pushover = self.analysis_context == 'Pushover'
 
                             if is_element:
@@ -299,8 +307,9 @@ class ComprehensiveExportWorker(QThread):
                                 if dataset is None or dataset.data is None or dataset.data.empty:
                                     continue
 
-                                # Sheet name: clean type without _Min (truncate to 31 chars)
-                                display_type = result_type.replace('_Min', '')
+                                # Clean type without _Min, but keep _Max/_Min for Joint
+                                # Reactions so Compression/Tension stay distinct.
+                                display_type = result_type if 'JointReactions' in result_type else result_type.replace('_Min', '')
                                 sheet_name = display_type[:31]
                                 dataset.data.to_excel(writer, sheet_name=sheet_name, index=False)
                                 sheets_written += 1
@@ -388,10 +397,14 @@ class ComprehensiveExportWorker(QThread):
 
                     # Determine if this is a global, element, or joint result
                     is_element = any(x in result_type for x in ['Wall', 'Quad', 'Column', 'Beam', 'Brace'])
-                    is_joint = any(x in result_type for x in ['SoilPressures', 'VerticalDisplacements', 'JointDisplacements'])
+                    is_joint = any(x in result_type for x in ['SoilPressures', 'VerticalDisplacements', 'JointDisplacements', 'JointReactions'])
 
-                    # Build output path with single timestamp
-                    display_type = result_type.replace('_Min', '') if is_joint else result_type
+                    # Build output path with single timestamp (keep _Max/_Min for
+                    # Joint Reactions so Compression/Tension produce separate files).
+                    if is_joint and 'JointReactions' not in result_type:
+                        display_type = result_type.replace('_Min', '')
+                    else:
+                        display_type = result_type
                     filename = f"{result_set_name}_{self.analysis_context}_{display_type}_{timestamp}.csv"
                     output_path = self.output_folder / filename
 

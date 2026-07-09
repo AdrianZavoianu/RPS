@@ -20,6 +20,7 @@ from gui.components.results_table_header import ClickableTableWidget
 from .styles import COLORS
 from .maxmin_data_processor import MaxMinDataProcessor
 from .maxmin_plot_builder import MaxMinPlotBuilder
+from .maxmin_state import MaxMinSelectionState
 from .maxmin_table_builder import MaxMinTableBuilder
 
 if TYPE_CHECKING:
@@ -39,14 +40,9 @@ class MaxMinDriftsWidget(QWidget):
         self.current_base_type = "Drifts"
         self.current_display_name = "Max/Min Drifts"
 
-        # Track plot items for highlighting
-        self.x_plot_items = {}  # {load_case: {'max_item': item, 'min_item': item, 'color': color}}
-        self.y_plot_items = {}
-        self.x_current_selection = set()
-        self.y_current_selection = set()
-
-        # Track manually selected rows for each table
-        self._table_selected_rows = {}  # {table_id: set of row indices}
+        # All interactive selection/highlight state (plot items, selected
+        # cases, table rows) lives in a testable pure-Python object.
+        self._state = MaxMinSelectionState()
 
         # Direction containers for visibility toggling
         self.x_plot_container = None
@@ -495,7 +491,7 @@ class MaxMinDriftsWidget(QWidget):
         if display_direction is None:
             display_direction = direction
 
-        plot_items = self.x_plot_items if display_direction == "X" else self.y_plot_items
+        plot_items = self._state.items(display_direction)
 
         self._plot_builder.plot_maxmin_data(
             plot_widget=plot_widget,
@@ -617,17 +613,7 @@ class MaxMinDriftsWidget(QWidget):
                 item = table.itemAt(pos)
                 if item:
                     row = item.row()
-                    table_id = id(table)
-
-                    # Initialize set for this table if not exists
-                    if table_id not in self._table_selected_rows:
-                        self._table_selected_rows[table_id] = set()
-
-                    # Toggle row selection
-                    if row in self._table_selected_rows[table_id]:
-                        self._table_selected_rows[table_id].remove(row)
-                    else:
-                        self._table_selected_rows[table_id].add(row)
+                    self._state.toggle_row(id(table), row)
 
                     # Update row styling
                     self._apply_table_row_style(table, row)
@@ -670,9 +656,8 @@ class MaxMinDriftsWidget(QWidget):
         """Apply style to a row based on hover and selection state."""
         from PyQt6.QtGui import QColor, QBrush
 
-        table_id = id(table)
         is_hovered = (row == getattr(table, '_hovered_row', -1))
-        is_selected = (table_id in self._table_selected_rows and row in self._table_selected_rows[table_id])
+        is_selected = self._state.is_row_selected(id(table), row)
 
         for col in range(table.columnCount()):
             item = table.item(row, col)
@@ -703,7 +688,7 @@ class MaxMinDriftsWidget(QWidget):
         self.current_display_name = "Max/Min Drifts"
 
         # Clear selected rows tracking
-        self._table_selected_rows.clear()
+        self._state.clear_tables()
 
     def _clear_direction(self, direction: str):
         """Clear plot, legend, and tables for a direction."""
@@ -712,15 +697,11 @@ class MaxMinDriftsWidget(QWidget):
             legend = getattr(self, 'x_legend_layout', None)
             min_table = getattr(self, 'x_min_table', None)
             max_table = getattr(self, 'x_max_table', None)
-            plot_items = self.x_plot_items
-            selection = self.x_current_selection
         else:
             plot = getattr(self, 'y_plot', None)
             legend = getattr(self, 'y_legend_layout', None)
             min_table = getattr(self, 'y_min_table', None)
             max_table = getattr(self, 'y_max_table', None)
-            plot_items = self.y_plot_items
-            selection = self.y_current_selection
 
         if plot:
             plot.clear()
@@ -728,16 +709,12 @@ class MaxMinDriftsWidget(QWidget):
             self._clear_legend(legend)
         if min_table:
             min_table.clear()
+            self._state.drop_table(id(min_table))
         if max_table:
             max_table.clear()
+            self._state.drop_table(id(max_table))
 
-        if min_table:
-            self._table_selected_rows.pop(id(min_table), None)
-        if max_table:
-            self._table_selected_rows.pop(id(max_table), None)
-
-        plot_items.clear()
-        selection.clear()
+        self._state.clear_direction(direction)
 
     def _set_direction_visibility(self, direction: str, visible: bool):
         """Show or hide the UI containers for a direction."""
@@ -822,24 +799,26 @@ class MaxMinDriftsWidget(QWidget):
 
     def highlight_load_cases(self, selected_cases: list, direction: str):
         """Highlight selected load cases, dim others."""
-        plot_items = self.x_plot_items if direction == "X" else self.y_plot_items
-        self._plot_builder.highlight_load_cases(plot_items, selected_cases)
+        self._plot_builder.highlight_load_cases(self._state.items(direction), selected_cases)
 
     def hover_load_case(self, load_case: str, direction: str):
         """Temporarily highlight a load case on hover."""
-        plot_items = self.x_plot_items if direction == "X" else self.y_plot_items
-        current_selection = self.x_current_selection if direction == "X" else self.y_current_selection
-        self._plot_builder.hover_load_case(plot_items, current_selection, load_case)
+        self._plot_builder.hover_load_case(
+            self._state.items(direction), self._state.selection(direction), load_case
+        )
 
     def clear_hover(self, direction: str):
         """Clear hover effect and restore to selected state."""
-        plot_items = self.x_plot_items if direction == "X" else self.y_plot_items
-        current_selection = self.x_current_selection if direction == "X" else self.y_current_selection
-        self._plot_builder.clear_hover(plot_items, current_selection)
+        self._plot_builder.clear_hover(
+            self._state.items(direction), self._state.selection(direction)
+        )
 
     def toggle_load_case_selection(self, load_case: str, direction: str):
         """Toggle selection of a load case."""
-        plot_items = self.x_plot_items if direction == "X" else self.y_plot_items
-        current_selection = self.x_current_selection if direction == "X" else self.y_current_selection
         legend_layout = self.x_legend_layout if direction == "X" else self.y_legend_layout
-        self._plot_builder.toggle_load_case_selection(plot_items, current_selection, load_case, legend_layout)
+        self._plot_builder.toggle_load_case_selection(
+            self._state.items(direction),
+            self._state.selection(direction),
+            load_case,
+            legend_layout,
+        )

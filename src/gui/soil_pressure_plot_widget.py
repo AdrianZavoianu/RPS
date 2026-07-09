@@ -43,20 +43,33 @@ class SoilPressurePlotWidget(QWidget):
 
         layout.addWidget(self.tabs)
 
-    def load_dataset(self, df: pd.DataFrame, load_cases: list, result_type: str = "SoilPressures"):
-        """Load and display soil pressure data as scatter plot and histogram.
+    def load_dataset(
+        self,
+        df: pd.DataFrame,
+        load_cases: list,
+        result_type: str = "SoilPressures",
+        value_label: str = None,
+    ):
+        """Load and display foundation joint data as scatter plot and histogram.
 
         Args:
             df: DataFrame with columns: Shell Object, Unique Name, and load case columns
             load_cases: List of load case column names
             result_type: 'SoilPressures' or 'VerticalDisplacements' to drive axis labels
+            value_label: Explicit axis label for the measured value; overrides result_type
+                when provided (e.g. 'Reaction FZ - Compression (kN)')
         """
         if df is None or df.empty or not load_cases:
             self.clear_data()
             return
 
         # Update axis labels based on the dataset being rendered
-        if result_type == "VerticalDisplacements":
+        if value_label:
+            self.plot_widget.setLabel('bottom', 'Load Case')
+            self.plot_widget.setLabel('left', value_label)
+            self.histogram_widget.setLabel('bottom', value_label)
+            self.histogram_widget.setLabel('left', 'Count')
+        elif result_type == "VerticalDisplacements":
             self.plot_widget.setLabel('bottom', 'Load Case')
             self.plot_widget.setLabel('left', 'Vertical Displacement (mm)')
             self.histogram_widget.setLabel('bottom', 'Vertical Displacement (mm)')

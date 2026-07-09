@@ -7,8 +7,8 @@ from sqlalchemy.orm import sessionmaker
 
 from database.base import Base
 import database.models as models  # registers models with Base
-from services.export_discovery import ExportDiscovery
-from services.export_import_data import ImportDataBuilder
+from services.export.discovery import ExportDiscovery
+from services.export.import_data import ImportDataBuilder
 
 
 class _Context:

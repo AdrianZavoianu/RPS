@@ -3,7 +3,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from database.base import Base
-from database.repository import ProjectRepository
+from database.repositories import ProjectRepository
 from processing.import_context import ResultImportHelper
 
 

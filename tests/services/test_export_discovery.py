@@ -2,31 +2,36 @@
 
 import pytest
 
-from database.base import Base, engine, get_session
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from database.base import Base
 from database.models import (
     ElementResultsCache,
     GlobalResultsCache,
     JointResultsCache,
     PushoverCase,
 )
-from database.repository import (
+from database.repositories import (
     ElementRepository,
     ProjectRepository,
     ResultSetRepository,
     StoryRepository,
 )
-from services.export_discovery import ExportDiscoveryService
+from services.export.discovery import ExportDiscoveryService
 
 
 @pytest.fixture()
 def session_factory():
+    engine = create_engine("sqlite:///:memory:", echo=False)
     Base.metadata.create_all(bind=engine)
+    SessionLocal = sessionmaker(bind=engine)
 
     def factory():
-        return get_session()
+        return SessionLocal()
 
     yield factory
-    Base.metadata.drop_all(bind=engine)
+    engine.dispose()
 
 
 def test_discover_result_sets_filters_by_context(session_factory):
@@ -69,7 +74,6 @@ def test_discover_result_types_extracts_base_types_and_curves(session_factory):
         element_type="Wall",
         name="P1",
         unique_name="P1",
-        story_id=story.id,
     )
 
     session.add(

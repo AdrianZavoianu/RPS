@@ -29,7 +29,7 @@ from processing.pushover.pushover_wall_parser import PushoverWallParser
 logger = logging.getLogger(__name__)
 
 
-class PushoverWallImporterV2(BasePushoverImporter):
+class PushoverWallImporter(BasePushoverImporter):
     """Importer for pushover wall (pier) shear forces and quad rotations.
 
     Imports pier-level shear forces (V2 and V3) and quad rotations from Excel
@@ -421,7 +421,3 @@ class PushoverWallImporterV2(BasePushoverImporter):
 
         self._result_category_id = category.id
         return category.id
-
-
-# Alias for backward compatibility
-PushoverWallImporter = PushoverWallImporterV2

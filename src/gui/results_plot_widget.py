@@ -21,7 +21,7 @@ from PyQt6.QtGui import QColor
 import pandas as pd
 import pyqtgraph as pg
 
-from utils.plot_builder import PlotBuilder
+from gui.components.plot_builder import PlotBuilder
 from services.result_service import ResultDataset
 from config.visual_config import (
     AVERAGE_SERIES_COLOR,
@@ -442,7 +442,13 @@ class ResultsPlotWidget(QWidget):
         df = dataset.data
         stories = df["Story"].tolist()
 
-        include_base_anchor = dataset.meta.result_type == "Displacements"
+        # Anchor displacement profiles at the base, but only when the data
+        # doesn't already include a real "Base" story - otherwise the synthetic
+        # anchor duplicates it (two "Base" entries).
+        has_existing_base = any(str(s).strip().lower() == "base" for s in stories)
+        include_base_anchor = (
+            dataset.meta.result_type == "Displacements" and not has_existing_base
+        )
         if include_base_anchor:
             story_labels = ["Base"] + stories
             base_index = 0

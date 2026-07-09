@@ -3,7 +3,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from database.base import Base
-from database.element_result_repository import ElementResultQueryRepository
+from database.repositories.element_results import ElementResultQueryRepository
 from database import models
 
 

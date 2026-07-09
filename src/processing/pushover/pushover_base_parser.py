@@ -2,19 +2,19 @@
 Base class for pushover result parsers.
 
 Provides common functionality for all pushover parsers:
-- Excel file loading and sheet reading
-- Direction filtering
+- Excel file loading and cached sheet reading
+- Cached parse() template with direction validation
+- Direction detection and filtering
 - Order preservation
-- Common method signatures
 
 Subclasses only need to implement:
-- _get_primary_sheet(): Return the main sheet name for this parser
-- parse(direction): Parse results for a specific direction
+- PRIMARY_SHEET (or _get_primary_sheet()): main sheet for direction discovery
+- _parse_direction(direction): build the parser-specific results container
 """
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import List, Optional, Any
+from typing import Dict, List, Optional, Any
 import logging
 
 import pandas as pd
@@ -28,16 +28,21 @@ class BasePushoverParser(ABC):
     """Abstract base class for all pushover result parsers.
 
     Provides shared functionality:
-    - Excel file management
+    - Excel file management with per-sheet caching
     - Sheet reading with units row removal
+    - Cached parse() with direction validation
     - Direction detection and filtering
     - Order preservation utilities
 
-    Subclasses implement parse() for their specific result type.
+    Subclasses implement _parse_direction() for their specific result type.
     """
 
     # Valid directions for pushover analysis
     VALID_DIRECTIONS = ('X', 'Y', 'XY')
+
+    # Main sheet used for direction/output-case discovery; subclasses set this
+    # (or override _get_primary_sheet for dynamic behaviour).
+    PRIMARY_SHEET: str = ""
 
     def __init__(self, file_path: Path):
         """Initialize parser with Excel file path.
@@ -47,27 +52,38 @@ class BasePushoverParser(ABC):
         """
         self.file_path = file_path
         self.excel_data = pd.ExcelFile(file_path)
+        self._sheet_cache: Dict[tuple, pd.DataFrame] = {}
+        self._results_cache: Dict[str, Any] = {}
 
-    def _read_sheet(self, sheet_name: str, drop_units: bool = True) -> pd.DataFrame:
-        """Read Excel sheet with standard preprocessing.
+    def _read_sheet(
+        self, sheet_name: str, header: int = 1, drop_units: bool = True
+    ) -> pd.DataFrame:
+        """Read Excel sheet with standard preprocessing (cached).
 
         Args:
             sheet_name: Name of sheet to read
+            header: Header row index passed to pandas (default 1)
             drop_units: If True, drop the units row (row 0 after header)
 
         Returns:
-            DataFrame with sheet data
+            Copy of the cached DataFrame with sheet data
 
         Raises:
             ValueError: If sheet does not exist
         """
+        cache_key = (sheet_name, header, drop_units)
+        if cache_key in self._sheet_cache:
+            return self._sheet_cache[cache_key].copy()
+
         if sheet_name not in self.excel_data.sheet_names:
             raise ValueError(f"Sheet '{sheet_name}' not found in {self.file_path.name}")
 
-        df = pd.read_excel(self.excel_data, sheet_name=sheet_name, header=1)
+        df = pd.read_excel(self.excel_data, sheet_name=sheet_name, header=header)
         if drop_units and len(df) > 0:
             df = df.drop(0)  # Drop units row
-        return df
+
+        self._sheet_cache[cache_key] = df
+        return df.copy()
 
     def _filter_by_direction(
         self,
@@ -205,7 +221,6 @@ class BasePushoverParser(ABC):
         """
         return sheet_name in self.excel_data.sheet_names
 
-    @abstractmethod
     def _get_primary_sheet(self) -> str:
         """Return the primary sheet name for this parser.
 
@@ -214,14 +229,36 @@ class BasePushoverParser(ABC):
         Returns:
             Sheet name string
         """
-        pass
+        return self.PRIMARY_SHEET
 
-    @abstractmethod
     def parse(self, direction: str) -> Any:
-        """Parse results for specified direction.
+        """Parse results for specified direction (cached per direction).
 
         Args:
             direction: 'X', 'Y', or 'XY'
+
+        Returns:
+            Parser-specific results container (dataclass)
+
+        Raises:
+            ValueError: If direction is invalid
+        """
+        direction = self._validate_direction(direction)
+
+        cached = self._results_cache.get(direction)
+        if cached is not None:
+            return cached
+
+        results = self._parse_direction(direction)
+        self._results_cache[direction] = results
+        return results
+
+    @abstractmethod
+    def _parse_direction(self, direction: str) -> Any:
+        """Build the results container for one (validated) direction.
+
+        Args:
+            direction: 'X', 'Y', or 'XY' (already uppercased/validated)
 
         Returns:
             Parser-specific results container (dataclass)

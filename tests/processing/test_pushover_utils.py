@@ -9,7 +9,6 @@ from utils.pushover_utils import (
     restore_categorical_order,
     create_pushover_shorthand_mapping,
     get_reverse_mapping,
-    is_pushover_result,
 )
 
 
@@ -188,29 +187,3 @@ class TestGetReverseMapping:
         reversed_map = get_reverse_mapping(original)
 
         assert len(reversed_map) == len(original)
-
-
-class TestIsPushoverResult:
-    """Tests for is_pushover_result function."""
-
-    def test_returns_true_for_pushover_category(self):
-        """Test that Pushover category is detected."""
-        assert is_pushover_result("Drifts", category="Pushover") is True
-        assert is_pushover_result("Forces", category="Pushover") is True
-        assert is_pushover_result("Anything", category="Pushover") is True
-
-    def test_returns_false_for_nltha_category(self):
-        """Test that NLTHA category is not detected as pushover."""
-        assert is_pushover_result("Drifts", category="NLTHA") is False
-        assert is_pushover_result("Forces", category="NLTHA") is False
-
-    def test_detects_pushover_result_types(self):
-        """Test detection of pushover-specific result types."""
-        assert is_pushover_result("Curves") is True
-        assert is_pushover_result("AllCurves") is True
-
-    def test_returns_false_for_non_pushover_types(self):
-        """Test that non-pushover types return False."""
-        assert is_pushover_result("Drifts") is False
-        assert is_pushover_result("Forces") is False
-        assert is_pushover_result("WallShears") is False

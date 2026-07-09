@@ -6,8 +6,7 @@ import logging
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Set
 
-from PyQt6.QtCore import Qt, QSize
-from PyQt6.QtGui import QColor, QPainter, QPen, QPixmap
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
@@ -346,82 +345,24 @@ class FolderImportDialog(QDialog):
                 self.result_set_combo.setCurrentIndex(idx)
 
     # ------------------------------------------------------------------ #
-    # Styling helpers
+    # Styling helpers (centralized in gui.design_tokens.FormStyles)
     # ------------------------------------------------------------------ #
 
     @staticmethod
     def _groupbox_style() -> str:
-        return f"""
-            QGroupBox {{
-                background-color: {COLORS['card']};
-                border: 1px solid {COLORS['border']};
-                border-radius: 6px;
-                margin-top: 6px;
-                padding-top: 12px;
-                color: {COLORS['text']};
-                font-weight: 600;
-            }}
-            QGroupBox::title {{
-                subcontrol-origin: margin;
-                left: 12px;
-                padding: 0 4px;
-            }}
-        """
+        return FormStyles.group_box()
 
     @staticmethod
     def _entry_style(required: bool = False) -> str:
-        # Show orange only when empty, blue when focused, gray otherwise
-        return f"""
-            QLineEdit {{
-                background-color: {COLORS['background']};
-                border: 2px solid {COLORS['border']};
-                border-radius: 4px;
-                padding: 6px 10px;
-                color: {COLORS['text']};
-            }}
-            QLineEdit:focus {{
-                border-color: {COLORS['accent']};
-            }}
-            QLineEdit[empty="true"] {{
-                border-color: #ff8c00;
-            }}
-            QLineEdit[empty="true"]:focus {{
-                border-color: {COLORS['accent']};
-            }}
-        """
+        return FormStyles.line_edit()
 
     @staticmethod
     def _list_style() -> str:
-        return f"""
-            QListWidget {{
-                background-color: {COLORS['background']};
-                border: 1px solid {COLORS['border']};
-                border-radius: 4px;
-                padding: 4px;
-                color: {COLORS['muted']};
-            }}
-            QListWidget::item {{
-                padding: 4px 8px;
-                border-radius: 2px;
-            }}
-            QListWidget::item:hover {{
-                background-color: {COLORS['card']};
-            }}
-        """
+        return FormStyles.list_widget()
 
     @staticmethod
     def _log_style() -> str:
-        return f"""
-            QTextEdit {{
-                background-color: {COLORS['background']};
-                border: 1px solid {COLORS['border']};
-                border-radius: 4px;
-                padding: 8px;
-                color: {COLORS['muted']};
-                font-family: 'Consolas', 'Courier New', monospace;
-                font-size: 13px;
-            }}
-        """
+        return FormStyles.text_log()
 
     # ------------------------------------------------------------------ #
     # Helpers
@@ -618,69 +559,12 @@ class FolderImportDialog(QDialog):
             if item.widget():
                 item.widget().deleteLater()
 
-        # Create checkmark image and save to temp file
-        import tempfile
-        import os
-
-        checkmark_pixmap = QPixmap(18, 18)
-        checkmark_pixmap.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(checkmark_pixmap)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(QColor("#ffffff"), 2.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        # Draw checkmark
-        painter.drawLine(4, 9, 7, 12)
-        painter.drawLine(7, 12, 14, 5)
-        painter.end()
-
-        # Save to temp file
-        temp_dir = tempfile.gettempdir()
-        checkmark_path = os.path.join(temp_dir, "rps_checkbox_check.png")
-        checkmark_pixmap.save(checkmark_path, "PNG")
-
-        # Convert path to URL format for stylesheet
-        checkmark_url = checkmark_path.replace("\\", "/")
-
-        # Add checkboxes for each load case
+        # Add checkboxes for each load case (shared design-token styling)
+        checkbox_style = FormStyles.checkbox(indent=False)
         for lc in load_cases:
-            checkbox = QCheckBox(lc)  # Classic label without extra checkmark
+            checkbox = QCheckBox(lc)
             checkbox.setChecked(True)  # Default: all selected
-
-            # Classic checkbox styling with visible checkmark
-            checkbox.setStyleSheet(
-                f"""
-                QCheckBox {{
-                    color: {COLORS['text']};
-                    font-size: 13px;
-                    padding: 6px 8px;
-                    spacing: 8px;
-                }}
-                QCheckBox::indicator {{
-                    width: 18px;
-                    height: 18px;
-                    border: 2px solid {COLORS['border']};
-                    border-radius: 3px;
-                    background-color: {COLORS['background']};
-                }}
-                QCheckBox::indicator:hover {{
-                    border-color: {COLORS['accent']};
-                    background-color: {COLORS['card']};
-                }}
-                QCheckBox::indicator:checked {{
-                    background-color: {COLORS['accent']};
-                    border-color: {COLORS['accent']};
-                    image: url({checkmark_url});
-                }}
-                QCheckBox::indicator:checked:hover {{
-                    background-color: #5a99a8;
-                    border-color: #5a99a8;
-                    image: url({checkmark_url});
-                }}
-                QCheckBox:hover {{
-                    background-color: rgba(255, 255, 255, 0.03);
-                    border-radius: 4px;
-                }}
-            """
-            )
+            checkbox.setStyleSheet(checkbox_style)
 
             self.load_case_layout.addWidget(checkbox)
             self.load_case_checkboxes[lc] = checkbox
@@ -884,35 +768,21 @@ class FolderImportDialog(QDialog):
             conflict_resolution dict or None if cancelled
         """
         from gui.dialogs.load_case.load_case_conflict_dialog import LoadCaseConflictDialog
+        from processing.import_preparation import detect_conflicts
 
         # Update UI to show we're checking for conflicts
         self.progress_label.setText("Checking for conflicts...")
         QApplication.processEvents()  # Force UI update
 
-        # Detect conflicts for selected load cases only
-        # Use cached load_case_sources from initial scan (no need to rescan!)
-        # Build conflicts in the format expected by LoadCaseConflictDialog:
+        # Detect conflicts from the cached prescan (no need to rescan):
         # { load_case: { sheet_name: [file1, file2, ...] } }
-        conflicts = {}
-        for lc in selected_load_cases:
-            sources = self.load_case_sources.get(lc, [])  # [(file, sheet), ...]
-            if len(sources) > 1:
-                # This load case appears in multiple files - group by sheet
-                sheet_files = {}
-                for file_name, sheet_name in sources:
-                    if sheet_name not in sheet_files:
-                        sheet_files[sheet_name] = []
-                    sheet_files[sheet_name].append(file_name)
+        file_load_cases = self._prescan_result.file_load_cases if self._prescan_result else {}
+        conflicts = detect_conflicts(file_load_cases, selected_load_cases)
 
-                # Only add if there are actual conflicts (same sheet in multiple files)
-                has_conflict = any(len(files) > 1 for files in sheet_files.values())
-                if has_conflict:
-                    conflicts[lc] = sheet_files
-                    # Debug logging
-                    self.log_output.append(f"  Conflict: {lc} in {len(sources)} locations")
-                    for sheet, files in sheet_files.items():
-                        if len(files) > 1:
-                            self.log_output.append(f"    {sheet}: {', '.join(files)}")
+        for lc, sheet_files in sorted(conflicts.items()):
+            self.log_output.append(f"  Conflict: {lc}")
+            for sheet, files in sheet_files.items():
+                self.log_output.append(f"    {sheet}: {', '.join(files)}")
 
         if not conflicts:
             self.log_output.append("- No conflicts detected")
@@ -944,10 +814,7 @@ class FolderImportDialog(QDialog):
         Returns:
             Dict mapping load_case_name -> result type -> "keep" or "replace", or None if cancelled.
         """
-        from processing.import_preparation import get_existing_load_cases_by_task_for_result_set
-        from processing.import_tasks import DEFAULT_IMPORT_TASKS
-        from processing.import_runner import task_sheets_available
-        from database.repositories import ProjectRepository, ResultSetRepository
+        from processing.import_preparation import detect_existing_result_set_conflicts
         from gui.dialogs.load_case.existing_data_conflict_dialog import ExistingDataConflictDialog
 
         self.progress_label.setText("Checking existing database records...")
@@ -955,71 +822,14 @@ class FolderImportDialog(QDialog):
 
         session = context.session_factory()()
         try:
-            project_repo = ProjectRepository(session)
-            project = project_repo.get_by_name(context.name)
-            if not project:
-                return {}
-
-            result_repo = ResultSetRepository(session)
-            # Find the result set ID (without creating it if it somehow doesn't exist)
-            result_set = (
-                session.query(result_repo.model)
-                .filter_by(project_id=project.id, name=result_set_name)
-                .first()
+            conflicts = detect_existing_result_set_conflicts(
+                session,
+                project_name=context.name,
+                result_set_name=result_set_name,
+                selected_load_cases=selected_load_cases,
+                prescan_result=self._prescan_result,
+                result_types=self.result_types,
             )
-
-            if not result_set:
-                return {}
-
-            existing_by_task = get_existing_load_cases_by_task_for_result_set(
-                session, project.id, result_set.id
-            )
-
-            result_type_filter = (
-                {label.strip().lower() for label in self.result_types if label.strip()}
-                if self.result_types
-                else None
-            )
-            incoming_conflicts: Dict[str, Set[str]] = {}
-
-            if self._prescan_result:
-                for file_sheets in self._prescan_result.file_load_cases.values():
-                    available_sheets = set(file_sheets)
-                    for task in DEFAULT_IMPORT_TASKS:
-                        if (
-                            result_type_filter
-                            and task.label.strip().lower() not in result_type_filter
-                        ):
-                            continue
-                        task_available = task_sheets_available(
-                            task, lambda sheet_name: sheet_name in available_sheets
-                        )
-                        if (
-                            task.label == "Vertical Displacements"
-                            and "Vertical Displacements" in available_sheets
-                        ):
-                            task_available = True
-                        if not task_available:
-                            continue
-
-                        task_cases: Set[str] = set()
-                        for sheet_name in task.sheets:
-                            task_cases.update(file_sheets.get(sheet_name, []))
-                        if task.label == "Vertical Displacements":
-                            task_cases.update(file_sheets.get("Vertical Displacements", []))
-
-                        for load_case in (
-                            selected_load_cases
-                            & task_cases
-                            & existing_by_task.get(task.label, set())
-                        ):
-                            incoming_conflicts.setdefault(load_case, set()).add(task.label)
-            else:
-                for task_label, existing_cases in existing_by_task.items():
-                    for load_case in selected_load_cases & existing_cases:
-                        incoming_conflicts.setdefault(load_case, set()).add(task_label)
-
-            conflicts = incoming_conflicts
 
             if not conflicts:
                 self.log_output.append("- No existing database conflicts detected")
@@ -1091,10 +901,6 @@ class FolderImportDialog(QDialog):
         self.import_btn.clicked.connect(self.accept)
         self.result_set_input.setEnabled(False)
         self.browse_btn.setEnabled(False)
-
-    @property
-    def last_result_set_id(self) -> Optional[int]:
-        return getattr(self, "_last_result_set_id", None)
 
     @property
     def last_result_set_id(self) -> Optional[int]:

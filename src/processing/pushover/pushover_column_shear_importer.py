@@ -17,7 +17,7 @@ from processing.pushover.pushover_column_shear_parser import PushoverColumnShear
 logger = logging.getLogger(__name__)
 
 
-class PushoverColumnShearImporterV2(BasePushoverImporter):
+class PushoverColumnShearImporter(BasePushoverImporter):
     """Importer for pushover column shear forces.
 
     Imports column shear values (V2 and V3) from Excel files
@@ -218,7 +218,3 @@ class PushoverColumnShearImporterV2(BasePushoverImporter):
             self.session.add(cache_entry)
 
         logger.info(f"Created {len(element_story_data)} cache entries for {result_type}")
-
-
-# Alias for backward compatibility
-PushoverColumnShearImporter = PushoverColumnShearImporterV2

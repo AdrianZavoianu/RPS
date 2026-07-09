@@ -4,7 +4,7 @@ from typing import List, Optional
 from sqlalchemy import and_
 
 from ..models import Element
-from ..base_repository import BaseRepository
+from .base import BaseRepository
 
 
 class ElementRepository(BaseRepository[Element]):
@@ -18,7 +18,6 @@ class ElementRepository(BaseRepository[Element]):
         element_type: str,
         name: str,
         unique_name: Optional[str] = None,
-        story_id: Optional[int] = None,
     ) -> Element:
         """Create a new element."""
         return super().create(
@@ -26,7 +25,6 @@ class ElementRepository(BaseRepository[Element]):
             element_type=element_type,
             name=name,
             unique_name=unique_name,
-            story_id=story_id,
         )
 
     def get_or_create(
@@ -35,7 +33,6 @@ class ElementRepository(BaseRepository[Element]):
         element_type: str,
         unique_name: str,
         name: Optional[str] = None,
-        story_id: Optional[int] = None,
     ) -> Element:
         """Get existing element or create new one."""
         element = (
@@ -55,7 +52,6 @@ class ElementRepository(BaseRepository[Element]):
                 element_type=element_type,
                 name=name or unique_name,
                 unique_name=unique_name,
-                story_id=story_id,
             )
         return element
 

@@ -132,6 +132,18 @@ def on_browser_selection_changed(
         elif result_type == "VerticalDisplacementsTable":
             window.content_area.show_beam_table()
             view_loaders.load_vertical_displacements_table(window, result_set_id, window.content_area)
+        elif result_type == "AllJointReactionsMax":
+            window.content_area.show_soil_pressure()
+            view_loaders.load_joint_reactions_compression(window, result_set_id, window.content_area)
+        elif result_type == "JointReactionsMaxTable":
+            window.content_area.show_beam_table()
+            view_loaders.load_joint_reactions_compression_table(window, result_set_id, window.content_area)
+        elif result_type == "AllJointReactionsMin":
+            window.content_area.show_soil_pressure()
+            view_loaders.load_joint_reactions_tension(window, result_set_id, window.content_area)
+        elif result_type == "JointReactionsMinTable":
+            window.content_area.show_beam_table()
+            view_loaders.load_joint_reactions_tension_table(window, result_set_id, window.content_area)
         elif result_type == "CombinedResponses":
             window.content_area.show_combined_responses()
             view_loaders.load_combined_responses(window, result_set_id, window.content_area)

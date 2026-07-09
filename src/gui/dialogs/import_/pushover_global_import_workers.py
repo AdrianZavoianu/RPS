@@ -35,6 +35,7 @@ class PushoverImportWorker(QThread):
         brace_files: List[Path],
         selected_load_cases_x: List[str],
         selected_load_cases_y: List[str],
+        reaction_files: List[Path] = None,
     ):
         super().__init__()
         self.project_id = project_id
@@ -46,6 +47,7 @@ class PushoverImportWorker(QThread):
         self.column_files = column_files
         self.beam_files = beam_files
         self.brace_files = brace_files
+        self.reaction_files = reaction_files or []
         self.selected_load_cases_x = selected_load_cases_x
         self.selected_load_cases_y = selected_load_cases_y
 
@@ -55,12 +57,12 @@ class PushoverImportWorker(QThread):
             PushoverGlobalImporter,
             ensure_pushover_result_set,
         )
-        from processing.pushover.pushover_wall_importer_v2 import PushoverWallImporter
-        from processing.pushover.pushover_column_importer_v2 import PushoverColumnImporter
-        from processing.pushover.pushover_column_shear_importer_v2 import (
+        from processing.pushover.pushover_wall_importer import PushoverWallImporter
+        from processing.pushover.pushover_column_importer import PushoverColumnImporter
+        from processing.pushover.pushover_column_shear_importer import (
             PushoverColumnShearImporter,
         )
-        from processing.pushover.pushover_beam_importer_v2 import PushoverBeamImporter
+        from processing.pushover.pushover_beam_importer import PushoverBeamImporter
         from processing.pushover.pushover_brace_importer import PushoverBraceImporter
 
         try:
@@ -282,6 +284,33 @@ class PushoverImportWorker(QThread):
                         vert_stats = vert_importer.import_all()
                         self._merge_stats(combined_stats, vert_stats)
 
+                # Import joint reactions (FZ Max/Min) from any file containing a
+                # 'Joint Reactions' sheet (e.g. a dedicated "Piles Reactions.xlsx").
+                if self.reaction_files:
+                    from processing.pushover.pushover_joint_reactions_importer import (
+                        PushoverJointReactionsImporter,
+                    )
+
+                    self.progress.emit("Importing joint reactions...", 98, 100)
+
+                    for reaction_file in self.reaction_files:
+                        reaction_importer = PushoverJointReactionsImporter(
+                            project_id=self.project_id,
+                            session=session,
+                            result_set_id=result_set.id,
+                            file_path=reaction_file,
+                            selected_load_cases_x=self.selected_load_cases_x,
+                            selected_load_cases_y=self.selected_load_cases_y,
+                            progress_callback=lambda msg, curr, total: self._on_progress(
+                                f"Joint Reactions: {msg}",
+                                98 + curr // 50,
+                                100,
+                            ),
+                        )
+
+                        reaction_stats = reaction_importer.import_all()
+                        self._merge_stats(combined_stats, reaction_stats)
+
                 session.commit()
             finally:
                 session.close()
@@ -326,6 +355,9 @@ class PushoverScanWorker(QThread):
         from processing.pushover.pushover_column_parser import PushoverColumnParser
         from processing.pushover.pushover_beam_parser import PushoverBeamParser
         from processing.pushover.pushover_brace_parser import PushoverBraceParser
+        from processing.pushover.pushover_joint_reactions_parser import (
+            PushoverJointReactionsParser,
+        )
 
         try:
             self.progress.emit("Scanning folder...", 0, 100)
@@ -344,6 +376,7 @@ class PushoverScanWorker(QThread):
             column_files = []
             beam_files = []
             brace_files = []
+            reaction_files = []
             all_load_cases_x = set()
             all_load_cases_y = set()
             all_piers = set()
@@ -471,12 +504,30 @@ class PushoverScanWorker(QThread):
                 except Exception:
                     logger.debug("Not a brace results file: %s", file_path.name)
 
+                # Try parsing as joint reaction (FZ) results
+                try:
+                    reaction_parser = PushoverJointReactionsParser(file_path)
+                    directions = reaction_parser.get_available_directions()
+
+                    if directions:
+                        reaction_files.append(file_path)
+
+                        if "X" in directions:
+                            all_load_cases_x.update(reaction_parser.get_output_cases("X"))
+
+                        if "Y" in directions:
+                            all_load_cases_y.update(reaction_parser.get_output_cases("Y"))
+
+                except Exception:
+                    logger.debug("Not a joint reactions file: %s", file_path.name)
+
             if (
                 not global_files
                 and not wall_files
                 and not column_files
                 and not beam_files
                 and not brace_files
+                and not reaction_files
             ):
                 self.error.emit("No valid pushover results files found in folder")
                 return
@@ -488,6 +539,7 @@ class PushoverScanWorker(QThread):
                 "column_files": column_files,
                 "beam_files": beam_files,
                 "brace_files": brace_files,
+                "reaction_files": reaction_files,
                 "load_cases_x": sorted(all_load_cases_x),
                 "load_cases_y": sorted(all_load_cases_y),
                 "piers": sorted(all_piers),

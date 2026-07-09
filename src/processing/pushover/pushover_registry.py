@@ -44,7 +44,7 @@ class PushoverRegistry:
     # Result type categories
     GLOBAL_TYPES = frozenset({"global"})
     ELEMENT_TYPES = frozenset({"wall", "beam", "column", "column_shear", "brace"})
-    JOINT_TYPES = frozenset({"soil_pressure", "vert_displacement", "joint"})
+    JOINT_TYPES = frozenset({"soil_pressure", "vert_displacement", "joint_reactions", "joint"})
     CURVE_TYPES = frozenset({"curve"})
 
     ALL_TYPES = GLOBAL_TYPES | ELEMENT_TYPES | JOINT_TYPES | CURVE_TYPES
@@ -53,15 +53,19 @@ class PushoverRegistry:
     # Note: Element importers use v2 versions with Template Method pattern
     _IMPORTER_MAP: Dict[str, tuple[str, str]] = {
         "global": ("pushover_global_importer", "PushoverGlobalImporter"),
-        "wall": ("pushover_wall_importer_v2", "PushoverWallImporter"),
-        "beam": ("pushover_beam_importer_v2", "PushoverBeamImporter"),
-        "column": ("pushover_column_importer_v2", "PushoverColumnImporter"),
-        "column_shear": ("pushover_column_shear_importer_v2", "PushoverColumnShearImporter"),
+        "wall": ("pushover_wall_importer", "PushoverWallImporter"),
+        "beam": ("pushover_beam_importer", "PushoverBeamImporter"),
+        "column": ("pushover_column_importer", "PushoverColumnImporter"),
+        "column_shear": ("pushover_column_shear_importer", "PushoverColumnShearImporter"),
         "brace": ("pushover_brace_importer", "PushoverBraceImporter"),
         "soil_pressure": ("pushover_soil_pressure_importer", "PushoverSoilPressureImporter"),
         "vert_displacement": (
             "pushover_vert_displacement_importer",
             "PushoverVertDisplacementImporter",
+        ),
+        "joint_reactions": (
+            "pushover_joint_reactions_importer",
+            "PushoverJointReactionsImporter",
         ),
         "joint": ("pushover_joint_importer", "PushoverJointImporter"),
         "curve": ("pushover_curve_importer", "PushoverImporter"),
@@ -78,6 +82,10 @@ class PushoverRegistry:
         "vert_displacement": (
             "pushover_vert_displacement_parser",
             "PushoverVertDisplacementParser",
+        ),
+        "joint_reactions": (
+            "pushover_joint_reactions_parser",
+            "PushoverJointReactionsParser",
         ),
         "joint": ("pushover_joint_parser", "PushoverJointParser"),
         "curve": ("pushover_curve_parser", "PushoverParser"),

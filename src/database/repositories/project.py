@@ -3,7 +3,7 @@
 from typing import List, Optional
 
 from ..models import Project
-from ..base_repository import BaseRepository
+from .base import BaseRepository
 
 
 class ProjectRepository(BaseRepository[Project]):

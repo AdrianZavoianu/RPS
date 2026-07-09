@@ -22,12 +22,10 @@ from typing import Any, Dict, List, Tuple, Type
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
 
-from utils.error_handling import timed
+from utils.timing import timed
 
 from database.repositories import (
-    StoryRepository,
     CacheRepository,
-    ResultRepository,
     AbsoluteMaxMinDriftRepository,
     ElementRepository,
     ElementCacheRepository,
@@ -71,9 +69,7 @@ class CacheBuilder:
         self.result_set_id = result_set_id
         self.result_category_id = result_category_id
 
-        self._story_repo = StoryRepository(session)
         self._cache_repo = CacheRepository(session)
-        self._result_repo = ResultRepository(session)
         self._abs_repo = AbsoluteMaxMinDriftRepository(session)
         self._element_repo = ElementRepository(session)
         self._element_cache_repo = ElementCacheRepository(session)
@@ -82,21 +78,41 @@ class CacheBuilder:
     @timed
     def generate_all(self) -> None:
         """Generate cache rows for all supported result types."""
-        stories = self._story_repo.get_by_project(self.project_id)
-
         # Global caches are config-driven; update cache_builder_config.py to add new types.
         for config_name in ["drifts", "accelerations", "forces", "displacements"]:
             self.cache_from_config(config_name)
-        self._cache_pier_forces(stories)
-        self._cache_column_shears(stories)
-        self._cache_column_axials(stories)
-        self._cache_brace_axials(stories)
-        self._cache_column_rotations(stories)
-        self._cache_beam_rotations(stories)
-        self._cache_quad_rotations(stories)
+
+        # Element caches: declarative dispatch into the two generic builders.
+        self._cache_element_results(
+            WallShear, "Wall", "WallShears_{direction}",
+            lambda r: r.force, directions=("V2", "V3"),
+        )
+        self._cache_element_results(
+            ColumnShear, "Column", "ColumnShears_{direction}",
+            lambda r: r.force, directions=("V2", "V3"),
+        )
+        self._cache_element_minmax(ColumnAxial, "Column", "ColumnAxials")
+        self._cache_element_minmax(BraceAxial, "Brace", "BraceAxials")
+        # Rotations use the NLTHA envelope value, falling back to the raw
+        # value for pushover/single-case data (consistent with All Rotations view).
+        self._cache_element_results(
+            ColumnRotation, "Column", "ColumnRotations_{direction}",
+            lambda r: r.max_rotation if r.max_rotation is not None else r.rotation,
+            directions=("R2", "R3"),
+        )
+        self._cache_element_results(
+            BeamRotation, "Beam", "BeamRotations_R3Plastic",
+            lambda r: r.max_r3_plastic if r.max_r3_plastic is not None else r.r3_plastic,
+            preserve_source_order=True,
+        )
+        self._cache_element_results(
+            QuadRotation, "Quad", "QuadRotations_Pier",
+            lambda r: r.max_rotation if r.max_rotation is not None else r.rotation,
+        )
+
         self._cache_soil_pressures()
         self._cache_vertical_displacements()
-        self._calculate_absolute_maxmin(stories)
+        self._calculate_absolute_maxmin()
 
     def _replace_global_cache_entries(
         self,
@@ -263,499 +279,134 @@ class CacheBuilder:
             )
 
     # ------------------------------------------------------------------
-    # Global result caches
-    # ------------------------------------------------------------------
-    def _cache_drifts(self, stories):
-        drifts = (
-            self.session.query(StoryDrift, LoadCase.name)
-            .join(LoadCase, StoryDrift.load_case_id == LoadCase.id)
-            .join(Story, StoryDrift.story_id == Story.id)
-            .filter(Story.project_id == self.project_id)
-            .filter(StoryDrift.result_category_id == self.result_category_id)
-            .all()
-        )
-
-        story_matrices = {}
-        story_sort_orders = {}
-        for drift, load_case_name in drifts:
-            story_id = drift.story_id
-            if story_id not in story_matrices:
-                story_matrices[story_id] = {}
-                story_sort_orders[story_id] = drift.story_sort_order
-
-            key = f"{load_case_name}_{drift.direction}"
-            story_matrices[story_id][key] = drift.drift
-
-        self._replace_global_cache_entries("Drifts", story_matrices, story_sort_orders)
-
-    def _cache_accelerations(self, stories):
-        accels = (
-            self.session.query(StoryAcceleration, LoadCase.name)
-            .join(LoadCase, StoryAcceleration.load_case_id == LoadCase.id)
-            .join(Story, StoryAcceleration.story_id == Story.id)
-            .filter(Story.project_id == self.project_id)
-            .filter(StoryAcceleration.result_category_id == self.result_category_id)
-            .all()
-        )
-
-        story_matrices = {}
-        story_sort_orders = {}
-        for accel, load_case_name in accels:
-            story_id = accel.story_id
-            if story_id not in story_matrices:
-                story_matrices[story_id] = {}
-                story_sort_orders[story_id] = accel.story_sort_order
-
-            key = f"{load_case_name}_{accel.direction}"
-            story_matrices[story_id][key] = accel.acceleration
-
-        self._replace_global_cache_entries("Accelerations", story_matrices, story_sort_orders)
-
-    def _cache_forces(self, stories):
-        forces = (
-            self.session.query(StoryForce, LoadCase.name)
-            .join(LoadCase, StoryForce.load_case_id == LoadCase.id)
-            .join(Story, StoryForce.story_id == Story.id)
-            .filter(Story.project_id == self.project_id)
-            .filter(StoryForce.result_category_id == self.result_category_id)
-            .all()
-        )
-
-        story_matrices = {}
-        story_sort_orders = {}
-        for force, load_case_name in forces:
-            story_id = force.story_id
-            if story_id not in story_matrices:
-                story_matrices[story_id] = {}
-                story_sort_orders[story_id] = force.story_sort_order
-
-            key = f"{load_case_name}_{force.direction}"
-            story_matrices[story_id][key] = force.force
-
-        self._replace_global_cache_entries("Forces", story_matrices, story_sort_orders)
-
-    def _cache_displacements(self, stories):
-        displacements = (
-            self.session.query(StoryDisplacement, LoadCase.name)
-            .join(LoadCase, StoryDisplacement.load_case_id == LoadCase.id)
-            .join(Story, StoryDisplacement.story_id == Story.id)
-            .filter(Story.project_id == self.project_id)
-            .filter(StoryDisplacement.result_category_id == self.result_category_id)
-            .all()
-        )
-
-        story_matrices = {}
-        story_sort_orders = {}
-        for displacement, load_case_name in displacements:
-            story_id = displacement.story_id
-            if story_id not in story_matrices:
-                story_matrices[story_id] = {}
-                story_sort_orders[story_id] = displacement.story_sort_order
-
-            key = f"{load_case_name}_{displacement.direction}"
-            story_matrices[story_id][key] = displacement.displacement
-
-        self._replace_global_cache_entries("Displacements", story_matrices, story_sort_orders)
-
-    # ------------------------------------------------------------------
     # Element caches
     # ------------------------------------------------------------------
-    def _cache_pier_forces(self, stories):
-        """Cache wall/pier shear forces - batched query for performance."""
-        # Query all wall shears at once instead of per-element
-        shears = (
-            self.session.query(WallShear, LoadCase.name, Story, Element)
-            .join(LoadCase, WallShear.load_case_id == LoadCase.id)
-            .join(Story, WallShear.story_id == Story.id)
-            .join(Element, WallShear.element_id == Element.id)
+    def _query_element_records(self, model, element_type: str, *, order_by_id: bool = False):
+        """Batched query of element results joined to LoadCase/Story/Element."""
+        query = (
+            self.session.query(model, LoadCase.name, Story, Element)
+            .join(LoadCase, model.load_case_id == LoadCase.id)
+            .join(Story, model.story_id == Story.id)
+            .join(Element, model.element_id == Element.id)
             .filter(Element.project_id == self.project_id)
-            .filter(Element.element_type == "Wall")
-            .filter(WallShear.result_category_id == self.result_category_id)
-            .all()
+            .filter(Element.element_type == element_type)
+            .filter(model.result_category_id == self.result_category_id)
+        )
+        if order_by_id:
+            query = query.order_by(model.id)  # Preserve source Excel order
+        return query.all()
+
+    def _cache_element_results(
+        self,
+        model,
+        element_type: str,
+        result_type: str,
+        value_of,
+        *,
+        directions: tuple = (),
+        preserve_source_order: bool = False,
+    ) -> None:
+        """Generic element cache builder for single-value result types.
+
+        Args:
+            model: SQLAlchemy element-result model (e.g., WallShear)
+            element_type: Element.element_type filter (e.g., "Wall")
+            result_type: Cache type name; may contain "{direction}" placeholder
+            value_of: callable(record) -> cached value
+            directions: expected direction values; seeds empty entry lists so
+                stale caches are cleared even when no data exists
+            preserve_source_order: order query by model.id (source Excel order)
+        """
+        records = self._query_element_records(
+            model, element_type, order_by_id=preserve_source_order
         )
 
-        # Group by (element_id, direction, story_id)
-        grouped = {}
-        story_sort_orders = {}
+        has_direction = "{direction}" in result_type
+        grouped: Dict[Tuple, Dict[int, Dict[str, Any]]] = {}
+        story_sort_orders: Dict[Tuple, Any] = {}
 
-        for shear, case_name, story, element in shears:
-            key = (element.id, shear.direction)
-            if key not in grouped:
-                grouped[key] = {}
-            if story.id not in grouped[key]:
-                grouped[key][story.id] = {}
-                story_sort_orders[(key, story.id)] = shear.story_sort_order
-            grouped[key][story.id][case_name] = shear.force
+        for record, case_name, story, element in records:
+            key = (element.id, record.direction) if has_direction else (element.id,)
+            story_data = grouped.setdefault(key, {})
+            if story.id not in story_data:
+                story_data[story.id] = {}
+                story_sort_orders[(key, story.id)] = record.story_sort_order
+            story_data[story.id][case_name] = value_of(record)
 
         timestamp = datetime.utcnow()
-        entries_by_type: Dict[str, list[dict]] = {f"WallShears_{direction}": [] for direction in ["V2", "V3"]}
+        entries_by_type: Dict[str, list[dict]] = (
+            {result_type.format(direction=d): [] for d in directions}
+            if has_direction
+            else {result_type: []}
+        )
 
-        for (element_id, direction), story_data in grouped.items():
-            result_type = f"WallShears_{direction}"
-            entry_list = entries_by_type.setdefault(result_type, [])
+        for key, story_data in grouped.items():
+            rt = result_type.format(direction=key[1]) if has_direction else result_type
+            entry_list = entries_by_type.setdefault(rt, [])
             for story_id, results_matrix in story_data.items():
                 entry_list.append(
                     {
                         "project_id": self.project_id,
                         "result_set_id": self.result_set_id,
-                        "result_type": result_type,
-                        "element_id": element_id,
+                        "result_type": rt,
+                        "element_id": key[0],
                         "story_id": story_id,
                         "results_matrix": results_matrix,
-                        "story_sort_order": story_sort_orders.get(((element_id, direction), story_id)),
+                        "story_sort_order": story_sort_orders.get((key, story_id)),
                         "last_updated": timestamp,
                     }
                 )
 
-        for result_type, entries in entries_by_type.items():
-            self._replace_element_cache_entries(result_type, entries)
+        for rt, entries in entries_by_type.items():
+            self._replace_element_cache_entries(rt, entries)
 
-    def _cache_column_shears(self, stories):
-        """Cache column shear forces - batched query for performance."""
-        # Query all column shears at once instead of per-element
-        shears = (
-            self.session.query(ColumnShear, LoadCase.name, Story, Element)
-            .join(LoadCase, ColumnShear.load_case_id == LoadCase.id)
-            .join(Story, ColumnShear.story_id == Story.id)
-            .join(Element, ColumnShear.element_id == Element.id)
-            .filter(Element.project_id == self.project_id)
-            .filter(Element.element_type == "Column")
-            .filter(ColumnShear.result_category_id == self.result_category_id)
-            .all()
-        )
+    def _cache_element_minmax(self, model, element_type: str, prefix: str) -> None:
+        """Generic element cache builder for min/max axial result types.
 
-        # Group by (element_id, direction, story_id)
-        # Structure: {(element_id, direction): {story_id: {load_case: value}}}
-        grouped = {}
-        story_sort_orders = {}
+        Produces "{prefix}_Min" and "{prefix}_Max" caches from the model's
+        min_axial/max_axial fields.
+        """
+        records = self._query_element_records(model, element_type)
 
-        for shear, case_name, story, element in shears:
-            key = (element.id, shear.direction)
-            if key not in grouped:
-                grouped[key] = {}
-            if story.id not in grouped[key]:
-                grouped[key][story.id] = {}
-                story_sort_orders[(key, story.id)] = shear.story_sort_order
-            grouped[key][story.id][case_name] = shear.force
-
-        timestamp = datetime.utcnow()
-        entries_by_type: Dict[str, list[dict]] = {f"ColumnShears_{direction}": [] for direction in ["V2", "V3"]}
-
-        for (element_id, direction), story_data in grouped.items():
-            result_type = f"ColumnShears_{direction}"
-            entry_list = entries_by_type.setdefault(result_type, [])
-            for story_id, results_matrix in story_data.items():
-                entry_list.append(
-                    {
-                        "project_id": self.project_id,
-                        "result_set_id": self.result_set_id,
-                        "result_type": result_type,
-                        "element_id": element_id,
-                        "story_id": story_id,
-                        "results_matrix": results_matrix,
-                        "story_sort_order": story_sort_orders.get(((element_id, direction), story_id)),
-                        "last_updated": timestamp,
-                    }
-                )
-
-        for result_type, entries in entries_by_type.items():
-            self._replace_element_cache_entries(result_type, entries)
-
-    def _cache_column_axials(self, stories):
-        """Cache column axial forces (both min and max) - batched query for performance."""
-        # Query all column axials at once instead of per-element
-        axials = (
-            self.session.query(ColumnAxial, LoadCase.name, Story, Element)
-            .join(LoadCase, ColumnAxial.load_case_id == LoadCase.id)
-            .join(Story, ColumnAxial.story_id == Story.id)
-            .join(Element, ColumnAxial.element_id == Element.id)
-            .filter(Element.project_id == self.project_id)
-            .filter(Element.element_type == "Column")
-            .filter(ColumnAxial.result_category_id == self.result_category_id)
-            .all()
-        )
-
-        # Group by element_id
         # Structure: {element_id: {story_id: {'min': {case: val}, 'max': {case: val}}}}
-        grouped = {}
-        story_sort_orders = {}
+        grouped: Dict[int, Dict[int, Dict[str, dict]]] = {}
+        story_sort_orders: Dict[Tuple[int, int], Any] = {}
 
-        for axial, case_name, story, element in axials:
+        for record, case_name, story, element in records:
             elem_id = element.id
-            if elem_id not in grouped:
-                grouped[elem_id] = {}
-            if story.id not in grouped[elem_id]:
-                grouped[elem_id][story.id] = {'min': {}, 'max': {}}
-                story_sort_orders[(elem_id, story.id)] = axial.story_sort_order
+            story_data = grouped.setdefault(elem_id, {})
+            if story.id not in story_data:
+                story_data[story.id] = {"min": {}, "max": {}}
+                story_sort_orders[(elem_id, story.id)] = record.story_sort_order
 
-            grouped[elem_id][story.id]['min'][case_name] = axial.min_axial
-            if axial.max_axial is not None:
-                grouped[elem_id][story.id]['max'][case_name] = axial.max_axial
+            story_data[story.id]["min"][case_name] = record.min_axial
+            if record.max_axial is not None:
+                story_data[story.id]["max"][case_name] = record.max_axial
 
         timestamp = datetime.utcnow()
-        entries_min: list[dict] = []
-        entries_max: list[dict] = []
+        entries_by_kind: Dict[str, list[dict]] = {"min": [], "max": []}
 
         for elem_id, story_data in grouped.items():
             for story_id, data in story_data.items():
                 sort_order = story_sort_orders.get((elem_id, story_id))
-
-                if data['min']:
-                    entries_min.append(
+                for kind in ("min", "max"):
+                    if not data[kind]:
+                        continue
+                    entries_by_kind[kind].append(
                         {
                             "project_id": self.project_id,
                             "result_set_id": self.result_set_id,
-                            "result_type": "ColumnAxials_Min",
+                            "result_type": f"{prefix}_{kind.capitalize()}",
                             "element_id": elem_id,
                             "story_id": story_id,
-                            "results_matrix": data['min'],
+                            "results_matrix": data[kind],
                             "story_sort_order": sort_order,
                             "last_updated": timestamp,
                         }
                     )
 
-                if data['max']:
-                    entries_max.append(
-                        {
-                            "project_id": self.project_id,
-                            "result_set_id": self.result_set_id,
-                            "result_type": "ColumnAxials_Max",
-                            "element_id": elem_id,
-                            "story_id": story_id,
-                            "results_matrix": data['max'],
-                            "story_sort_order": sort_order,
-                            "last_updated": timestamp,
-                        }
-                    )
-
-        self._replace_element_cache_entries("ColumnAxials_Min", entries_min)
-        self._replace_element_cache_entries("ColumnAxials_Max", entries_max)
-
-    def _cache_brace_axials(self, stories):
-        """Cache brace axial forces (both min and max) - batched query for performance."""
-        axials = (
-            self.session.query(BraceAxial, LoadCase.name, Story, Element)
-            .join(LoadCase, BraceAxial.load_case_id == LoadCase.id)
-            .join(Story, BraceAxial.story_id == Story.id)
-            .join(Element, BraceAxial.element_id == Element.id)
-            .filter(Element.project_id == self.project_id)
-            .filter(Element.element_type == "Brace")
-            .filter(BraceAxial.result_category_id == self.result_category_id)
-            .all()
-        )
-
-        grouped = {}
-        story_sort_orders = {}
-
-        for axial, case_name, story, element in axials:
-            elem_id = element.id
-            if elem_id not in grouped:
-                grouped[elem_id] = {}
-            if story.id not in grouped[elem_id]:
-                grouped[elem_id][story.id] = {"min": {}, "max": {}}
-                story_sort_orders[(elem_id, story.id)] = axial.story_sort_order
-
-            grouped[elem_id][story.id]["min"][case_name] = axial.min_axial
-            if axial.max_axial is not None:
-                grouped[elem_id][story.id]["max"][case_name] = axial.max_axial
-
-        timestamp = datetime.utcnow()
-        entries_min: list[dict] = []
-        entries_max: list[dict] = []
-
-        for elem_id, story_data in grouped.items():
-            for story_id, data in story_data.items():
-                sort_order = story_sort_orders.get((elem_id, story_id))
-
-                if data["min"]:
-                    entries_min.append(
-                        {
-                            "project_id": self.project_id,
-                            "result_set_id": self.result_set_id,
-                            "result_type": "BraceAxials_Min",
-                            "element_id": elem_id,
-                            "story_id": story_id,
-                            "results_matrix": data["min"],
-                            "story_sort_order": sort_order,
-                            "last_updated": timestamp,
-                        }
-                    )
-
-                if data["max"]:
-                    entries_max.append(
-                        {
-                            "project_id": self.project_id,
-                            "result_set_id": self.result_set_id,
-                            "result_type": "BraceAxials_Max",
-                            "element_id": elem_id,
-                            "story_id": story_id,
-                            "results_matrix": data["max"],
-                            "story_sort_order": sort_order,
-                            "last_updated": timestamp,
-                        }
-                    )
-
-        self._replace_element_cache_entries("BraceAxials_Min", entries_min)
-        self._replace_element_cache_entries("BraceAxials_Max", entries_max)
-
-    def _cache_quad_rotations(self, stories):
-        """Cache quad rotations - batched query for performance."""
-        # Query all quad rotations at once instead of per-element
-        rotations = (
-            self.session.query(QuadRotation, LoadCase.name, Story, Element)
-            .join(LoadCase, QuadRotation.load_case_id == LoadCase.id)
-            .join(Story, QuadRotation.story_id == Story.id)
-            .join(Element, QuadRotation.element_id == Element.id)
-            .filter(Element.project_id == self.project_id)
-            .filter(Element.element_type == "Quad")
-            .filter(QuadRotation.result_category_id == self.result_category_id)
-            .all()
-        )
-
-        # Group by (element_id, story_id)
-        grouped = {}
-        story_sort_orders = {}
-
-        for rotation, case_name, story, element in rotations:
-            elem_id = element.id
-            if elem_id not in grouped:
-                grouped[elem_id] = {}
-            if story.id not in grouped[elem_id]:
-                grouped[elem_id][story.id] = {}
-                story_sort_orders[(elem_id, story.id)] = rotation.story_sort_order
-
-            # Use max_rotation for NLTHA envelope data (consistent with All Rotations view)
-            # Fall back to rotation for pushover/single-case data
-            value = rotation.max_rotation if rotation.max_rotation is not None else rotation.rotation
-            grouped[elem_id][story.id][case_name] = value
-
-        timestamp = datetime.utcnow()
-        entries: list[dict] = []
-        for elem_id, story_data in grouped.items():
-            for story_id, results_matrix in story_data.items():
-                entries.append(
-                    {
-                        "project_id": self.project_id,
-                        "result_set_id": self.result_set_id,
-                        "result_type": "QuadRotations_Pier",
-                        "element_id": elem_id,
-                        "story_id": story_id,
-                        "results_matrix": results_matrix,
-                        "story_sort_order": story_sort_orders.get((elem_id, story_id)),
-                        "last_updated": timestamp,
-                    }
-                )
-
-        self._replace_element_cache_entries("QuadRotations_Pier", entries)
-
-    def _cache_column_rotations(self, stories):
-        """Cache column rotations (R2 and R3) - batched query for performance."""
-        # Query all column rotations at once instead of per-element
-        rotations = (
-            self.session.query(ColumnRotation, LoadCase.name, Story, Element)
-            .join(LoadCase, ColumnRotation.load_case_id == LoadCase.id)
-            .join(Story, ColumnRotation.story_id == Story.id)
-            .join(Element, ColumnRotation.element_id == Element.id)
-            .filter(Element.project_id == self.project_id)
-            .filter(Element.element_type == "Column")
-            .filter(ColumnRotation.result_category_id == self.result_category_id)
-            .all()
-        )
-
-        # Group by (element_id, direction, story_id)
-        grouped = {}
-        story_sort_orders = {}
-
-        for rotation, case_name, story, element in rotations:
-            key = (element.id, rotation.direction)
-            if key not in grouped:
-                grouped[key] = {}
-            if story.id not in grouped[key]:
-                grouped[key][story.id] = {}
-                story_sort_orders[(key, story.id)] = rotation.story_sort_order
-
-            # Use max_rotation for NLTHA envelope data (consistent with All Rotations view)
-            # Fall back to rotation for pushover/single-case data
-            value = rotation.max_rotation if rotation.max_rotation is not None else rotation.rotation
-            grouped[key][story.id][case_name] = value
-
-        timestamp = datetime.utcnow()
-        entries_by_type: Dict[str, list[dict]] = {f"ColumnRotations_{direction}": [] for direction in ["R2", "R3"]}
-
-        for (element_id, direction), story_data in grouped.items():
-            result_type = f"ColumnRotations_{direction}"
-            entry_list = entries_by_type.setdefault(result_type, [])
-            for story_id, results_matrix in story_data.items():
-                entry_list.append(
-                    {
-                        "project_id": self.project_id,
-                        "result_set_id": self.result_set_id,
-                        "result_type": result_type,
-                        "element_id": element_id,
-                        "story_id": story_id,
-                        "results_matrix": results_matrix,
-                        "story_sort_order": story_sort_orders.get(((element_id, direction), story_id)),
-                        "last_updated": timestamp,
-                    }
-                )
-
-        for result_type, entries in entries_by_type.items():
-            self._replace_element_cache_entries(result_type, entries)
-
-    def _cache_beam_rotations(self, stories):
-        # Query all beam rotations at once, ordered by source appearance (BeamRotation.id)
-        # This preserves the element and story order from the source Excel file
-        rotations = (
-            self.session.query(BeamRotation, LoadCase.name, Story, Element)
-            .join(LoadCase, BeamRotation.load_case_id == LoadCase.id)
-            .join(Story, BeamRotation.story_id == Story.id)
-            .join(Element, BeamRotation.element_id == Element.id)
-            .filter(Element.project_id == self.project_id)
-            .filter(Element.element_type == "Beam")
-            .filter(BeamRotation.result_category_id == self.result_category_id)
-            .order_by(BeamRotation.id)  # Preserve source order
-            .all()
-        )
-
-        # Group by element and story, preserving first-occurrence order
-        # Structure: {element_id: {story_id: {load_case: value, ...}}}
-        element_story_data = {}
-        story_sort_orders = {}
-
-        for rotation, case_name, story, element in rotations:
-            elem_id = element.id
-            if elem_id not in element_story_data:
-                element_story_data[elem_id] = {}
-            if story.id not in element_story_data[elem_id]:
-                element_story_data[elem_id][story.id] = {}
-                # Track story sort order per element-story pair
-                key = (elem_id, story.id)
-                if key not in story_sort_orders:
-                    story_sort_orders[key] = rotation.story_sort_order
-
-            # Use max_r3_plastic for NLTHA envelope data (consistent with All Rotations view)
-            # Fall back to r3_plastic for pushover/single-case data
-            value = rotation.max_r3_plastic if rotation.max_r3_plastic is not None else rotation.r3_plastic
-            element_story_data[elem_id][story.id][case_name] = value
-
-        timestamp = datetime.utcnow()
-        entries: list[dict] = []
-        for elem_id, story_data in element_story_data.items():
-            for story_id, results_matrix in story_data.items():
-                entries.append(
-                    {
-                        "project_id": self.project_id,
-                        "result_set_id": self.result_set_id,
-                        "result_type": "BeamRotations_R3Plastic",
-                        "element_id": elem_id,
-                        "story_id": story_id,
-                        "results_matrix": results_matrix,
-                        "story_sort_order": story_sort_orders.get((elem_id, story_id)),
-                        "last_updated": timestamp,
-                    }
-                )
-
-        self._replace_element_cache_entries("BeamRotations_R3Plastic", entries)
+        self._replace_element_cache_entries(f"{prefix}_Min", entries_by_kind["min"])
+        self._replace_element_cache_entries(f"{prefix}_Max", entries_by_kind["max"])
 
     # ------------------------------------------------------------------
     # Joint caches
@@ -841,7 +492,7 @@ class CacheBuilder:
     # ------------------------------------------------------------------
     # Envelope helpers
     # ------------------------------------------------------------------
-    def _calculate_absolute_maxmin(self, stories):
+    def _calculate_absolute_maxmin(self):
         drifts = (
             self.session.query(StoryDrift, LoadCase, Story)
             .join(LoadCase, StoryDrift.load_case_id == LoadCase.id)

@@ -72,6 +72,7 @@ class PushoverGlobalImportDialog(QDialog):
         self.column_files = []  # Column results files
         self.beam_files = []  # Beam results files
         self.brace_files = []  # Brace results files
+        self.reaction_files = []  # Joint reaction (FZ) results files
         self.load_case_checkboxes_x = {}  # load_case → QCheckBox
         self.load_case_checkboxes_y = {}
         self.scan_worker = None
@@ -441,6 +442,7 @@ class PushoverGlobalImportDialog(QDialog):
         self.column_files = results.get("column_files", [])
         self.beam_files = results.get("beam_files", [])
         self.brace_files = results.get("brace_files", [])
+        self.reaction_files = results.get("reaction_files", [])
         load_cases_x = results["load_cases_x"]
         load_cases_y = results["load_cases_y"]
         piers = results.get("piers", [])
@@ -459,6 +461,8 @@ class PushoverGlobalImportDialog(QDialog):
             self.files_list.addItem(f"📏 {file_path.name} (Beams)")
         for file_path in self.brace_files:
             self.files_list.addItem(f"🔩 {file_path.name} (Braces)")
+        for file_path in self.reaction_files:
+            self.files_list.addItem(f"⚓ {file_path.name} (Joint Reactions)")
 
         # Populate load case checkboxes
         if load_cases_x:
@@ -473,6 +477,7 @@ class PushoverGlobalImportDialog(QDialog):
             + len(self.column_files)
             + len(self.beam_files)
             + len(self.brace_files)
+            + len(self.reaction_files)
         )
         self.progress_label.setText(
             f"Found {total_files} files "
@@ -512,6 +517,7 @@ class PushoverGlobalImportDialog(QDialog):
             or self.column_files
             or self.beam_files
             or self.brace_files
+            or self.reaction_files
         )
         has_load_cases = load_cases_x or load_cases_y
         if has_files and has_load_cases:
@@ -694,6 +700,7 @@ class PushoverGlobalImportDialog(QDialog):
             column_files=self.column_files,
             beam_files=self.beam_files,
             brace_files=self.brace_files,
+            reaction_files=self.reaction_files,
             selected_load_cases_x=selected_x,
             selected_load_cases_y=selected_y,
         )

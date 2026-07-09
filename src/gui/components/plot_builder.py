@@ -85,27 +85,6 @@ class PlotBuilder:
             padding=0
         )
 
-    def add_line(self, x_values: list, y_values: list,
-                color: str, width: int = 2, style=Qt.PenStyle.SolidLine):
-        """
-        Add a line to the plot.
-
-        Args:
-            x_values: X coordinates
-            y_values: Y coordinates
-            color: Line color (hex or name)
-            width: Line width in pixels
-            style: Line style (SolidLine, DashLine, etc.)
-
-        Returns:
-            PlotDataItem reference
-        """
-        return self.plot.plot(
-            x_values,
-            y_values,
-            pen=pg.mkPen(color, width=width, style=style)
-        )
-
     def set_title(self, title: str, bold: bool = True):
         """
         Set plot title.
@@ -121,18 +100,6 @@ class PlotBuilder:
         # Add spacing between title and plot area
         plot_item = self.plot.getPlotItem()
         plot_item.layout.setRowSpacing(0, 12)
-
-    def set_tick_spacing(self, axis: str = 'bottom', tick_interval: float = None):
-        """
-        Set tick spacing for an axis.
-
-        Args:
-            axis: 'bottom' or 'left'
-            tick_interval: Interval between ticks (if None, calculated automatically)
-        """
-        ax = self.plot.getAxis(axis)
-        if tick_interval is not None:
-            ax.setTickSpacing(major=tick_interval, minor=tick_interval/2)
 
     def set_dynamic_tick_spacing(self, axis: str = 'bottom', min_val: float = None,
                                   max_val: float = None, num_intervals: int = 6):

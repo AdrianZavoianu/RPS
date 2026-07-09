@@ -13,7 +13,7 @@ from gui.dialogs.import_.folder_import_dialog import FolderImportDialog
 from gui.dialogs.load_case.existing_data_conflict_dialog import ExistingDataConflictDialog
 from gui.dialogs.import_.pushover_import_dialog import PushoverImportDialog
 from gui.dialogs.import_.time_history_import_dialog import TimeHistoryImportDialog
-from services.import_preparation import PrescanResult
+from processing.import_preparation import PrescanResult
 
 
 def test_folder_import_dialog_setup_ui(qt_app):

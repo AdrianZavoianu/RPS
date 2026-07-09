@@ -1,10 +1,5 @@
-"""Tests for Export dialogs and their decomposed modules.
+"""Tests for Export dialogs and their decomposed modules."""
 
-These tests verify the export dialog components work correctly
-after the decomposition refactoring.
-"""
-
-import pytest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -13,40 +8,21 @@ from unittest.mock import MagicMock, patch
 class TestExportDialogImports:
     """Tests for import compatibility."""
 
-    def test_imports_from_new_package(self):
-        """Test that export classes can be imported from new package."""
+    def test_imports_from_package(self):
+        """Test that export classes can be imported from the package."""
         from gui.export import ComprehensiveExportDialog
-        from gui.export import SimpleExportDialog
         from gui.export import ExportProjectExcelDialog
         from gui.export import ComprehensiveExportWorker
-        from gui.export import ExportWorker
         from gui.export import ExportProjectExcelWorker
 
         assert ComprehensiveExportDialog is not None
-        assert SimpleExportDialog is not None
         assert ExportProjectExcelDialog is not None
         assert ComprehensiveExportWorker is not None
-        assert ExportWorker is not None
         assert ExportProjectExcelWorker is not None
-
-    # Backward-compat wrapper tests removed - wrapper files deleted in v2.23
 
 
 class TestExportWorkers:
     """Tests for export worker classes."""
-
-    def test_workers_module_exists(self):
-        """Test that workers module can be imported."""
-        from gui.export import workers
-        assert workers is not None
-
-    def test_workers_has_expected_classes(self):
-        """Test that workers module has expected classes."""
-        from gui.export import workers
-
-        assert hasattr(workers, 'ComprehensiveExportWorker')
-        assert hasattr(workers, 'ExportWorker')
-        assert hasattr(workers, 'ExportProjectExcelWorker')
 
     def test_comprehensive_worker_inherits_qthread(self):
         """Test that ComprehensiveExportWorker inherits from QThread."""
@@ -57,7 +33,7 @@ class TestExportWorkers:
 
     def test_comprehensive_export_worker_runs(self):
         """Test that comprehensive worker routes to combined export."""
-        from gui.export.workers import ComprehensiveExportWorker
+        from gui.export.comprehensive_worker import ComprehensiveExportWorker
 
         worker = ComprehensiveExportWorker(
             context=MagicMock(session=MagicMock()),
@@ -81,19 +57,6 @@ class TestExportWorkers:
 class TestExportDialogs:
     """Tests for export dialog classes."""
 
-    def test_dialogs_module_exists(self):
-        """Test that dialogs module can be imported."""
-        from gui.export import dialogs
-        assert dialogs is not None
-
-    def test_dialogs_has_expected_classes(self):
-        """Test that dialogs module has expected classes."""
-        from gui.export import dialogs
-
-        assert hasattr(dialogs, 'ComprehensiveExportDialog')
-        assert hasattr(dialogs, 'SimpleExportDialog')
-        assert hasattr(dialogs, 'ExportProjectExcelDialog')
-
     def test_comprehensive_dialog_inherits_qdialog(self):
         """Test that ComprehensiveExportDialog inherits from QDialog."""
         from gui.export import ComprehensiveExportDialog
@@ -103,7 +66,7 @@ class TestExportDialogs:
 
     def test_export_format_selection(self, qt_app, monkeypatch):
         """CSV disables combine option; Excel re-enables it."""
-        from gui.export.dialogs import ComprehensiveExportDialog
+        from gui.export.comprehensive_dialog import ComprehensiveExportDialog
 
         def fake_discover_sets(self):
             self.available_result_sets = [(1, "Set1")]
@@ -132,7 +95,7 @@ class TestExportDialogs:
 
     def test_result_set_filtering_by_context(self, qt_app, monkeypatch):
         """Discovery receives analysis_context when populating result sets."""
-        from gui.export import dialogs
+        from gui.export import comprehensive_dialog
 
         class DummyDiscovery:
             def __init__(self, session):
@@ -148,10 +111,10 @@ class TestExportDialogs:
                 self.calls.append(("types", tuple(result_set_ids), analysis_context))
                 return SimpleNamespace(global_types=["Drifts"], element_types=[], joint_types=[])
 
-        monkeypatch.setattr(dialogs, "ExportDiscoveryService", DummyDiscovery)
+        monkeypatch.setattr(comprehensive_dialog, "ExportDiscoveryService", DummyDiscovery)
 
         context = SimpleNamespace(name="TestProject", session=MagicMock())
-        dialog = dialogs.ComprehensiveExportDialog(
+        dialog = comprehensive_dialog.ComprehensiveExportDialog(
             context=context,
             result_service=MagicMock(),
             current_result_set_id=2,

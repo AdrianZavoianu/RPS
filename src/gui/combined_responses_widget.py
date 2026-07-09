@@ -15,10 +15,10 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from config.visual_config import series_color, ZERO_LINE_COLOR
+from config.visual_config import series_color, ZERO_LINE_COLOR, STORY_PADDING_STANDARD
 from gui.components.plot_factory import create_building_profile_plot, set_plot_range
 from gui.maxmin_data_processor import MaxMinDataProcessor
-from utils.plot_builder import PlotBuilder
+from gui.components.plot_builder import PlotBuilder
 from config.result_config import get_config
 
 
@@ -238,7 +238,11 @@ class CombinedResponsesWidget(QWidget):
             # Configure axes using PlotBuilder
             builder = PlotBuilder(plot_widget, config)
             builder.setup_axes(self.master_story_labels)
-            builder.set_story_range(len(self.master_story_labels), padding=0.5)
+            # Match the bottom/top spacing of the normal drift page so the
+            # bottom storey sits the same distance above the axis edge.
+            builder.set_story_range(
+                len(self.master_story_labels), padding=STORY_PADDING_STANDARD
+            )
 
             # Keep the "Building Height" left-axis label only on the leftmost
             # plot; setup_axes re-applies it by default, so clear it elsewhere.
@@ -249,9 +253,17 @@ class CombinedResponsesWidget(QWidget):
                 plot_widget.getAxis("left").setStyle(showValues=False)
             
             if all_values:
-                min_val = min(all_values)
-                max_val = max(all_values)
-                builder.set_value_range(min_val, max_val, left_padding=0.1, right_padding=0.1)
+                # Anchor the value axis at 0 so every response profile reads
+                # from the zero line. Pad only the data side, keeping the zero
+                # edge tight (axis starts exactly at 0 for Max, ends at 0 for
+                # Min envelopes).
+                min_val = min(min(all_values), 0.0)
+                max_val = max(max(all_values), 0.0)
+                left_padding = 0.0 if min_val == 0.0 else 0.05
+                right_padding = 0.0 if max_val == 0.0 else 0.05
+                builder.set_value_range(
+                    min_val, max_val, left_padding=left_padding, right_padding=right_padding
+                )
                 builder.set_dynamic_tick_spacing("bottom", min_val, max_val, num_intervals=4)
 
             # Format the horizontal axis numbers the same way as the individual

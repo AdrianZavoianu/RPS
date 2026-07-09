@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from services.export_service import ExportService, ExportOptions
+from services.export.service import ExportService, ExportOptions
 
 
 class _Dataset:
