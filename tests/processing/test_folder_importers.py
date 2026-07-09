@@ -5,6 +5,7 @@ from __future__ import annotations
 import types
 from pathlib import Path
 
+from processing.base_importer import BaseImporter
 from processing.folder_importer import FolderImporter
 from processing.folder_importer import EnhancedFolderImporter
 from processing.selective_data_importer import SelectiveDataImporter
@@ -231,3 +232,24 @@ def test_enhanced_folder_importer_reads_nested_existing_resolution(tmp_path):
 
     assert importer._existing_data_action("LC1", "Story Drifts") == "keep"
     assert importer._existing_data_action("LC1", "Story Forces") == "replace"
+
+
+def test_result_types_normalized_and_matched_case_insensitively():
+    importer = BaseImporter(
+        result_types=[" Story Drifts ", "PIER FORCES", "", "   "],
+        session_factory=_dummy_session_factory,
+    )
+
+    assert importer.result_types == {"story drifts", "pier forces"}
+    assert importer._should_import("Story Drifts")
+    assert importer._should_import("  pier forces  ")
+    assert not importer._should_import("Story Forces")
+
+
+def test_empty_result_types_selection_imports_everything():
+    for empty in (None, [], ["", "   "]):
+        importer = BaseImporter(result_types=empty, session_factory=_dummy_session_factory)
+
+        assert importer.result_types is None
+        assert importer._should_import("Story Drifts")
+        assert importer._should_import("Anything At All")

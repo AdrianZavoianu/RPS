@@ -50,7 +50,6 @@ class PushoverRegistry:
     ALL_TYPES = GLOBAL_TYPES | ELEMENT_TYPES | JOINT_TYPES | CURVE_TYPES
 
     # Maps result type to (module_name, class_name) for lazy loading
-    # Note: Element importers use v2 versions with Template Method pattern
     _IMPORTER_MAP: Dict[str, tuple[str, str]] = {
         "global": ("pushover_global_importer", "PushoverGlobalImporter"),
         "wall": ("pushover_wall_importer", "PushoverWallImporter"),
@@ -100,8 +99,8 @@ class PushoverRegistry:
         """Get importer class for a result type.
 
         Args:
-            result_type: One of: global, wall, beam, column, column_shear,
-                        soil_pressure, vert_displacement, joint, curve
+            result_type: One of: global, wall, beam, column, column_shear, brace,
+                        soil_pressure, vert_displacement, joint_reactions, joint, curve
 
         Returns:
             Importer class or None if not found
@@ -131,8 +130,8 @@ class PushoverRegistry:
         """Get parser class for a result type.
 
         Args:
-            result_type: One of: global, wall, beam, column, column_shear,
-                        soil_pressure, vert_displacement, joint, curve
+            result_type: One of: global, wall, beam, column, column_shear, brace,
+                        soil_pressure, vert_displacement, joint_reactions, joint, curve
 
         Returns:
             Parser class or None if not found
