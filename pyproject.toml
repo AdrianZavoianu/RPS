@@ -1,6 +1,6 @@
 [project]
 name = "rps"
-version = "2.22.0"
+version = "2.23.0"
 description = "Results Processing System - Structural engineering results processor for ETABS/SAP2000"
 requires-python = ">=3.11"
 
@@ -16,7 +16,6 @@ extend-exclude = '''
     | build
     | dist
     | alembic/versions
-    | Old_scripts
 )/
 '''
 
@@ -24,7 +23,7 @@ extend-exclude = '''
 profile = "black"
 line_length = 100
 skip_gitignore = true
-skip = [".git", "__pycache__", "build", "dist", "alembic/versions", "Old_scripts"]
+skip = [".git", "__pycache__", "build", "dist", "alembic/versions"]
 
 [tool.flake8]
 max-line-length = 100
@@ -41,7 +40,6 @@ exclude = [
     "build",
     "dist",
     "alembic/versions",
-    "Old_scripts",
     "*.pyc",
 ]
 per-file-ignores = [
@@ -55,7 +53,6 @@ warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true
 exclude = [
-    "Old_scripts/",
     "alembic/",
     "build/",
     "dist/",
@@ -64,7 +61,6 @@ exclude = [
 # Stricter settings for core modules
 [[tool.mypy.overrides]]
 module = [
-    "processing.result_service.*",
     "services.*",
     "database.repositories.*",
 ]
@@ -79,7 +75,6 @@ addopts = [
     "-v",
     "--tb=short",
     "-ra",
-    "--ignore=Old_scripts",
 ]
 filterwarnings = [
     "ignore::DeprecationWarning",
@@ -91,7 +86,6 @@ source = ["src"]
 omit = [
     "*/tests/*",
     "*/__pycache__/*",
-    "*/Old_scripts/*",
 ]
 
 [tool.coverage.report]
