@@ -12,6 +12,7 @@ import pandas as pd
 from utils.timing import PhaseTimer
 from utils.timing import timed
 from .utils import (
+    classify_result_scope,
     extract_direction,
     extract_base_type,
     build_filename,
@@ -29,7 +30,12 @@ from .serialization import (
     serialize_story_forces,
     serialize_wall_shears,
 )
-from database.models import GlobalResultsCache
+from database.models import (
+    ElementResultsCache,
+    GlobalResultsCache,
+    JointResultsCache,
+    PushoverCase,
+)
 
 from .excel_writer import ProjectExcelExporter
 from .curve_exporter import CurveExporter
@@ -120,25 +126,50 @@ class ExportService:
         )
         writer = ExportWriter(progress_callback)
 
-        # Step 1: Validate result type and get configuration
-        config = get_result_config(options.result_type)
-
-        # Step 2: Extract direction and base type (handles directionless results)
-        direction = extract_direction(options.result_type, config)
-        base_type = extract_base_type(options.result_type)
-
         writer.progress_callback("Loading data...", 1, 3)
+        scope = classify_result_scope(options.result_type)
 
-        # Step 3: Get dataset using correct ResultDataService API (no element_id parameter!)
+        if scope == "curves":
+            if options.format == "excel":
+                self.export_pushover_curves(
+                    options.result_set_id,
+                    options.output_path,
+                    progress_callback,
+                )
+            else:
+                df_to_write = self._get_pushover_curves_dataframe(options.result_set_id)
+                writer.write_dataset(df_to_write, options.output_path, options.format)
+            return
+
         with timer.measure("load_dataset"):
-            dataset = self.result_service.get_standard_dataset(
-                result_type=base_type, direction=direction, result_set_id=options.result_set_id
+            if scope == "element":
+                df_to_write = self.get_element_export_dataframe(
+                    result_type=options.result_type,
+                    result_set_id=options.result_set_id,
+                )
+            elif scope == "joint":
+                dataset = self.result_service.get_joint_dataset(
+                    result_type=options.result_type,
+                    result_set_id=options.result_set_id,
+                )
+                df_to_write = dataset.data if dataset is not None else None
+            else:
+                config = get_result_config(options.result_type)
+                direction = extract_direction(options.result_type, config)
+                base_type = extract_base_type(options.result_type)
+                dataset = self.result_service.get_standard_dataset(
+                    result_type=base_type,
+                    direction=direction,
+                    result_set_id=options.result_set_id,
+                )
+                df_to_write = self.prepare_dataset_for_export(dataset, options.result_type)
+
+        if df_to_write is None or df_to_write.empty:
+            raise ValueError(
+                f"No {options.result_type} data found for result set " f"{options.result_set_id}"
             )
 
         with timer.measure("write_output"):
-            df_to_write = self.prepare_dataset_for_export(dataset, options.result_type)
-            if df_to_write is None:
-                df_to_write = dataset.data
             writer.write_dataset(df_to_write, options.output_path, options.format)
 
         logger.info(
@@ -164,21 +195,54 @@ class ExportService:
 
         # Use context.session() to create session (correct pattern)
         with self.context.session() as session:
-            # Query GlobalResultsCache for available types
-            global_types = (
-                session.query(GlobalResultsCache.result_type)
-                .filter(GlobalResultsCache.result_set_id == result_set_id)
-                .distinct()
-                .all()
-            )
+            for cache_model in (
+                GlobalResultsCache,
+                ElementResultsCache,
+                JointResultsCache,
+            ):
+                result_types = (
+                    session.query(cache_model.result_type)
+                    .filter(cache_model.result_set_id == result_set_id)
+                    .distinct()
+                    .all()
+                )
+                available.extend(result_type for (result_type,) in result_types)
 
-            available.extend([rt[0] for rt in global_types])
+            has_curves = (
+                session.query(PushoverCase.id)
+                .filter(PushoverCase.result_set_id == result_set_id)
+                .first()
+            )
+            if has_curves:
+                available.append("Curves")
 
         return sorted(set(available))
 
     def build_filename(self, result_type: str, format: str) -> str:
         """Build filename matching Old_scripts naming convention."""
         return build_filename(result_type, format)
+
+    def _get_pushover_curves_dataframe(self, result_set_id: int) -> pd.DataFrame:
+        """Build a single CSV-friendly table containing every pushover curve."""
+        from database.repositories import PushoverCaseRepository
+
+        rows = []
+        with self.context.session() as session:
+            repo = PushoverCaseRepository(session)
+            for case in repo.get_by_result_set(result_set_id):
+                for point in repo.get_curve_data(case.id):
+                    rows.append(
+                        {
+                            "Case": case.name,
+                            "Step Number": point.step_number,
+                            "Base Shear (kN)": point.base_shear,
+                            "Displacement (mm)": point.displacement,
+                        }
+                    )
+
+        if not rows:
+            raise ValueError(f"No pushover curves found for result set {result_set_id}")
+        return pd.DataFrame(rows)
 
     def _get_result_config(self, result_type: str):
         """Get result config for a result type."""
@@ -199,7 +263,6 @@ class ExportService:
         """
         import pandas as pd
         from database.models import ElementResultsCache, Element, Story
-        from database.repositories import ElementCacheRepository
 
         # Special handling for BeamRotations - use wide format with all source rows
         if result_type.startswith("BeamRotations"):
@@ -207,8 +270,6 @@ class ExportService:
 
         # Get all elements with data for this result type
         with self.context.session() as session:
-            element_cache_repo = ElementCacheRepository(session)
-
             # Query all cache entries for this result type
             # Order by cache entry id to preserve source Excel order
             entries = (

@@ -27,6 +27,8 @@ from .result_sets import ResultSet, ComparisonSet, ResultCategory
 # Element-level results
 from .element_results import (
     WallShear,
+    WallShearHinge,
+    BraceAxialHinge,
     QuadRotation,
     ColumnShear,
     ColumnAxial,
@@ -36,7 +38,13 @@ from .element_results import (
 )
 
 # Joint-level results
-from .joint_results import SoilPressure, VerticalDisplacement
+from .joint_results import (
+    SoilPressure,
+    VerticalDisplacement,
+    JointDrift,
+    JointAcceleration,
+    JointDisplacement,
+)
 
 # Cache tables
 from .cache import (
@@ -70,6 +78,8 @@ __all__ = [
     "ResultCategory",
     # Element results
     "WallShear",
+    "WallShearHinge",
+    "BraceAxialHinge",
     "QuadRotation",
     "ColumnShear",
     "ColumnAxial",
@@ -79,6 +89,9 @@ __all__ = [
     # Joint results
     "SoilPressure",
     "VerticalDisplacement",
+    "JointDrift",
+    "JointAcceleration",
+    "JointDisplacement",
     # Cache
     "GlobalResultsCache",
     "AbsoluteMaxMinDrift",

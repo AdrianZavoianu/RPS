@@ -5,7 +5,13 @@ from datetime import datetime
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from services.export.service import ExportService, ExportOptions
-from services.export.utils import extract_direction, extract_base_type, get_result_config
+from services.export.utils import (
+    classify_result_scope,
+    extract_direction,
+    extract_base_type,
+    get_result_config,
+    unique_excel_sheet_name,
+)
 from services.data_access import DataAccessService
 from utils.error_handling import handle_worker_error, log_exception
 
@@ -70,9 +76,6 @@ class ComprehensiveExportWorker(QThread):
         data_service = DataAccessService(self.context.session)
         result_set_names = data_service.get_result_set_names(self.result_set_ids)
 
-        # Generate single timestamp for this export
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-
         with pd.ExcelWriter(self.output_file, engine="openpyxl") as writer:
             for result_set_id in self.result_set_ids:
                 result_set_name = result_set_names.get(result_set_id, f"RS{result_set_id}")
@@ -106,25 +109,18 @@ class ComprehensiveExportWorker(QThread):
                                 df = pd.DataFrame(data)
 
                                 # Sheet name: ResultSetName_CaseName (truncate to 31 chars)
-                                sheet_name = f"{result_set_name}_{case.name}"[:31]
+                                sheet_name = unique_excel_sheet_name(
+                                    writer, f"{result_set_name}_{case.name}"
+                                )
                                 df.to_excel(writer, sheet_name=sheet_name, index=False)
                                 exported_count += 1
 
                             continue  # Move to next result type
 
-                        # Determine if this is a global, element, or joint result
-                        is_element = any(
-                            x in result_type for x in ["Wall", "Quad", "Column", "Beam", "Brace"]
-                        )
-                        is_joint = any(
-                            x in result_type
-                            for x in [
-                                "SoilPressures",
-                                "VerticalDisplacements",
-                                "JointDisplacements",
-                                "JointReactions",
-                            ]
-                        )
+                        # Route through the same scope map used by every export path.
+                        scope = classify_result_scope(result_type)
+                        is_element = scope == "element"
+                        is_joint = scope == "joint"
                         is_pushover = self.analysis_context == "Pushover"
 
                         if is_element:
@@ -140,7 +136,9 @@ class ComprehensiveExportWorker(QThread):
                                 continue
 
                             # Write to sheet with result set name prefix
-                            sheet_name = f"{result_set_name}_{result_type}"[:31]
+                            sheet_name = unique_excel_sheet_name(
+                                writer, f"{result_set_name}_{result_type}"
+                            )
                             df.to_excel(writer, sheet_name=sheet_name, index=False)
                             exported_count += 1
 
@@ -164,7 +162,9 @@ class ComprehensiveExportWorker(QThread):
                                 if "JointReactions" in result_type
                                 else result_type.replace("_Min", "")
                             )
-                            sheet_name = f"{result_set_name}_{display_type}"[:31]
+                            sheet_name = unique_excel_sheet_name(
+                                writer, f"{result_set_name}_{display_type}"
+                            )
                             dataset.data.to_excel(writer, sheet_name=sheet_name, index=False)
                             exported_count += 1
 
@@ -186,7 +186,9 @@ class ComprehensiveExportWorker(QThread):
                                 continue
 
                             # Write to sheet with result set name prefix
-                            sheet_name = f"{result_set_name}_{result_type}"[:31]
+                            sheet_name = unique_excel_sheet_name(
+                                writer, f"{result_set_name}_{result_type}"
+                            )
                             export_df = export_service.prepare_dataset_for_export(
                                 dataset, result_type
                             )
@@ -222,8 +224,6 @@ class ComprehensiveExportWorker(QThread):
         For Excel format: Creates one Excel file per result set (all types as sheets).
         For CSV format: Creates one CSV file per result type per result set.
         """
-        import pandas as pd
-
         self.output_folder.mkdir(parents=True, exist_ok=True)
 
         # Generate single timestamp for this export
@@ -295,26 +295,18 @@ class ComprehensiveExportWorker(QThread):
                                     df = pd.DataFrame(data)
 
                                     # Sheet name: "Curve_CaseName" (truncate to 31 chars)
-                                    sheet_name = f"Curve_{case.name}"[:31]
+                                    sheet_name = unique_excel_sheet_name(
+                                        writer, f"Curve_{case.name}"
+                                    )
                                     df.to_excel(writer, sheet_name=sheet_name, index=False)
                                     sheets_written += 1
 
                                 continue  # Move to next result type
 
-                            # Determine if this is a global, element, or joint result
-                            is_element = any(
-                                x in result_type
-                                for x in ["Wall", "Quad", "Column", "Beam", "Brace"]
-                            )
-                            is_joint = any(
-                                x in result_type
-                                for x in [
-                                    "SoilPressures",
-                                    "VerticalDisplacements",
-                                    "JointDisplacements",
-                                    "JointReactions",
-                                ]
-                            )
+                            # Route through the same scope map used by every export path.
+                            scope = classify_result_scope(result_type)
+                            is_element = scope == "element"
+                            is_joint = scope == "joint"
                             is_pushover = self.analysis_context == "Pushover"
 
                             if is_element:
@@ -329,7 +321,7 @@ class ComprehensiveExportWorker(QThread):
                                     continue
 
                                 # Sheet name: result type (truncate to 31 chars)
-                                sheet_name = result_type[:31]
+                                sheet_name = unique_excel_sheet_name(writer, result_type)
                                 df.to_excel(writer, sheet_name=sheet_name, index=False)
                                 sheets_written += 1
 
@@ -351,7 +343,7 @@ class ComprehensiveExportWorker(QThread):
                                     if "JointReactions" in result_type
                                     else result_type.replace("_Min", "")
                                 )
-                                sheet_name = display_type[:31]
+                                sheet_name = unique_excel_sheet_name(writer, display_type)
                                 dataset.data.to_excel(writer, sheet_name=sheet_name, index=False)
                                 sheets_written += 1
 
@@ -372,7 +364,7 @@ class ComprehensiveExportWorker(QThread):
                                     continue
 
                                 # Sheet name: result type (truncate to 31 chars)
-                                sheet_name = result_type[:31]
+                                sheet_name = unique_excel_sheet_name(writer, result_type)
                                 export_df = export_service.prepare_dataset_for_export(
                                     dataset, result_type
                                 )
@@ -435,24 +427,39 @@ class ComprehensiveExportWorker(QThread):
                 )
 
                 try:
-                    # Skip curves for CSV (not supported)
+                    # Curves contain multiple cases, so write one CSV per case.
                     if result_type == "Curves":
-                        skipped.append(f"{result_set_name}_Curves (CSV not supported)")
+                        data_service = DataAccessService(self.context.session)
+                        cases = data_service.get_pushover_cases(result_set_id)
+                        curve_count = 0
+                        for case in cases:
+                            curve_points = data_service.get_pushover_curve_data(case.id)
+                            if not curve_points:
+                                continue
+
+                            curve_path = self.output_folder / (
+                                f"{result_set_name}_{self.analysis_context}_Curve_"
+                                f"{case.name}_{timestamp}.csv"
+                            )
+                            pd.DataFrame(
+                                {
+                                    "Step Number": [pt.step_number for pt in curve_points],
+                                    "Base Shear (kN)": [pt.base_shear for pt in curve_points],
+                                    "Displacement (mm)": [pt.displacement for pt in curve_points],
+                                }
+                            ).to_csv(curve_path, index=False)
+                            curve_count += 1
+
+                        if curve_count:
+                            exported_count += curve_count
+                        else:
+                            skipped.append(f"{result_set_name}_Curves")
                         continue
 
-                    # Determine if this is a global, element, or joint result
-                    is_element = any(
-                        x in result_type for x in ["Wall", "Quad", "Column", "Beam", "Brace"]
-                    )
-                    is_joint = any(
-                        x in result_type
-                        for x in [
-                            "SoilPressures",
-                            "VerticalDisplacements",
-                            "JointDisplacements",
-                            "JointReactions",
-                        ]
-                    )
+                    # Determine if this is a global, element, or joint result.
+                    scope = classify_result_scope(result_type)
+                    is_element = scope == "element"
+                    is_joint = scope == "joint"
 
                     # Build output path with single timestamp (keep _Max/_Min for
                     # Joint Reactions so Compression/Tension produce separate files).

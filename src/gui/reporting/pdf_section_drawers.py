@@ -10,6 +10,7 @@ from PyQt6.QtGui import QColor, QFont, QPen
 
 from .constants import PRINT_COLORS
 from .paint_primitives import nice_ticks
+from .report_table_renderer import joint_row_label
 
 
 class PushoverSectionDrawer:
@@ -859,10 +860,8 @@ class PushoverSectionDrawer:
             painter.setPen(QColor(PRINT_COLORS["text"]))
             cx = x
 
-            # Shell Object
-            shell_obj = (
-                str(df["Shell Object"].iloc[row_i])[:6] if "Shell Object" in df.columns else ""
-            )
+            # Shell Object (or story-scoped joint label)
+            shell_obj = joint_row_label(df, row_i)
             painter.drawText(cx, ry, shell_w, row_h, Qt.AlignmentFlag.AlignCenter, shell_obj)
             cx += shell_w
 

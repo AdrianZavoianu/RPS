@@ -25,6 +25,7 @@ from __future__ import annotations
 import logging
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Callable, Dict, List, Optional, TYPE_CHECKING
 
 from sqlalchemy.orm import Session
@@ -57,6 +58,7 @@ class ResultSetInfo:
     name: str
     description: Optional[str] = None
     analysis_type: Optional[str] = None
+    created_at: Optional[datetime] = None
 
     @classmethod
     def from_model(cls, model: "ResultSet") -> "ResultSetInfo":
@@ -65,6 +67,7 @@ class ResultSetInfo:
             name=model.name,
             description=getattr(model, "description", None),
             analysis_type=getattr(model, "analysis_type", None),
+            created_at=getattr(model, "created_at", None),
         )
 
 
@@ -76,6 +79,8 @@ class ComparisonSetInfo:
     name: str
     result_set_ids: List[int]
     result_types: List[str]
+    description: Optional[str] = None
+    created_at: Optional[datetime] = None
 
     @classmethod
     def from_model(cls, model: "ComparisonSet") -> "ComparisonSetInfo":
@@ -87,6 +92,8 @@ class ComparisonSetInfo:
             name=model.name,
             result_set_ids=result_set_ids,
             result_types=list(getattr(model, "result_types", []) or []),
+            description=getattr(model, "description", None),
+            created_at=getattr(model, "created_at", None),
         )
 
 
@@ -279,6 +286,63 @@ class DataAccessService:
                 names[rs.id] = rs.name
             return names
 
+    def rename_result_set(self, result_set_id: int, new_name: str) -> ResultSetInfo:
+        """Rename a result set.
+
+        Args:
+            result_set_id: Result set ID
+            new_name: New name
+
+        Returns:
+            Updated ResultSetInfo DTO
+        """
+        from database.repositories import ResultSetRepository
+
+        with self._session_scope() as session:
+            repo = ResultSetRepository(session)
+            rs = repo.rename(result_set_id, new_name)
+            return ResultSetInfo.from_model(rs)
+
+    def get_comparison_sets_using_result_set(self, result_set_id: int) -> List[ComparisonSetInfo]:
+        """Find all comparison sets that include the given result set ID.
+
+        Args:
+            result_set_id: Result set ID
+
+        Returns:
+            List of ComparisonSetInfo DTOs referencing this result set
+        """
+        from database.repositories import ResultSetRepository, ComparisonSetRepository
+
+        with self._session_scope() as session:
+            rs_repo = ResultSetRepository(session)
+            rs = rs_repo.get_by_id(result_set_id)
+            if not rs:
+                return []
+            cs_repo = ComparisonSetRepository(session)
+            all_cs = cs_repo.get_by_project(rs.project_id)
+            matching = [
+                ComparisonSetInfo.from_model(cs)
+                for cs in all_cs
+                if cs.result_set_ids and result_set_id in cs.result_set_ids
+            ]
+            return matching
+
+    def delete_result_set(self, result_set_id: int) -> bool:
+        """Delete a result set and all associated data.
+
+        Args:
+            result_set_id: Result set ID
+
+        Returns:
+            True if deleted successfully
+        """
+        from database.repositories import ResultSetRepository
+
+        with self._session_scope() as session:
+            repo = ResultSetRepository(session)
+            return repo.delete(result_set_id)
+
     # =========================================================================
     # Projects
     # =========================================================================
@@ -373,6 +437,52 @@ class DataAccessService:
             )
             session.commit()
             return ComparisonSetInfo.from_model(comparison_set)
+
+    def update_comparison_set(
+        self,
+        comparison_set_id: int,
+        name: str,
+        result_set_ids: List[int],
+        result_types: List[str],
+        description: Optional[str] = None,
+    ) -> ComparisonSetInfo:
+        """Update an existing comparison set."""
+        from database.repositories import ComparisonSetRepository
+
+        with self._session_scope() as session:
+            repo = ComparisonSetRepository(session)
+            cs = repo.update(
+                comparison_set_id=comparison_set_id,
+                name=name,
+                result_set_ids=result_set_ids,
+                result_types=result_types,
+                description=description,
+            )
+            return ComparisonSetInfo.from_model(cs)
+
+    def rename_comparison_set(self, comparison_set_id: int, new_name: str) -> ComparisonSetInfo:
+        """Rename a comparison set."""
+        from database.repositories import ComparisonSetRepository
+
+        with self._session_scope() as session:
+            repo = ComparisonSetRepository(session)
+            cs = repo.rename(comparison_set_id, new_name)
+            return ComparisonSetInfo.from_model(cs)
+
+    def delete_comparison_set(self, comparison_set_id: int) -> bool:
+        """Delete a comparison set.
+
+        Args:
+            comparison_set_id: Comparison set ID
+
+        Returns:
+            True if deleted successfully
+        """
+        from database.repositories import ComparisonSetRepository
+
+        with self._session_scope() as session:
+            repo = ComparisonSetRepository(session)
+            return repo.delete(comparison_set_id)
 
     # =========================================================================
     # Pushover Cases

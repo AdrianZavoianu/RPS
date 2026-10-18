@@ -1,17 +1,11 @@
 """Pushover curve view - displays displacement vs base shear curves."""
 
-from PyQt6.QtWidgets import (
-    QWidget,
-    QVBoxLayout,
-    QSplitter,
-    QTableWidget,
-    QTableWidgetItem,
-    QHeaderView,
-    QFrame,
-)
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QSplitter, QHeaderView, QFrame
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QFont
 import pyqtgraph as pg
+
+from gui.components.results_table_header import ClickableTableWidget, NumericTableWidgetItem
 
 
 class PushoverCurveView(QWidget):
@@ -55,8 +49,6 @@ class PushoverCurveView(QWidget):
         container_layout.setContentsMargins(0, 0, 0, 0)
         container_layout.setSpacing(0)
 
-        from gui.components.results_table_header import ClickableTableWidget
-
         self.table = ClickableTableWidget()
         # Remove native frame; rely only on explicit borders
         self.table.setFrameStyle(QFrame.Shape.NoFrame)
@@ -65,6 +57,7 @@ class PushoverCurveView(QWidget):
         self.table.setShowGrid(True)
         self.table.setColumnCount(3)
         self.table.setHorizontalHeaderLabels(["Step", "Base Shear (kN)", "Displacement (mm)"])
+        self.table.horizontalHeader().setSectionsClickable(True)
         self.table.setAlternatingRowColors(False)
         self.table.verticalHeader().setVisible(False)
 
@@ -210,17 +203,20 @@ class PushoverCurveView(QWidget):
         self.table.setRowCount(len(step_numbers))
         for i in range(len(step_numbers)):
             # Step number (column 0)
-            step_item = QTableWidgetItem(str(int(step_numbers[i])))
+            step_val = int(step_numbers[i])
+            step_item = NumericTableWidgetItem(str(step_val), sort_value=step_val)
             step_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.table.setItem(i, 0, step_item)
 
             # Base shear (column 1)
-            shear_item = QTableWidgetItem(f"{base_shears[i]:.2f}")
+            shear_val = float(base_shears[i])
+            shear_item = NumericTableWidgetItem(f"{shear_val:.2f}", sort_value=shear_val)
             shear_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.table.setItem(i, 1, shear_item)
 
             # Displacement (column 2)
-            disp_item = QTableWidgetItem(f"{displacements[i]:.2f}")
+            disp_val = float(displacements[i])
+            disp_item = NumericTableWidgetItem(f"{disp_val:.2f}", sort_value=disp_val)
             disp_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.table.setItem(i, 2, disp_item)
 

@@ -7,14 +7,16 @@ from typing import List, Sequence
 import pandas as pd
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import QTableWidget, QTableWidgetItem
+from PyQt6.QtWidgets import QTableWidget
 
+from gui.components.results_table_header import NumericTableWidgetItem
 from utils.color_utils import get_gradient_color
 
 
 def apply_headers(table: QTableWidget, column_names: Sequence[str]) -> None:
     table.setColumnCount(len(column_names))
     table.setHorizontalHeaderLabels(list(column_names))
+    table.horizontalHeader().setSectionsClickable(True)
 
 
 def populate_beam_rotations_table(table: QTableWidget, df: pd.DataFrame, color_scheme: str) -> None:
@@ -39,21 +41,29 @@ def populate_beam_rotations_table(table: QTableWidget, df: pd.DataFrame, color_s
     for row_idx, (_, row) in enumerate(df.iterrows()):
         for col_idx, col_name in enumerate(df.columns):
             value = row[col_name]
+            sort_val = None
 
             if col_name in fixed_cols:
                 if col_name == "Rel Dist":
                     item_text = f"{value:.2f}" if value is not None else ""
+                    sort_val = (
+                        float(value) if (value is not None and pd.notna(value)) else float("-inf")
+                    )
                 else:
                     item_text = str(value) if value is not None else ""
+                    sort_val = None if col_name == "Story" else item_text
             elif col_name in load_case_cols or col_name in summary_cols:
                 if value is not None and not pd.isna(value):
                     item_text = f"{value:.2f}"
+                    sort_val = float(value)
                 else:
                     item_text = ""
+                    sort_val = float("-inf")
             else:
                 item_text = str(value) if value is not None else ""
+                sort_val = item_text
 
-            item = QTableWidgetItem(item_text)
+            item = NumericTableWidgetItem(item_text, sort_value=sort_val)
             item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
 
             if col_name in load_case_cols or col_name in summary_cols:
@@ -81,7 +91,14 @@ def populate_foundation_table(
     load_case_cols: List[str],
     summary_cols: List[str],
     color_scheme: str,
+    decimals: int = 2,
 ) -> None:
+    """Fill a joint/foundation table with colour-graded values.
+
+    Args:
+        decimals: Decimal places for value cells; pass the result type's
+            ``decimal_places`` where the default two is too coarse (g, %).
+    """
     table.setRowCount(len(df))
     table.setColumnCount(len(df.columns))
 
@@ -99,13 +116,22 @@ def populate_foundation_table(
     for row_idx, (_, row) in enumerate(df.iterrows()):
         for col_idx, col_name in enumerate(df.columns):
             value = row[col_name]
+            sort_val = None
 
             if (col_name in load_case_cols or col_name in summary_cols) and pd.notna(value):
-                formatted_value = f"{value:.2f}"
+                formatted_value = f"{value:.{decimals}f}"
+                sort_val = float(value)
+            elif col_name in load_case_cols or col_name in summary_cols:
+                formatted_value = ""
+                sort_val = float("-inf")
+            elif col_name == "Story":
+                formatted_value = str(value) if pd.notna(value) else ""
+                sort_val = None
             else:
                 formatted_value = str(value) if pd.notna(value) else ""
+                sort_val = formatted_value
 
-            item = QTableWidgetItem(formatted_value)
+            item = NumericTableWidgetItem(formatted_value, sort_value=sort_val)
             item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
 
             if col_name in load_case_cols and pd.notna(value):

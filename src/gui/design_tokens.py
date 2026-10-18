@@ -4,11 +4,7 @@ from __future__ import annotations
 
 from typing import Dict, Final
 
-import os
-import tempfile
-
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor, QPainter, QPen, QPixmap
+from gui.icons.qss import qss_icon_url
 
 # Color palette (see DESIGN.md)
 PALETTE: Final[Dict[str, str]] = {
@@ -52,29 +48,6 @@ TYPOGRAPHY: Final[Dict[str, int]] = {
     "subheader": 18,
     "header": 24,
 }
-
-_CHECKMARK_CACHE: str | None = None
-
-
-def get_checkbox_checkmark_url() -> str:
-    global _CHECKMARK_CACHE
-    if _CHECKMARK_CACHE and os.path.exists(_CHECKMARK_CACHE):
-        return _CHECKMARK_CACHE.replace("\\", "/")
-
-    pixmap = QPixmap(18, 18)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setPen(QPen(QColor("#ffffff"), 2.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-    painter.drawLine(4, 9, 7, 12)
-    painter.drawLine(7, 12, 14, 5)
-    painter.end()
-
-    temp_dir = tempfile.gettempdir()
-    path = os.path.join(temp_dir, "rps_checkbox_check.png")
-    pixmap.save(path, "PNG")
-    _CHECKMARK_CACHE = path
-    return path.replace("\\", "/")
 
 
 class FormStyles:
@@ -149,7 +122,7 @@ class FormStyles:
     def checkbox(*, indent: bool = True) -> str:
         c = PALETTE
         margin_left = "16px" if indent else "8px"
-        checkmark_url = get_checkbox_checkmark_url()
+        checkmark_url = qss_icon_url("state.checkmark", "#ffffff")
         return f"""
         QCheckBox {{
             spacing: 8px;
@@ -172,11 +145,18 @@ class FormStyles:
         QCheckBox::indicator:checked {{
             background-color: {c['accent_primary']};
             border-color: {c['accent_primary']};
-            image: url({checkmark_url});
+            image: url("{checkmark_url}");
         }}
         QCheckBox:hover {{
             background-color: {c['bg_hover']};
             border-radius: 4px;
+        }}
+        QCheckBox:disabled {{
+            color: {c['text_muted']};
+        }}
+        QCheckBox::indicator:disabled {{
+            border-color: {c['border_subtle']};
+            background-color: {c['bg_secondary']};
         }}
         """
 

@@ -34,7 +34,7 @@ class StubParser:
     def get_foundation_joints(self):
         return self.sheet_data.get("Fou", [])
 
-    def get_joint_displacements(self):
+    def get_floor_displacements(self):
         return None, self.sheet_data.get("Joint Displacements", []), None
 
     def get_load_cases_only(self, sheet_name: str):

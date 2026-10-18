@@ -30,7 +30,7 @@ def add_joint_reactions_section(
         return
 
     reactions_parent = QTreeWidgetItem(parent_item)
-    reactions_parent.setText(0, "› Joint Reactions (FZ)")
+    reactions_parent.setText(0, "Joint Reactions (FZ)")
     reactions_parent.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -74,7 +74,7 @@ def _add_envelope_section(
 ) -> None:
     """Add a single Compression/Tension envelope with Plot + Table children."""
     section = QTreeWidgetItem(parent_item)
-    section.setText(0, f"  › {title}")
+    section.setText(0, f"{title}")
     section.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -88,7 +88,7 @@ def _add_envelope_section(
     section.setExpanded(False)
 
     plot_item = QTreeWidgetItem(section)
-    plot_item.setText(0, "    ├ Plot")
+    plot_item.setText(0, "Plot")
     plot_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -100,7 +100,7 @@ def _add_envelope_section(
     )
 
     table_item = QTreeWidgetItem(section)
-    table_item.setText(0, "    └ Table")
+    table_item.setText(0, "Table")
     table_item.setData(
         0,
         Qt.ItemDataRole.UserRole,

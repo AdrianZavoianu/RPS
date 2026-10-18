@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, QRect, pyqtSignal, QModelIndex
-from PyQt6.QtGui import QColor, QPainter, QPen, QPaintEvent
+import re
+from typing import Any, Optional
+
+import pandas as pd
+from PyQt6.QtCore import Qt, QRect, QPointF, pyqtSignal, QModelIndex
+from PyQt6.QtGui import QColor, QPainter, QPaintEvent, QBrush, QPolygonF
 from PyQt6.QtWidgets import (
     QHeaderView,
     QTableWidget,
@@ -11,6 +15,79 @@ from PyQt6.QtWidgets import (
     QStyledItemDelegate,
     QStyleOptionViewItem,
 )
+
+
+class NumericTableWidgetItem(QTableWidgetItem):
+    """QTableWidgetItem that sorts numerically by value when possible, or naturally for alphanumeric text."""
+
+    def __init__(self, text: str = "", sort_value: Any = None):
+        super().__init__(text)
+        self._sort_value = sort_value
+        self._original_color: Optional[QColor] = None
+
+    def set_sort_value(self, value: Any) -> None:
+        """Explicitly set underlying sort value."""
+        self._sort_value = value
+
+    def get_sort_value(self) -> Any:
+        """Return the sort key for this cell."""
+        if self._sort_value is not None:
+            if pd.isna(self._sort_value):
+                return float("-inf")
+            if isinstance(self._sort_value, (int, float)):
+                return float(self._sort_value)
+            return self._sort_value
+
+        txt = self.text().strip()
+        if not txt or txt in ("-", "—", "N/A", "nan", "None", "null"):
+            return float("-inf")
+
+        # Try parsing numeric values (handles % signs and commas)
+        cleaned = txt.rstrip("%").replace(",", "")
+        try:
+            return float(cleaned)
+        except ValueError:
+            pass
+
+        # For alphanumeric strings (e.g. 'Story 1', 'Story 10', 'Base', 'Roof')
+        # Split into text and integer chunks for natural sorting
+        parts = re.split(r"(\d+)", txt)
+        return [int(p) if p.isdigit() else p.lower() for p in parts if p]
+
+    def __lt__(self, other: Any) -> bool:
+        if not isinstance(other, QTableWidgetItem):
+            return super().__lt__(other)
+
+        v1 = self.get_sort_value()
+        if isinstance(other, NumericTableWidgetItem):
+            v2 = other.get_sort_value()
+        else:
+            txt2 = other.text().strip()
+            if not txt2 or txt2 in ("-", "—", "N/A", "nan", "None", "null"):
+                v2 = float("-inf")
+            else:
+                try:
+                    v2 = float(txt2.rstrip("%").replace(",", ""))
+                except ValueError:
+                    parts = re.split(r"(\d+)", txt2)
+                    v2 = [int(p) if p.isdigit() else p.lower() for p in parts if p]
+
+        # Both numeric
+        if isinstance(v1, (int, float)) and isinstance(v2, (int, float)):
+            return v1 < v2
+
+        # Both natural chunk lists
+        if isinstance(v1, list) and isinstance(v2, list):
+            for p1, p2 in zip(v1, v2):
+                if p1 == p2:
+                    continue
+                if isinstance(p1, type(p2)):
+                    return p1 < p2
+                return str(p1) < str(p2)
+            return len(v1) < len(v2)
+
+        # Mixed comparison fallback
+        return str(v1) < str(v2)
 
 
 class PerimeterBorderDelegate(QStyledItemDelegate):
@@ -67,16 +144,61 @@ class PerimeterBorderDelegate(QStyledItemDelegate):
 
 
 class ClickableTableWidget(QTableWidget):
-    """QTableWidget that emits row click signals for Story column only."""
+    """QTableWidget that emits row click signals for Story column and supports header-click sorting."""
 
     rowClicked = pyqtSignal(int)  # Emitted when Story column (col 0) is clicked
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, enable_header_sorting: bool = True):
         super().__init__(parent)
         self._border_color = QColor("#1e2329")
         # Set delegate for perimeter borders (right and bottom)
         self._perimeter_delegate = PerimeterBorderDelegate(self)
         self.setItemDelegate(self._perimeter_delegate)
+
+        self._header_sorting_enabled = enable_header_sorting
+        self._current_sort_section = -1
+        self._current_sort_order = Qt.SortOrder.AscendingOrder
+
+        header = self.horizontalHeader()
+        header.setSectionsClickable(True)
+        header.sectionClicked.connect(self._on_header_section_clicked)
+
+    def set_header_sorting_enabled(self, enabled: bool) -> None:
+        """Enable or disable default header section click sorting."""
+        self._header_sorting_enabled = enabled
+
+    def _on_header_section_clicked(self, logical_index: int) -> None:
+        """Handle header click to sort table columns."""
+        if not self._header_sorting_enabled:
+            return
+        if self.rowCount() == 0 or logical_index >= self.columnCount():
+            return
+
+        if self._current_sort_section == logical_index:
+            self._current_sort_order = (
+                Qt.SortOrder.DescendingOrder
+                if self._current_sort_order == Qt.SortOrder.AscendingOrder
+                else Qt.SortOrder.AscendingOrder
+            )
+        else:
+            self._current_sort_section = logical_index
+            # Check if column is numeric to default to descending
+            item = self.item(0, logical_index)
+            is_numeric = False
+            if item is not None:
+                sort_v = getattr(item, "_sort_value", None)
+                if isinstance(sort_v, (int, float)):
+                    is_numeric = True
+                elif hasattr(item, "get_sort_value"):
+                    is_numeric = isinstance(item.get_sort_value(), (int, float))
+            self._current_sort_order = (
+                Qt.SortOrder.DescendingOrder if is_numeric else Qt.SortOrder.AscendingOrder
+            )
+
+        self.sortItems(logical_index, self._current_sort_order)
+        header = self.horizontalHeader()
+        header.setSortIndicatorShown(True)
+        header.setSortIndicator(logical_index, self._current_sort_order)
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
@@ -111,7 +233,7 @@ class ClickableTableWidget(QTableWidget):
 
 
 class SelectableHeaderView(QHeaderView):
-    """Custom horizontal header that supports hover + selection styling."""
+    """Custom horizontal header that supports hover + selection styling and sort indicators."""
 
     section_hovered = pyqtSignal(str)
     section_hover_left = pyqtSignal()
@@ -215,12 +337,50 @@ class SelectableHeaderView(QHeaderView):
             painter.setFont(font)
 
             if is_selected:
-                painter.setPen(QColor("#ffffff"))
+                text_color = QColor("#ffffff")
             elif is_hovered:
-                painter.setPen(QColor("#67e8f9"))
+                text_color = QColor("#67e8f9")
             else:
-                painter.setPen(QColor("#4a7d89"))
+                text_color = QColor("#4a7d89")
+            painter.setPen(text_color)
 
-            painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, col_name)
+            has_sort_indicator = (
+                self.isSortIndicatorShown() and self.sortIndicatorSection() == logicalIndex
+            )
+
+            if has_sort_indicator:
+                # Reserve space on right for sort arrow
+                arrow_margin = 14
+                text_rect = QRect(
+                    rect.left(), rect.top(), max(0, rect.width() - arrow_margin), rect.height()
+                )
+                painter.drawText(text_rect, Qt.AlignmentFlag.AlignCenter, col_name)
+
+                # Draw crisp sort arrow triangle
+                arrow_w = 3.5
+                arrow_h = 3.0
+                ax = rect.right() - 8
+                ay = rect.center().y()
+                order = self.sortIndicatorOrder()
+
+                painter.setBrush(QBrush(text_color))
+                painter.setPen(Qt.PenStyle.NoPen)
+                if order == Qt.SortOrder.AscendingOrder:
+                    # Upward triangle
+                    points = [
+                        QPointF(ax - arrow_w, ay + arrow_h),
+                        QPointF(ax + arrow_w, ay + arrow_h),
+                        QPointF(ax, ay - arrow_h),
+                    ]
+                else:
+                    # Downward triangle
+                    points = [
+                        QPointF(ax - arrow_w, ay - arrow_h),
+                        QPointF(ax + arrow_w, ay - arrow_h),
+                        QPointF(ax, ay + arrow_h),
+                    ]
+                painter.drawPolygon(QPolygonF(points))
+            else:
+                painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, col_name)
 
         painter.restore()

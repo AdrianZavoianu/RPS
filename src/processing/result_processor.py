@@ -1,8 +1,8 @@
 """Process and transform result data for database storage."""
 
+from typing import Dict, List
+
 import pandas as pd
-from typing import List, Dict, Any
-import numpy as np
 
 
 class ResultProcessor:
@@ -748,6 +748,170 @@ class ResultProcessor:
         )
 
         return result_df
+
+    @staticmethod
+    def process_wall_shear_hinge_displacements(
+        df: pd.DataFrame,
+        load_cases: List[str],
+        stories: List[str],
+        walls: List[str],
+    ) -> pd.DataFrame:
+        """Pivot wall U2 plastic hinge rows into Max/Min displacement envelopes."""
+        output_columns = [
+            "Story",
+            "Wall",
+            "FrameUniqueName",
+            "LoadCase",
+            "Hinge",
+            "GeneratedHinge",
+            "RelDist",
+            "Displacement",
+            "MaxDisplacement",
+            "MinDisplacement",
+        ]
+        required = {
+            "Story",
+            "Frame/Wall",
+            "Unique Name",
+            "Output Case",
+            "Step Type",
+            "U2 Plastic",
+        }
+        if df.empty or not required.issubset(df.columns):
+            return pd.DataFrame(columns=output_columns)
+
+        working = df.copy()
+        working["U2 Plastic"] = pd.to_numeric(working["U2 Plastic"], errors="coerce")
+        working = working[working["Step Type"].isin(["Max", "Min"])].dropna(subset=["U2 Plastic"])
+        if working.empty:
+            return pd.DataFrame(columns=output_columns)
+
+        for column in ("Hinge", "Generated Hinge"):
+            if column not in working.columns:
+                working[column] = ""
+            working[column] = working[column].fillna("").astype(str)
+        if "Rel Dist" not in working.columns:
+            working["Rel Dist"] = 0.0
+        working["Rel Dist"] = pd.to_numeric(working["Rel Dist"], errors="coerce").fillna(0.0)
+        working["Unique Name"] = (
+            working["Unique Name"].astype(str).str.replace(r"\.0$", "", regex=True)
+        )
+
+        keys = [
+            "Story",
+            "Frame/Wall",
+            "Unique Name",
+            "Output Case",
+            "Hinge",
+            "Generated Hinge",
+            "Rel Dist",
+        ]
+        max_rows = (
+            working[working["Step Type"] == "Max"]
+            .groupby(keys, sort=False, as_index=False)["U2 Plastic"]
+            .max()
+            .rename(columns={"U2 Plastic": "MaxDisplacement"})
+        )
+        min_rows = (
+            working[working["Step Type"] == "Min"]
+            .groupby(keys, sort=False, as_index=False)["U2 Plastic"]
+            .min()
+            .rename(columns={"U2 Plastic": "MinDisplacement"})
+        )
+        result = max_rows.merge(min_rows, on=keys, how="outer")
+        result["Displacement"] = result[["MaxDisplacement", "MinDisplacement"]].abs().max(axis=1)
+        result = result.rename(
+            columns={
+                "Frame/Wall": "Wall",
+                "Unique Name": "FrameUniqueName",
+                "Output Case": "LoadCase",
+                "Generated Hinge": "GeneratedHinge",
+                "Rel Dist": "RelDist",
+            }
+        )
+        return result[output_columns]
+
+    @staticmethod
+    def process_brace_axial_hinge_displacements(
+        df: pd.DataFrame,
+        load_cases: List[str],
+        stories: List[str],
+        braces: List[str],
+    ) -> pd.DataFrame:
+        """Pivot brace U1 plastic hinge rows into Max/Min displacement envelopes."""
+        output_columns = [
+            "Story",
+            "Brace",
+            "FrameUniqueName",
+            "LoadCase",
+            "Hinge",
+            "GeneratedHinge",
+            "RelDist",
+            "Displacement",
+            "MaxDisplacement",
+            "MinDisplacement",
+        ]
+        required = {
+            "Story",
+            "Frame/Wall",
+            "Unique Name",
+            "Output Case",
+            "Step Type",
+            "U1 Plastic",
+        }
+        if df.empty or not required.issubset(df.columns):
+            return pd.DataFrame(columns=output_columns)
+
+        working = df.copy()
+        working["U1 Plastic"] = pd.to_numeric(working["U1 Plastic"], errors="coerce")
+        working = working[working["Step Type"].isin(["Max", "Min"])].dropna(subset=["U1 Plastic"])
+        if working.empty:
+            return pd.DataFrame(columns=output_columns)
+
+        for column in ("Hinge", "Generated Hinge"):
+            if column not in working.columns:
+                working[column] = ""
+            working[column] = working[column].fillna("").astype(str)
+        if "Rel Dist" not in working.columns:
+            working["Rel Dist"] = 0.0
+        working["Rel Dist"] = pd.to_numeric(working["Rel Dist"], errors="coerce").fillna(0.0)
+        working["Unique Name"] = (
+            working["Unique Name"].astype(str).str.replace(r"\.0$", "", regex=True)
+        )
+
+        keys = [
+            "Story",
+            "Frame/Wall",
+            "Unique Name",
+            "Output Case",
+            "Hinge",
+            "Generated Hinge",
+            "Rel Dist",
+        ]
+        max_rows = (
+            working[working["Step Type"] == "Max"]
+            .groupby(keys, sort=False, as_index=False)["U1 Plastic"]
+            .max()
+            .rename(columns={"U1 Plastic": "MaxDisplacement"})
+        )
+        min_rows = (
+            working[working["Step Type"] == "Min"]
+            .groupby(keys, sort=False, as_index=False)["U1 Plastic"]
+            .min()
+            .rename(columns={"U1 Plastic": "MinDisplacement"})
+        )
+        result = max_rows.merge(min_rows, on=keys, how="outer")
+        result["Displacement"] = result[["MaxDisplacement", "MinDisplacement"]].abs().max(axis=1)
+        result = result.rename(
+            columns={
+                "Frame/Wall": "Brace",
+                "Unique Name": "FrameUniqueName",
+                "Output Case": "LoadCase",
+                "Generated Hinge": "GeneratedHinge",
+                "Rel Dist": "RelDist",
+            }
+        )
+        return result[output_columns]
 
     @staticmethod
     def process_beam_rotations_wide(

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from database.models import (
     BeamRotation,
     BraceAxial,
+    BraceAxialHinge,
     ColumnAxial,
     ColumnRotation,
     ColumnShear,
@@ -17,6 +18,7 @@ from database.models import (
     ResultCategory,
     Story,
     WallShear,
+    WallShearHinge,
 )
 
 
@@ -40,6 +42,20 @@ class ElementResultQueryRepository:
             max_attr="max_force",
             min_attr="min_force",
             direction_attr="direction",
+            multiplier=1.0,
+        ),
+        "WallShearHinges": ElementResultModelInfo(
+            model=WallShearHinge,
+            max_attr="max_displacement",
+            min_attr="min_displacement",
+            direction_attr=None,
+            multiplier=1.0,
+        ),
+        "BraceAxialHinges": ElementResultModelInfo(
+            model=BraceAxialHinge,
+            max_attr="max_displacement",
+            min_attr="min_displacement",
+            direction_attr=None,
             multiplier=1.0,
         ),
         "ColumnShears": ElementResultModelInfo(

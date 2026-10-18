@@ -1,0 +1,607 @@
+{
+  "schema": "rps.icons.v1",
+  "icons": [
+    {
+      "id": "core.plot",
+      "revision": "existing-19b195f",
+      "provenance": "Existing RPS chart.svg at 19b195fd; retained conventional control, geometry unchanged.",
+      "paint": "currentColor",
+      "status": "retained",
+      "variants": {
+        "24": "icons/chart.svg"
+      }
+    },
+    {
+      "id": "core.table",
+      "revision": "existing-19b195f",
+      "provenance": "Existing RPS table.svg at 19b195fd; retained conventional control, geometry unchanged.",
+      "paint": "currentColor",
+      "status": "retained",
+      "variants": {
+        "24": "icons/table.svg"
+      }
+    },
+    {
+      "id": "core.delete",
+      "revision": "existing-19b195f",
+      "provenance": "Existing RPS trash.svg at 19b195fd; retained conventional control, geometry unchanged.",
+      "paint": "currentColor",
+      "status": "retained",
+      "variants": {
+        "24": "icons/trash.svg"
+      }
+    },
+    {
+      "id": "analysis.nltha",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen analysis.nltha-D; pilot family approved by user on 2026-10-15. See input/icon-review/generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/analysis.nltha.svg",
+        "24": "icons/rps/24/analysis.nltha.svg"
+      }
+    },
+    {
+      "id": "analysis.pushover",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen analysis.pushover-A; pilot family approved by user on 2026-10-15. See input/icon-review/generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/analysis.pushover.svg",
+        "24": "icons/rps/24/analysis.pushover.svg"
+      }
+    },
+    {
+      "id": "object.comparison-set",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen object.comparison-set-D; pilot family approved by user on 2026-10-15. See input/icon-review/generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/object.comparison-set.svg",
+        "24": "icons/rps/24/object.comparison-set.svg"
+      }
+    },
+    {
+      "id": "result.envelope",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.envelope-D; pilot family approved by user on 2026-10-15. See input/icon-review/generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.envelope.svg",
+        "24": "icons/rps/24/result.envelope.svg"
+      }
+    },
+    {
+      "id": "result.story-drift",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.story-drift-C; pilot family approved by user on 2026-10-15. See input/icon-review/generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.story-drift.svg",
+        "24": "icons/rps/24/result.story-drift.svg"
+      }
+    },
+    {
+      "id": "result.floor-displacement",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.floor-displacement-D; pilot family approved by user on 2026-10-15. See input/icon-review/generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.floor-displacement.svg",
+        "24": "icons/rps/24/result.floor-displacement.svg"
+      }
+    },
+    {
+      "id": "result.story-acceleration",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.story-acceleration-D; pilot family approved by user on 2026-10-15. See input/icon-review/generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.story-acceleration.svg",
+        "24": "icons/rps/24/result.story-acceleration.svg"
+      }
+    },
+    {
+      "id": "result.story-shear",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.story-shear-D; pilot family approved by user on 2026-10-15. See input/icon-review/generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.story-shear.svg",
+        "24": "icons/rps/24/result.story-shear.svg"
+      }
+    },
+    {
+      "id": "result.beam-rotation",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.beam-rotation-D; pilot family approved by user on 2026-10-15. See input/icon-review/generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.beam-rotation.svg",
+        "24": "icons/rps/24/result.beam-rotation.svg"
+      }
+    },
+    {
+      "id": "result.soil-pressure",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.soil-pressure-B; pilot family approved by user on 2026-10-15. See input/icon-review/generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.soil-pressure.svg",
+        "24": "icons/rps/24/result.soil-pressure.svg"
+      }
+    },
+    {
+      "id": "result.joint-reaction",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.joint-reaction-B; pilot family approved by user on 2026-10-15. See input/icon-review/generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.joint-reaction.svg",
+        "24": "icons/rps/24/result.joint-reaction.svg"
+      }
+    },
+    {
+      "id": "action.import-results",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen action.import-results-A; pilot family approved by user on 2026-10-15. See input/icon-review/generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/action.import-results.svg",
+        "24": "icons/rps/24/action.import-results.svg"
+      }
+    },
+    {
+      "id": "core.settings",
+      "revision": "2026-10-15-1",
+      "provenance": "Original native geometry preserving familiar control/state conventions; reviewed under the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/core.settings.svg",
+        "24": "icons/rps/24/core.settings.svg"
+      }
+    },
+    {
+      "id": "core.play",
+      "revision": "2026-10-15-1",
+      "provenance": "Original native geometry preserving familiar control/state conventions; reviewed under the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/core.play.svg",
+        "24": "icons/rps/24/core.play.svg"
+      }
+    },
+    {
+      "id": "core.pause",
+      "revision": "2026-10-15-1",
+      "provenance": "Original native geometry preserving familiar control/state conventions; reviewed under the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/core.pause.svg",
+        "24": "icons/rps/24/core.pause.svg"
+      }
+    },
+    {
+      "id": "core.reset-playback",
+      "revision": "2026-10-15-1",
+      "provenance": "Original native geometry preserving familiar control/state conventions; reviewed under the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/core.reset-playback.svg",
+        "24": "icons/rps/24/core.reset-playback.svg"
+      }
+    },
+    {
+      "id": "core.rate-slower",
+      "revision": "2026-10-15-1",
+      "provenance": "Original native geometry preserving familiar control/state conventions; reviewed under the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/core.rate-slower.svg",
+        "24": "icons/rps/24/core.rate-slower.svg"
+      }
+    },
+    {
+      "id": "core.rate-faster",
+      "revision": "2026-10-15-1",
+      "provenance": "Original native geometry preserving familiar control/state conventions; reviewed under the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/core.rate-faster.svg",
+        "24": "icons/rps/24/core.rate-faster.svg"
+      }
+    },
+    {
+      "id": "state.unchecked",
+      "revision": "2026-10-15-1",
+      "provenance": "Original native geometry preserving familiar control/state conventions; reviewed under the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/state.unchecked.svg",
+        "24": "icons/rps/24/state.unchecked.svg"
+      }
+    },
+    {
+      "id": "state.checked",
+      "revision": "2026-10-15-1",
+      "provenance": "Original native geometry preserving familiar control/state conventions; reviewed under the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/state.checked.svg",
+        "24": "icons/rps/24/state.checked.svg"
+      }
+    },
+    {
+      "id": "state.mixed",
+      "revision": "2026-10-15-1",
+      "provenance": "Original native geometry preserving familiar control/state conventions; reviewed under the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/state.mixed.svg",
+        "24": "icons/rps/24/state.mixed.svg"
+      }
+    },
+    {
+      "id": "disclosure.expand",
+      "revision": "2026-10-15-1",
+      "provenance": "Original native geometry preserving familiar control/state conventions; reviewed under the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/disclosure.expand.svg",
+        "24": "icons/rps/24/disclosure.expand.svg"
+      }
+    },
+    {
+      "id": "disclosure.collapse",
+      "revision": "2026-10-15-1",
+      "provenance": "Original native geometry preserving familiar control/state conventions; reviewed under the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/disclosure.collapse.svg",
+        "24": "icons/rps/24/disclosure.collapse.svg"
+      }
+    },
+    {
+      "id": "disclosure.dropdown",
+      "revision": "2026-10-15-1",
+      "provenance": "Original native geometry preserving familiar control/state conventions; reviewed under the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/disclosure.dropdown.svg",
+        "24": "icons/rps/24/disclosure.dropdown.svg"
+      }
+    },
+    {
+      "id": "state.warning",
+      "revision": "2026-10-15-1",
+      "provenance": "Original native geometry preserving familiar control/state conventions; reviewed under the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/state.warning.svg",
+        "24": "icons/rps/24/state.warning.svg"
+      }
+    },
+    {
+      "id": "state.checkmark",
+      "revision": "2026-10-15-1",
+      "provenance": "Original native geometry preserving familiar control/state conventions; reviewed under the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/state.checkmark.svg",
+        "24": "icons/rps/24/state.checkmark.svg"
+      }
+    },
+    {
+      "id": "state.mixed-mark",
+      "revision": "2026-10-15-1",
+      "provenance": "Original native geometry preserving familiar control/state conventions; reviewed under the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/state.mixed-mark.svg",
+        "24": "icons/rps/24/state.mixed-mark.svg"
+      }
+    },
+    {
+      "id": "object.result-set",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen object.result-set-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/object.result-set.svg",
+        "24": "icons/rps/24/object.result-set.svg"
+      }
+    },
+    {
+      "id": "object.global-results",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen object.global-results-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/object.global-results.svg",
+        "24": "icons/rps/24/object.global-results.svg"
+      }
+    },
+    {
+      "id": "object.element-results",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen object.element-results-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/object.element-results.svg",
+        "24": "icons/rps/24/object.element-results.svg"
+      }
+    },
+    {
+      "id": "object.joint-results",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen object.joint-results-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/object.joint-results.svg",
+        "24": "icons/rps/24/object.joint-results.svg"
+      }
+    },
+    {
+      "id": "object.wall",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen object.wall-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/object.wall.svg",
+        "24": "icons/rps/24/object.wall.svg"
+      }
+    },
+    {
+      "id": "object.column",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen object.column-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/object.column.svg",
+        "24": "icons/rps/24/object.column.svg"
+      }
+    },
+    {
+      "id": "object.beam",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen object.beam-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/object.beam.svg",
+        "24": "icons/rps/24/object.beam.svg"
+      }
+    },
+    {
+      "id": "object.brace",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen object.brace-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/object.brace.svg",
+        "24": "icons/rps/24/object.brace.svg"
+      }
+    },
+    {
+      "id": "result.time-series",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.time-series-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.time-series.svg",
+        "24": "icons/rps/24/result.time-series.svg"
+      }
+    },
+    {
+      "id": "result.wall-shear",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.wall-shear-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.wall-shear.svg",
+        "24": "icons/rps/24/result.wall-shear.svg"
+      }
+    },
+    {
+      "id": "result.column-shear",
+      "revision": "2026-10-15-1",
+      "provenance": "Derived from approved image_gen story-shear D cut-face concept, with a slender column and end bars. No stock substitution.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.column-shear.svg",
+        "24": "icons/rps/24/result.column-shear.svg"
+      }
+    },
+    {
+      "id": "result.column-axial",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.column-axial-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.column-axial.svg",
+        "24": "icons/rps/24/result.column-axial.svg"
+      }
+    },
+    {
+      "id": "result.brace-axial",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.brace-axial-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.brace-axial.svg",
+        "24": "icons/rps/24/result.brace-axial.svg"
+      }
+    },
+    {
+      "id": "result.column-rotation",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.column-rotation-family-2; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.column-rotation.svg",
+        "24": "icons/rps/24/result.column-rotation.svg"
+      }
+    },
+    {
+      "id": "result.quad-rotation",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.quad-rotation-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.quad-rotation.svg",
+        "24": "icons/rps/24/result.quad-rotation.svg"
+      }
+    },
+    {
+      "id": "result.vertical-displacement",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.vertical-displacement-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.vertical-displacement.svg",
+        "24": "icons/rps/24/result.vertical-displacement.svg"
+      }
+    },
+    {
+      "id": "result.capacity-curve",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.capacity-curve-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.capacity-curve.svg",
+        "24": "icons/rps/24/result.capacity-curve.svg"
+      }
+    },
+    {
+      "id": "result.all-capacity-curves",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.all-capacity-curves-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.all-capacity-curves.svg",
+        "24": "icons/rps/24/result.all-capacity-curves.svg"
+      }
+    },
+    {
+      "id": "result.combined-responses",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.combined-responses-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.combined-responses.svg",
+        "24": "icons/rps/24/result.combined-responses.svg"
+      }
+    },
+    {
+      "id": "result.joint-drift",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.joint-drift-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.joint-drift.svg",
+        "24": "icons/rps/24/result.joint-drift.svg"
+      }
+    },
+    {
+      "id": "result.joint-displacement",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.joint-displacement-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.joint-displacement.svg",
+        "24": "icons/rps/24/result.joint-displacement.svg"
+      }
+    },
+    {
+      "id": "result.joint-acceleration",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.joint-acceleration-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.joint-acceleration.svg",
+        "24": "icons/rps/24/result.joint-acceleration.svg"
+      }
+    },
+    {
+      "id": "result.wall-shear-hinge-displacement",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.wall-shear-hinge-displacement-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.wall-shear-hinge-displacement.svg",
+        "24": "icons/rps/24/result.wall-shear-hinge-displacement.svg"
+      }
+    },
+    {
+      "id": "result.brace-axial-hinge-displacement",
+      "revision": "2026-10-15-1",
+      "provenance": "Manually reconstructed from image_gen result.brace-axial-hinge-displacement-family-1; reviewed extension of the user-approved pilot family. See input/icon-review/family-generation-records.json.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/result.brace-axial-hinge-displacement.svg",
+        "24": "icons/rps/24/result.brace-axial-hinge-displacement.svg"
+      }
+    },
+    {
+      "id": "core.close",
+      "revision": "2026-10-15-1",
+      "provenance": "Original native geometry preserving familiar control/state conventions; reviewed under the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/core.close.svg",
+        "24": "icons/rps/24/core.close.svg"
+      }
+    }
+  ]
+}

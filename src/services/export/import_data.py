@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from typing import Dict
-
 import pandas as pd
 
 from .serialization import (
     serialize_absolute_maxmin_drifts,
     serialize_element_cache,
     serialize_global_cache,
+    serialize_joint_cache,
     serialize_quad_rotations,
     serialize_story_accelerations,
     serialize_story_displacements,
@@ -92,6 +91,7 @@ class ImportDataBuilder:
                 "cache_data": {
                     "global_results_cache": self._serialize_global_cache(session),
                     "element_results_cache": self._serialize_element_cache(session),
+                    "joint_results_cache": self._serialize_joint_cache(session),
                 },
             }
 
@@ -127,3 +127,6 @@ class ImportDataBuilder:
 
     def _serialize_element_cache(self, session) -> list:
         return serialize_element_cache(session)
+
+    def _serialize_joint_cache(self, session) -> list:
+        return serialize_joint_cache(session)

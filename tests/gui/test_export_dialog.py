@@ -128,3 +128,62 @@ class TestExportDialogs:
 
         assert dialog.available_result_sets == [(2, "PO")]
         assert ("sets", "TestProject", "Pushover") in dialog.discovery_service.calls
+
+    def test_new_result_families_expand_to_every_cached_export_type(self, qt_app, monkeypatch):
+        """Wall hinges and both reaction envelopes reach the worker unchanged."""
+        from gui.export import comprehensive_dialog
+
+        monkeypatch.setattr(
+            comprehensive_dialog.ComprehensiveExportDialog,
+            "_discover_result_sets",
+            lambda self: setattr(self, "available_result_sets", [(1, "DES")]),
+        )
+        monkeypatch.setattr(
+            comprehensive_dialog.ComprehensiveExportDialog,
+            "_discover_result_types",
+            lambda self: setattr(
+                self,
+                "available_types",
+                {
+                    "global": [],
+                    "element": ["WallShearHinges"],
+                    "joint": ["JointReactions", "JointDrifts", "JointAccelerations"],
+                },
+            ),
+        )
+
+        class DataServiceStub:
+            def __init__(self, session):
+                pass
+
+            def get_available_element_types(self, result_set_ids):
+                return ["WallShearHinges_Displacement"]
+
+            def get_available_joint_types(self, result_set_ids):
+                return [
+                    "JointReactions_Max",
+                    "JointReactions_Min",
+                    "JointDrifts_X",
+                    "JointDrifts_Y",
+                    "JointAccelerations_X",
+                    "JointAccelerations_Y",
+                ]
+
+        monkeypatch.setattr(comprehensive_dialog, "DataAccessService", DataServiceStub)
+        dialog = comprehensive_dialog.ComprehensiveExportDialog(
+            context=SimpleNamespace(name="TestProject", session=MagicMock()),
+            result_service=MagicMock(),
+            current_result_set_id=1,
+            project_name="TestProject",
+            analysis_context="NLTHA",
+        )
+
+        assert set(dialog._get_selected_result_types()) == {
+            "WallShearHinges_Displacement",
+            "JointReactions_Max",
+            "JointReactions_Min",
+            "JointDrifts_X",
+            "JointDrifts_Y",
+            "JointAccelerations_X",
+            "JointAccelerations_Y",
+        }

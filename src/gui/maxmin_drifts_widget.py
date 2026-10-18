@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING, Optional
 
 import pandas as pd
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (
 
 from config.result_config import get_config
 from config.visual_config import TABLE_CELL_PADDING, TABLE_HEADER_PADDING
-from gui.icon_utils import load_svg_icon
+from gui.icons.qt_adapter import IconColors, get_icon
 from gui.components.results_table_header import ClickableTableWidget
 from .styles import COLORS
 from .maxmin_data_processor import MaxMinDataProcessor
@@ -60,6 +60,7 @@ class MaxMinDriftsWidget(QWidget):
 
         # Tab widget - minimalistic, borderless
         self.tabs = QTabWidget()
+        self.tabs.setIconSize(QSize(16, 16))
         self.tabs.setStyleSheet(f"""
             QTabWidget::pane {{
                 background-color: {COLORS['background']};
@@ -90,11 +91,13 @@ class MaxMinDriftsWidget(QWidget):
 
         # Plots tab
         self.plots_tab = self._create_plots_tab()
-        self.tabs.addTab(self.plots_tab, load_svg_icon("chart", 16, COLORS["muted"]), "Plots")
+        self.tabs.addTab(self.plots_tab, get_icon("core.plot", colors=IconColors.tabs()), "Plots")
 
         # Tables tab
         self.tables_tab = self._create_tables_tab()
-        self.tabs.addTab(self.tables_tab, load_svg_icon("table", 16, COLORS["muted"]), "Tables")
+        self.tabs.addTab(
+            self.tables_tab, get_icon("core.table", colors=IconColors.tabs()), "Tables"
+        )
 
         layout.addWidget(self.tabs)
 

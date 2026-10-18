@@ -2,7 +2,8 @@
 Pushover Vertical Displacement Parser
 
 Parses pushover vertical displacement results from Excel files.
-Extracts Uz (vertical) displacements for foundation joints specified in Fou sheet.
+Extracts Uz (vertical) displacements for foundation joints specified in Fou sheet
+or auto-detected from Joint Displacements.
 """
 
 import pandas as pd
@@ -11,6 +12,11 @@ from typing import List, Optional
 import logging
 
 from processing.pushover.pushover_base_parser import BasePushoverParser
+from processing.excel_parser import (
+    detect_foundation_joints,
+    normalize_joint_names,
+    read_foundation_joint_list,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -27,10 +33,11 @@ class PushoverVertDisplacementParser(BasePushoverParser):
     """Parser for pushover vertical displacement Excel files.
 
     Extracts vertical displacement (Uz) values for foundation joints at pushover steps.
-    Uses Fou sheet to determine which joints to monitor.
+    Uses Fou sheet when available; otherwise auto-detects foundation joints
+    from the Joint Displacements sheet.
 
     Based on NLTHA pattern:
-    - Reads foundation joint list from Fou sheet
+    - Resolves foundation joints from Fou or Joint Displacements
     - Filters Joint Displacements to those joints only
     - Filters to pushover direction
     - Groups by Story, Label, Unique Name, Output Case
@@ -58,7 +65,7 @@ class PushoverVertDisplacementParser(BasePushoverParser):
     def _extract_vert_displacements(self, direction: str) -> pd.DataFrame:
         """Extract vertical displacements for specified direction.
 
-        Reads "Joint Displacements" sheet filtered to foundation joints from Fou sheet.
+        Reads Joint Displacements filtered to explicit or auto-detected foundation joints.
         Calculates minimum Uz per joint/case.
 
         Returns:
@@ -67,14 +74,14 @@ class PushoverVertDisplacementParser(BasePushoverParser):
         foundation_joints = self.get_foundation_joints()
 
         if not foundation_joints:
-            logger.warning("No foundation joints found in Fou sheet")
+            logger.warning("No foundation joints found in Fou or Joint Displacements")
             return pd.DataFrame()
 
         df = self._read_sheet(self.PRIMARY_SHEET)
         df = df[["Story", "Label", "Unique Name", "Output Case", "Step Type", "Uz"]]
 
         # Convert Unique Name to string for filtering (drop decimal part)
-        df["Unique Name"] = df["Unique Name"].astype(str).str.split(".").str[0]
+        df["Unique Name"] = normalize_joint_names(df["Unique Name"])
 
         # Filter to foundation joints only
         df = df[df["Unique Name"].isin(foundation_joints)]
@@ -121,35 +128,38 @@ class PushoverVertDisplacementParser(BasePushoverParser):
         return min_displacements
 
     def get_foundation_joints(self) -> List[str]:
-        """Get foundation joint list from Fou sheet.
+        """Identify foundation joints for vertical displacement analysis.
+
+        Resolution order:
+        1. If a ``Fou`` sheet exists (case-insensitive) and is populated, use it.
+        2. Otherwise, auto-detect from ``Joint Displacements`` via
+           :func:`~processing.excel_parser.detect_foundation_joints`.
 
         Returns:
-            List of foundation joint unique names
+            List of foundation joint unique names.
         """
         if self._foundation_joints is not None:
             return self._foundation_joints
 
-        if not self.validate_sheet_exists("Fou"):
-            logger.warning("Fou sheet not found in Excel file")
-            return []
-
-        try:
-            df = self._read_sheet("Fou", header=0, drop_units=False)
-
-            if "Unique Name" in df.columns:
-                joints = (
-                    df["Unique Name"].dropna().astype(str).str.split(".").str[0].unique().tolist()
-                )
-            else:
-                # Use first column if 'Unique Name' not found
-                joints = df.iloc[:, 0].dropna().astype(str).str.split(".").str[0].unique().tolist()
-
+        joints = read_foundation_joint_list(self.excel_data)
+        if joints:
             self._foundation_joints = joints
             return joints
 
-        except Exception as e:
-            logger.error(f"Failed to read Fou sheet: {e}")
-            return []
+        # --- Priority 2: auto-detect from Joint Displacements ------------
+        if self.validate_sheet_exists(self.PRIMARY_SHEET):
+            try:
+                df = self._read_sheet(self.PRIMARY_SHEET)
+                joints = detect_foundation_joints(df)
+                if joints:
+                    self._foundation_joints = joints
+                    return joints
+            except Exception as e:
+                logger.debug(f"Auto-detection of foundation joints failed: {e}")
+
+        logger.warning("No foundation joints found (Fou empty or absent, auto-detect empty)")
+        self._foundation_joints = []
+        return []
 
     def get_available_directions(self) -> List[str]:
         """Detect available pushover directions from output cases."""
@@ -190,7 +200,7 @@ class PushoverVertDisplacementParser(BasePushoverParser):
         if "Unique Name" not in df.columns:
             return []
 
-        df["Unique Name"] = df["Unique Name"].astype(str).str.split(".").str[0]
+        df["Unique Name"] = normalize_joint_names(df["Unique Name"])
         joints_with_data = (
             df[df["Unique Name"].isin(foundation_joints)]["Unique Name"].unique().tolist()
         )

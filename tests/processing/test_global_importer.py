@@ -56,7 +56,7 @@ class StubParser:
         )
         return df, ["LC1"], ["S1"]
 
-    def get_joint_displacements(self):
+    def get_floor_displacements(self):
         df = pd.DataFrame(
             [
                 {"Story": "S1", "Output Case": "LC1", "Ux": 0.5, "Uy": -0.25},

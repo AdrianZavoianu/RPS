@@ -230,3 +230,28 @@ def serialize_element_cache(session) -> list[dict[str, Any]]:
         }
         for cache_entry, result_set_name, story_name, element_name in entries
     ]
+
+
+def serialize_joint_cache(session) -> list[dict[str, Any]]:
+    """Serialize every joint-cache family, including reactions and story joints."""
+    from database.models import JointResultsCache, ResultSet
+
+    entries = (
+        session.query(
+            JointResultsCache,
+            ResultSet.name.label("result_set_name"),
+        )
+        .join(ResultSet, JointResultsCache.result_set_id == ResultSet.id)
+        .all()
+    )
+
+    return [
+        {
+            "result_set_name": result_set_name,
+            "result_type": cache_entry.result_type,
+            "shell_object": cache_entry.shell_object,
+            "unique_name": cache_entry.unique_name,
+            "results_matrix": cache_entry.results_matrix,
+        }
+        for cache_entry, result_set_name in entries
+    ]

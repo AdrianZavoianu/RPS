@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from types import SimpleNamespace
 from database.repositories import ProjectRepository, ResultSetRepository
 from database.models import GlobalResultsCache, ElementResultsCache, JointResultsCache, PushoverCase
+from .utils import unique_excel_sheet_name
 
 
 class ExportDiscovery:
@@ -25,17 +26,53 @@ class ExportDiscovery:
         result_sets: list,
         progress_callback,
     ) -> Dict[str, List[str]]:
-        result_sheets: Dict[str, List[str]] = {"global": [], "element": []}
+        result_sheets: Dict[str, List[str]] = {
+            "global": [],
+            "element": [],
+            "joint": [],
+        }
+        selected_set = next(
+            (result_set for result_set in result_sets if result_set.id == result_set_id),
+            None,
+        )
+        sheet_prefix = (
+            f"{selected_set.name}_" if selected_set is not None and len(result_sets) > 1 else ""
+        )
 
         with self.context.session() as session:
             self._export_global_tables(
-                session, writer, result_set_id, result_sheets, progress_callback
+                session,
+                writer,
+                result_set_id,
+                result_sheets,
+                progress_callback,
+                sheet_prefix,
             )
             self._export_element_tables(
-                session, writer, result_set_id, result_sheets, progress_callback
+                session,
+                writer,
+                result_set_id,
+                result_sheets,
+                progress_callback,
+                sheet_prefix,
+            )
+            self._export_joint_tables(
+                session,
+                writer,
+                result_set_id,
+                result_sheets,
+                progress_callback,
+                sheet_prefix,
             )
 
         return result_sheets
+
+    @staticmethod
+    def _write_dataframe(writer, df: pd.DataFrame, requested_name: str) -> str:
+        """Write a frame using a valid, unique Excel worksheet name."""
+        candidate = unique_excel_sheet_name(writer, requested_name)
+        df.to_excel(writer, sheet_name=candidate, index=False)
+        return candidate
 
     def _export_global_tables(
         self,
@@ -44,6 +81,7 @@ class ExportDiscovery:
         result_set_id: int,
         result_sheets: Dict[str, List[str]],
         progress_callback,
+        sheet_prefix: str = "",
     ) -> None:
         from database.models import (
             LoadCase,
@@ -90,8 +128,8 @@ class ExportDiscovery:
                 if df.empty:
                     continue
                 config_key = f"{prefix}_{direction}"
-                df.to_excel(writer, sheet_name=config_key[:31], index=False)
-                result_sheets["global"].append(config_key)
+                sheet_name = self._write_dataframe(writer, df, f"{sheet_prefix}{config_key}")
+                result_sheets["global"].append(sheet_name)
                 if progress_callback:
                     progress_callback(f"Exported {config_key}", 0, 1)
 
@@ -102,17 +140,23 @@ class ExportDiscovery:
         result_set_id: int,
         result_sheets: Dict[str, List[str]],
         progress_callback,
+        sheet_prefix: str = "",
     ) -> None:
         from database.models import ElementResultsCache, Element, Story, ResultSet
-        from database.repositories import ElementCacheRepository
 
         # Check if this is a Pushover result set
         result_set = session.query(ResultSet).filter(ResultSet.id == result_set_id).first()
         is_pushover = result_set and result_set.analysis_type == "Pushover"
 
         # Export BeamRotations with special wide-format handling
-        self._export_beam_rotations_wide(
-            session, writer, result_set_id, result_sheets, is_pushover, progress_callback
+        beam_rotations_written = self._export_beam_rotations_wide(
+            session,
+            writer,
+            result_set_id,
+            result_sheets,
+            is_pushover,
+            progress_callback,
+            sheet_prefix,
         )
 
         element_types = (
@@ -122,11 +166,9 @@ class ExportDiscovery:
             .all()
         )
 
-        element_cache_repo = ElementCacheRepository(session)
-
         for (result_type,) in element_types:
             # Skip BeamRotations - already exported above
-            if result_type.startswith("BeamRotations"):
+            if result_type.startswith("BeamRotations") and beam_rotations_written:
                 continue
 
             # Query all cache entries for this result type
@@ -165,9 +207,68 @@ class ExportDiscovery:
                     df["Maximum"] = df[load_case_columns].max(axis=1)
                     df["Minimum"] = df[load_case_columns].min(axis=1)
 
-            sheet_name = result_type[:31]
-            df.to_excel(writer, sheet_name=sheet_name, index=False)
-            result_sheets["element"].append(result_type)
+            sheet_name = self._write_dataframe(writer, df, f"{sheet_prefix}{result_type}")
+            result_sheets["element"].append(sheet_name)
+            if progress_callback:
+                progress_callback(f"Exported {result_type}", 0, 1)
+
+    def _export_joint_tables(
+        self,
+        session: Session,
+        writer,
+        result_set_id: int,
+        result_sheets: Dict[str, List[str]],
+        progress_callback,
+        sheet_prefix: str = "",
+    ) -> None:
+        """Export every exact joint-cache result type to its own worksheet."""
+        from database.models import ResultSet
+
+        result_set = session.query(ResultSet).filter(ResultSet.id == result_set_id).first()
+        is_pushover = bool(result_set and result_set.analysis_type == "Pushover")
+        joint_types = (
+            session.query(JointResultsCache.result_type)
+            .filter(JointResultsCache.result_set_id == result_set_id)
+            .distinct()
+            .all()
+        )
+
+        for (result_type,) in joint_types:
+            entries = (
+                session.query(JointResultsCache)
+                .filter(
+                    JointResultsCache.result_set_id == result_set_id,
+                    JointResultsCache.result_type == result_type,
+                )
+                .order_by(JointResultsCache.id)
+                .all()
+            )
+            if not entries:
+                continue
+
+            rows = []
+            for entry in entries:
+                row = {
+                    "Shell Object": entry.shell_object,
+                    "Unique Name": entry.unique_name,
+                }
+                if entry.results_matrix:
+                    row.update(entry.results_matrix)
+                rows.append(row)
+
+            df = pd.DataFrame(rows)
+            if not df.empty and not is_pushover:
+                identity_columns = {"Shell Object", "Unique Name"}
+                load_case_columns = [
+                    column for column in df.columns if column not in identity_columns
+                ]
+                if load_case_columns:
+                    df["Average"] = df[load_case_columns].mean(axis=1)
+                    df["Maximum"] = df[load_case_columns].max(axis=1)
+                    df["Minimum"] = df[load_case_columns].min(axis=1)
+
+            sheet_name = self._write_dataframe(writer, df, f"{sheet_prefix}{result_type}")
+            result_sheets["joint"].append(sheet_name)
             if progress_callback:
                 progress_callback(f"Exported {result_type}", 0, 1)
 
@@ -179,7 +280,8 @@ class ExportDiscovery:
         result_sheets: Dict[str, List[str]],
         is_pushover: bool,
         progress_callback,
-    ) -> None:
+        sheet_prefix: str = "",
+    ) -> bool:
         """Export beam rotations in wide format matching ETDB_Functions.get_beams_plastic_hinges.
 
         Format: Story | Frame/Wall | Unique Name | Step Type | Hinge | Hinge ID | Rel Dist | <LC1> | <LC2> | ... | Avg | Max | Min
@@ -202,7 +304,7 @@ class ExportDiscovery:
 
         results = query.all()
         if not results:
-            return
+            return False
 
         # Get unique load cases in order
         load_cases = []
@@ -216,10 +318,8 @@ class ExportDiscovery:
         # Key: (story_sort_order) to preserve exact source order
         first_lc = load_cases[0] if load_cases else None
         if not first_lc:
-            return
+            return False
 
-        # Get template rows from first load case
-        template_rows = []
         row_data = {}  # {row_key: {lc_name: value, ...}}
 
         for br, elem, story, lc in results:
@@ -239,7 +339,7 @@ class ExportDiscovery:
             row_data[row_key][lc.name] = br.r3_plastic
 
         if not row_data:
-            return
+            return False
 
         # Sort by row key (source order)
         sorted_keys = sorted(row_data.keys())
@@ -270,11 +370,11 @@ class ExportDiscovery:
             df["Max"] = df[lc_cols].max(axis=1)
             df["Min"] = df[lc_cols].min(axis=1)
 
-        sheet_name = "BeamRotations_R3Plastic"[:31]
-        df.to_excel(writer, sheet_name=sheet_name, index=False)
-        result_sheets["element"].append("BeamRotations_R3Plastic")
+        sheet_name = self._write_dataframe(writer, df, f"{sheet_prefix}BeamRotations_R3Plastic")
+        result_sheets["element"].append(sheet_name)
         if progress_callback:
             progress_callback("Exported BeamRotations_R3Plastic", 0, 1)
+        return True
 
 
 __all__ = ["ExportDiscovery", "ExportDiscoveryService"]

@@ -2,11 +2,10 @@
 
 from .export_selectors import ResultSetSelector, ResultTypeSelector
 from .legend import InteractiveLegendItem
-from .results_table_header import ClickableTableWidget, SelectableHeaderView
+from .results_table_header import ClickableTableWidget, SelectableHeaderView, NumericTableWidgetItem
 from .import_dialog_base import (
     ImportDialogBase,
     BaseImportWorker,
-    create_checkbox_icons,
 )
 from .plot_factory import (
     create_plot_widget,
@@ -26,9 +25,9 @@ __all__ = [
     "InteractiveLegendItem",
     "ClickableTableWidget",
     "SelectableHeaderView",
+    "NumericTableWidgetItem",
     "ImportDialogBase",
     "BaseImportWorker",
-    "create_checkbox_icons",
     # Plot factory
     "create_plot_widget",
     "configure_building_profile",

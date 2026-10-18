@@ -6,8 +6,9 @@ import math
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import QHeaderView, QTableWidgetItem
+from PyQt6.QtWidgets import QHeaderView
 
+from gui.components.results_table_header import NumericTableWidgetItem
 from utils.color_utils import get_gradient_color
 from utils.data_utils import parse_percentage_value
 
@@ -115,7 +116,7 @@ class MaxMinTableBuilder:
 
         for row_idx, story_name in enumerate(story_names):
             row_values = []
-            story_item = QTableWidgetItem(story_name)
+            story_item = NumericTableWidgetItem(story_name, sort_value=None)
             story_item.setFlags(story_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             story_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             story_color = QColor("#d1d5db")
@@ -132,7 +133,7 @@ class MaxMinTableBuilder:
                         numeric_value = float(value)
 
                     display_text = self.format_maxmin_number(numeric_value, base_result_type)
-                    item = QTableWidgetItem(display_text)
+                    item = NumericTableWidgetItem(display_text, sort_value=numeric_value)
                     item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                     item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
 
@@ -154,6 +155,7 @@ class MaxMinTableBuilder:
             avg_item = self.create_average_item(avg_value, base_result_type)
             table.setItem(row_idx, column_count - 1, avg_item)
 
+        table.horizontalHeader().setSectionsClickable(True)
         table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         for i in range(1, table.columnCount()):
             table.horizontalHeader().setSectionResizeMode(
@@ -238,7 +240,7 @@ class MaxMinTableBuilder:
         # Populate data with color gradients on text
         for row_idx in range(len(story_names)):
             row_values = []
-            story_item = QTableWidgetItem(story_names[row_idx])
+            story_item = NumericTableWidgetItem(story_names[row_idx], sort_value=None)
             story_item.setFlags(story_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             story_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             story_color = QColor("#d1d5db")
@@ -255,7 +257,7 @@ class MaxMinTableBuilder:
                         numeric_value = float(value)
 
                     display_text = self.format_maxmin_number(numeric_value, base_result_type)
-                    item = QTableWidgetItem(display_text)
+                    item = NumericTableWidgetItem(display_text, sort_value=numeric_value)
                     item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                     item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
 
@@ -279,15 +281,21 @@ class MaxMinTableBuilder:
             avg_item = self.create_average_item(avg_value, base_result_type)
             table.setItem(row_idx, len(cols) + 1, avg_item)
 
+        table.horizontalHeader().setSectionsClickable(True)
         table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         for i in range(1, table.columnCount()):
             table.horizontalHeader().setSectionResizeMode(i, QHeaderView.ResizeMode.Stretch)
 
         self.resize_table_to_content(table)
 
-    def create_average_item(self, value, base_result_type: str) -> QTableWidgetItem:
+    def create_average_item(self, value, base_result_type: str) -> NumericTableWidgetItem:
         """Create a styled table item for the Average column."""
-        item = QTableWidgetItem()
+        sort_val = (
+            float(value)
+            if (value is not None and not (isinstance(value, float) and math.isnan(value)))
+            else float("-inf")
+        )
+        item = NumericTableWidgetItem(sort_value=sort_val)
         item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
         item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
 

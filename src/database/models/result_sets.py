@@ -96,6 +96,16 @@ class ResultCategory(Base):
     wall_shears = relationship(
         "WallShear", back_populates="result_category", cascade="all, delete-orphan"
     )
+    wall_shear_hinges = relationship(
+        "WallShearHinge",
+        back_populates="result_category",
+        cascade="all, delete-orphan",
+    )
+    brace_axial_hinges = relationship(
+        "BraceAxialHinge",
+        back_populates="result_category",
+        cascade="all, delete-orphan",
+    )
     column_shears = relationship(
         "ColumnShear", back_populates="result_category", cascade="all, delete-orphan"
     )

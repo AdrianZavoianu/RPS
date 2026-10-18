@@ -6,14 +6,18 @@ from typing import Dict
 
 from sqlalchemy.orm import Session
 
+import pandas as pd
+
 from database.models import (
-    WallShear,
-    QuadRotation,
-    ColumnShear,
-    ColumnAxial,
-    BraceAxial,
-    ColumnRotation,
     BeamRotation,
+    BraceAxial,
+    BraceAxialHinge,
+    ColumnAxial,
+    ColumnRotation,
+    ColumnShear,
+    QuadRotation,
+    WallShear,
+    WallShearHinge,
 )
 from database.repositories import ElementRepository
 from .import_filtering import filter_cases_and_dataframe
@@ -435,3 +439,133 @@ class ElementImporter:
             return stats
         except Exception as e:
             raise ValueError(f"Error importing beam rotations: {e}")
+
+    def import_wall_shear_hinges(self) -> Dict[str, int]:
+        """Import wall-only U2 plastic shear-hinge displacements."""
+        stats = {"wall_shear_hinges": 0, "walls": 0}
+        try:
+            df, load_cases, stories, walls = self.parser.get_wall_shear_hinge_states()
+            load_cases, df = filter_cases_and_dataframe(
+                df,
+                load_cases,
+                self.allowed_load_cases,
+                column="Output Case",
+            )
+            if not load_cases or df.empty:
+                return stats
+
+            helper = ResultImportHelper(self.session, self.project_id, stories)
+            wall_elements = {
+                wall_name: self._element_repo.get_or_create(
+                    project_id=self.project_id,
+                    element_type="Wall",
+                    unique_name=wall_name,
+                    name=wall_name,
+                )
+                for wall_name in walls
+            }
+            stats["walls"] = len(wall_elements)
+
+            processed = ResultProcessor.process_wall_shear_hinge_displacements(
+                df, load_cases, stories, walls
+            )
+            hinge_objects = []
+            for _, row in processed.iterrows():
+                story = helper.get_story(row["Story"])
+                load_case = helper.get_load_case(row["LoadCase"])
+                element = wall_elements[row["Wall"]]
+                max_displacement = row.get("MaxDisplacement")
+                min_displacement = row.get("MinDisplacement")
+
+                hinge_objects.append(
+                    WallShearHinge(
+                        element_id=element.id,
+                        story_id=story.id,
+                        load_case_id=load_case.id,
+                        result_category_id=self.result_category_id,
+                        frame_unique_name=row.get("FrameUniqueName"),
+                        hinge=row.get("Hinge"),
+                        generated_hinge=row.get("GeneratedHinge"),
+                        rel_dist=row.get("RelDist"),
+                        displacement=float(row["Displacement"]),
+                        max_displacement=(
+                            None if pd.isna(max_displacement) else float(max_displacement)
+                        ),
+                        min_displacement=(
+                            None if pd.isna(min_displacement) else float(min_displacement)
+                        ),
+                        story_sort_order=helper._story_order.get(row["Story"]),
+                    )
+                )
+
+            self.session.bulk_save_objects(hinge_objects)
+            self.session.commit()
+            stats["wall_shear_hinges"] = len(hinge_objects)
+            return stats
+        except Exception as e:
+            raise ValueError(f"Error importing wall shear hinges: {e}")
+
+    def import_brace_axial_hinges(self) -> Dict[str, int]:
+        """Import brace-only U1 plastic axial-hinge displacements."""
+        stats = {"brace_axial_hinges": 0, "braces": 0}
+        try:
+            df, load_cases, stories, braces = self.parser.get_brace_axial_hinge_states()
+            load_cases, df = filter_cases_and_dataframe(
+                df,
+                load_cases,
+                self.allowed_load_cases,
+                column="Output Case",
+            )
+            if not load_cases or df.empty:
+                return stats
+
+            helper = ResultImportHelper(self.session, self.project_id, stories)
+            brace_elements = {
+                brace_name: self._element_repo.get_or_create(
+                    project_id=self.project_id,
+                    element_type="Brace",
+                    unique_name=brace_name,
+                    name=brace_name,
+                )
+                for brace_name in braces
+            }
+            stats["braces"] = len(brace_elements)
+
+            processed = ResultProcessor.process_brace_axial_hinge_displacements(
+                df, load_cases, stories, braces
+            )
+            hinge_objects = []
+            for _, row in processed.iterrows():
+                story = helper.get_story(row["Story"])
+                load_case = helper.get_load_case(row["LoadCase"])
+                element = brace_elements[row["Brace"]]
+                max_displacement = row.get("MaxDisplacement")
+                min_displacement = row.get("MinDisplacement")
+
+                hinge_objects.append(
+                    BraceAxialHinge(
+                        element_id=element.id,
+                        story_id=story.id,
+                        load_case_id=load_case.id,
+                        result_category_id=self.result_category_id,
+                        frame_unique_name=row.get("FrameUniqueName"),
+                        hinge=row.get("Hinge"),
+                        generated_hinge=row.get("GeneratedHinge"),
+                        rel_dist=row.get("RelDist"),
+                        displacement=float(row["Displacement"]),
+                        max_displacement=(
+                            None if pd.isna(max_displacement) else float(max_displacement)
+                        ),
+                        min_displacement=(
+                            None if pd.isna(min_displacement) else float(min_displacement)
+                        ),
+                        story_sort_order=helper._story_order.get(row["Story"]),
+                    )
+                )
+
+            self.session.bulk_save_objects(hinge_objects)
+            self.session.commit()
+            stats["brace_axial_hinges"] = len(hinge_objects)
+            return stats
+        except Exception as e:
+            raise ValueError(f"Error importing brace axial hinges: {e}")

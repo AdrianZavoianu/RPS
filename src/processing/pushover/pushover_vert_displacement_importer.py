@@ -6,7 +6,7 @@ Stores minimum Uz (vertical) displacements for foundation joints directly in Joi
 """
 
 import logging
-from typing import Dict, List, Set, Any
+from typing import Dict, List, Set
 
 import pandas as pd
 
@@ -43,15 +43,23 @@ class PushoverVertDisplacementImporter(BasePushoverJointImporter):
         return {"x_vert_displacements": 0, "y_vert_displacements": 0, "errors": []}
 
     def _validate_required_sheets(self) -> bool:
-        """Check if required sheets exist."""
+        """Check if required sheets exist.
+
+        Only ``Joint Displacements`` is strictly required.  Foundation
+        joints are resolved by the parser (Fou sheet or auto-detection).
+        """
         parser = self._create_parser()
 
         if not require_sheets(["Joint Displacements"], parser.validate_sheet_exists):
             logger.warning("Joint Displacements sheet not found, skipping")
             return False
 
-        if not require_sheets(["Fou"], parser.validate_sheet_exists):
-            logger.warning("Fou sheet not found, skipping")
+        # Verify that the parser can resolve at least one foundation joint
+        if not parser.get_foundation_joints():
+            logger.warning(
+                "No foundation joints found (Fou sheet absent or "
+                "auto-detection returned empty), skipping"
+            )
             return False
 
         return True

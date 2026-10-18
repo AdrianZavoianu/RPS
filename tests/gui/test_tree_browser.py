@@ -4,8 +4,7 @@ These tests verify that the tree browser correctly builds tree structures
 for NLTHA, Pushover, and Comparison results.
 """
 
-import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 
 class MockResultSet:
@@ -55,7 +54,7 @@ class TestNlthaBuilders:
         from PyQt6.QtWidgets import QApplication, QTreeWidgetItem
 
         # Need QApplication for Qt widgets
-        app = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
 
         parent = QTreeWidgetItem()
         result_set = MockResultSet(1, "DES")
@@ -80,7 +79,7 @@ class TestNlthaBuilders:
         from gui.tree_browser import nltha_builders
         from PyQt6.QtWidgets import QApplication, QTreeWidgetItem
 
-        app = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
 
         parent = QTreeWidgetItem()
 
@@ -96,6 +95,57 @@ class TestNlthaBuilders:
         # Children: X Direction, Y Direction, Max/Min Drifts
         assert drifts_item.childCount() >= 2
 
+    def test_wall_shear_hinges_have_all_and_per_wall_views(self):
+        """Wall shear hinges appear separately from quad and beam rotations."""
+        from gui.tree_browser import nltha_builders
+        from PyQt6.QtWidgets import QApplication, QTreeWidgetItem
+
+        QApplication.instance() or QApplication([])
+        parent = QTreeWidgetItem()
+        browser = MagicMock()
+        browser.elements = [MockElement(12, "W12", "Wall")]
+        browser._has_data_for.side_effect = (
+            lambda _result_set_id, result_type: result_type == "WallShearHinges"
+        )
+
+        nltha_builders.add_walls_section(browser, parent, result_set_id=1)
+
+        assert parent.childCount() == 1
+        walls = parent.child(0)
+        assert walls.text(0).strip() == "Walls"
+        assert walls.childCount() == 1
+        hinges = walls.child(0)
+        assert "Wall Shear Hinges" in hinges.text(0)
+        assert "All Displacements" in hinges.child(0).text(0)
+        assert "W12" in hinges.child(1).text(0)
+        assert "Displacement" in hinges.child(1).child(0).text(0)
+        assert "Max/Min" in hinges.child(1).child(1).text(0)
+
+    def test_brace_axial_hinges_have_all_and_per_brace_views(self, qt_app):
+        """Brace U1 hinges remain separate from brace axial-force results."""
+        from gui.tree_browser import nltha_builders
+        from PyQt6.QtWidgets import QTreeWidgetItem
+
+        parent = QTreeWidgetItem()
+        browser = MagicMock()
+        browser.elements = [MockElement(22, "D2", "Brace")]
+        browser._has_data_for.side_effect = (
+            lambda _result_set_id, result_type: result_type == "BraceAxialHinges"
+        )
+
+        nltha_builders.add_braces_section(browser, parent, result_set_id=1)
+
+        assert parent.childCount() == 1
+        braces = parent.child(0)
+        assert braces.text(0).strip() == "Braces"
+        assert braces.childCount() == 1
+        hinges = braces.child(0)
+        assert "Axial Hinges" in hinges.text(0)
+        assert "All Displacements" in hinges.child(0).text(0)
+        assert "D2" in hinges.child(1).text(0)
+        assert "Displacement" in hinges.child(1).child(0).text(0)
+        assert "Max/Min" in hinges.child(1).child(1).text(0)
+
 
 class TestPushoverBuilders:
     """Tests for Pushover section builders."""
@@ -105,7 +155,7 @@ class TestPushoverBuilders:
         from gui.tree_browser import pushover_builders
         from PyQt6.QtWidgets import QApplication, QTreeWidgetItem
 
-        app = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
 
         parent = QTreeWidgetItem()
         result_set = MockResultSet(1, "Push_DES", "Pushover")
@@ -137,7 +187,7 @@ class TestComparisonBuilders:
         from gui.tree_browser import comparison_builders
         from PyQt6.QtWidgets import QApplication, QTreeWidgetItem
 
-        app = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
 
         parent = QTreeWidgetItem()
         comparison_set = MockComparisonSet(
@@ -157,7 +207,7 @@ class TestComparisonBuilders:
         from gui.tree_browser import comparison_builders
         from PyQt6.QtWidgets import QApplication, QTreeWidgetItem
 
-        app = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
 
         parent = QTreeWidgetItem()
         comparison_set = MockComparisonSet(
@@ -183,6 +233,185 @@ class TestComparisonBuilders:
                 break
         assert has_joints, "Joints section should be present for foundation results"
 
+    def test_wall_hinges_and_joint_reactions_build_comparison_views(self):
+        """Both new families expose every requested comparison entry."""
+        from gui.tree_browser import comparison_builders
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtWidgets import QApplication, QTreeWidgetItem
+
+        QApplication.instance() or QApplication([])
+        parent = QTreeWidgetItem()
+        comparison_set = MockComparisonSet(
+            id=1,
+            name="COM-HINGES",
+            result_set_ids=[1, 2],
+            result_types=["WallShearHinges", "JointReactions"],
+        )
+
+        comparison_builders.add_comparison_set(
+            parent,
+            comparison_set,
+            [MockElement(12, "W12", "Wall")],
+        )
+
+        comparison_item = parent.child(0)
+        sections = {
+            comparison_item.child(index).text(0): comparison_item.child(index)
+            for index in range(comparison_item.childCount())
+        }
+        elements = next(item for text, item in sections.items() if "Elements" in text)
+        joints = next(item for text, item in sections.items() if "Joints" in text)
+
+        walls = next(
+            elements.child(index)
+            for index in range(elements.childCount())
+            if "Walls" in elements.child(index).text(0)
+        )
+        hinges = next(
+            walls.child(index)
+            for index in range(walls.childCount())
+            if "Wall Shear Hinges" in walls.child(index).text(0)
+        )
+        assert "All Displacements" in hinges.child(0).text(0)
+        assert hinges.child(0).data(0, Qt.ItemDataRole.UserRole)["type"] == (
+            "comparison_all_wall_shear_hinges"
+        )
+        assert "W12" in hinges.child(1).text(0)
+        assert hinges.child(1).data(0, Qt.ItemDataRole.UserRole)["direction"] == ("Displacement")
+
+        reaction_types = {
+            joints.child(index).data(0, Qt.ItemDataRole.UserRole)["result_type"]
+            for index in range(joints.childCount())
+        }
+        assert reaction_types == {"JointReactions_Max", "JointReactions_Min"}
+
+    def test_brace_axial_hinges_build_comparison_views(self, qt_app):
+        from gui.tree_browser import comparison_builders
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtWidgets import QTreeWidgetItem
+
+        parent = QTreeWidgetItem()
+        comparison_set = MockComparisonSet(
+            id=1,
+            name="COM-BRACE-HINGES",
+            result_set_ids=[1, 2],
+            result_types=["BraceAxialHinges"],
+        )
+
+        comparison_builders.add_comparison_set(
+            parent,
+            comparison_set,
+            [MockElement(22, "D2", "Brace")],
+        )
+
+        comparison_item = parent.child(0)
+        elements = next(
+            comparison_item.child(index)
+            for index in range(comparison_item.childCount())
+            if "Elements" in comparison_item.child(index).text(0)
+        )
+        braces = elements.child(0)
+        hinges = braces.child(0)
+        assert "Axial Hinges" in hinges.text(0)
+        assert "All Displacements" in hinges.child(0).text(0)
+        assert hinges.child(0).data(0, Qt.ItemDataRole.UserRole)["type"] == (
+            "comparison_all_brace_axial_hinges"
+        )
+        assert "D2" in hinges.child(1).text(0)
+        assert hinges.child(1).data(0, Qt.ItemDataRole.UserRole)["direction"] == ("Displacement")
+
+    def test_shared_result_types_keeps_types_present_in_every_set(self):
+        """A type only one result set holds is not part of the comparison."""
+        from gui.tree_browser import comparison_builders
+
+        comparison_set = MockComparisonSet(
+            id=1,
+            name="COM1",
+            result_set_ids=[1, 2],
+            result_types=["Drifts", "Forces", "SoilPressures"],
+        )
+        available = {
+            1: {"Drifts", "Forces", "SoilPressures"},
+            2: {"Drifts", "Forces"},
+        }
+
+        shared = comparison_builders.shared_result_types(comparison_set, available)
+
+        assert shared == ["Drifts", "Forces"]
+
+    def test_shared_result_types_falls_back_without_availability(self):
+        """Without availability info the stored types are used unchanged."""
+        from gui.tree_browser import comparison_builders
+
+        comparison_set = MockComparisonSet(
+            id=1, name="COM1", result_set_ids=[1, 2], result_types=["Drifts", "Forces"]
+        )
+
+        assert comparison_builders.shared_result_types(comparison_set, None) == [
+            "Drifts",
+            "Forces",
+        ]
+        assert comparison_builders.shared_result_types(comparison_set, {}) == [
+            "Drifts",
+            "Forces",
+        ]
+
+    def test_shared_result_types_ignores_result_sets_without_info(self):
+        """Result sets we know nothing about must not wipe out every type."""
+        from gui.tree_browser import comparison_builders
+
+        comparison_set = MockComparisonSet(
+            id=1, name="COM1", result_set_ids=[1, 2], result_types=["Drifts", "Forces"]
+        )
+        available = {1: {"Drifts"}}  # nothing known about result set 2
+
+        assert comparison_builders.shared_result_types(comparison_set, available) == ["Drifts"]
+
+    def test_section_is_skipped_when_a_result_set_lacks_the_data(self):
+        """Joints section is not built when one result set has no joint data."""
+        from gui.tree_browser import comparison_builders
+        from PyQt6.QtWidgets import QApplication, QTreeWidgetItem
+
+        QApplication.instance() or QApplication([])
+
+        parent = QTreeWidgetItem()
+        comparison_set = MockComparisonSet(
+            id=1,
+            name="COM3",
+            result_set_ids=[1, 2],
+            result_types=["Drifts", "SoilPressures"],
+        )
+        available = {1: {"Drifts", "SoilPressures"}, 2: {"Drifts"}}
+
+        comparison_builders.add_comparison_set(parent, comparison_set, [], available)
+
+        comp_item = parent.child(0)
+        sections = [comp_item.child(i).text(0) for i in range(comp_item.childCount())]
+        assert not any("Joints" in text for text in sections)
+        assert any("Global" in text for text in sections)
+
+    def test_node_stores_only_the_shared_result_types(self):
+        """The tree node carries the effective types, not the stored ones."""
+        from gui.tree_browser import comparison_builders
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtWidgets import QApplication, QTreeWidgetItem
+
+        QApplication.instance() or QApplication([])
+
+        parent = QTreeWidgetItem()
+        comparison_set = MockComparisonSet(
+            id=1,
+            name="COM4",
+            result_set_ids=[1, 2],
+            result_types=["Drifts", "Forces"],
+        )
+        available = {1: {"Drifts", "Forces"}, 2: {"Drifts"}}
+
+        comparison_builders.add_comparison_set(parent, comparison_set, [], available)
+
+        data = parent.child(0).data(0, Qt.ItemDataRole.UserRole)
+        assert data["result_types"] == ["Drifts"]
+
 
 class TestClickHandlers:
     """Tests for click handler dispatching."""
@@ -193,7 +422,7 @@ class TestClickHandlers:
         from PyQt6.QtWidgets import QApplication, QTreeWidgetItem
         from PyQt6.QtCore import Qt
 
-        app = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
 
         # Create mock browser with signal
         browser = MagicMock()
@@ -226,7 +455,7 @@ class TestClickHandlers:
         from PyQt6.QtWidgets import QApplication, QTreeWidgetItem
         from PyQt6.QtCore import Qt
 
-        app = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
 
         browser = MagicMock()
         browser.comparison_selected = MagicMock()
@@ -248,12 +477,59 @@ class TestClickHandlers:
 
         browser.comparison_selected.emit.assert_called_once_with(1, "Drifts", "X")
 
+    def test_click_handler_dispatches_all_wall_shear_hinges(self):
+        from gui.tree_browser import click_handlers
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtWidgets import QApplication, QTreeWidgetItem
+
+        QApplication.instance() or QApplication([])
+        browser = MagicMock()
+        item = QTreeWidgetItem()
+        item.setData(
+            0,
+            Qt.ItemDataRole.UserRole,
+            {
+                "type": "comparison_all_wall_shear_hinges",
+                "comparison_set_id": 7,
+                "result_type": "WallShearHinges",
+            },
+        )
+
+        click_handlers.on_item_clicked(browser, item, 0)
+
+        browser.comparison_selected.emit.assert_called_once_with(
+            7, "WallShearHinges", "AllWallShearHinges"
+        )
+
+    def test_click_handler_dispatches_all_brace_axial_hinges(self, qt_app):
+        from gui.tree_browser import click_handlers
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtWidgets import QTreeWidgetItem
+
+        browser = MagicMock()
+        item = QTreeWidgetItem()
+        item.setData(
+            0,
+            Qt.ItemDataRole.UserRole,
+            {
+                "type": "comparison_all_brace_axial_hinges",
+                "comparison_set_id": 8,
+                "result_type": "BraceAxialHinges",
+            },
+        )
+
+        click_handlers.on_item_clicked(browser, item, 0)
+
+        browser.comparison_selected.emit.assert_called_once_with(
+            8, "BraceAxialHinges", "AllBraceAxialHinges"
+        )
+
     def test_click_handler_ignores_invalid_data(self):
         """Test that click handler handles items without valid data."""
         from gui.tree_browser import click_handlers
         from PyQt6.QtWidgets import QApplication, QTreeWidgetItem
 
-        app = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
 
         browser = MagicMock()
         item = QTreeWidgetItem()
@@ -279,7 +555,7 @@ class TestBrowserIntegration:
         from PyQt6.QtWidgets import QApplication
         from gui.tree_browser import ResultsTreeBrowser
 
-        app = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
 
         browser = ResultsTreeBrowser(project_id=1)
         assert browser is not None
@@ -290,7 +566,7 @@ class TestBrowserIntegration:
         from PyQt6.QtWidgets import QApplication
         from gui.tree_browser import ResultsTreeBrowser
 
-        app = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
 
         browser = ResultsTreeBrowser(project_id=1)
         result_sets = [MockResultSet(1, "DES", "NLTHA")]
@@ -307,7 +583,7 @@ class TestBrowserIntegration:
         from PyQt6.QtWidgets import QApplication
         from gui.tree_browser import ResultsTreeBrowser
 
-        app = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
 
         browser = ResultsTreeBrowser(project_id=1)
         result_sets = [MockResultSet(1, "Push_DES", "Pushover")]

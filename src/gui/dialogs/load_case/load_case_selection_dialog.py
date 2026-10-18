@@ -15,6 +15,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from typing import Set, Dict, List, Tuple
 
 from gui.styles import COLORS
+from gui.icons.qss import qss_icon_url
 
 
 class LoadCaseItem(QWidget):
@@ -38,6 +39,7 @@ class LoadCaseItem(QWidget):
 
         # Checkbox (clear visual design)
         self.checkbox = QCheckBox()
+        self.checkbox.setAccessibleName(f"Include {self.load_case}")
         self.checkbox.setChecked(True)
         self.checkbox.toggled.connect(self._on_toggled)
         self.checkbox.setStyleSheet(f"""
@@ -58,14 +60,13 @@ class LoadCaseItem(QWidget):
             QCheckBox::indicator:checked {{
                 background-color: {COLORS['accent']};
                 border-color: {COLORS['accent']};
+                image: url("{qss_icon_url('state.checkmark', '#ffffff')}");
             }}
             QCheckBox::indicator:checked:hover {{
                 background-color: #7fedfa;
                 border-color: #7fedfa;
             }}
         """)
-        # Add checkmark character using Unicode
-        self.checkbox.setText("✓" if self.checkbox.isChecked() else "")
         layout.addWidget(self.checkbox)
 
         # Load Case Name (50% width - half of previous)
@@ -104,9 +105,6 @@ class LoadCaseItem(QWidget):
         """Handle checkbox toggle."""
         self._is_checked = checked
         self.toggled.emit(self.load_case, checked)
-
-        # Update checkbox appearance - show/hide checkmark
-        self.checkbox.setText("✓" if checked else "")
 
         # Visual feedback - dim text when unchecked
         if not checked:
@@ -151,8 +149,6 @@ class LoadCaseItem(QWidget):
     def set_checked(self, checked: bool):
         """Set checkbox state programmatically."""
         self.checkbox.setChecked(checked)
-        # Update checkmark display
-        self.checkbox.setText("✓" if checked else "")
 
 
 class LoadCaseSelectionDialog(QDialog):

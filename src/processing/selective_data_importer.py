@@ -107,45 +107,6 @@ class SelectiveDataImporter(DataImporter):
 
         return any(lc in allowed for lc in sheet_cases)
 
-    def import_all(self) -> dict:
-        """
-        Import all available data from Excel file with load case filtering.
-        Overrides parent to handle vertical displacements with shared foundation joints.
-
-        Returns:
-            Dictionary with import statistics
-        """
-        # Call parent import_all first
-        stats = super().import_all()
-
-        # Add vertical displacement import if foundation joints are provided
-        # This allows import even when this file doesn't have a Fou sheet
-        if self.foundation_joints and self._should_import("Vertical Displacements"):
-            if self._sheet_available("Joint Displacements") and not self._sheet_available("Fou"):
-                try:
-                    with self._phase_timer.measure(
-                        "vertical_displacements",
-                        {"source": "shared_foundation"},
-                    ):
-                        with self.session_scope() as session:
-                            # Get project from stats (already created by parent)
-                            from database.repositories import ProjectRepository
-
-                            project_repo = ProjectRepository(session)
-                            project = project_repo.get_by_name(self.project_name)
-
-                            if project:
-                                vert_disp_stats = self._import_vertical_displacements(
-                                    session, project.id
-                                )
-                                stats["vertical_displacements"] = vert_disp_stats.get(
-                                    "vertical_displacements", 0
-                                )
-                except Exception as e:
-                    stats["errors"].append(f"Error importing vertical displacements: {str(e)}")
-
-        return stats
-
     def _import_story_drifts(self, session, project_id: int) -> dict:
         """Import story drifts with load case filtering."""
         stats = {"load_cases": 0, "stories": 0, "drifts": 0}
@@ -184,8 +145,8 @@ class SelectiveDataImporter(DataImporter):
         except Exception as e:
             raise ValueError(f"Error importing story forces: {e}")
 
-    def _import_joint_displacements(self, session, project_id: int) -> dict:
-        """Import joint displacements with load case filtering."""
+    def _import_floor_displacements(self, session, project_id: int) -> dict:
+        """Import global floor displacements with load case filtering."""
         stats = {"displacements": 0}
         allowed = self._task_load_cases("Floors Displacements")
         if not allowed or not self._sheet_has_allowed_load_cases("Joint Displacements", allowed):
@@ -194,7 +155,7 @@ class SelectiveDataImporter(DataImporter):
             importer = self._build_global_importer(session, project_id, allowed)
             return importer.import_joint_displacements()
         except Exception as e:
-            raise ValueError(f"Error importing joint displacements: {e}")
+            raise ValueError(f"Error importing floor displacements: {e}")
 
     def _import_pier_forces(self, session, project_id: int) -> dict:
         """Import pier forces (wall shears) with load case filtering."""
@@ -273,6 +234,30 @@ class SelectiveDataImporter(DataImporter):
             return importer.import_beam_rotations()
         except Exception as e:
             raise ValueError(f"Error importing beam rotations: {e}")
+
+    def _import_wall_shear_hinges(self, session, project_id: int) -> dict:
+        """Import wall shear-hinge displacements with load case filtering."""
+        stats = {"wall_shear_hinges": 0, "walls": 0}
+        allowed = self._task_load_cases("Wall Shear Hinges")
+        if not allowed or not self._sheet_has_allowed_load_cases("Hinge States", allowed):
+            return stats
+        try:
+            importer = self._build_element_importer(session, project_id, allowed)
+            return importer.import_wall_shear_hinges()
+        except Exception as e:
+            raise ValueError(f"Error importing wall shear hinges: {e}")
+
+    def _import_brace_axial_hinges(self, session, project_id: int) -> dict:
+        """Import brace axial-hinge displacements with load case filtering."""
+        stats = {"brace_axial_hinges": 0, "braces": 0}
+        allowed = self._task_load_cases("Brace Axial Hinges")
+        if not allowed or not self._sheet_has_allowed_load_cases("Hinge States", allowed):
+            return stats
+        try:
+            importer = self._build_element_importer(session, project_id, allowed)
+            return importer.import_brace_axial_hinges()
+        except Exception as e:
+            raise ValueError(f"Error importing brace axial hinges: {e}")
 
     def _import_quad_rotations(self, session, project_id: int) -> dict:
         """Import quad rotations with load case filtering."""
@@ -354,8 +339,28 @@ class SelectiveDataImporter(DataImporter):
 
         return stats
 
+    def _import_joint_reactions(self, session, project_id: int) -> dict:
+        """Import joint-reaction FZ envelopes with load case filtering."""
+        stats = {"joint_reactions": 0}
+        allowed = self._task_load_cases("Joint Reactions")
+        if not allowed or not self._sheet_has_allowed_load_cases("Joint Reactions", allowed):
+            return stats
+
+        try:
+            from .foundation_importer import FoundationImporter
+
+            importer = FoundationImporter(
+                session=session,
+                parser=self.parser,
+                project_id=project_id,
+                result_set_id=self.result_set_id,
+            )
+            return importer.import_joint_reactions(allowed_load_cases=allowed)
+        except Exception as e:
+            raise ValueError(f"Error importing joint reactions: {e}")
+
     def _import_vertical_displacements(self, session, project_id: int) -> dict:
-        """Import vertical displacements with load case filtering and foundation joints from Fou sheet."""
+        """Import once using local Fou joints, shared joints, or auto-detection."""
         from database.repositories import ResultCategoryRepository
         from database.models import VerticalDisplacement
         from .import_context import ResultImportHelper
@@ -367,14 +372,14 @@ class SelectiveDataImporter(DataImporter):
         if not allowed or not self._sheet_has_allowed_load_cases("Vertical Displacements", allowed):
             return stats
 
-        # Skip if no foundation joints provided
-        if not self.foundation_joints:
-            return stats
-
         try:
             with self._phase_timer.measure("vertical_displacements_parse"):
+                # Keep a populated local Fou list authoritative while retaining
+                # shared lists from folder prescan and standalone auto-detection.
+                local_joints = self.parser.get_explicit_foundation_joints()
+                foundation_joints = local_joints or self.foundation_joints or None
                 df, load_cases, unique_joints = self.parser.get_vertical_displacements(
-                    foundation_joints=self.foundation_joints
+                    foundation_joints=foundation_joints
                 )
 
             if df.empty:
@@ -433,5 +438,253 @@ class SelectiveDataImporter(DataImporter):
 
         except Exception as e:
             raise ValueError(f"Error importing vertical displacements: {e}")
+
+        return stats
+
+    def _import_joint_displacements(self, session, project_id: int) -> dict:
+        """Import per-joint displacements with load case filtering."""
+        from database.models import JointDisplacement
+        from database.repositories import ResultCategoryRepository
+        from .import_context import ResultImportHelper
+        from .import_filtering import filter_cases_and_dataframe
+
+        stats = {"joint_displacements": 0}
+        allowed = self._task_load_cases("Joint Displacements")
+        if not allowed or not self._sheet_has_allowed_load_cases("Joint Displacements", allowed):
+            return stats
+
+        try:
+            with self._phase_timer.measure("joint_displacements_parse"):
+                df, load_cases, _unique_joints = self.parser.get_joint_displacements()
+
+            if df is None or df.empty:
+                return stats
+
+            filtered_load_cases, df = filter_cases_and_dataframe(
+                df,
+                load_cases,
+                allowed,
+                column="Output Case",
+            )
+            if not filtered_load_cases or df.empty:
+                return stats
+
+            helper = ResultImportHelper(session, project_id, [])
+
+            load_case_map = {
+                case_name: helper.get_load_case(case_name) for case_name in filtered_load_cases
+            }
+
+            category_repo = ResultCategoryRepository(session)
+            result_category = category_repo.get_or_create(
+                result_set_id=self.result_set_id,
+                category_name="Envelopes",
+                category_type="Joints",
+            )
+
+            load_case_ids = [lc.id for lc in load_case_map.values()]
+            if load_case_ids:
+                session.query(JointDisplacement).filter(
+                    JointDisplacement.project_id == project_id,
+                    JointDisplacement.result_set_id == self.result_set_id,
+                    JointDisplacement.load_case_id.in_(load_case_ids),
+                ).delete(synchronize_session=False)
+
+            joint_displacement_objects = []
+
+            with self._phase_timer.measure("joint_displacements_process"):
+                for _, row in df.iterrows():
+                    load_case = load_case_map[row["Output Case"]]
+                    joint_displacement_objects.append(
+                        JointDisplacement(
+                            project_id=project_id,
+                            result_set_id=self.result_set_id,
+                            result_category_id=result_category.id,
+                            load_case_id=load_case.id,
+                            story=str(row["Story"]),
+                            label=str(row["Label"]),
+                            unique_name=str(row["Unique Name"]),
+                            max_disp_x=float(row["Max Disp X"]),
+                            max_disp_y=float(row["Max Disp Y"]),
+                        )
+                    )
+
+            with self._phase_timer.measure("joint_displacements_db"):
+                session.bulk_save_objects(joint_displacement_objects)
+                session.commit()
+            stats["joint_displacements"] += len(joint_displacement_objects)
+
+        except Exception as e:
+            raise ValueError(f"Error importing joint displacements: {e}")
+
+        return stats
+
+    def _import_joint_accelerations(self, session, project_id: int) -> dict:
+        """Import joint accelerations with load case filtering."""
+        from database.models import JointAcceleration
+        from database.repositories import ResultCategoryRepository
+        from .import_context import ResultImportHelper
+        from .import_filtering import filter_cases_and_dataframe
+
+        stats = {"joint_accelerations": 0}
+        allowed = self._task_load_cases("Joint Accelerations")
+        if not allowed:
+            return stats
+
+        sheet = next(
+            (
+                name
+                for name in self.parser.JOINT_ACCELERATION_SHEETS
+                if self.parser.validate_sheet_exists(name)
+            ),
+            None,
+        )
+        if sheet is None or not self._sheet_has_allowed_load_cases(sheet, allowed):
+            return stats
+
+        try:
+            with self._phase_timer.measure("joint_accelerations_parse"):
+                df, load_cases, _unique_joints = self.parser.get_joint_accelerations()
+
+            if df is None or df.empty:
+                return stats
+
+            filtered_load_cases, df = filter_cases_and_dataframe(
+                df,
+                load_cases,
+                allowed,
+                column="Output Case",
+            )
+            if not filtered_load_cases or df.empty:
+                return stats
+
+            helper = ResultImportHelper(session, project_id, [])
+
+            load_case_map = {
+                case_name: helper.get_load_case(case_name) for case_name in filtered_load_cases
+            }
+
+            category_repo = ResultCategoryRepository(session)
+            result_category = category_repo.get_or_create(
+                result_set_id=self.result_set_id,
+                category_name="Envelopes",
+                category_type="Joints",
+            )
+
+            load_case_ids = [lc.id for lc in load_case_map.values()]
+            if load_case_ids:
+                session.query(JointAcceleration).filter(
+                    JointAcceleration.project_id == project_id,
+                    JointAcceleration.result_set_id == self.result_set_id,
+                    JointAcceleration.load_case_id.in_(load_case_ids),
+                ).delete(synchronize_session=False)
+
+            joint_acceleration_objects = []
+
+            with self._phase_timer.measure("joint_accelerations_process"):
+                for _, row in df.iterrows():
+                    load_case = load_case_map[row["Output Case"]]
+                    joint_acceleration_objects.append(
+                        JointAcceleration(
+                            project_id=project_id,
+                            result_set_id=self.result_set_id,
+                            result_category_id=result_category.id,
+                            load_case_id=load_case.id,
+                            story=str(row["Story"]),
+                            label=str(row["Label"]),
+                            unique_name=str(row["Unique Name"]),
+                            max_accel_x=float(row["Max Accel X"]),
+                            max_accel_y=float(row["Max Accel Y"]),
+                        )
+                    )
+
+            with self._phase_timer.measure("joint_accelerations_db"):
+                session.bulk_save_objects(joint_acceleration_objects)
+                session.commit()
+            stats["joint_accelerations"] += len(joint_acceleration_objects)
+
+        except Exception as e:
+            raise ValueError(f"Error importing joint accelerations: {e}")
+
+        return stats
+
+    def _import_joint_drifts(self, session, project_id: int) -> dict:
+        """Import joint drifts with load case filtering."""
+        from database.models import JointDrift
+        from database.repositories import ResultCategoryRepository
+        from .import_context import ResultImportHelper
+        from .import_filtering import filter_cases_and_dataframe
+        import pandas as pd
+
+        stats = {"joint_drifts": 0}
+        allowed = self._task_load_cases("Joint Drifts")
+        if not allowed or not self._sheet_has_allowed_load_cases("Joint Drifts", allowed):
+            return stats
+
+        try:
+            with self._phase_timer.measure("joint_drifts_parse"):
+                df, load_cases, _unique_joints = self.parser.get_joint_drifts()
+
+            if df is None or df.empty:
+                return stats
+
+            filtered_load_cases, df = filter_cases_and_dataframe(
+                df,
+                load_cases,
+                allowed,
+                column="Output Case",
+            )
+            if not filtered_load_cases or df.empty:
+                return stats
+
+            helper = ResultImportHelper(session, project_id, [])
+
+            load_case_map = {
+                case_name: helper.get_load_case(case_name) for case_name in filtered_load_cases
+            }
+
+            category_repo = ResultCategoryRepository(session)
+            result_category = category_repo.get_or_create(
+                result_set_id=self.result_set_id,
+                category_name="Envelopes",
+                category_type="Joints",
+            )
+
+            load_case_ids = [lc.id for lc in load_case_map.values()]
+            if load_case_ids:
+                session.query(JointDrift).filter(
+                    JointDrift.project_id == project_id,
+                    JointDrift.result_set_id == self.result_set_id,
+                    JointDrift.load_case_id.in_(load_case_ids),
+                ).delete(synchronize_session=False)
+
+            joint_drift_objects = []
+
+            with self._phase_timer.measure("joint_drifts_process"):
+                for _, row in df.iterrows():
+                    load_case = load_case_map[row["Output Case"]]
+                    joint_drift = JointDrift(
+                        project_id=project_id,
+                        result_set_id=self.result_set_id,
+                        result_category_id=result_category.id,
+                        load_case_id=load_case.id,
+                        story=str(row["Story"]),
+                        label=str(row["Label"]),
+                        unique_name=str(row["Unique Name"]),
+                        max_drift_x=float(row["Max Drift X"]),
+                        max_drift_y=float(row["Max Drift Y"]),
+                        max_drift=float(row["Max Drift"]),
+                        disp_x=float(row["Disp X"]) if pd.notna(row.get("Disp X")) else None,
+                        disp_y=float(row["Disp Y"]) if pd.notna(row.get("Disp Y")) else None,
+                    )
+                    joint_drift_objects.append(joint_drift)
+
+            with self._phase_timer.measure("joint_drifts_db"):
+                session.bulk_save_objects(joint_drift_objects)
+                session.commit()
+            stats["joint_drifts"] += len(joint_drift_objects)
+
+        except Exception as e:
+            raise ValueError(f"Error importing joint drifts: {e}")
 
         return stats

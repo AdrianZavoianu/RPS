@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
-from typing import Any, Dict, List, Tuple, Type
+from typing import Any, Dict, Tuple, Type
 
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
@@ -33,10 +33,9 @@ from database.repositories import (
 )
 from database.models import (
     StoryDrift,
-    StoryAcceleration,
-    StoryForce,
-    StoryDisplacement,
     WallShear,
+    WallShearHinge,
+    BraceAxialHinge,
     ColumnShear,
     ColumnAxial,
     BraceAxial,
@@ -45,6 +44,9 @@ from database.models import (
     BeamRotation,
     SoilPressure,
     VerticalDisplacement,
+    JointDrift,
+    JointAcceleration,
+    JointDisplacement,
     LoadCase,
     Story,
     Element,
@@ -91,6 +93,22 @@ class CacheBuilder:
             directions=("V2", "V3"),
         )
         self._cache_element_results(
+            WallShearHinge,
+            "Wall",
+            "WallShearHinges_Displacement",
+            # The profile view is the absolute envelope. Signed Max/Min values
+            # remain available through the dedicated Max/Min and All views.
+            lambda r: r.displacement,
+        )
+        self._cache_element_results(
+            BraceAxialHinge,
+            "Brace",
+            "BraceAxialHinges_Displacement",
+            # Signed Max/Min values remain in the normalized rows; the profile
+            # uses the governing absolute U1 displacement envelope.
+            lambda r: r.displacement,
+        )
+        self._cache_element_results(
             ColumnShear,
             "Column",
             "ColumnShears_{direction}",
@@ -124,6 +142,9 @@ class CacheBuilder:
 
         self._cache_soil_pressures()
         self._cache_vertical_displacements()
+        self._cache_joint_drifts()
+        self._cache_joint_accelerations()
+        self._cache_joint_displacements()
         self._calculate_absolute_maxmin()
 
     def _replace_global_cache_entries(
@@ -265,7 +286,6 @@ class CacheBuilder:
         from processing.cache_builder_config import (
             get_cache_config,
             CacheType,
-            GroupingStrategy,
         )
 
         config = get_cache_config(config_name)
@@ -501,6 +521,150 @@ class CacheBuilder:
             )
 
         self._replace_joint_cache_entries("VerticalDisplacements_Min", entries)
+
+    def _cache_joint_drifts(self):
+        drifts = (
+            self.session.query(JointDrift, LoadCase.name)
+            .join(LoadCase, JointDrift.load_case_id == LoadCase.id)
+            .filter(JointDrift.project_id == self.project_id)
+            .filter(JointDrift.result_set_id == self.result_set_id)
+            .order_by(LoadCase.name)
+            .all()
+        )
+
+        x_matrices = {}
+        y_matrices = {}
+        joint_labels = {}
+
+        for drift, load_case_name in drifts:
+            unique_name = drift.unique_name
+            if unique_name not in x_matrices:
+                x_matrices[unique_name] = {}
+                y_matrices[unique_name] = {}
+                joint_labels[unique_name] = f"{drift.story} - {drift.label}"
+
+            # Stored in percentage (e.g. 0.014327 -> 1.4327)
+            x_matrices[unique_name][load_case_name] = drift.max_drift_x * 100.0
+            y_matrices[unique_name][load_case_name] = drift.max_drift_y * 100.0
+
+        timestamp = datetime.utcnow()
+
+        # Legacy: the Max envelope view was removed - purge any cache rows from
+        # imports made before that change.
+        self._replace_joint_cache_entries("JointDrifts_Max", [])
+
+        for result_type, matrix_dict in [
+            ("JointDrifts_X", x_matrices),
+            ("JointDrifts_Y", y_matrices),
+        ]:
+            entries: list[dict] = []
+            for unique_name, results_matrix in matrix_dict.items():
+                sorted_results_matrix = dict(sorted(results_matrix.items()))
+                entries.append(
+                    {
+                        "project_id": self.project_id,
+                        "result_set_id": self.result_set_id,
+                        "result_type": result_type,
+                        "shell_object": joint_labels[unique_name],
+                        "unique_name": unique_name,
+                        "results_matrix": sorted_results_matrix,
+                        "last_updated": timestamp,
+                    }
+                )
+            self._replace_joint_cache_entries(result_type, entries)
+
+    def _cache_joint_displacements(self):
+        displacements = (
+            self.session.query(JointDisplacement, LoadCase.name)
+            .join(LoadCase, JointDisplacement.load_case_id == LoadCase.id)
+            .filter(JointDisplacement.project_id == self.project_id)
+            .filter(JointDisplacement.result_set_id == self.result_set_id)
+            .order_by(LoadCase.name)
+            .all()
+        )
+
+        x_matrices = {}
+        y_matrices = {}
+        joint_labels = {}
+
+        for displacement, load_case_name in displacements:
+            unique_name = displacement.unique_name
+            if unique_name not in x_matrices:
+                x_matrices[unique_name] = {}
+                y_matrices[unique_name] = {}
+                joint_labels[unique_name] = f"{displacement.story} - {displacement.label}"
+
+            x_matrices[unique_name][load_case_name] = displacement.max_disp_x
+            y_matrices[unique_name][load_case_name] = displacement.max_disp_y
+
+        timestamp = datetime.utcnow()
+
+        for result_type, matrix_dict in [
+            ("JointDisplacements_X", x_matrices),
+            ("JointDisplacements_Y", y_matrices),
+        ]:
+            entries: list[dict] = []
+            for unique_name, results_matrix in matrix_dict.items():
+                sorted_results_matrix = dict(sorted(results_matrix.items()))
+                entries.append(
+                    {
+                        "project_id": self.project_id,
+                        "result_set_id": self.result_set_id,
+                        "result_type": result_type,
+                        "shell_object": joint_labels[unique_name],
+                        "unique_name": unique_name,
+                        "results_matrix": sorted_results_matrix,
+                        "last_updated": timestamp,
+                    }
+                )
+            self._replace_joint_cache_entries(result_type, entries)
+
+    def _cache_joint_accelerations(self):
+        accelerations = (
+            self.session.query(JointAcceleration, LoadCase.name)
+            .join(LoadCase, JointAcceleration.load_case_id == LoadCase.id)
+            .filter(JointAcceleration.project_id == self.project_id)
+            .filter(JointAcceleration.result_set_id == self.result_set_id)
+            .order_by(LoadCase.name)
+            .all()
+        )
+
+        x_matrices = {}
+        y_matrices = {}
+        joint_labels = {}
+
+        for acceleration, load_case_name in accelerations:
+            unique_name = acceleration.unique_name
+            if unique_name not in x_matrices:
+                x_matrices[unique_name] = {}
+                y_matrices[unique_name] = {}
+                joint_labels[unique_name] = f"{acceleration.story} - {acceleration.label}"
+
+            # Already stored in g by the importer
+            x_matrices[unique_name][load_case_name] = acceleration.max_accel_x
+            y_matrices[unique_name][load_case_name] = acceleration.max_accel_y
+
+        timestamp = datetime.utcnow()
+
+        for result_type, matrix_dict in [
+            ("JointAccelerations_X", x_matrices),
+            ("JointAccelerations_Y", y_matrices),
+        ]:
+            entries: list[dict] = []
+            for unique_name, results_matrix in matrix_dict.items():
+                sorted_results_matrix = dict(sorted(results_matrix.items()))
+                entries.append(
+                    {
+                        "project_id": self.project_id,
+                        "result_set_id": self.result_set_id,
+                        "result_type": result_type,
+                        "shell_object": joint_labels[unique_name],
+                        "unique_name": unique_name,
+                        "results_matrix": sorted_results_matrix,
+                        "last_updated": timestamp,
+                    }
+                )
+            self._replace_joint_cache_entries(result_type, entries)
 
     # ------------------------------------------------------------------
     # Envelope helpers

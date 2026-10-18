@@ -123,8 +123,17 @@ class ProjectExcelExporter:
             result_sets = metadata["result_sets"]
 
         if not result_sets:
-            return {"global": [], "element": []}
+            return {"global": [], "element": [], "joint": []}
 
-        result_set = result_sets[0]
         discovery = ExportDiscovery(self.context.session, self.context)
-        return discovery.discover_and_write(writer, result_set.id, result_sets, progress_callback)
+        result_sheets = {"global": [], "element": [], "joint": []}
+        for result_set in result_sets:
+            discovered = discovery.discover_and_write(
+                writer,
+                result_set.id,
+                result_sets,
+                progress_callback,
+            )
+            for scope in result_sheets:
+                result_sheets[scope].extend(discovered.get(scope, []))
+        return result_sheets

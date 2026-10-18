@@ -8,13 +8,20 @@ import pyqtgraph as pg
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
-    QCheckBox,
     QHBoxLayout,
     QVBoxLayout,
     QWidget,
     QTabWidget,
 )
 
+from gui.components.point_inspector import (
+    ROTATION_IDENTITY_FIELDS,
+    PointInspector,
+    build_row_payloads,
+    create_plot_toggle,
+    format_crosshair_template,
+    format_point_value,
+)
 from gui.design_tokens import PALETTE
 
 logger = logging.getLogger(__name__)
@@ -25,7 +32,7 @@ class AllRotationsWidget(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._crosshair_enabled = False  # starts off; checkbox controls this
+        self._crosshair_enabled = True  # checked and enabled by default
         self._x_label = "Quad Rotation (%)"
         self.setup_ui()
         self.current_data_max = None
@@ -43,28 +50,20 @@ class AllRotationsWidget(QWidget):
         toolbar.setContentsMargins(4, 2, 4, 0)
         toolbar.addStretch()
 
-        self._crosshair_cb = QCheckBox("Crosshair")
-        self._crosshair_cb.setChecked(False)
-        self._crosshair_cb.setToolTip(
-            "Show a vertical crosshair with the exact rotation value when hovering over the scatter plot"
+        self._inspect_cb = create_plot_toggle(
+            "Inspect",
+            "Hover a data point to show its value and host element. "
+            "Click to pin info; click again to deactivate.",
+            checked=True,
         )
-        self._crosshair_cb.setStyleSheet("""
-            QCheckBox {
-                color: #94a3b8;
-                font-size: 11px;
-                spacing: 5px;
-            }
-            QCheckBox::indicator {
-                width: 13px; height: 13px;
-                border: 1px solid #475569;
-                border-radius: 3px;
-                background: #1e293b;
-            }
-            QCheckBox::indicator:checked {
-                background: #06b6d4;
-                border-color: #06b6d4;
-            }
-        """)
+        self._inspect_cb.toggled.connect(self._on_inspect_toggled)
+        toolbar.addWidget(self._inspect_cb)
+
+        self._crosshair_cb = create_plot_toggle(
+            "Crosshair",
+            "Show a vertical crosshair with the exact rotation value when hovering over the scatter plot",
+            checked=True,
+        )
         self._crosshair_cb.toggled.connect(self._on_crosshair_toggled)
         toolbar.addWidget(self._crosshair_cb)
         layout.addLayout(toolbar)
@@ -82,16 +81,16 @@ class AllRotationsWidget(QWidget):
         self.plot_widget.getAxis("bottom").enableAutoSIPrefix(False)
 
         # ── Crosshair: cyan vertical line with built-in bottom label ──
-        _CYAN = "#06b6d4"
+        _CYAN = PALETTE["accent_secondary"]
         self._vline = pg.InfiniteLine(
             angle=90,
             movable=False,
             pen=pg.mkPen(QColor(_CYAN), width=1, style=Qt.PenStyle.DashLine),
-            label="{value:.4f}",
+            label="{value:.2f} %",
             labelOpts={
                 "position": 0.04,  # 0 = bottom of line, 1 = top
                 "color": QColor(_CYAN),
-                "fill": pg.mkBrush(QColor(15, 23, 42, 200)),  # dark semi-transparent bg
+                "fill": pg.mkBrush(QColor(22, 27, 34, 220)),  # dark semi-transparent bg
                 "movable": False,
             },
         )
@@ -108,6 +107,10 @@ class AllRotationsWidget(QWidget):
         vb = self.plot_widget.getViewBox()
         vb.hoverEvent = self._on_vb_hover
 
+        # Point inspection mode (chains onto the crosshair hover hook above)
+        self._inspector = PointInspector(self.plot_widget)
+        self._inspector.set_enabled(True)
+
         # Create histogram widget using factory
         self.histogram_widget = create_plot_widget(
             plot_type="histogram", show_border=False, grid_alpha=0.35
@@ -123,6 +126,10 @@ class AllRotationsWidget(QWidget):
     # ------------------------------------------------------------------
     # Crosshair helpers
     # ------------------------------------------------------------------
+
+    def _on_inspect_toggled(self, checked: bool):
+        """Enable or disable the per-point hover readout."""
+        self._inspector.set_enabled(checked)
 
     def _on_crosshair_toggled(self, checked: bool):
         """Enable or disable the hover crosshair."""
@@ -162,13 +169,7 @@ class AllRotationsWidget(QWidget):
 
     def _set_crosshair_label_unit(self, label: str):
         """Keep the hover label unit aligned with the current x-axis label."""
-        unit = ""
-        if "(" in label and ")" in label:
-            unit = label.rsplit("(", 1)[1].split(")", 1)[0].strip()
-        elif "[" in label and "]" in label:
-            unit = label.rsplit("[", 1)[1].split("]", 1)[0].strip()
-
-        label_format = "{value:.4f}" + (f" {unit}" if unit else "")
+        label_format = format_crosshair_template(label)
         line_label = getattr(self._vline, "label", None)
         if line_label is None:
             return
@@ -204,6 +205,7 @@ class AllRotationsWidget(QWidget):
         self.plot_widget.clear()
         # Re-add persistent crosshair line (clear() removes everything)
         self.plot_widget.addItem(self._vline, ignoreBounds=True)
+        self._inspector.begin_plot()
 
         # Use whichever dataframe is available to get story info
         df_ref = df_max if df_max is not None and not df_max.empty else df_min
@@ -230,7 +232,9 @@ class AllRotationsWidget(QWidget):
 
         # Plot Max data points (small orange circles)
         if df_max is not None and not df_max.empty:
-            x_max, y_max, _ = self._prepare_scatter_data(df_max, story_to_index, "Max")
+            x_max, y_max, _, payloads_max = self._prepare_scatter_data(
+                df_max, story_to_index, "Max"
+            )
             if x_max:
                 scatter_max = pg.ScatterPlotItem(
                     x=x_max,
@@ -241,11 +245,14 @@ class AllRotationsWidget(QWidget):
                     symbol="o",
                 )
                 self.plot_widget.addItem(scatter_max)
+                self._inspector.add_points(scatter_max, payloads_max)
                 all_x_values.extend(x_max)
 
         # Plot Min data points (small orange circles)
         if df_min is not None and not df_min.empty:
-            x_min, y_min, _ = self._prepare_scatter_data(df_min, story_to_index, "Min")
+            x_min, y_min, _, payloads_min = self._prepare_scatter_data(
+                df_min, story_to_index, "Min"
+            )
             if x_min:
                 scatter_min = pg.ScatterPlotItem(
                     x=x_min,
@@ -256,12 +263,15 @@ class AllRotationsWidget(QWidget):
                     symbol="o",
                 )
                 self.plot_widget.addItem(scatter_min)
+                self._inspector.add_points(scatter_min, payloads_min)
                 all_x_values.extend(x_min)
 
         # --- Average per-hinge markers (blue diamonds) ---
         # Hinge identity: Element + Story (+ Direction if present for column data)
         if self._show_averages:
-            avg_x, avg_y = self._compute_hinge_averages(df_max, df_min, story_to_index)
+            avg_x, avg_y, avg_payloads = self._compute_hinge_averages(
+                df_max, df_min, story_to_index
+            )
             logger.debug("Hinge averages computed: %d points", len(avg_x))
             if avg_x:
                 avg_x_arr = np.array(avg_x, dtype=float)
@@ -280,6 +290,7 @@ class AllRotationsWidget(QWidget):
                 ]
                 scatter_avg = pg.ScatterPlotItem(spots=spots)
                 self.plot_widget.addItem(scatter_avg)
+                self._inspector.add_points(scatter_avg, avg_payloads)
                 all_x_values.extend(avg_x)
 
         # Add vertical line at x=0 to show center
@@ -330,10 +341,11 @@ class AllRotationsWidget(QWidget):
         plot on the positive side and Min averages on the negative side.
 
         Returns:
-            Tuple of (x_values, y_values) for the blue average markers.
+            Tuple of (x_values, y_values, payloads) for the blue average markers.
         """
         avg_x: list = []
         avg_y: list = []
+        payloads: list = []
 
         # Determine groupby keys — include Direction when present
         def _group_keys(df: pd.DataFrame) -> list:
@@ -342,14 +354,14 @@ class AllRotationsWidget(QWidget):
                 keys.append("Direction")
             return keys
 
-        for df in (df_max, df_min):
+        for df, envelope in ((df_max, "Max"), (df_min, "Min")):
             if df is None or df.empty:
                 continue
 
             group_keys = _group_keys(df)
-            grouped = df.groupby(group_keys)["Rotation"].mean()
+            grouped = df.groupby(group_keys)["Rotation"].agg(["mean", "count"])
 
-            for key_vals, mean_rot in grouped.items():
+            for key_vals, row in grouped.iterrows():
                 # key_vals is a scalar when one group key, tuple otherwise
                 if isinstance(key_vals, tuple):
                     story_name = key_vals[1]  # index 1 is always Story
@@ -359,20 +371,35 @@ class AllRotationsWidget(QWidget):
                 if story_name not in story_to_index:
                     continue
 
+                mean_rot = row["mean"]
                 avg_x.append(mean_rot)
                 avg_y.append(float(story_to_index[story_name]))
 
-        return avg_x, avg_y
+                keys = key_vals if isinstance(key_vals, tuple) else (key_vals,)
+                payload = {
+                    f"Mean {self._x_label}": format_point_value(mean_rot, self._x_label),
+                    "Element": keys[0],
+                    "Story": story_name,
+                    "Envelope": envelope,
+                }
+                if len(keys) > 2:
+                    payload["Direction"] = keys[2]
+                payload["Ground motions"] = int(row["count"])
+                payloads.append(payload)
+
+        return avg_x, avg_y, payloads
 
     def _prepare_scatter_data(self, df: pd.DataFrame, story_to_index: dict, label: str):
         """Prepare scatter data with jitter for a dataset.
 
         Returns:
-            Tuple of (x_values, y_values, colors)
+            Tuple of (x_values, y_values, colors, payloads) where payloads carry the
+            host identification shown by the Inspect readout.
         """
         x_values = []
         y_values = []
         colors = []
+        payloads = []
 
         # Get unique stories in the dataframe
         story_names = df["Story"].unique()
@@ -402,7 +429,34 @@ class AllRotationsWidget(QWidget):
             for rot in rotations:
                 colors.append(self._get_rotation_color(rot, label))
 
-        return x_values, y_values, colors
+            payloads.extend(self._build_payloads(story_data, label))
+
+        return x_values, y_values, colors, payloads
+
+    # ------------------------------------------------------------------
+    # Inspect readout helpers
+    # ------------------------------------------------------------------
+
+    def _value_unit(self) -> str:
+        """Unit taken from the current x-axis label, e.g. 'Quad Rotation (%)' -> '%'."""
+        from gui.components.point_inspector import extract_unit
+
+        return extract_unit(self._x_label)
+
+    def _value_format(self) -> str:
+        """Deprecated format helper; use format_point_value or format_crosshair_template."""
+        return format_crosshair_template(self._x_label)
+
+    def _build_payloads(self, story_data: pd.DataFrame, envelope: str) -> list:
+        """One readout payload per row, in the row order used for the scatter arrays."""
+        return build_row_payloads(
+            story_data,
+            value_column="Rotation",
+            value_label=self._x_label,
+            identity_fields=ROTATION_IDENTITY_FIELDS,
+            extra={"Envelope": envelope},
+            value_format=lambda val: format_point_value(val, self._x_label),
+        )
 
     def _get_rotation_color(self, rotation: float, label: str) -> QColor:
         """Get color based on rotation magnitude and Max/Min type.
@@ -502,5 +556,6 @@ class AllRotationsWidget(QWidget):
         # Re-add crosshair line (clear() removes it) and hide until next hover
         self.plot_widget.addItem(self._vline, ignoreBounds=True)
         self._vline.setVisible(False)
+        self._inspector.begin_plot()
         self.current_data_max = None
         self.current_data_min = None

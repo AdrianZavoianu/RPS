@@ -2,8 +2,8 @@ from datetime import datetime
 from types import SimpleNamespace
 
 import pandas as pd
-import pytest
 
+from services.export.excel_writer import ProjectExcelExporter
 from services.export.service import ExportService, ProjectExportExcelOptions
 
 
@@ -90,3 +90,39 @@ def test_export_project_excel_writes_basic_sheets(monkeypatch, tmp_path):
     assert {"README", "Result Sets", "Load Cases", "Stories", "Elements", "Drifts_X"}.issubset(
         sheets
     )
+
+
+def test_project_export_writes_every_selected_result_set(monkeypatch, tmp_path):
+    metadata = _fake_metadata()
+    metadata["result_sets"].append(
+        SimpleNamespace(
+            id=2,
+            name="MCE",
+            description="",
+            created_at=datetime(2024, 1, 3, 8, 0, 0),
+        )
+    )
+
+    def fake_discover(self, writer, result_set_id, result_sets, progress_callback):
+        result_set = next(rs for rs in result_sets if rs.id == result_set_id)
+        sheet_name = f"{result_set.name}_Drifts_X"
+        pd.DataFrame([{"Story": "S1", "LC1": result_set_id}]).to_excel(
+            writer, sheet_name=sheet_name, index=False
+        )
+        return {"global": [sheet_name], "element": [], "joint": []}
+
+    monkeypatch.setattr(
+        "services.export.discovery.ExportDiscovery.discover_and_write",
+        fake_discover,
+    )
+    exporter = ProjectExcelExporter(_ContextStub(), _ResultServiceStub(), "test")
+    output = tmp_path / "all_sets.xlsx"
+    with pd.ExcelWriter(output, engine="openpyxl") as writer:
+        result_sheets = exporter._write_result_data_sheets(
+            writer,
+            metadata,
+            ProjectExportExcelOptions(output_path=output),
+        )
+
+    assert set(pd.ExcelFile(output).sheet_names) == {"DES_Drifts_X", "MCE_Drifts_X"}
+    assert result_sheets["global"] == ["DES_Drifts_X", "MCE_Drifts_X"]

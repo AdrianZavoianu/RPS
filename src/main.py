@@ -9,16 +9,34 @@ from PyQt6.QtWidgets import QApplication
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
 
-from gui.main_window import MainWindow
 from gui.styles import get_stylesheet
 from gui.window_utils import set_windows_app_id
 from gui.icon_utils import set_app_icons
-from database.session import init_catalog_db as init_db
 from utils.logging_utils import setup_logging
 
 
 def main():
     """Main application entry point."""
+    QApplication.setHighDpiScaleFactorRoundingPolicy(
+        Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
+    )
+    # Run against the exact installed resources without touching project data.
+    if "--verify-icons" in sys.argv:
+        import argparse
+        from pathlib import Path
+        from gui.icons.verification import verify_runtime
+
+        parser = argparse.ArgumentParser(description="Verify RPS icons without opening databases")
+        parser.add_argument("--verify-icons", type=Path, required=True, metavar="OUTPUT_DIRECTORY")
+        args = parser.parse_args()
+        app = QApplication([sys.argv[0]])
+        app.setFont(QFont("Segoe UI", 10))
+        verify_runtime(args.verify_icons)
+        return
+
+    from gui.main_window import MainWindow
+    from database.session import init_catalog_db as init_db
+
     # Configure structured logging early so background threads use it
     log_file = setup_logging()
 
@@ -32,11 +50,6 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("Results Processing System")
     app.setOrganizationName("StructuralEngineering")
-
-    # Enable high DPI scaling
-    QApplication.setHighDpiScaleFactorRoundingPolicy(
-        Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
-    )
 
     # Set modern font
     font = QFont("Segoe UI", 10)

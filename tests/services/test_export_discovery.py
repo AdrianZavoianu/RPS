@@ -75,6 +75,12 @@ def test_discover_result_types_extracts_base_types_and_curves(session_factory):
         name="P1",
         unique_name="P1",
     )
+    brace = element_repo.create(
+        project_id=project.id,
+        element_type="Brace",
+        name="D2",
+        unique_name="D2",
+    )
 
     session.add(
         GlobalResultsCache(
@@ -99,6 +105,26 @@ def test_discover_result_types_extracts_base_types_and_curves(session_factory):
         ElementResultsCache(
             project_id=project.id,
             result_set_id=result_set_id,
+            result_type="BraceAxialHinges_Displacement",
+            element_id=brace.id,
+            story_id=story.id,
+            results_matrix={"LC1": 14.25},
+        )
+    )
+    session.add(
+        ElementResultsCache(
+            project_id=project.id,
+            result_set_id=result_set_id,
+            result_type="WallShearHinges_Displacement",
+            element_id=element.id,
+            story_id=story.id,
+            results_matrix={"LC1": 0.5},
+        )
+    )
+    session.add(
+        ElementResultsCache(
+            project_id=project.id,
+            result_set_id=result_set_id,
             result_type="BeamRotations",
             element_id=element.id,
             story_id=story.id,
@@ -113,6 +139,16 @@ def test_discover_result_types_extracts_base_types_and_curves(session_factory):
             shell_object="F1",
             unique_name="F1",
             results_matrix={"LC1": -10.0},
+        )
+    )
+    session.add(
+        JointResultsCache(
+            project_id=project.id,
+            result_set_id=result_set_id,
+            result_type="JointReactions_Max",
+            shell_object="Base - J1",
+            unique_name="J1-Reaction",
+            results_matrix={"LC1": 100.0},
         )
     )
     session.add(
@@ -142,5 +178,14 @@ def test_discover_result_types_extracts_base_types_and_curves(session_factory):
 
     assert "Curves" in types.global_types
     assert "Drifts" in types.global_types
-    assert set(types.element_types) == {"BeamRotations", "WallShears"}
-    assert set(types.joint_types) == {"JointDisplacements", "SoilPressures"}
+    assert set(types.element_types) == {
+        "BeamRotations",
+        "BraceAxialHinges",
+        "WallShearHinges",
+        "WallShears",
+    }
+    assert set(types.joint_types) == {
+        "JointDisplacements",
+        "JointReactions",
+        "SoilPressures",
+    }

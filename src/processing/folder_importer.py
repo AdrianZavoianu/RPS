@@ -45,18 +45,28 @@ TARGET_SHEETS: Dict[str, List[str]] = {
     ],  # Using Diaphragm Accelerations sheet (newer ETABS format)
     "Story Forces": ["Story Forces"],
     "Joint Displacements": [
-        "Floors Displacements"
-    ],  # Floor displacements from Joint Displacements sheet
+        "Floors Displacements",  # story-level displacements
+        "Joint Displacements",  # per-joint displacements (story-scoped views)
+        "Vertical Displacements",  # explicit or auto-detected foundation joints
+    ],
     "Pier Forces": ["Pier Forces"],
     # Columns sheet supplies both shears and axial compression envelopes.
     "Element Forces - Columns": ["Column Forces", "Column Axials"],
     "Element Forces - Braces": ["Brace Axials"],
     # Fiber Hinge States sheet supplies column rotations (R2, R3).
     "Fiber Hinge States": ["Column Rotations"],
-    # Hinge States sheet supplies beam rotations (R3 Plastic).
-    "Hinge States": ["Beam Rotations"],
+    # Hinge States contains independent beam, wall, and brace hinge families.
+    "Hinge States": [
+        "Beam Rotations",
+        "Wall Shear Hinges",
+        "Brace Axial Hinges",
+    ],
     "Quad Strain Gauge - Rotation": ["Quad Rotations"],
     "Soil Pressures": ["Soil Pressures"],  # Foundation soil pressures
+    "Joint Reactions": ["Joint Reactions"],
+    "Joint Drifts": ["Joint Drifts"],
+    "Joint Accelerations - Absolute": ["Joint Accelerations"],
+    "Joint Accelerations": ["Joint Accelerations"],
 }
 
 
@@ -132,12 +142,6 @@ class FolderImporter(BaseFolderImporter):
                     for label in labels:
                         if self._should_import(label) and label not in matched_labels:
                             matched_labels.append(label)
-
-                # Special case: If both Joint Displacements and Fou sheets exist, also enable Vertical Displacements
-                # This is separate from Floor Displacements which also uses Joint Displacements
-                if "Joint Displacements" in available and "Fou" in available:
-                    if "Vertical Displacements" not in matched_labels:
-                        matched_labels.append("Vertical Displacements")
 
                 if not matched_labels:
                     continue

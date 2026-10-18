@@ -1,9 +1,10 @@
-"""Builders for all-element rotation scatter datasets (quad, column, beam).
+"""Builders for all-element hinge/rotation scatter datasets.
 
 Each builder returns a DataFrame with columns:
-Element, Story, LoadCase, [Direction,] Rotation, StoryOrder, StoryIndex
+Element, UniqueName, Story, LoadCase, [Direction,] Rotation, StoryOrder, StoryIndex
 sorted by StoryOrder ascending. Rotations are converted from radians to
-percentages (x100) for display.
+percentages (x100) for display. UniqueName (and the beam hinge columns) carry
+the host identification used by the plot hover readout.
 """
 
 from __future__ import annotations
@@ -60,6 +61,7 @@ def _build_rows(
     records,
     value_extractor: Callable,
     extra_columns: Optional[Callable] = None,
+    value_multiplier: float = 100.0,
 ) -> List[Dict[str, object]]:
     """Assemble scatter rows from (rotation, load_case, story, element) records."""
     data_rows: List[Dict[str, object]] = []
@@ -69,9 +71,10 @@ def _build_rows(
             continue
         row = {
             "Element": element.name,
+            "UniqueName": element.unique_name,
             "Story": story.name,
             "LoadCase": load_case.name,
-            "Rotation": value * 100.0,
+            "Rotation": value * value_multiplier,
             "StoryOrder": story.sort_order or 0,
             "StoryIndex": story.sort_order or 0,
         }
@@ -120,6 +123,7 @@ def build_quad_rotations_dataset(
                 data_rows.append(
                     {
                         "Element": element.name,
+                        "UniqueName": element.unique_name,
                         "Story": story.name,
                         "LoadCase": load_case_name,
                         "Rotation": float(value) * 100.0,
@@ -175,5 +179,77 @@ def build_beam_rotations_dataset(
     records = _query_rotation_records(
         session, BeamRotation, project_id, result_set_id, require_category=False
     )
-    data_rows = _build_rows(records, extract)
+    data_rows = _build_rows(
+        records,
+        extract,
+        extra_columns=lambda r: {"Hinge": r.hinge, "GeneratedHinge": r.generated_hinge},
+    )
+    return _rows_to_dataframe(data_rows)
+
+
+def build_wall_shear_hinge_displacements_dataset(
+    session, project_id: int, result_set_id: int, max_min: str = "Max"
+) -> Optional[pd.DataFrame]:
+    """Wall U2 plastic shear-hinge points for all wall elements, in mm."""
+    from database.models import WallShearHinge
+
+    def extract(hinge):
+        if max_min == "Max":
+            value = hinge.max_displacement
+        else:
+            value = hinge.min_displacement
+        return value if value is not None else hinge.displacement
+
+    records = _query_rotation_records(
+        session,
+        WallShearHinge,
+        project_id,
+        result_set_id,
+        require_category=True,
+    )
+    data_rows = _build_rows(
+        records,
+        extract,
+        extra_columns=lambda h: {
+            "UniqueName": h.frame_unique_name,
+            "Hinge": h.hinge,
+            "GeneratedHinge": h.generated_hinge,
+            "RelDist": h.rel_dist,
+        },
+        value_multiplier=1.0,
+    )
+    return _rows_to_dataframe(data_rows)
+
+
+def build_brace_axial_hinge_displacements_dataset(
+    session, project_id: int, result_set_id: int, max_min: str = "Max"
+) -> Optional[pd.DataFrame]:
+    """Brace U1 plastic axial-hinge points for all brace elements, in mm."""
+    from database.models import BraceAxialHinge
+
+    def extract(hinge):
+        if max_min == "Max":
+            value = hinge.max_displacement
+        else:
+            value = hinge.min_displacement
+        return value if value is not None else hinge.displacement
+
+    records = _query_rotation_records(
+        session,
+        BraceAxialHinge,
+        project_id,
+        result_set_id,
+        require_category=True,
+    )
+    data_rows = _build_rows(
+        records,
+        extract,
+        extra_columns=lambda h: {
+            "UniqueName": h.frame_unique_name,
+            "Hinge": h.hinge,
+            "GeneratedHinge": h.generated_hinge,
+            "RelDist": h.rel_dist,
+        },
+        value_multiplier=1.0,
+    )
     return _rows_to_dataframe(data_rows)

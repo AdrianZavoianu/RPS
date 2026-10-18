@@ -7,15 +7,12 @@ from typing import List, Optional, Set, TYPE_CHECKING
 
 import pandas as pd
 from PyQt6.QtCore import QEvent, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QPainter, QPen
+from PyQt6.QtGui import QColor, QFont
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QFrame,
     QHeaderView,
-    QHBoxLayout,
     QSizePolicy,
-    QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -25,11 +22,8 @@ from .components.results_table_header import (
     ClickableTableWidget,
     SelectableHeaderView,
     PerimeterBorderDelegate,
+    NumericTableWidgetItem,
 )
-
-if TYPE_CHECKING:
-    pass
-
 
 if TYPE_CHECKING:
     from services.result_service import ResultDataset
@@ -60,11 +54,14 @@ class ResultsTableWidget(QWidget):
         # Track selected load cases for highlighting
         self._selected_load_cases = set()
 
-        # Track Story column sort order
+        # Track column sort order and current sort column
         self._story_sort_order = Qt.SortOrder.AscendingOrder
+        self._current_sort_col = -1
+        self._current_sort_order = Qt.SortOrder.AscendingOrder
 
         # Track selected rows manually (for click highlighting)
         self._selected_rows = set()
+        self._selected_story_names: Set[str] = set()
 
         self._dataset: Optional["ResultDataset"] = None
         self._column_names: List[str] = []
@@ -86,7 +83,7 @@ class ResultsTableWidget(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
-        self.table = ClickableTableWidget()
+        self.table = ClickableTableWidget(enable_header_sorting=False)
         # No frame - we'll handle borders via CSS on container
         self.table.setFrameShape(QFrame.Shape.NoFrame)
         self.table.setFrameShadow(QFrame.Shadow.Plain)
@@ -272,6 +269,7 @@ class ResultsTableWidget(QWidget):
         self._apply_type_styles(self._base_result_type())
         self._selected_load_cases.clear()
         self._selected_rows.clear()
+        self._selected_story_names.clear()
         self._load_case_columns = list(dataset.load_case_columns)
         self._load_case_column_set = set(self._load_case_columns)
 
@@ -288,6 +286,8 @@ class ResultsTableWidget(QWidget):
             self.clear_shorthand_mapping()
         self._non_selectable_columns = {"Story", *dataset.summary_columns}
         self._story_sort_order = Qt.SortOrder.AscendingOrder
+        self._current_sort_col = -1
+        self._current_sort_order = Qt.SortOrder.AscendingOrder
 
         header = self.table.horizontalHeader()
         if isinstance(header, QHeaderView):
@@ -324,16 +324,18 @@ class ResultsTableWidget(QWidget):
 
         for row_idx in range(row_count):
             for col_idx, col_name in enumerate(column_names):
-                item = QTableWidgetItem()
                 value = df.iloc[row_idx, col_idx]
 
                 if col_name == "Story":
+                    item = NumericTableWidgetItem(sort_value=None)
                     item.setText(str(value))
                     item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                     default_color = QColor("#d1d5db")
                     item.setForeground(default_color)
                     item._original_color = QColor(default_color)
                 else:
+                    sort_val = float(value) if pd.notna(value) else float("-inf")
+                    item = NumericTableWidgetItem(sort_value=sort_val)
                     item.setText(self._format_value(value, config))
                     item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
 
@@ -443,12 +445,21 @@ class ResultsTableWidget(QWidget):
         return min_val, max_val
 
     def _on_row_clicked(self, row: int):
-        """Handle row click (Story column) - toggle row selection."""
-        # Toggle row selection
-        if row in self._selected_rows:
-            self._selected_rows.remove(row)
-        else:
-            self._selected_rows.add(row)
+        """Handle row click (Story column) - toggle row selection by story name."""
+        story_item = self.table.item(row, 0)
+        if story_item:
+            story_name = story_item.text()
+            if story_name in self._selected_story_names:
+                self._selected_story_names.remove(story_name)
+            else:
+                self._selected_story_names.add(story_name)
+
+        # Sync _selected_rows with current visual positions
+        self._selected_rows = {
+            r
+            for r in range(self.table.rowCount())
+            if self.table.item(r, 0) and self.table.item(r, 0).text() in self._selected_story_names
+        }
 
         # Update all column highlighting (to update bold state)
         self._update_column_highlighting()
@@ -469,37 +480,45 @@ class ResultsTableWidget(QWidget):
             self.load_case_hovered.emit(display_name)
 
     def _on_header_clicked(self, logical_index: int):
-        """Handle header clicks - toggle selection for load case columns, allow sorting only for Story."""
+        """Handle header clicks - sort table by clicked column and select load case if applicable."""
         if not hasattr(self, "_column_names") or logical_index >= len(self._column_names):
             return
 
         col_name = self._column_names[logical_index]
 
+        # Determine new sort order
+        if self._current_sort_col == logical_index:
+            self._current_sort_order = (
+                Qt.SortOrder.DescendingOrder
+                if self._current_sort_order == Qt.SortOrder.AscendingOrder
+                else Qt.SortOrder.AscendingOrder
+            )
+        else:
+            self._current_sort_col = logical_index
+            if col_name == "Story":
+                self._current_sort_order = Qt.SortOrder.AscendingOrder
+            else:
+                self._current_sort_order = Qt.SortOrder.DescendingOrder
+
+        if col_name == "Story":
+            self._story_sort_order = self._current_sort_order
+
         # Check if it's a selectable load case column
         if col_name not in self._non_selectable_columns:
-            # Toggle selection
-            if col_name in self._selected_load_cases:
-                self._selected_load_cases.remove(col_name)
-            else:
+            if col_name not in self._selected_load_cases:
                 self._selected_load_cases.add(col_name)
-
-            # Update header styling
-            self._update_header_styling()
 
             # Emit selection changed signal with list of selected cases
             self.selection_changed.emit(list(self._selected_load_cases))
 
-        elif col_name == "Story":
-            # Story column - toggle sort order
-            if self._story_sort_order == Qt.SortOrder.AscendingOrder:
-                self._story_sort_order = Qt.SortOrder.DescendingOrder
-            else:
-                self._story_sort_order = Qt.SortOrder.AscendingOrder
+        # Apply sort
+        self.table.sortItems(logical_index, self._current_sort_order)
+        header = self.table.horizontalHeader()
+        header.setSortIndicatorShown(True)
+        header.setSortIndicator(logical_index, self._current_sort_order)
 
-            # Apply the sort
-            self.table.sortItems(logical_index, self._story_sort_order)
-            self.table.horizontalHeader().setSortIndicator(logical_index, self._story_sort_order)
-        # Avg, Max, Min columns - do nothing
+        # Update styling
+        self._update_header_styling()
 
     def eventFilter(self, obj, event):
         """Handle hover effects - bold only the hovered cell."""
@@ -630,6 +649,13 @@ class ResultsTableWidget(QWidget):
         row_count = self.table.rowCount()
         col_count = len(self._column_names)
 
+        # Sync _selected_rows with current visual positions
+        self._selected_rows = {
+            r
+            for r in range(row_count)
+            if self.table.item(r, 0) and self.table.item(r, 0).text() in self._selected_story_names
+        }
+
         for col_idx in range(col_count):
             col_name = self._column_names[col_idx]
             is_col_selected = col_name in self._selected_load_cases
@@ -639,7 +665,12 @@ class ResultsTableWidget(QWidget):
                 if not item:
                     continue
 
-                is_row_selected = row_idx in self._selected_rows
+                story_item = self.table.item(row_idx, 0)
+                is_row_selected = (
+                    story_item.text() in self._selected_story_names
+                    if story_item
+                    else (row_idx in self._selected_rows)
+                )
 
                 # Determine background color based on states (row selection takes priority)
                 if is_row_selected:
@@ -673,6 +704,9 @@ class ResultsTableWidget(QWidget):
         self.table.setColumnCount(0)
         self._selected_load_cases.clear()
         self._selected_rows.clear()
+        self._selected_story_names.clear()
+        self._current_sort_col = -1
+        self._current_sort_order = Qt.SortOrder.AscendingOrder
         self._dataset = None
         self._column_names = []
         self._load_case_columns = []

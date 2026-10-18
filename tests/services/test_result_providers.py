@@ -148,3 +148,70 @@ def test_joint_dataset_provider_builds_summary_columns():
     provider.invalidate("SoilPressures_Min", 5)
     assert provider.get("SoilPressures_Min", 5) is not None
     assert len(repo.calls) == 2
+
+
+class DummyStoryProvider:
+    """Stands in for StoryProvider: stories in building order."""
+
+    def __init__(self, names):
+        self.stories = [type("Story", (), {"name": name})() for name in names]
+
+
+def _story_scoped_entries():
+    return [
+        DummyCacheEntry(shell_object="BML - 10", unique_name="900", results_matrix={"TH01": 0.3}),
+        DummyCacheEntry(shell_object="L07 - 2", unique_name="1518", results_matrix={"TH01": 1.5}),
+        DummyCacheEntry(shell_object="L07 - 10", unique_name="1600", results_matrix={"TH01": 1.4}),
+    ]
+
+
+@pytest.mark.parametrize("result_type", ["JointDrifts_X", "JointAccelerations_Y"])
+def test_story_scoped_joints_split_story_from_label(result_type):
+    """Story-scoped joints cache "<story> - <label>"; views need the parts apart."""
+    repo = DummyJointCacheRepo(entries=_story_scoped_entries())
+    provider = providers.JointDatasetProvider(
+        project_id=1,
+        joint_cache_repo=repo,
+        story_provider=DummyStoryProvider(["L07", "BML"]),
+    )
+
+    dataset = provider.get(result_type, result_set_id=5)
+
+    assert list(dataset.data.columns)[:3] == ["Story", "Label", "Unique Name"]
+    assert "Shell Object" not in dataset.data.columns
+    assert dataset.load_case_columns == ["TH01"]
+
+
+def test_story_scoped_joints_sort_by_story_then_numeric_label():
+    """Story order follows the building; labels sort numerically, not as text."""
+    repo = DummyJointCacheRepo(entries=_story_scoped_entries())
+    provider = providers.JointDatasetProvider(
+        project_id=1,
+        joint_cache_repo=repo,
+        story_provider=DummyStoryProvider(["L07", "BML"]),
+    )
+
+    data = provider.get("JointDrifts_X", result_set_id=5).data
+
+    assert list(data["Story"]) == ["L07", "L07", "BML"]
+    assert list(data["Label"]) == ["2", "10", "10"]
+
+
+def test_story_scoped_joints_fall_back_to_story_name_order():
+    """Without story metadata the rows still come out grouped and stable."""
+    repo = DummyJointCacheRepo(entries=_story_scoped_entries())
+    provider = providers.JointDatasetProvider(project_id=1, joint_cache_repo=repo)
+
+    data = provider.get("JointDrifts_X", result_set_id=5).data
+
+    assert list(data["Story"]) == ["BML", "L07", "L07"]
+
+
+def test_plain_joint_types_keep_the_shell_object_column():
+    repo = DummyJointCacheRepo(entries=_story_scoped_entries())
+    provider = providers.JointDatasetProvider(project_id=1, joint_cache_repo=repo)
+
+    data = provider.get("SoilPressures_Min", result_set_id=5).data
+
+    assert "Shell Object" in data.columns
+    assert "Story" not in data.columns

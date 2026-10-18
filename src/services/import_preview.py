@@ -47,7 +47,11 @@ def preview_import(excel_path: Path) -> ImportPreview:
             can_import = False
 
         # Validate result data sheets exist
-        all_result_types = result_sheets.get("global", []) + result_sheets.get("element", [])
+        all_result_types = (
+            result_sheets.get("global", [])
+            + result_sheets.get("element", [])
+            + result_sheets.get("joint", [])
+        )
         missing_data = [rt for rt in all_result_types if rt[:31] not in xl_file.sheet_names]
 
         if missing_data:

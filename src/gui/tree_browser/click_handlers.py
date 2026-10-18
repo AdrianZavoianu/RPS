@@ -45,6 +45,10 @@ def on_item_clicked(
         _handle_element_maxmin_results(browser, data)
     elif item_type == "all_rotations":
         _handle_all_rotations(browser, data)
+    elif item_type == "all_wall_shear_hinge_displacements":
+        _handle_all_wall_shear_hinge_displacements(browser, data)
+    elif item_type == "all_brace_axial_hinge_displacements":
+        _handle_all_brace_axial_hinge_displacements(browser, data)
     elif item_type == "all_column_rotations":
         _handle_all_column_rotations(browser, data)
     elif item_type == "beam_rotations_plot":
@@ -71,6 +75,30 @@ def on_item_clicked(
         _handle_joint_reactions(browser, data, "AllJointReactionsMin", -10)
     elif item_type == "joint_reactions_tension_table":
         _handle_joint_reactions(browser, data, "JointReactionsMinTable", -11)
+    elif item_type == "joint_drifts_x_plot":
+        _handle_joint_drifts(browser, data, "AllJointDriftsX", -12)
+    elif item_type == "joint_drifts_x_table":
+        _handle_joint_drifts(browser, data, "JointDriftsXTable", -13)
+    elif item_type == "joint_drifts_y_plot":
+        _handle_joint_drifts(browser, data, "AllJointDriftsY", -14)
+    elif item_type == "joint_drifts_y_table":
+        _handle_joint_drifts(browser, data, "JointDriftsYTable", -15)
+    elif item_type == "joint_accelerations_x_plot":
+        _handle_joint_drifts(browser, data, "AllJointAccelerationsX", -16)
+    elif item_type == "joint_accelerations_x_table":
+        _handle_joint_drifts(browser, data, "JointAccelerationsXTable", -17)
+    elif item_type == "joint_accelerations_y_plot":
+        _handle_joint_drifts(browser, data, "AllJointAccelerationsY", -18)
+    elif item_type == "joint_accelerations_y_table":
+        _handle_joint_drifts(browser, data, "JointAccelerationsYTable", -19)
+    elif item_type == "joint_displacements_x_plot":
+        _handle_joint_drifts(browser, data, "AllJointDisplacementsX", -20)
+    elif item_type == "joint_displacements_x_table":
+        _handle_joint_drifts(browser, data, "JointDisplacementsXTable", -21)
+    elif item_type == "joint_displacements_y_plot":
+        _handle_joint_drifts(browser, data, "AllJointDisplacementsY", -22)
+    elif item_type == "joint_displacements_y_table":
+        _handle_joint_drifts(browser, data, "JointDisplacementsYTable", -23)
 
     # Comparison set clicks
     elif item_type == "comparison_result_type":
@@ -79,6 +107,10 @@ def on_item_clicked(
         _handle_comparison_element_result(browser, data)
     elif item_type == "comparison_all_rotations":
         _handle_comparison_all_rotations(browser, data)
+    elif item_type == "comparison_all_wall_shear_hinges":
+        _handle_comparison_all_wall_shear_hinges(browser, data)
+    elif item_type == "comparison_all_brace_axial_hinges":
+        _handle_comparison_all_brace_axial_hinges(browser, data)
     elif item_type == "comparison_all_column_rotations":
         _handle_comparison_all_column_rotations(browser, data)
     elif item_type == "comparison_all_beam_rotations":
@@ -165,6 +197,32 @@ def _handle_all_rotations(browser: "ResultsTreeBrowser", data: dict) -> None:
     browser.selection_changed.emit(result_set_id, category, "AllQuadRotations", "", -1)
 
 
+def _handle_all_wall_shear_hinge_displacements(browser: "ResultsTreeBrowser", data: dict) -> None:
+    """Handle the all-walls shear-hinge displacement view."""
+    result_set_id = data.get("result_set_id")
+    category = data.get("category")
+    browser.selection_changed.emit(
+        result_set_id,
+        category,
+        "AllWallShearHingeDisplacements",
+        "",
+        -1,
+    )
+
+
+def _handle_all_brace_axial_hinge_displacements(browser: "ResultsTreeBrowser", data: dict) -> None:
+    """Handle the all-braces axial-hinge displacement view."""
+    result_set_id = data.get("result_set_id")
+    category = data.get("category")
+    browser.selection_changed.emit(
+        result_set_id,
+        category,
+        "AllBraceAxialHingeDisplacements",
+        "",
+        -1,
+    )
+
+
 def _handle_all_column_rotations(browser: "ResultsTreeBrowser", data: dict) -> None:
     """Handle All Column Rotations view click."""
     result_set_id = data.get("result_set_id")
@@ -241,6 +299,15 @@ def _handle_joint_reactions(
     browser.selection_changed.emit(result_set_id, category, result_type, "", marker_id)
 
 
+def _handle_joint_drifts(
+    browser: "ResultsTreeBrowser", data: dict, result_type: str, marker_id: int
+) -> None:
+    """Handle story-scoped joint plot/table clicks (drifts and accelerations, X / Y)."""
+    result_set_id = data.get("result_set_id")
+    category = data.get("category")
+    browser.selection_changed.emit(result_set_id, category, result_type, "", marker_id)
+
+
 # ============================================================================
 # Comparison Result Handlers
 # ============================================================================
@@ -268,6 +335,20 @@ def _handle_comparison_all_rotations(browser: "ResultsTreeBrowser", data: dict) 
     comparison_set_id = data.get("comparison_set_id")
     result_type = data.get("result_type")
     browser.comparison_selected.emit(comparison_set_id, result_type, "All")
+
+
+def _handle_comparison_all_wall_shear_hinges(browser: "ResultsTreeBrowser", data: dict) -> None:
+    """Handle the all-wall shear-hinge displacement comparison."""
+    comparison_set_id = data.get("comparison_set_id")
+    result_type = data.get("result_type")
+    browser.comparison_selected.emit(comparison_set_id, result_type, "AllWallShearHinges")
+
+
+def _handle_comparison_all_brace_axial_hinges(browser: "ResultsTreeBrowser", data: dict) -> None:
+    """Handle the all-brace axial-hinge displacement comparison."""
+    comparison_set_id = data.get("comparison_set_id")
+    result_type = data.get("result_type")
+    browser.comparison_selected.emit(comparison_set_id, result_type, "AllBraceAxialHinges")
 
 
 def _handle_comparison_all_column_rotations(browser: "ResultsTreeBrowser", data: dict) -> None:

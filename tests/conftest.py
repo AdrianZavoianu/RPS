@@ -1,5 +1,7 @@
 """Pytest configuration and fixtures."""
 
+import hashlib
+import os
 import sys
 from pathlib import Path
 from typing import Generator
@@ -254,3 +256,36 @@ def sample_diaphragm_accelerations_df():
         "Max UY": [500, 750, 400, 600],
     }
     return pd.DataFrame(data)
+
+
+# ---------------------------------------------------------------------------
+# Project Workbooks
+# ---------------------------------------------------------------------------
+
+# Real-project ETABS exports stay outside the repository. Tests that need a full
+# workbook read it from RPS_DATA_DIR and fail on a file whose bytes have drifted;
+# CI exercises the same parsers on tests/resources/nltha/joint_results_trimmed.xlsx.
+RPS_DATA_DIR = Path(os.environ.get("RPS_DATA_DIR", r"C:\SoftDev\RPS_Data"))
+PROJECT_WORKBOOK_SHA256 = {
+    "test_input/DER_FA.xlsx": "015829200c55fbaad9b16945fe56329ef1a6e6644be8e8cdddb4217be70746aa",
+    "test_input/Joints Drifts/40QD_STR_Joint Drifts.xlsx": (
+        "82daeb8b014ee3e88377d7f1c0a22944930bcf32e9106d9ff376d03145aeb3c3"
+    ),
+}
+
+
+@pytest.fixture
+def project_workbook():
+    """Return a fingerprinted project workbook's path; skip when RPS_DATA_DIR lacks it."""
+
+    def resolve(relative: str) -> str:
+        path = RPS_DATA_DIR / relative
+        if not path.is_file():
+            pytest.skip(f"Project workbook not available: {path} (set RPS_DATA_DIR)")
+        expected = PROJECT_WORKBOOK_SHA256[relative]
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if digest != expected:
+            pytest.fail(f"{path} has changed: sha256 {digest}, expected {expected}")
+        return str(path)
+
+    return resolve

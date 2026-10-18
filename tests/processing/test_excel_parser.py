@@ -10,7 +10,7 @@ SAMPLE_ROOT = Path("test_input")
 def _get_sample_excel_files() -> list[Path]:
     if not SAMPLE_ROOT.exists():
         return []
-    files = list(SAMPLE_ROOT.rglob("*.xlsx"))
+    files = [path for path in SAMPLE_ROOT.rglob("*.xlsx") if not path.name.startswith("~$")]
     return sorted(files, key=lambda path: path.stat().st_size)
 
 

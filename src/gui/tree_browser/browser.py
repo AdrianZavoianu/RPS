@@ -6,15 +6,15 @@ for constructing tree sections.
 
 import logging
 
-from PyQt6.QtCore import Qt, pyqtSignal, QTimer
+from PyQt6.QtCore import QSize, Qt, pyqtSignal, QTimer
 from PyQt6.QtWidgets import QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget, QHBoxLayout, QLabel
 from PyQt6.QtGui import QPainter, QLinearGradient, QColor
-from gui.ui_helpers import create_styled_label
 
 from . import click_handlers
 from . import comparison_builders
 from . import nltha_builders
 from . import pushover_builders
+from gui.icons.tree_binding import apply_tree_icons
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +29,14 @@ class ResultsTreeBrowser(QWidget):
     comparison_element_selected = pyqtSignal(
         int, str, int, str
     )  # (comparison_set_id, result_type, element_id, direction)
+
+    # Management signals
+    result_set_rename_requested = pyqtSignal(int, str)  # (result_set_id, current_name)
+    result_set_delete_requested = pyqtSignal(int, str)  # (result_set_id, name)
+    comparison_set_edit_requested = pyqtSignal(int)  # (comparison_set_id)
+    comparison_set_rename_requested = pyqtSignal(int, str)  # (comparison_set_id, current_name)
+    comparison_set_delete_requested = pyqtSignal(int, str)  # (comparison_set_id, name)
+    manage_results_requested = pyqtSignal(int)  # (initial_tab)
 
     def __init__(self, project_id: int, parent=None):
         super().__init__(parent)
@@ -101,11 +109,14 @@ class ResultsTreeBrowser(QWidget):
         # Tree widget
         self.tree = QTreeWidget()
         self.tree.setHeaderHidden(True)
-        self.tree.setIndentation(6)  # Compact indentation
+        self.tree.setIndentation(16)  # Separate disclosure and quantity icon slots
+        self.tree.setIconSize(QSize(16, 16))
         self.tree.setAnimated(True)
         self.tree.setUniformRowHeights(False)
         self.tree.itemClicked.connect(self.on_item_clicked)
         self.tree.itemExpanded.connect(self._on_item_expanded)
+        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self._show_context_menu)
 
         # Connect scroll events to update fade indicators
         self.tree.verticalScrollBar().valueChanged.connect(self._update_fade_indicators)
@@ -162,14 +173,6 @@ class ResultsTreeBrowser(QWidget):
             }
             QTreeWidget::branch {
                 background-color: transparent;
-                border: none;
-            }
-            QTreeWidget::branch:has-children:closed {
-                image: none;
-                border: none;
-            }
-            QTreeWidget::branch:has-children:open {
-                image: none;
                 border: none;
             }
         """)
@@ -238,7 +241,7 @@ class ResultsTreeBrowser(QWidget):
             # NLTHA section (top-level, if any NLTHA result sets exist)
             if nltha_sets:
                 nltha_root = QTreeWidgetItem(self.tree)
-                nltha_root.setText(0, "◆ NLTHA")
+                nltha_root.setText(0, "NLTHA")
                 nltha_root.setData(
                     0,
                     Qt.ItemDataRole.UserRole,
@@ -269,12 +272,13 @@ class ResultsTreeBrowser(QWidget):
                         nltha_root,
                         comparison_set,
                         self.elements,
+                        self.available_result_types,
                     )
 
             # Pushover section (top-level, if any pushover result sets exist)
             if pushover_sets:
                 pushover_root = QTreeWidgetItem(self.tree)
-                pushover_root.setText(0, "◆ Pushover")
+                pushover_root.setText(0, "Pushover")
                 pushover_root.setData(
                     0,
                     Qt.ItemDataRole.UserRole,
@@ -299,6 +303,8 @@ class ResultsTreeBrowser(QWidget):
                             # Also collapse all children of non-first result sets
                             for i in range(result_set_item.childCount()):
                                 result_set_item.child(i).setExpanded(False)
+
+            apply_tree_icons(self.tree)
 
             # Auto-select first selectable item after tree is populated
             QTimer.singleShot(100, self._auto_select_first_item)
@@ -427,6 +433,88 @@ class ResultsTreeBrowser(QWidget):
             child = parent_item.child(i)
             yield child
             yield from self._iter_tree_items(child)
+
+    def _show_context_menu(self, position):
+        """Show context menu for tree items (rename, edit, delete, manage)."""
+        from PyQt6.QtWidgets import QMenu
+
+        item = self.tree.itemAt(position)
+        if not item:
+            menu = QMenu(self)
+            manage_action = menu.addAction("Manage Results & Comparisons...")
+            manage_action.triggered.connect(lambda: self.manage_results_requested.emit(0))
+            menu.exec(self.tree.viewport().mapToGlobal(position))
+            return
+
+        data = item.data(0, Qt.ItemDataRole.UserRole)
+        if not data or not isinstance(data, dict):
+            menu = QMenu(self)
+            manage_action = menu.addAction("Manage Results & Comparisons...")
+            manage_action.triggered.connect(lambda: self.manage_results_requested.emit(0))
+            menu.exec(self.tree.viewport().mapToGlobal(position))
+            return
+
+        item_type = data.get("type")
+        menu = QMenu(self)
+
+        if item_type in ("result_set", "pushover_result_set"):
+            rs_id = data.get("id")
+            item_text = item.text(0)
+            rename_action = menu.addAction(f"Rename '{item_text}'...")
+            rename_action.triggered.connect(
+                lambda: self.result_set_rename_requested.emit(rs_id, item_text)
+            )
+            delete_action = menu.addAction(f"Delete '{item_text}'...")
+            delete_action.triggered.connect(
+                lambda: self.result_set_delete_requested.emit(rs_id, item_text)
+            )
+            menu.addSeparator()
+            manage_action = menu.addAction("Manage Results & Comparisons...")
+            manage_action.triggered.connect(lambda: self.manage_results_requested.emit(0))
+            menu.exec(self.tree.viewport().mapToGlobal(position))
+
+        elif item_type == "comparison_set":
+            cs_id = data.get("comparison_set_id")
+            cs_name = data.get("comparison_set_name") or item.text(0)
+            edit_action = menu.addAction(f"Edit Comparison Set '{cs_name}'...")
+            edit_action.triggered.connect(lambda: self.comparison_set_edit_requested.emit(cs_id))
+            rename_action = menu.addAction(f"Rename '{cs_name}'...")
+            rename_action.triggered.connect(
+                lambda: self.comparison_set_rename_requested.emit(cs_id, cs_name)
+            )
+            delete_action = menu.addAction(f"Delete '{cs_name}'...")
+            delete_action.triggered.connect(
+                lambda: self.comparison_set_delete_requested.emit(cs_id, cs_name)
+            )
+            menu.addSeparator()
+            manage_action = menu.addAction("Manage Results & Comparisons...")
+            manage_action.triggered.connect(lambda: self.manage_results_requested.emit(1))
+            menu.exec(self.tree.viewport().mapToGlobal(position))
+
+        elif item_type == "analysis_section":
+            manage_action = menu.addAction("Manage Results & Comparisons...")
+            manage_action.triggered.connect(lambda: self.manage_results_requested.emit(0))
+            menu.exec(self.tree.viewport().mapToGlobal(position))
+
+        else:
+            rs_ancestor = self._find_result_set_ancestor(item)
+            if rs_ancestor:
+                rs_data = rs_ancestor.data(0, Qt.ItemDataRole.UserRole)
+                if rs_data and isinstance(rs_data, dict):
+                    rs_id = rs_data.get("id")
+                    rs_text = rs_ancestor.text(0)
+                    rename_action = menu.addAction(f"Rename Result Set '{rs_text}'...")
+                    rename_action.triggered.connect(
+                        lambda: self.result_set_rename_requested.emit(rs_id, rs_text)
+                    )
+                    delete_action = menu.addAction(f"Delete Result Set '{rs_text}'...")
+                    delete_action.triggered.connect(
+                        lambda: self.result_set_delete_requested.emit(rs_id, rs_text)
+                    )
+                    menu.addSeparator()
+            manage_action = menu.addAction("Manage Results & Comparisons...")
+            manage_action.triggered.connect(lambda: self.manage_results_requested.emit(0))
+            menu.exec(self.tree.viewport().mapToGlobal(position))
 
 
 class _FadeIndicatorOverlay(QWidget):

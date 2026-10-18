@@ -13,7 +13,7 @@ from types import MethodType
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -30,6 +30,7 @@ import pyqtgraph as pg
 
 from gui.styles import COLORS
 from gui.ui_helpers import create_styled_button
+from gui.icons.qt_adapter import IconColors, get_icon
 
 logger = logging.getLogger(__name__)
 
@@ -342,13 +343,18 @@ class TimeSeriesAnimatedView(QWidget):
         controls_layout.setSpacing(12)
 
         # Play/Pause button
-        self.play_btn = create_styled_button("▶ Play", "primary", "sm")
+        self.play_btn = create_styled_button("Play", "primary", "sm")
+        self._play_icon_colors = IconColors.on_accent()
+        self.play_btn.setIcon(get_icon("core.play", colors=self._play_icon_colors))
+        self.play_btn.setIconSize(QSize(16, 16))
         self.play_btn.setFixedWidth(80)
         self.play_btn.clicked.connect(self._toggle_playback)
         controls_layout.addWidget(self.play_btn)
 
         # Reset button
-        self.reset_btn = create_styled_button("⟲ Reset", "secondary", "sm")
+        self.reset_btn = create_styled_button("Reset", "secondary", "sm")
+        self.reset_btn.setIcon(get_icon("core.reset-playback"))
+        self.reset_btn.setIconSize(QSize(16, 16))
         self.reset_btn.setFixedWidth(80)
         self.reset_btn.clicked.connect(self._reset_playback)
         controls_layout.addWidget(self.reset_btn)
@@ -383,7 +389,10 @@ class TimeSeriesAnimatedView(QWidget):
         controls_layout.addSpacing(8)
 
         # Slower button with clear visual styling
-        self.slower_btn = QPushButton("◀◀ Slower")
+        self.slower_btn = QPushButton("Slower")
+        self.slower_btn.setIcon(get_icon("core.rate-slower"))
+        self.slower_btn.setIconSize(QSize(16, 16))
+        self.slower_btn.setToolTip("Decrease playback rate")
         self.slower_btn.setFixedWidth(90)
         self.slower_btn.setStyleSheet(f"""
             QPushButton {{
@@ -430,7 +439,10 @@ class TimeSeriesAnimatedView(QWidget):
         controls_layout.addWidget(self.speed_label)
 
         # Faster button with clear visual styling
-        self.faster_btn = QPushButton("Faster ▶▶")
+        self.faster_btn = QPushButton("Faster")
+        self.faster_btn.setIcon(get_icon("core.rate-faster"))
+        self.faster_btn.setIconSize(QSize(16, 16))
+        self.faster_btn.setToolTip("Increase playback rate")
         self.faster_btn.setFixedWidth(90)
         self.faster_btn.setStyleSheet(f"""
             QPushButton {{
@@ -620,13 +632,15 @@ class TimeSeriesAnimatedView(QWidget):
             return
 
         self.is_playing = True
-        self.play_btn.setText("⏸ Pause")
+        self.play_btn.setText("Pause")
+        self.play_btn.setIcon(get_icon("core.pause", colors=self._play_icon_colors))
         self.timer.start(self.playback_speed)
 
     def _pause_playback(self):
         """Pause the animation."""
         self.is_playing = False
-        self.play_btn.setText("▶ Play")
+        self.play_btn.setText("Play")
+        self.play_btn.setIcon(get_icon("core.play", colors=self._play_icon_colors))
         self.timer.stop()
 
     def _reset_playback(self):

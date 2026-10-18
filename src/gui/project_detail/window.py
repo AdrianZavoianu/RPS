@@ -18,6 +18,7 @@ from . import dataset_loaders
 from . import event_handlers
 from . import export_actions
 from . import import_actions
+from . import management_actions
 from . import project_data
 from .content import ContentArea, build_content_area
 from .header import ProjectHeader
@@ -90,6 +91,7 @@ class ProjectDetailWindow(QMainWindow):
             on_load_nltha=self.load_data_from_folder,
             on_load_time_series=self.load_time_series,
             on_create_comparison=self.create_comparison_set,
+            on_manage_results=self.open_manage_results,
             on_export_nltha=self.export_results,
             on_load_pushover_curves=self.load_pushover_curves,
             on_load_pushover_results=self.load_pushover_results,
@@ -115,6 +117,12 @@ class ProjectDetailWindow(QMainWindow):
         self.browser.selection_changed.connect(self.on_browser_selection_changed)
         self.browser.comparison_selected.connect(self.on_comparison_selected)
         self.browser.comparison_element_selected.connect(self.on_comparison_element_selected)
+        self.browser.result_set_rename_requested.connect(self.rename_result_set)
+        self.browser.result_set_delete_requested.connect(self.delete_result_set)
+        self.browser.comparison_set_edit_requested.connect(self.edit_comparison_set)
+        self.browser.comparison_set_rename_requested.connect(self.rename_comparison_set)
+        self.browser.comparison_set_delete_requested.connect(self.delete_comparison_set)
+        self.browser.manage_results_requested.connect(self.open_manage_results)
         splitter.addWidget(self.browser)
 
         # Right: Content area (table + plots)
@@ -132,6 +140,8 @@ class ProjectDetailWindow(QMainWindow):
         self.soil_pressure_plot_widget = self._content_area.soil_pressure_plot_widget
         self.beam_rotations_table = self._content_area.beam_rotations_table
         self.pushover_curve_view = self._content_area.pushover_curve_view
+        self.story_selector = self._content_area.story_selector
+        self.story_selector.currentIndexChanged.connect(self._on_story_selector_changed)
         splitter.addWidget(self._content_widget)
 
         # Set splitter proportions (browser 220px, rest for content)
@@ -143,6 +153,10 @@ class ProjectDetailWindow(QMainWindow):
 
         # Hide status bar for cleaner UI
         self.statusBar().hide()
+
+    def _on_story_selector_changed(self, _index: int) -> None:
+        """Reload the active story-scoped joint view for the newly selected story."""
+        event_handlers.on_story_selection_changed(self, self._content_area.current_story())
 
     def _switch_context(self, context: str):
         """Switch between NLTHA and Pushover contexts."""
@@ -263,6 +277,25 @@ class ProjectDetailWindow(QMainWindow):
 
     def create_comparison_set(self):
         return dataset_loaders.create_comparison_set(self)
+
+    def open_manage_results(self, initial_tab: int = 0):
+        """Open the Manage Results and Comparisons dialog."""
+        return management_actions.open_manage_results(self, initial_tab)
+
+    def rename_result_set(self, result_set_id: int, current_name: str = ""):
+        return management_actions.rename_result_set(self, result_set_id, current_name)
+
+    def delete_result_set(self, result_set_id: int, name: str = ""):
+        return management_actions.delete_result_set(self, result_set_id, name)
+
+    def edit_comparison_set(self, comparison_set_id: int):
+        return management_actions.edit_comparison_set(self, comparison_set_id)
+
+    def rename_comparison_set(self, comparison_set_id: int, current_name: str = ""):
+        return management_actions.rename_comparison_set(self, comparison_set_id, current_name)
+
+    def delete_comparison_set(self, comparison_set_id: int, name: str = ""):
+        return management_actions.delete_comparison_set(self, comparison_set_id, name)
 
     def _get_available_result_types(self, result_sets):
         """Check which result types have data for each result set."""

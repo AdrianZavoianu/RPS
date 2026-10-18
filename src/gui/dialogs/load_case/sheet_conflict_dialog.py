@@ -18,6 +18,8 @@ from PyQt6.QtCore import Qt
 from typing import Dict, List, Set, Tuple, Optional
 
 from gui.styles import COLORS
+from gui.icons.qt_adapter import IconColors, get_icon
+from gui.icons.widget import IconWidget
 
 
 class SheetConflictDialog(QDialog):
@@ -230,9 +232,18 @@ class SheetConflictDialog(QDialog):
         layout = QVBoxLayout()
         layout.setSpacing(8)
 
-        title = QLabel("⚠️ Resolve Data Conflicts")
+        title_row = QHBoxLayout()
+        title_row.addWidget(
+            IconWidget(
+                get_icon("state.warning", colors=IconColors(*([COLORS["warning"]] * 5))),
+                24,
+                accessible_name="Warning",
+            )
+        )
+        title = QLabel("Resolve Data Conflicts")
         title.setStyleSheet(f"font-size: 24px; font-weight: bold; color: {COLORS['warning']};")
-        layout.addWidget(title)
+        title_row.addWidget(title, 1)
+        layout.addLayout(title_row)
 
         num_sheets = len(self.sheet_conflicts)
         total_conflicts = sum(len(conflicts) for conflicts in self.sheet_conflicts.values())
@@ -279,7 +290,7 @@ class SheetConflictDialog(QDialog):
 
     def _create_no_conflict_sheet_widget(self, sheet_name: str) -> QGroupBox:
         """Create widget for sheet without conflicts."""
-        group = QGroupBox(f"✓ {sheet_name}")
+        group = QGroupBox(sheet_name)
         group.setStyleSheet(f"""
             QGroupBox::title {{
                 color: {COLORS['success']};
@@ -298,7 +309,7 @@ class SheetConflictDialog(QDialog):
         """Create widget for sheet with conflicts."""
         conflicts = self.sheet_conflicts[sheet_name]
 
-        group = QGroupBox(f"⚠ {sheet_name} ({len(conflicts)} conflict(s))")
+        group = QGroupBox(f"{sheet_name} ({len(conflicts)} conflict(s))")
         group.setStyleSheet(f"""
             QGroupBox::title {{
                 color: {COLORS['warning']};

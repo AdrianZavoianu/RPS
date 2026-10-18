@@ -5,6 +5,7 @@ from __future__ import annotations
 import pyqtgraph as pg
 
 from gui.all_rotations_widget import AllRotationsWidget
+from gui.components.point_inspector import HIGHLIGHT_ITEM_NAME
 from gui.maxmin_drifts_widget import MaxMinDriftsWidget
 from gui.results_plot_widget import ResultsPlotWidget
 from gui.results_table_widget import ResultsTableWidget
@@ -71,6 +72,11 @@ def test_all_rotations_widget_can_hide_average_markers(qt_app, rotations_df_max,
     widget.load_dataset(rotations_df_max, rotations_df_min, show_averages=False)
 
     plot_item = widget.plot_widget.getPlotItem()
-    scatter_items = [item for item in plot_item.items if isinstance(item, pg.ScatterPlotItem)]
+    scatter_items = [
+        item
+        for item in plot_item.items
+        if isinstance(item, pg.ScatterPlotItem)
+        and item.objectName() != HIGHLIGHT_ITEM_NAME  # inspector highlight overlay
+    ]
 
     assert len(scatter_items) == 2

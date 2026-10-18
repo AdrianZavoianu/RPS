@@ -16,9 +16,14 @@ from database.models import (
     BraceAxial,
     ColumnRotation,
     BeamRotation,
+    WallShearHinge,
+    BraceAxialHinge,
     QuadRotation,
     SoilPressure,
     VerticalDisplacement,
+    JointDrift,
+    JointAcceleration,
+    JointDisplacement,
 )
 
 logger = logging.getLogger(__name__)
@@ -34,9 +39,16 @@ TASK_CACHE_RESULT_TYPES: Dict[str, List[str]] = {
     "Brace Axials": ["BraceAxials_Min", "BraceAxials_Max"],
     "Column Rotations": ["ColumnRotations_R2", "ColumnRotations_R3"],
     "Beam Rotations": ["BeamRotations_R3Plastic"],
+    "Wall Shear Hinges": ["WallShearHinges_Displacement"],
+    "Brace Axial Hinges": ["BraceAxialHinges_Displacement"],
     "Quad Rotations": ["QuadRotations", "QuadRotations_Pier"],
     "Soil Pressures": ["SoilPressures_Min"],
     "Vertical Displacements": ["VerticalDisplacements_Min"],
+    "Joint Reactions": ["JointReactions_Max", "JointReactions_Min"],
+    # JointDrifts_Max is legacy (envelope view removed) - kept so old cache rows are purged
+    "Joint Drifts": ["JointDrifts_X", "JointDrifts_Y", "JointDrifts_Max"],
+    "Joint Accelerations": ["JointAccelerations_X", "JointAccelerations_Y"],
+    "Joint Displacements": ["JointDisplacements_X", "JointDisplacements_Y"],
 }
 
 
@@ -80,6 +92,8 @@ class LoadCaseDataDeleter:
             ("Brace Axials", BraceAxial, "BraceAxial"),
             ("Column Rotations", ColumnRotation, "ColumnRotation"),
             ("Beam Rotations", BeamRotation, "BeamRotation"),
+            ("Wall Shear Hinges", WallShearHinge, "WallShearHinge"),
+            ("Brace Axial Hinges", BraceAxialHinge, "BraceAxialHinge"),
             ("Quad Rotations", QuadRotation, "QuadRotation"),
         ]
 
@@ -87,6 +101,9 @@ class LoadCaseDataDeleter:
         set_models = [
             ("Soil Pressures", SoilPressure, "SoilPressure"),
             ("Vertical Displacements", VerticalDisplacement, "VerticalDisplacement"),
+            ("Joint Drifts", JointDrift, "JointDrift"),
+            ("Joint Accelerations", JointAcceleration, "JointAcceleration"),
+            ("Joint Displacements", JointDisplacement, "JointDisplacement"),
         ]
 
         try:

@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (
     QTableWidget,
     QHeaderView,
     QStackedWidget,
+    QComboBox,
 )
 from PyQt6.QtCore import Qt
 
@@ -42,6 +43,8 @@ class ContentArea:
     comparison_joint_scatter_widget: ComparisonJointScatterWidget
     soil_pressure_plot_widget: SoilPressurePlotWidget
     beam_rotations_table: QTableWidget
+    story_selector: QComboBox
+    story_selector_row: QWidget
     pushover_curve_view: PushoverCurveView
     time_series_view: TimeSeriesAnimatedView
     combined_responses_widget: CombinedResponsesWidget
@@ -58,6 +61,7 @@ class ContentArea:
 
     def hide_all(self) -> None:
         """Hide all views in the content area."""
+        self.hide_story_selector()
         self.standard_view.hide()
         self.comparison_view.hide()
         self.maxmin_widget.hide()
@@ -115,6 +119,29 @@ class ContentArea:
         self.combined_responses_widget.show()
         return self.combined_responses_widget
 
+    # ------------------------------------------------------------------
+    # Story selector (story-scoped joint views)
+    # ------------------------------------------------------------------
+
+    def hide_story_selector(self) -> None:
+        self.story_selector_row.hide()
+
+    def set_story_options(self, stories: list, current: str | None = None) -> None:
+        """Populate and show the story selector without emitting change signals."""
+        blocked = self.story_selector.blockSignals(True)
+        try:
+            self.story_selector.clear()
+            self.story_selector.addItems([str(s) for s in stories])
+            if current is not None and current in stories:
+                self.story_selector.setCurrentIndex(stories.index(current))
+        finally:
+            self.story_selector.blockSignals(blocked)
+        self.story_selector_row.setVisible(bool(stories))
+
+    def current_story(self) -> str | None:
+        text = self.story_selector.currentText()
+        return text or None
+
 
 def build_content_area() -> ContentArea:
     """Build the content area widget and return references to its views."""
@@ -134,6 +161,19 @@ def build_content_area() -> ContentArea:
     content_title.setStyleSheet("font-size: 18px; font-weight: 600;")
     content_header_layout.addWidget(content_title)
     content_header_layout.addStretch()
+
+    # Story selector - shown only for story-scoped views (e.g. joint drifts)
+    story_selector_row = QWidget()
+    story_selector_layout = QHBoxLayout(story_selector_row)
+    story_selector_layout.setContentsMargins(0, 0, 0, 0)
+    story_selector_layout.setSpacing(6)
+    story_label = create_styled_label("Story", "muted")
+    story_selector = QComboBox()
+    story_selector.setMinimumWidth(120)
+    story_selector_layout.addWidget(story_label)
+    story_selector_layout.addWidget(story_selector)
+    story_selector_row.hide()
+    content_header_layout.addWidget(story_selector_row)
 
     layout.addWidget(content_header, stretch=0)
     layout.addSpacing(8)
@@ -232,6 +272,8 @@ def build_content_area() -> ContentArea:
         comparison_joint_scatter_widget=comparison_joint_scatter_widget,
         soil_pressure_plot_widget=soil_pressure_plot_widget,
         beam_rotations_table=beam_rotations_table,
+        story_selector=story_selector,
+        story_selector_row=story_selector_row,
         pushover_curve_view=pushover_curve_view,
         time_series_view=time_series_view,
         combined_responses_widget=combined_responses_widget,

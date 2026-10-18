@@ -1,98 +1,83 @@
-# RPS Application Icons
+# RPS desktop icon assets
 
-This directory contains icons for the RPS application.
+`manifest.json` is the runtime authority for semantic IDs, optical masters,
+revisions and provenance. The PyQt6 adapter is `gui.icons.qt_adapter.get_icon`.
+See `DESIGN.md` for engineering meanings, visual grammar and placement rules.
 
-## Icon Files
+The family has 55 IDs: 52 original native glyphs with 16/24 optical masters,
+and the retained Plot/Table/Delete SVGs. Every SVG uses a 24-unit viewBox,
+`currentColor`/`none` paint and a 1.5-2.0-unit stroke policy. Filled anchors and
+outlined geometry share the same tinting contract. Unknown quantities must not
+inherit a generic chart icon. `result_bindings.py` maps the 47 configured keys;
+`tree_binding.py` covers the existing view/category dispatch contracts.
 
-Place your custom icon files here:
+Use logical icon sizes, not pre-scaled bitmaps. QIcon rendering handles DPR,
+normal/active/selected/disabled and checked states. Use `IconColors.on_accent()`
+on filled action buttons. For native QSS marks, `qss_icon_url()` creates a private
+process-local tinted SVG; Qt renders it at the display scale. Reapply surface
+styles when changing their palette. Labels, disclosure and inclusion remain
+separate controls. Icon-only buttons require accessible names and tooltips.
 
-- **app_icon.png** - Main application icon (shown in taskbar, title bar, Alt+Tab)
-- **project_icon.png** - Project detail windows
-- **import_icon.png** - Import dialogs
-- **settings_icon.png** - Settings windows
+## Existing brand
 
-## Icon Specifications
+- `RPS_icon.png`: existing square alpha mask used for the project header.
+- `RPS.ico`: 16/24/32/48/64/128/256px Windows icon generated from that mask with
+  the established header teal. Used by QApplication, windows and `RPS.spec`.
+- `RPS_Logo.png`: existing report wordmark; other PNG brand studies are retained.
 
-### Recommended Sizes
-- **64x64 pixels** - Standard size for Windows applications
-- **256x256 pixels** - High resolution for Windows 10/11
-- **32x32, 48x48, 64x64, 128x128, 256x256** - Multi-size ICO format
+Rebuild the ICO with `pipenv run python scripts/build_app_icon.py`. This uses Qt
+and the standard ICO container, without a Pillow build/runtime dependency.
+The old nonexistent `app_icon.*` lookup and generated text placeholder are gone.
 
-### Design Guidelines
+## Verification
 
-To match the RPS modern minimalist design system:
+From the checkout:
 
-1. **Style**: Geometric, clean, minimal
-2. **Colors**: Use design system colors
-   - Background: `#161b22` (card)
-   - Border: `#2c313a`
-   - Accent: `#4a7d89` (teal)
-   - Text: `#67e8f9` (cyan)
-3. **Format**: PNG with transparency or SVG
-4. **Shape**: Rounded rectangle or circle, 8px border radius
-
-### Example Design Ideas
-
-**Option 1: Initials Badge**
-```
-┌──────────┐
-│          │
-│   RPS    │  ← Teal text on dark background
-│          │
-└──────────┘
-```
-
-**Option 2: Graph/Chart Symbol**
-```
-┌──────────┐
-│  ╱│      │
-│ ╱ │      │  ← Building profile outline
-│╱  │      │
-└──────────┘
+```powershell
+pipenv run pytest tests/gui/test_semantic_icons.py tests/gui/test_icon_integration.py
+pipenv run python src/main.py --verify-icons ../RPS_Data/input/icon-review/native
+pipenv run python scripts/preview_icons.py --out ../RPS_Data/input/icon-review/native
+pipenv run python ../RPS_Data/input/RPS_Desktop_Semantic_Icon_Handover/tools/lint_svg.py resources/icons
+$env:RPS_HYGIENE_ALLOW = 'input'
+pipenv run pytest
 ```
 
-**Option 3: Structural Element**
-```
-┌──────────┐
-│  ┬───┬   │
-│  │   │   │  ← Column symbol
-│  ┴───┴   │
-└──────────┘
-```
+The hygiene override explicitly admits the user-supplied handover directory; it
+is not a test exemption. The icon diagnostic opens no databases and renders all
+55 IDs at 16/18/20/24 logical pixels, DPR 1/1.25/1.5/2, and eight Qt mode/state
+combinations (7,040 renders), plus native mark fixtures and the multi-size brand.
+It writes `verification.json`, `catalogue.png` and paginated state sheets.
 
-## Creating Icons
+Build the actual desktop package:
 
-### Using Online Tools
-- **Figma**: figma.com (free, design system colors)
-- **Canva**: canva.com (templates available)
-- **IconScout**: iconscout.com/icon-editor
-
-### Using Code (Python/PIL)
-See `src/gui/icon_utils.py` - the `create_placeholder_icon()` function generates a basic icon programmatically.
-
-### Converting to ICO (Windows)
-If you have a PNG, convert to ICO for better Windows integration:
-```bash
-# Online: convertio.co/png-ico/
-# Or using ImageMagick:
-magick convert app_icon.png -define icon:auto-resize=256,128,64,48,32,16 app_icon.ico
+```powershell
+pipenv run pyinstaller --noconfirm RPS.spec
+.\dist\RPS\RPS.exe --verify-icons C:\Temp\rps-icon-evidence
 ```
 
-## Current Status
+Copy the entire `RPS` output directory to test without the checkout; the EXE
+requires its `_internal` directory. The spec includes QtSvg and all resources.
+`../RPS_Data/input/icon-review/verify_package.ps1` reproduces the isolated-copy diagnostic for
+the review build and checks asset hashes. Moving the running app between physical
+monitors and a human review with engineering project data remain manual checks.
 
-Currently using **auto-generated placeholder** icon with "RPS" text.
+## Review evidence and maintenance
 
-To use a custom icon:
-1. Create/download your icon file
-2. Save as `app_icon.png` in this directory
-3. Restart the application
-4. Icon will automatically load
+The approved raster pilot, rejected alternatives, exact generation prompts,
+family extension review, SVG reconstruction recipe, before/after source inventory,
+widget fixtures, test logs and baseline snapshots live in `../RPS_Data/input/icon-review/`.
+They are not packaged. The original audit is for commit `19b195fd` / version 2.23;
+this checkout already had local 2.24 changes, including additional joint and hinge
+quantities. Those have their own mappings and glyphs.
 
-## Fallback Behavior
+Optional text actions remain text-only; no icon is required on every button or
+project-header link. Remaining Unicode in log messages, documentation diagrams,
+engineering units and arithmetic is textual, not interactive icon rendering.
+Native radio controls and plot/data geometry remain native. PNG wordmarks are
+branding, not semantic quantity assets.
 
-If no icon file is found, the application will:
-1. Generate a placeholder icon with "RPS" text
-2. Use design system colors (teal accent on dark background)
-3. Display properly in Windows taskbar and title bar
-
-No crashes or errors - the app handles missing icons gracefully.
+When changing artwork, update its manifest revision and provenance, validate the
+SVG policy, and repeat native-size rendering. Keep code and manifest changes
+coherent. For rollback in this dirty checkout, use the earliest saved per-file
+baseline in `../RPS_Data/input/icon-review/baseline` or `integration-baseline` and review its
+diff first; do not reset the repository or discard unrelated local changes.

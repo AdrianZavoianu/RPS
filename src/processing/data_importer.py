@@ -205,8 +205,8 @@ class DataImporter(BaseImporter):
         except Exception as e:
             raise ValueError(f"Error importing story forces: {e}")
 
-    def _import_joint_displacements(self, session, project_id: int) -> dict:
-        """Import joint displacement data (global story displacements)."""
+    def _import_floor_displacements(self, session, project_id: int) -> dict:
+        """Import floor-level displacements for the Global result section."""
         try:
             from .global_importer import GlobalImporter
 
@@ -218,7 +218,7 @@ class DataImporter(BaseImporter):
             )
             return importer.import_joint_displacements()
         except Exception as e:
-            raise ValueError(f"Error importing joint displacements: {e}")
+            raise ValueError(f"Error importing floor displacements: {e}")
 
     def _import_pier_forces(self, session, project_id: int) -> dict:
         """Import pier force data (element-level shear forces)."""
@@ -325,6 +325,36 @@ class DataImporter(BaseImporter):
         except Exception as e:
             raise ValueError(f"Error importing beam rotations: {e}")
 
+    def _import_wall_shear_hinges(self, session, project_id: int) -> dict:
+        """Import wall U2 plastic shear-hinge displacements."""
+        from .element_importer import ElementImporter
+
+        try:
+            importer = ElementImporter(
+                session=session,
+                parser=self.parser,
+                project_id=project_id,
+                result_category_id=self.result_category_id,
+            )
+            return importer.import_wall_shear_hinges()
+        except Exception as e:
+            raise ValueError(f"Error importing wall shear hinges: {e}")
+
+    def _import_brace_axial_hinges(self, session, project_id: int) -> dict:
+        """Import brace U1 plastic axial-hinge displacements."""
+        from .element_importer import ElementImporter
+
+        try:
+            importer = ElementImporter(
+                session=session,
+                parser=self.parser,
+                project_id=project_id,
+                result_category_id=self.result_category_id,
+            )
+            return importer.import_brace_axial_hinges()
+        except Exception as e:
+            raise ValueError(f"Error importing brace axial hinges: {e}")
+
     def _import_soil_pressures(self, session, project_id: int) -> dict:
         """Delegate soil pressure import to foundation importer."""
         from .foundation_importer import FoundationImporter
@@ -348,6 +378,54 @@ class DataImporter(BaseImporter):
             result_set_id=self.result_set_id,
         )
         return importer.import_vertical_displacements()
+
+    def _import_joint_reactions(self, session, project_id: int) -> dict:
+        """Delegate joint-reaction envelope import to the foundation importer."""
+        from .foundation_importer import FoundationImporter
+
+        importer = FoundationImporter(
+            session=session,
+            parser=self.parser,
+            project_id=project_id,
+            result_set_id=self.result_set_id,
+        )
+        return importer.import_joint_reactions()
+
+    def _import_joint_drifts(self, session, project_id: int) -> dict:
+        """Delegate joint drift import to foundation importer."""
+        from .foundation_importer import FoundationImporter
+
+        importer = FoundationImporter(
+            session=session,
+            parser=self.parser,
+            project_id=project_id,
+            result_set_id=self.result_set_id,
+        )
+        return importer.import_joint_drifts()
+
+    def _import_joint_displacements(self, session, project_id: int) -> dict:
+        """Delegate joint displacement import to foundation importer."""
+        from .foundation_importer import FoundationImporter
+
+        importer = FoundationImporter(
+            session=session,
+            parser=self.parser,
+            project_id=project_id,
+            result_set_id=self.result_set_id,
+        )
+        return importer.import_joint_displacements()
+
+    def _import_joint_accelerations(self, session, project_id: int) -> dict:
+        """Delegate joint acceleration import to foundation importer."""
+        from .foundation_importer import FoundationImporter
+
+        importer = FoundationImporter(
+            session=session,
+            parser=self.parser,
+            project_id=project_id,
+            result_set_id=self.result_set_id,
+        )
+        return importer.import_joint_accelerations()
 
     def _generate_cache(self, session, project_id: int, result_set_id: int):
         """Generate wide-format cache tables for fast tabular display."""

@@ -35,6 +35,7 @@ a = Analysis(
         'alembic.operations',
         # PyQt6 modules
         'PyQt6.QtPrintSupport',
+        'PyQt6.QtSvg',
         'PyQt6.sip',
         # Pandas/NumPy backends
         'pandas._libs.tslibs.timedeltas',
@@ -79,8 +80,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    # Note: Icon must be .ico format for Windows. Convert PNG to ICO if needed.
-    icon=None,  # TODO: Convert RPS_Logo.png to .ico format
+    icon=str(project_root / 'resources' / 'icons' / 'RPS.ico'),
 )
 
 coll = COLLECT(

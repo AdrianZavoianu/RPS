@@ -5,10 +5,12 @@ from __future__ import annotations
 from typing import Callable
 
 from PyQt6.QtWidgets import QTreeWidget, QTreeWidgetItem
-from PyQt6.QtCore import Qt, pyqtSignal, QTimer
+from PyQt6.QtCore import QSize, Qt, pyqtSignal, QTimer
 from sqlalchemy.orm import Session
 
 from gui.styles import COLORS
+from gui.icons.qss import qss_icon_url
+from gui.icons.tree_binding import apply_tree_icons
 from services.data_access import DataAccessService
 from .report_models import ReportSection
 
@@ -71,18 +73,31 @@ class ReportCheckboxTree(QTreeWidget):
     JOINT_TYPE_LABELS = {
         "SoilPressures_Min": "Soil Pressures (Min)",
         "VerticalDisplacements_Min": "Vertical Displacements (Min)",
+        "JointDrifts_X": "Joint Drifts (X)",
+        "JointDrifts_Y": "Joint Drifts (Y)",
+        "JointAccelerations_X": "Joint Accelerations (X)",
+        "JointAccelerations_Y": "Joint Accelerations (Y)",
+        "JointDisplacements_X": "Joint Displacements (X)",
+        "JointDisplacements_Y": "Joint Displacements (Y)",
     }
 
     # Joint result type units
     JOINT_TYPE_UNITS = {
         "SoilPressures_Min": "kN/m²",
         "VerticalDisplacements_Min": "mm",
+        "JointDrifts_X": "%",
+        "JointDrifts_Y": "%",
+        "JointAccelerations_X": "g",
+        "JointAccelerations_Y": "g",
+        "JointDisplacements_X": "mm",
+        "JointDisplacements_Y": "mm",
     }
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setHeaderHidden(True)
         self.setIndentation(20)
+        self.setIconSize(QSize(16, 16))
         self.setStyleSheet(f"""
             QTreeWidget {{
                 background-color: {COLORS['background']};
@@ -110,11 +125,13 @@ class ReportCheckboxTree(QTreeWidget):
                 border: 1px solid {COLORS['accent']};
                 border-radius: 3px;
                 background-color: {COLORS['accent']};
+                image: url("{qss_icon_url('state.checkmark', '#ffffff')}");
             }}
             QTreeWidget::indicator:indeterminate {{
                 border: 1px solid {COLORS['accent']};
                 border-radius: 3px;
                 background-color: {COLORS['hover']};
+                image: url("{qss_icon_url('state.mixed-mark', COLORS['text'])}");
             }}
         """)
 
@@ -253,6 +270,7 @@ class ReportCheckboxTree(QTreeWidget):
 
             joint_parent.setExpanded(True)
 
+        apply_tree_icons(self)
         self._updating = False
 
     def _get_available_types(
@@ -344,8 +362,18 @@ class ReportCheckboxTree(QTreeWidget):
         types = data_service.get_available_joint_types_for_result_set(result_set_id)
 
         available = []
+        allowed_types = [
+            "SoilPressures_Min",
+            "VerticalDisplacements_Min",
+            "JointDrifts_X",
+            "JointDrifts_Y",
+            "JointAccelerations_X",
+            "JointAccelerations_Y",
+            "JointDisplacements_X",
+            "JointDisplacements_Y",
+        ]
         for result_type in types:
-            if result_type in ["SoilPressures_Min", "VerticalDisplacements_Min"]:
+            if result_type in allowed_types:
                 if result_type not in available:
                     available.append(result_type)
 

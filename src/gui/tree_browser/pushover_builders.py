@@ -23,7 +23,7 @@ def add_pushover_result_set(
     """Add a pushover result set with Curves, Global Results, Elements, and Joints sections."""
     # Result set item
     result_set_item = QTreeWidgetItem(parent_item)
-    result_set_item.setText(0, f"▸ {result_set.name}")
+    result_set_item.setText(0, f"{result_set.name}")
     result_set_item.setData(
         0, Qt.ItemDataRole.UserRole, {"type": "pushover_result_set", "id": result_set.id}
     )
@@ -31,7 +31,7 @@ def add_pushover_result_set(
 
     # Curves category
     curves_item = QTreeWidgetItem(result_set_item)
-    curves_item.setText(0, "◆ Curves")
+    curves_item.setText(0, "Curves")
     curves_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -54,7 +54,7 @@ def add_pushover_result_set(
 
     # Global Results category
     global_item = QTreeWidgetItem(result_set_item)
-    global_item.setText(0, "◆ Global Results")
+    global_item.setText(0, "Global Results")
     global_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -68,7 +68,7 @@ def add_pushover_result_set(
 
     # Elements category
     elements_item = QTreeWidgetItem(result_set_item)
-    elements_item.setText(0, "◆ Elements")
+    elements_item.setText(0, "Elements")
     elements_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -86,7 +86,7 @@ def add_pushover_result_set(
 
     # Joints category
     joints_item = QTreeWidgetItem(result_set_item)
-    joints_item.setText(0, "◆ Joints")
+    joints_item.setText(0, "Joints")
     joints_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -113,7 +113,7 @@ def add_direction_section(
 ) -> None:
     """Add X or Y direction section under Curves."""
     direction_item = QTreeWidgetItem(parent_item)
-    direction_item.setText(0, f"▸ {direction} Direction")
+    direction_item.setText(0, f"{direction} Direction")
     direction_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -123,12 +123,12 @@ def add_direction_section(
 
     if not cases:
         placeholder = QTreeWidgetItem(direction_item)
-        placeholder.setText(0, f"└ No {direction} curves imported yet")
+        placeholder.setText(0, f"No {direction} curves imported yet")
         placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
     else:
         for case in cases:
             case_item = QTreeWidgetItem(direction_item)
-            case_item.setText(0, f"› {case.name}")
+            case_item.setText(0, f"{case.name}")
             case_item.setData(
                 0,
                 Qt.ItemDataRole.UserRole,
@@ -143,7 +143,7 @@ def add_direction_section(
 
         # Add "All Curves" item
         all_curves_item = QTreeWidgetItem(direction_item)
-        all_curves_item.setText(0, "› All Curves")
+        all_curves_item.setText(0, "All Curves")
         all_curves_item.setData(
             0,
             Qt.ItemDataRole.UserRole,
@@ -159,7 +159,7 @@ def add_pushover_global_result_type(
 ) -> None:
     """Add a global result type with X and Y direction children."""
     result_type_item = QTreeWidgetItem(parent_item)
-    result_type_item.setText(0, f"▸ {result_type}")
+    result_type_item.setText(0, f"{result_type}")
     result_type_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -173,7 +173,7 @@ def add_pushover_global_result_type(
 
     # X Direction
     x_item = QTreeWidgetItem(result_type_item)
-    x_item.setText(0, "  ├ X")
+    x_item.setText(0, "X")
     x_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -187,7 +187,7 @@ def add_pushover_global_result_type(
 
     # Y Direction
     y_item = QTreeWidgetItem(result_type_item)
-    y_item.setText(0, "  └ Y")
+    y_item.setText(0, "Y")
     y_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -211,7 +211,7 @@ def add_pushover_walls_section(
         return
 
     walls_parent = QTreeWidgetItem(parent_item)
-    walls_parent.setText(0, "› Walls")
+    walls_parent.setText(0, "Walls")
     walls_parent.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -242,7 +242,7 @@ def add_pushover_shears_section(
 ) -> None:
     """Add Shears subsection under Walls for pushover piers."""
     shears_parent = QTreeWidgetItem(parent_item)
-    shears_parent.setText(0, "  › Shears")
+    shears_parent.setText(0, "Shears")
     shears_parent.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -257,13 +257,13 @@ def add_pushover_shears_section(
 
     if not wall_elements:
         placeholder = QTreeWidgetItem(shears_parent)
-        placeholder.setText(0, "    └ No piers/walls found")
+        placeholder.setText(0, "No piers/walls found")
         placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
         return
 
     for element in wall_elements:
         pier_item = QTreeWidgetItem(shears_parent)
-        pier_item.setText(0, f"    › {element.name}")
+        pier_item.setText(0, f"{element.name}")
         pier_item.setData(
             0,
             Qt.ItemDataRole.UserRole,
@@ -278,7 +278,7 @@ def add_pushover_shears_section(
 
         # V2 Direction
         v2_item = QTreeWidgetItem(pier_item)
-        v2_item.setText(0, "      ├ V2")
+        v2_item.setText(0, "V2")
         v2_item.setData(
             0,
             Qt.ItemDataRole.UserRole,
@@ -293,7 +293,7 @@ def add_pushover_shears_section(
 
         # V3 Direction
         v3_item = QTreeWidgetItem(pier_item)
-        v3_item.setText(0, "      └ V3")
+        v3_item.setText(0, "V3")
         v3_item.setData(
             0,
             Qt.ItemDataRole.UserRole,
@@ -315,7 +315,7 @@ def add_pushover_quad_rotations_section(
 ) -> None:
     """Add Quad Rotations subsection under Walls for pushover quads."""
     quad_parent = QTreeWidgetItem(parent_item)
-    quad_parent.setText(0, "  › Quad Rotations")
+    quad_parent.setText(0, "Quad Rotations")
     quad_parent.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -329,7 +329,7 @@ def add_pushover_quad_rotations_section(
     quad_parent.setExpanded(True)
 
     all_item = QTreeWidgetItem(quad_parent)
-    all_item.setText(0, "    › All Rotations")
+    all_item.setText(0, "All Rotations")
     all_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -344,13 +344,13 @@ def add_pushover_quad_rotations_section(
 
     if not quad_elements:
         placeholder = QTreeWidgetItem(quad_parent)
-        placeholder.setText(0, "    └ No quads found")
+        placeholder.setText(0, "No quads found")
         placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
         return
 
     for element in quad_elements:
         quad_item = QTreeWidgetItem(quad_parent)
-        quad_item.setText(0, f"    › {element.name}")
+        quad_item.setText(0, f"{element.name}")
         quad_item.setData(
             0,
             Qt.ItemDataRole.UserRole,
@@ -375,7 +375,7 @@ def add_pushover_columns_section(
         return
 
     columns_parent = QTreeWidgetItem(parent_item)
-    columns_parent.setText(0, "› Columns")
+    columns_parent.setText(0, "Columns")
     columns_parent.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -407,7 +407,7 @@ def add_pushover_column_shears_section(
 ) -> None:
     """Add Column Shears subsection with columns."""
     shears_parent = QTreeWidgetItem(parent_item)
-    shears_parent.setText(0, "  › Shears")
+    shears_parent.setText(0, "Shears")
     shears_parent.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -422,13 +422,13 @@ def add_pushover_column_shears_section(
 
     if not column_elements:
         placeholder = QTreeWidgetItem(shears_parent)
-        placeholder.setText(0, "    └ No columns found")
+        placeholder.setText(0, "No columns found")
         placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
         return
 
     for element in column_elements:
         column_item = QTreeWidgetItem(shears_parent)
-        column_item.setText(0, f"    › {element.name}")
+        column_item.setText(0, f"{element.name}")
         column_item.setData(
             0,
             Qt.ItemDataRole.UserRole,
@@ -443,7 +443,7 @@ def add_pushover_column_shears_section(
 
         # V2 Direction
         v2_item = QTreeWidgetItem(column_item)
-        v2_item.setText(0, "      ├ V2")
+        v2_item.setText(0, "V2")
         v2_item.setData(
             0,
             Qt.ItemDataRole.UserRole,
@@ -458,7 +458,7 @@ def add_pushover_column_shears_section(
 
         # V3 Direction
         v3_item = QTreeWidgetItem(column_item)
-        v3_item.setText(0, "      └ V3")
+        v3_item.setText(0, "V3")
         v3_item.setData(
             0,
             Qt.ItemDataRole.UserRole,
@@ -480,7 +480,7 @@ def add_pushover_column_rotations_section(
 ) -> None:
     """Add Column Rotations subsection with columns."""
     rotations_parent = QTreeWidgetItem(parent_item)
-    rotations_parent.setText(0, "  › Rotations")
+    rotations_parent.setText(0, "Rotations")
     rotations_parent.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -495,13 +495,13 @@ def add_pushover_column_rotations_section(
 
     if not column_elements:
         placeholder = QTreeWidgetItem(rotations_parent)
-        placeholder.setText(0, "    └ No columns found")
+        placeholder.setText(0, "No columns found")
         placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
         return
 
     # All Rotations item
     all_rotations_item = QTreeWidgetItem(rotations_parent)
-    all_rotations_item.setText(0, "    ├ All Rotations")
+    all_rotations_item.setText(0, "All Rotations")
     all_rotations_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -515,7 +515,7 @@ def add_pushover_column_rotations_section(
 
     for element in column_elements:
         column_item = QTreeWidgetItem(rotations_parent)
-        column_item.setText(0, f"    › {element.name}")
+        column_item.setText(0, f"{element.name}")
         column_item.setData(
             0,
             Qt.ItemDataRole.UserRole,
@@ -530,7 +530,7 @@ def add_pushover_column_rotations_section(
 
         # R2 Direction
         r2_item = QTreeWidgetItem(column_item)
-        r2_item.setText(0, "      ├ R2")
+        r2_item.setText(0, "R2")
         r2_item.setData(
             0,
             Qt.ItemDataRole.UserRole,
@@ -545,7 +545,7 @@ def add_pushover_column_rotations_section(
 
         # R3 Direction
         r3_item = QTreeWidgetItem(column_item)
-        r3_item.setText(0, "      └ R3")
+        r3_item.setText(0, "R3")
         r3_item.setData(
             0,
             Qt.ItemDataRole.UserRole,
@@ -569,7 +569,7 @@ def add_pushover_beams_section(
         return
 
     beams_parent = QTreeWidgetItem(parent_item)
-    beams_parent.setText(0, "› Beams")
+    beams_parent.setText(0, "Beams")
     beams_parent.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -594,7 +594,7 @@ def add_pushover_beam_rotations_section(
 ) -> None:
     """Add Beam Rotations subsection with Plot and Table views."""
     rotations_parent = QTreeWidgetItem(parent_item)
-    rotations_parent.setText(0, "  › Rotations (R3 Plastic)")
+    rotations_parent.setText(0, "Rotations (R3 Plastic)")
     rotations_parent.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -609,13 +609,13 @@ def add_pushover_beam_rotations_section(
 
     if not beam_elements:
         placeholder = QTreeWidgetItem(rotations_parent)
-        placeholder.setText(0, "    └ No beams found")
+        placeholder.setText(0, "No beams found")
         placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
         return
 
     # Plot tab
     plot_item = QTreeWidgetItem(rotations_parent)
-    plot_item.setText(0, "    ├ Plot")
+    plot_item.setText(0, "Plot")
     plot_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -629,7 +629,7 @@ def add_pushover_beam_rotations_section(
 
     # Table tab
     table_item = QTreeWidgetItem(rotations_parent)
-    table_item.setText(0, "    └ Table")
+    table_item.setText(0, "Table")
     table_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -652,7 +652,7 @@ def add_pushover_braces_section(
         return
 
     braces_parent = QTreeWidgetItem(parent_item)
-    braces_parent.setText(0, "› Braces")
+    braces_parent.setText(0, "Braces")
     braces_parent.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -677,7 +677,7 @@ def add_pushover_brace_axials_section(
 ) -> None:
     """Add pushover brace axial force plot, table, and per-brace views."""
     axials_parent = QTreeWidgetItem(parent_item)
-    axials_parent.setText(0, "  › Axial Forces")
+    axials_parent.setText(0, "Axial Forces")
     axials_parent.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -691,7 +691,7 @@ def add_pushover_brace_axials_section(
     axials_parent.setExpanded(False)
 
     plot_item = QTreeWidgetItem(axials_parent)
-    plot_item.setText(0, "    ├ Plot")
+    plot_item.setText(0, "Plot")
     plot_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -705,7 +705,7 @@ def add_pushover_brace_axials_section(
     )
 
     table_item = QTreeWidgetItem(axials_parent)
-    table_item.setText(0, "    ├ Table")
+    table_item.setText(0, "Table")
     table_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -720,14 +720,13 @@ def add_pushover_brace_axials_section(
 
     if not brace_elements:
         placeholder = QTreeWidgetItem(axials_parent)
-        placeholder.setText(0, "    └ No braces found")
+        placeholder.setText(0, "No braces found")
         placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
         return
 
-    for idx, element in enumerate(brace_elements):
-        branch_prefix = "    └" if idx == len(brace_elements) - 1 else "    ›"
+    for element in brace_elements:
         brace_item = QTreeWidgetItem(axials_parent)
-        brace_item.setText(0, f"{branch_prefix} {element.name}")
+        brace_item.setText(0, element.name)
         brace_item.setData(
             0,
             Qt.ItemDataRole.UserRole,
@@ -742,7 +741,7 @@ def add_pushover_brace_axials_section(
         brace_item.setExpanded(False)
 
         min_item = QTreeWidgetItem(brace_item)
-        min_item.setText(0, "      ├ Min")
+        min_item.setText(0, "Min")
         min_item.setData(
             0,
             Qt.ItemDataRole.UserRole,
@@ -757,7 +756,7 @@ def add_pushover_brace_axials_section(
         )
 
         max_item = QTreeWidgetItem(brace_item)
-        max_item.setText(0, "      ├ Max")
+        max_item.setText(0, "Max")
         max_item.setData(
             0,
             Qt.ItemDataRole.UserRole,
@@ -772,7 +771,7 @@ def add_pushover_brace_axials_section(
         )
 
         maxmin_item = QTreeWidgetItem(brace_item)
-        maxmin_item.setText(0, "      └ Max/Min")
+        maxmin_item.setText(0, "Max/Min")
         maxmin_item.setData(
             0,
             Qt.ItemDataRole.UserRole,
@@ -796,7 +795,7 @@ def add_pushover_joint_displacements_section(
         return
 
     joint_disp_parent = QTreeWidgetItem(parent_item)
-    joint_disp_parent.setText(0, "› Joint Displacements")
+    joint_disp_parent.setText(0, "Joint Displacements")
     joint_disp_parent.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -806,7 +805,7 @@ def add_pushover_joint_displacements_section(
 
     # Ux direction
     ux_item = QTreeWidgetItem(joint_disp_parent)
-    ux_item.setText(0, "  › Ux (mm)")
+    ux_item.setText(0, "Ux (mm)")
     ux_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -820,7 +819,7 @@ def add_pushover_joint_displacements_section(
 
     # Uy direction
     uy_item = QTreeWidgetItem(joint_disp_parent)
-    uy_item.setText(0, "  › Uy (mm)")
+    uy_item.setText(0, "Uy (mm)")
     uy_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -834,7 +833,7 @@ def add_pushover_joint_displacements_section(
 
     # Uz direction
     uz_item = QTreeWidgetItem(joint_disp_parent)
-    uz_item.setText(0, "  › Uz (mm)")
+    uz_item.setText(0, "Uz (mm)")
     uz_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -857,7 +856,7 @@ def add_pushover_soil_pressures_section(
         return
 
     soil_parent = QTreeWidgetItem(parent_item)
-    soil_parent.setText(0, "  › Soil Pressures (Min)")
+    soil_parent.setText(0, "Soil Pressures (Min)")
     soil_parent.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -867,7 +866,7 @@ def add_pushover_soil_pressures_section(
 
     # Plot tab
     plot_item = QTreeWidgetItem(soil_parent)
-    plot_item.setText(0, "    ├ Plot")
+    plot_item.setText(0, "Plot")
     plot_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -881,7 +880,7 @@ def add_pushover_soil_pressures_section(
 
     # Table tab
     table_item = QTreeWidgetItem(soil_parent)
-    table_item.setText(0, "    └ Table")
+    table_item.setText(0, "Table")
     table_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -904,7 +903,7 @@ def add_pushover_vertical_displacements_section(
         return
 
     vert_disp_parent = QTreeWidgetItem(parent_item)
-    vert_disp_parent.setText(0, "  › Vertical Displacements (Min)")
+    vert_disp_parent.setText(0, "Vertical Displacements (Min)")
     vert_disp_parent.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -914,7 +913,7 @@ def add_pushover_vertical_displacements_section(
 
     # Plot tab
     plot_item = QTreeWidgetItem(vert_disp_parent)
-    plot_item.setText(0, "    ├ Plot")
+    plot_item.setText(0, "Plot")
     plot_item.setData(
         0,
         Qt.ItemDataRole.UserRole,
@@ -928,7 +927,7 @@ def add_pushover_vertical_displacements_section(
 
     # Table tab
     table_item = QTreeWidgetItem(vert_disp_parent)
-    table_item.setText(0, "    └ Table")
+    table_item.setText(0, "Table")
     table_item.setData(
         0,
         Qt.ItemDataRole.UserRole,

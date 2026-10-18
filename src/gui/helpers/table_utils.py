@@ -5,12 +5,14 @@ Provides common table operations used across multiple widgets.
 """
 
 import math
-from typing import List, Optional
+from typing import Any, List, Optional
 
 import pandas as pd
-from PyQt6.QtWidgets import QTableWidget, QTableWidgetItem
+from PyQt6.QtWidgets import QTableWidget
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
+
+from gui.components.results_table_header import NumericTableWidgetItem
 
 
 def calculate_row_average(values: List) -> Optional[float]:
@@ -90,19 +92,21 @@ def create_styled_table_item(
     color: Optional[QColor] = None,
     alignment: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignCenter,
     editable: bool = False,
-) -> QTableWidgetItem:
-    """Create a styled QTableWidgetItem.
+    sort_value: Any = None,
+) -> NumericTableWidgetItem:
+    """Create a styled NumericTableWidgetItem.
 
     Args:
         text: Text to display
         color: Optional foreground color
         alignment: Text alignment flag
         editable: Whether item is editable
+        sort_value: Optional numeric or raw value for sorting
 
     Returns:
-        Configured QTableWidgetItem
+        Configured NumericTableWidgetItem
     """
-    item = QTableWidgetItem(text)
+    item = NumericTableWidgetItem(text, sort_value=sort_value)
 
     if not editable:
         item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)

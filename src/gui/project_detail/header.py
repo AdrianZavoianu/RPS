@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Optional, Callable
-
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QWidget, QHBoxLayout, QLabel, QPushButton
+from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtWidgets import QWidget, QHBoxLayout, QPushButton
 
 from gui.styles import COLORS
-from gui.icon_utils import get_colored_icon_pixmap, create_settings_icon
+from gui.icon_utils import get_app_icon
+from gui.icons.qt_adapter import get_icon
+from gui.icons.widget import IconWidget
 from gui.ui_helpers import create_styled_label
 
 
@@ -31,6 +31,7 @@ class ProjectHeader(QWidget):
         on_settings,
         on_open_reporting=None,
         on_open_pushover_reporting=None,
+        on_manage_results=None,
     ):
         super().__init__()
         self.setObjectName("projectHeader")
@@ -53,10 +54,7 @@ class ProjectHeader(QWidget):
         layout.setContentsMargins(12, 4, 12, 4)
         layout.setSpacing(6)
 
-        icon_label = QLabel()
-        icon_pixmap = get_colored_icon_pixmap("RPS_icon", "#5a9daa", size=32)
-        icon_label.setPixmap(icon_pixmap)
-        icon_label.setFixedSize(32, 32)
+        icon_label = IconWidget(get_app_icon(), 28, accessible_name="RPS")
         layout.addWidget(icon_label)
 
         title = create_styled_label(project_name, "header")
@@ -95,6 +93,13 @@ class ProjectHeader(QWidget):
         layout.addWidget(create_comparison_btn)
         self.nltha_buttons.append(create_comparison_btn)
 
+        if on_manage_results:
+            manage_results_btn = self._create_text_link_button("Manage Results")
+            manage_results_btn.setToolTip("Rename or delete result sets, and edit comparison sets")
+            manage_results_btn.clicked.connect(on_manage_results)
+            layout.addWidget(manage_results_btn)
+            self.nltha_buttons.append(manage_results_btn)
+
         export_nltha_btn = self._create_text_link_button("Export Results")
         export_nltha_btn.setToolTip("Export NLTHA results to file")
         export_nltha_btn.clicked.connect(on_export_nltha)
@@ -125,6 +130,14 @@ class ProjectHeader(QWidget):
         layout.addWidget(load_results_btn)
         load_results_btn.hide()
         self.pushover_buttons.append(load_results_btn)
+
+        if on_manage_results:
+            pushover_manage_btn = self._create_text_link_button("Manage Results")
+            pushover_manage_btn.setToolTip("Rename or delete result sets, and edit comparison sets")
+            pushover_manage_btn.clicked.connect(on_manage_results)
+            layout.addWidget(pushover_manage_btn)
+            pushover_manage_btn.hide()
+            self.pushover_buttons.append(pushover_manage_btn)
 
         export_pushover_btn = self._create_text_link_button("Export Results")
         export_pushover_btn.setToolTip("Export pushover results to file")
@@ -189,7 +202,10 @@ class ProjectHeader(QWidget):
 
     def _create_icon_button(self, callback) -> QWidget:
         btn = QPushButton()
-        btn.setIcon(create_settings_icon(18, COLORS["muted"]))
+        btn.setIcon(get_icon("core.settings"))
+        btn.setIconSize(QSize(18, 18))
+        btn.setAccessibleName("Settings")
+        btn.setToolTip("Settings")
         btn.setFixedSize(28, 28)
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         btn.setStyleSheet(f"""

@@ -2,9 +2,59 @@
 
 from __future__ import annotations
 
+import re
 from typing import Mapping
 
 from config.result_config import RESULT_CONFIGS
+
+ELEMENT_RESULT_PREFIXES = (
+    "WallShears",
+    "WallShearHinges",
+    "QuadRotations",
+    "ColumnShears",
+    "ColumnAxials",
+    "BraceAxials",
+    "BraceAxialHinges",
+    "ColumnRotations",
+    "BeamRotations",
+)
+
+JOINT_RESULT_PREFIXES = (
+    "SoilPressures",
+    "VerticalDisplacements",
+    "JointReactions",
+    "JointDrifts",
+    "JointAccelerations",
+    "JointDisplacements",
+)
+
+
+def classify_result_scope(result_type: str) -> str:
+    """Return the storage/export scope for a result type.
+
+    Result types arrive either as a base name (dialog discovery) or as an exact
+    cache/config key (for example ``JointReactions_Max``). Prefix matching keeps
+    those two forms on the same export route.
+    """
+    if result_type == "Curves":
+        return "curves"
+    if result_type.startswith(ELEMENT_RESULT_PREFIXES):
+        return "element"
+    if result_type.startswith(JOINT_RESULT_PREFIXES):
+        return "joint"
+    return "global"
+
+
+def unique_excel_sheet_name(writer, requested_name: str) -> str:
+    """Return a valid worksheet name that does not collide in ``writer``."""
+    cleaned = re.sub(r"[\\/*?:\[\]]", "_", requested_name).strip() or "Results"
+    candidate = cleaned[:31]
+    suffix_index = 2
+    while candidate in writer.sheets:
+        suffix = f"_{suffix_index}"
+        candidate = f"{cleaned[: 31 - len(suffix)]}{suffix}"
+        suffix_index += 1
+    return candidate
 
 
 def extract_direction(result_type: str, config) -> str:

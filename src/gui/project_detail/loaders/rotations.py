@@ -38,7 +38,7 @@ def load_all_rotations(
 
         if (df_max is None or df_max.empty) and (df_min is None or df_min.empty):
             area.all_rotations_widget.clear_data()
-            area.content_title.setText("> All Quad Rotations")
+            area.content_title.setText("All Quad Rotations")
             window.statusBar().showMessage("No quad rotation data available")
             return
 
@@ -46,7 +46,7 @@ def load_all_rotations(
         area.all_rotations_widget.load_dataset(
             df_max, df_min, show_averages=_show_rotation_averages(window)
         )
-        area.content_title.setText("> All Quad Rotations")
+        area.content_title.setText("All Quad Rotations")
 
         num_points_max = len(df_max) if df_max is not None and not df_max.empty else 0
         num_points_min = len(df_min) if df_min is not None and not df_min.empty else 0
@@ -67,6 +67,86 @@ def load_all_rotations(
         log_exception(exc, "Error loading data")
 
 
+def load_all_wall_shear_hinge_displacements(
+    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
+) -> None:
+    """Display all wall U2 plastic shear-hinge displacement envelopes."""
+    try:
+        df_max = window.result_service.get_all_wall_shear_hinge_displacements_dataset(
+            result_set_id, "Max"
+        )
+        df_min = window.result_service.get_all_wall_shear_hinge_displacements_dataset(
+            result_set_id, "Min"
+        )
+
+        if (df_max is None or df_max.empty) and (df_min is None or df_min.empty):
+            area.all_rotations_widget.clear_data()
+            area.content_title.setText("All Wall Shear Hinge Displacements")
+            window.statusBar().showMessage("No wall shear-hinge displacement data available")
+            return
+
+        area.all_rotations_widget.set_x_label("Wall Shear Hinge U2 Plastic Displacement (mm)")
+        area.all_rotations_widget.load_dataset(
+            df_max, df_min, show_averages=_show_rotation_averages(window)
+        )
+        area.content_title.setText("All Wall Shear Hinge Displacements")
+
+        max_count = len(df_max) if df_max is not None and not df_max.empty else 0
+        min_count = len(df_min) if df_min is not None and not df_min.empty else 0
+        reference = df_max if df_max is not None and not df_max.empty else df_min
+        wall_count = reference["Element"].nunique() if reference is not None else 0
+        story_count = reference["Story"].nunique() if reference is not None else 0
+        window.statusBar().showMessage(
+            f"Loaded {max_count + min_count} wall shear-hinge displacement points "
+            f"({max_count} max, {min_count} min) across {wall_count} walls and "
+            f"{story_count} stories"
+        )
+    except Exception as exc:
+        area.all_rotations_widget.clear_data()
+        window.statusBar().showMessage(f"Error loading wall shear-hinge displacements: {str(exc)}")
+        log_exception(exc, "Error loading data")
+
+
+def load_all_brace_axial_hinge_displacements(
+    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
+) -> None:
+    """Display all brace U1 plastic axial-hinge displacement envelopes."""
+    try:
+        df_max = window.result_service.get_all_brace_axial_hinge_displacements_dataset(
+            result_set_id, "Max"
+        )
+        df_min = window.result_service.get_all_brace_axial_hinge_displacements_dataset(
+            result_set_id, "Min"
+        )
+
+        if (df_max is None or df_max.empty) and (df_min is None or df_min.empty):
+            area.all_rotations_widget.clear_data()
+            area.content_title.setText("All Brace Axial Hinge Displacements")
+            window.statusBar().showMessage("No brace axial-hinge displacement data available")
+            return
+
+        area.all_rotations_widget.set_x_label("Brace Axial Hinge U1 Plastic Displacement (mm)")
+        area.all_rotations_widget.load_dataset(
+            df_max, df_min, show_averages=_show_rotation_averages(window)
+        )
+        area.content_title.setText("All Brace Axial Hinge Displacements")
+
+        max_count = len(df_max) if df_max is not None and not df_max.empty else 0
+        min_count = len(df_min) if df_min is not None and not df_min.empty else 0
+        reference = df_max if df_max is not None and not df_max.empty else df_min
+        brace_count = reference["Element"].nunique() if reference is not None else 0
+        story_count = reference["Story"].nunique() if reference is not None else 0
+        window.statusBar().showMessage(
+            f"Loaded {max_count + min_count} brace axial-hinge displacement points "
+            f"({max_count} max, {min_count} min) across {brace_count} braces and "
+            f"{story_count} stories"
+        )
+    except Exception as exc:
+        area.all_rotations_widget.clear_data()
+        window.statusBar().showMessage(f"Error loading brace axial-hinge displacements: {str(exc)}")
+        log_exception(exc, "Error loading data")
+
+
 def load_all_column_rotations(
     window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
 ) -> None:
@@ -77,7 +157,7 @@ def load_all_column_rotations(
 
         if (df_max is None or df_max.empty) and (df_min is None or df_min.empty):
             area.all_rotations_widget.clear_data()
-            area.content_title.setText("> All Column Rotations")
+            area.content_title.setText("All Column Rotations")
             window.statusBar().showMessage("No column rotation data available")
             return
 
@@ -85,7 +165,7 @@ def load_all_column_rotations(
         area.all_rotations_widget.load_dataset(
             df_max, df_min, show_averages=_show_rotation_averages(window)
         )
-        area.content_title.setText("> All Column Rotations")
+        area.content_title.setText("All Column Rotations")
 
         num_points_max = len(df_max) if df_max is not None and not df_max.empty else 0
         num_points_min = len(df_min) if df_min is not None and not df_min.empty else 0
@@ -116,7 +196,7 @@ def load_all_beam_rotations(
 
         if (df_max is None or df_max.empty) and (df_min is None or df_min.empty):
             area.all_rotations_widget.clear_data()
-            area.content_title.setText("> All Beam Rotations")
+            area.content_title.setText("All Beam Rotations")
             window.statusBar().showMessage("No beam rotation data available")
             return
 
@@ -124,7 +204,7 @@ def load_all_beam_rotations(
         area.all_rotations_widget.load_dataset(
             df_max, df_min, show_averages=_show_rotation_averages(window)
         )
-        area.content_title.setText("> All Beam Rotations")
+        area.content_title.setText("All Beam Rotations")
 
         num_points_max = len(df_max) if df_max is not None and not df_max.empty else 0
         num_points_min = len(df_min) if df_min is not None and not df_min.empty else 0
@@ -155,7 +235,7 @@ def load_all_brace_axials(
 
         if (df_max is None or df_max.empty) and (df_min is None or df_min.empty):
             area.all_rotations_widget.clear_data()
-            area.content_title.setText("> All Brace Axial Forces")
+            area.content_title.setText("All Brace Axial Forces")
             window.statusBar().showMessage("No brace axial data available")
             return
 
@@ -163,7 +243,7 @@ def load_all_brace_axials(
         area.all_rotations_widget.load_dataset(
             df_max, df_min, show_averages=_show_rotation_averages(window)
         )
-        area.content_title.setText("> All Brace Axial Forces")
+        area.content_title.setText("All Brace Axial Forces")
 
         num_points_max = len(df_max) if df_max is not None and not df_max.empty else 0
         num_points_min = len(df_min) if df_min is not None and not df_min.empty else 0
@@ -199,7 +279,7 @@ def load_beam_rotations_table(
 
         if df is None or df.empty:
             area.beam_rotations_table.clear()
-            area.content_title.setText("> Beam Rotations - R3 Plastic")
+            area.content_title.setText("Beam Rotations - R3 Plastic")
             area.beam_rotations_table.setRowCount(1)
             area.beam_rotations_table.setColumnCount(1)
             area.beam_rotations_table.setHorizontalHeaderLabels(["Message"])
@@ -209,7 +289,7 @@ def load_beam_rotations_table(
             return
 
         area.beam_rotations_table.clear()
-        area.content_title.setText("> Beam Rotations - R3 Plastic (%)")
+        area.content_title.setText("Beam Rotations - R3 Plastic (%)")
 
         num_rows = len(df)
         num_cols = len(df.columns)
@@ -247,7 +327,7 @@ def load_brace_axials_table(
 
         if df is None or df.empty:
             area.beam_rotations_table.clear()
-            area.content_title.setText("> Brace Axial Forces")
+            area.content_title.setText("Brace Axial Forces")
             area.beam_rotations_table.setRowCount(1)
             area.beam_rotations_table.setColumnCount(1)
             area.beam_rotations_table.setHorizontalHeaderLabels(["Message"])
@@ -257,7 +337,7 @@ def load_brace_axials_table(
             return
 
         area.beam_rotations_table.clear()
-        area.content_title.setText("> Brace Axial Forces (kN)")
+        area.content_title.setText("Brace Axial Forces (kN)")
 
         column_names = df.columns.tolist()
         display_names = window.view_controller.apply_mapping_to_headers(column_names, result_set_id)

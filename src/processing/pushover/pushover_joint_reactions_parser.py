@@ -2,8 +2,9 @@
 Pushover Joint Reactions Parser
 
 Parses pushover joint reaction results (FZ) from Excel files.
-Extracts vertical reaction (FZ) per foundation joint specified in the FOU sheet,
-keeping both Max (Compression) and Min (Tension) step envelopes.
+Extracts vertical reaction (FZ) per foundation joint specified in the FOU sheet
+or auto-detected from Joint Displacements, keeping both Max (Compression)
+and Min (Tension) step envelopes.
 """
 
 import pandas as pd
@@ -12,6 +13,7 @@ from typing import List, Optional
 import logging
 
 from processing.pushover.pushover_base_parser import BasePushoverParser
+from processing.excel_parser import detect_foundation_joints
 
 logger = logging.getLogger(__name__)
 
@@ -29,8 +31,8 @@ class PushoverJointReactionsParser(BasePushoverParser):
     """Parser for pushover joint reaction Excel files.
 
     Extracts FZ reaction values for foundation joints at pushover steps.
-    Uses the FOU sheet to determine which joints to monitor (same joint list
-    used by vertical displacements / soil pressures).
+    Uses the FOU sheet when available; otherwise auto-detects foundation
+    joints from Joint Displacements.
 
     Two envelopes are produced per joint/output-case:
     - Max (Compression): maximum FZ from the 'Max' step rows
@@ -135,11 +137,12 @@ class PushoverJointReactionsParser(BasePushoverParser):
         return reactions
 
     def get_foundation_joints(self) -> List[str]:
-        """Get foundation joint list from the FOU sheet (case-insensitive name).
+        """Identify foundation joints for reaction analysis.
 
-        Robust to the two layouts seen in the wild:
-        - 'Unique Name' header on the first row
-        - a blank leading row before the 'Unique Name' header
+        Resolution order:
+        1. If a ``FOU`` / ``Fou`` sheet exists (case-insensitive), use it.
+        2. Otherwise, auto-detect from ``Joint Displacements`` via
+           :func:`~processing.excel_parser.detect_foundation_joints`.
 
         Returns:
             List of foundation joint unique names (as strings).
@@ -147,38 +150,55 @@ class PushoverJointReactionsParser(BasePushoverParser):
         if self._foundation_joints is not None:
             return self._foundation_joints
 
+        # --- Priority 1: explicit FOU sheet (case-insensitive) -----------
         sheet_name = self._find_fou_sheet()
-        if not sheet_name:
-            logger.warning("FOU sheet not found in Excel file")
-            return []
+        if sheet_name:
+            try:
+                raw = pd.read_excel(self.excel_data, sheet_name=sheet_name, header=None)
+            except Exception as e:
+                logger.error(f"Failed to read FOU sheet: {e}")
+                raw = None
 
-        try:
-            raw = pd.read_excel(self.excel_data, sheet_name=sheet_name, header=None)
-        except Exception as e:
-            logger.error(f"Failed to read FOU sheet: {e}")
-            return []
+            if raw is not None:
+                joints: List[str] = []
+                for col in raw.columns:
+                    series = raw[col].astype(str).str.strip()
+                    header_rows = series[series.str.lower() == "unique name"].index
+                    if len(header_rows) == 0:
+                        continue
+                    start = header_rows[0] + 1
+                    values = raw[col].iloc[start:].dropna()
+                    joints = [
+                        str(v).split(".")[0] for v in values if str(v).strip() not in ("", "nan")
+                    ]
+                    break
 
-        joints: List[str] = []
-        for col in raw.columns:
-            series = raw[col].astype(str).str.strip()
-            header_rows = series[series.str.lower() == "unique name"].index
-            if len(header_rows) == 0:
-                continue
-            start = header_rows[0] + 1
-            values = raw[col].iloc[start:].dropna()
-            joints = [str(v).split(".")[0] for v in values if str(v).strip() not in ("", "nan")]
-            break
+                # Dedupe while preserving order
+                seen = set()
+                ordered = []
+                for j in joints:
+                    if j not in seen:
+                        seen.add(j)
+                        ordered.append(j)
 
-        # Dedupe while preserving order
-        seen = set()
-        ordered = []
-        for j in joints:
-            if j not in seen:
-                seen.add(j)
-                ordered.append(j)
+                if ordered:
+                    self._foundation_joints = ordered
+                    return ordered
 
-        self._foundation_joints = ordered
-        return ordered
+        # --- Priority 2: auto-detect from Joint Displacements ------------
+        jd_sheet = "Joint Displacements"
+        if self.validate_sheet_exists(jd_sheet):
+            try:
+                df = self._read_sheet(jd_sheet)
+                detected = detect_foundation_joints(df)
+                if detected:
+                    self._foundation_joints = detected
+                    return detected
+            except Exception as e:
+                logger.debug(f"Auto-detection of foundation joints failed: {e}")
+
+        logger.warning("No foundation joints found (FOU sheet absent, auto-detect empty)")
+        return []
 
     def _find_fou_sheet(self) -> Optional[str]:
         """Return the actual sheet name matching 'fou' case-insensitively."""

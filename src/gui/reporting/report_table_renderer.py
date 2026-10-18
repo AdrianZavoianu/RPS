@@ -9,6 +9,17 @@ from PyQt6.QtGui import QPainter, QColor, QFont, QPen
 from .constants import PRINT_COLORS
 
 
+def joint_row_label(df, row_i: int, max_chars: int = 8) -> str:
+    """Row label for joint tables: shell object, or "<story>-<label>" for story-scoped joints."""
+    if "Shell Object" in df.columns:
+        return str(df["Shell Object"].iloc[row_i])[:max_chars]
+    if "Label" in df.columns:
+        label = str(df["Label"].iloc[row_i])
+        story = str(df["Story"].iloc[row_i]) if "Story" in df.columns else ""
+        return (f"{story}-{label}" if story else label)[:max_chars]
+    return ""
+
+
 class ReportTableRenderer:
     """Renders tables for report preview sections."""
 
@@ -427,10 +438,8 @@ class ReportTableRenderer:
             painter.setPen(QColor(PRINT_COLORS["text"]))
             cx = x
 
-            # Shell Object
-            shell_obj = (
-                str(df["Shell Object"].iloc[row_i])[:6] if "Shell Object" in df.columns else ""
-            )
+            # Shell Object (or story-scoped joint label)
+            shell_obj = joint_row_label(df, row_i)
             painter.drawText(cx, ry, shell_w, row_h, Qt.AlignmentFlag.AlignCenter, shell_obj)
             cx += shell_w
 

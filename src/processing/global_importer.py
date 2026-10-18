@@ -170,7 +170,7 @@ class GlobalImporter:
     def import_joint_displacements(self) -> Dict[str, int]:
         stats = {"displacements": 0}
         try:
-            df, load_cases, stories = self.parser.get_joint_displacements()
+            df, load_cases, stories = self.parser.get_floor_displacements()
             load_cases, df = filter_cases_and_dataframe(
                 df,
                 load_cases,

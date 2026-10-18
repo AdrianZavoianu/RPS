@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from gui.icon_utils import load_svg_icon
+from gui.icons.qt_adapter import get_icon
 
 
 class ProjectGridWidget(QWidget):
@@ -221,7 +221,8 @@ class ProjectGridWidget(QWidget):
         delete_button = QPushButton()
         delete_button.setObjectName("cardDeleteAction")
         delete_button.setToolTip("Delete project")
-        delete_button.setIcon(load_svg_icon("trash", 18, "#8b949e"))
+        delete_button.setAccessibleName("Delete project")
+        delete_button.setIcon(get_icon("core.delete"))
         delete_button.setIconSize(QSize(18, 18))
         delete_button.setFixedSize(32, 32)
         delete_button.clicked.connect(lambda _, name=data["name"]: self._on_delete(name))

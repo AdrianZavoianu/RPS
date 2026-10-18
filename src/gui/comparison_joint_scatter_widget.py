@@ -12,6 +12,13 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from gui.components.point_inspector import (
+    JOINT_IDENTITY_FIELDS,
+    PointInspector,
+    build_row_payloads,
+    create_plot_toggle,
+)
+
 
 class ComparisonJointScatterWidget(QWidget):
     """Widget for displaying joint result comparison as scatter plot across multiple result sets.
@@ -30,7 +37,21 @@ class ComparisonJointScatterWidget(QWidget):
         """Setup the UI with plot and legend."""
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.setSpacing(8)
+        main_layout.setSpacing(4)
+
+        # Toolbar row - point inspection toggle
+        toolbar = QHBoxLayout()
+        toolbar.setContentsMargins(4, 2, 4, 0)
+        toolbar.addStretch()
+        self._inspect_cb = create_plot_toggle(
+            "Inspect",
+            "Hover a data point to show its value and host joint. "
+            "Click to pin info; click again to deactivate.",
+            checked=True,
+        )
+        self._inspect_cb.toggled.connect(self._on_inspect_toggled)
+        toolbar.addWidget(self._inspect_cb)
+        main_layout.addLayout(toolbar)
 
         # Create horizontal layout for plot and legend
         h_layout = QHBoxLayout()
@@ -41,6 +62,8 @@ class ComparisonJointScatterWidget(QWidget):
         from gui.components.plot_factory import create_plot_widget
 
         self.plot_widget = create_plot_widget()
+        self._inspector = PointInspector(self.plot_widget)
+        self._inspector.set_enabled(True)
 
         h_layout.addWidget(self.plot_widget, 1)  # Plot takes available space
 
@@ -59,6 +82,10 @@ class ComparisonJointScatterWidget(QWidget):
         # Store references
         self.legend_layout = legend_layout
         self.legend_items = []
+
+    def _on_inspect_toggled(self, checked: bool):
+        """Enable or disable the per-point hover readout."""
+        self._inspector.set_enabled(checked)
 
     def set_labels(self, x_label: str, y_label: str):
         """Update the axis labels.
@@ -90,6 +117,16 @@ class ComparisonJointScatterWidget(QWidget):
             self.set_labels("Load Case", "Soil Pressure (kN/m²)")
         elif result_type == "VerticalDisplacements":
             self.set_labels("Load Case", "Vertical Displacement (mm)")
+        elif result_type == "JointDrifts":
+            self.set_labels("Load Case", "Joint Drift [%]")
+        elif result_type == "JointAccelerations":
+            self.set_labels("Load Case", "Joint Acceleration (g)")
+        elif result_type == "JointDisplacements":
+            self.set_labels("Load Case", "Joint Displacement (mm)")
+        elif result_type == "JointReactions_Max":
+            self.set_labels("Load Case", "Reaction FZ - Compression (kN)")
+        elif result_type == "JointReactions_Min":
+            self.set_labels("Load Case", "Reaction FZ - Tension (kN)")
         else:
             self.set_labels("Load Case", "Value")
 
@@ -100,6 +137,7 @@ class ComparisonJointScatterWidget(QWidget):
         """Plot scatter plot with data from multiple result sets."""
         self.plot_widget.clear()
         self._clear_legend()
+        self._inspector.begin_plot()
 
         # Get all unique load cases across all datasets (for X-axis)
         all_load_cases = []
@@ -136,8 +174,8 @@ class ComparisonJointScatterWidget(QWidget):
             color = colors[idx % len(colors)]
 
             # Prepare scatter data with jitter
-            x_values, y_values = self._prepare_scatter_data(
-                df_data, load_cases, load_case_to_index, idx
+            x_values, y_values, payloads = self._prepare_scatter_data(
+                df_data, load_cases, load_case_to_index, idx, result_set_name
             )
 
             if x_values:
@@ -150,6 +188,7 @@ class ComparisonJointScatterWidget(QWidget):
                     symbol="o",
                 )
                 self.plot_widget.addItem(scatter_item)
+                self._inspector.add_points(scatter_item, payloads)
                 all_y_values.extend(y_values)
 
                 # Add legend item for this result set
@@ -180,7 +219,12 @@ class ComparisonJointScatterWidget(QWidget):
             self.plot_widget.setYRange(min_y - padding_y, max_y + padding_y, padding=0)
 
     def _prepare_scatter_data(
-        self, df: pd.DataFrame, load_cases: list, load_case_to_index: dict, seed_offset: int
+        self,
+        df: pd.DataFrame,
+        load_cases: list,
+        load_case_to_index: dict,
+        seed_offset: int,
+        result_set_name: str = "",
     ):
         """Prepare scatter data with jitter for a dataset.
 
@@ -189,12 +233,14 @@ class ComparisonJointScatterWidget(QWidget):
             load_cases: List of load case column names in this dataset
             load_case_to_index: Mapping of load case names to x-axis indices
             seed_offset: Offset for random seed to ensure different jitter per result set
+            result_set_name: Result set the points belong to (shown in the Inspect readout)
 
         Returns:
-            Tuple of (x_values, y_values)
+            Tuple of (x_values, y_values, payloads)
         """
         x_values = []
         y_values = []
+        payloads = []
 
         # Use consistent random seed for reproducible jitter
         np.random.seed(42 + seed_offset)
@@ -203,8 +249,10 @@ class ComparisonJointScatterWidget(QWidget):
             if load_case not in df.columns or load_case not in load_case_to_index:
                 continue
 
-            # Get all values for this load case
-            values = df[load_case].dropna().abs().values  # Use absolute values like standard view
+            # Get all values for this load case. The row index is kept so each
+            # plotted point can be traced back to its host joint.
+            series = df[load_case].dropna().abs()  # Use absolute values like standard view
+            values = series.values
 
             if len(values) == 0:
                 continue
@@ -219,13 +267,26 @@ class ComparisonJointScatterWidget(QWidget):
             x_values.extend(jittered_x)
             y_values.extend(values)
 
-        return x_values, y_values
+            extra = {"Load case": load_case}
+            if result_set_name:
+                extra["Result set"] = result_set_name
+            payloads.extend(
+                build_row_payloads(
+                    df.loc[series.index].assign(_inspect_value=values),
+                    value_column="_inspect_value",
+                    value_label=self.y_label,
+                    identity_fields=JOINT_IDENTITY_FIELDS,
+                    extra=extra,
+                )
+            )
+
+        return x_values, y_values, payloads
 
     def _add_legend_item(self, color: str, label: str):
         """Add a legend item to the external legend with rounded card style."""
         # Create rounded card-style legend item
         legend_item = QWidget()
-        legend_item.setStyleSheet(f"""
+        legend_item.setStyleSheet("""
             QWidget {{
                 background-color: #161b22;
                 border: 1px solid #2c313a;

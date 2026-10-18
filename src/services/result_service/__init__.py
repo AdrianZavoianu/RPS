@@ -6,6 +6,8 @@ from .models import (
     ResultDatasetMeta,
     ComparisonDataset,
     ComparisonSeries,
+    LoadCaseComparisonDataset,
+    LoadCaseComparisonPanel,
 )
 from .service import ResultDataService
 
@@ -16,4 +18,6 @@ __all__ = [
     "ResultDatasetMeta",
     "ComparisonDataset",
     "ComparisonSeries",
+    "LoadCaseComparisonDataset",
+    "LoadCaseComparisonPanel",
 ]

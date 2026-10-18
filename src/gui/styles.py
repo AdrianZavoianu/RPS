@@ -4,6 +4,7 @@ Inspired by modern web applications with Tailwind-style design.
 """
 
 from gui.design_tokens import PALETTE
+from gui.icons.qss import qss_icon_url
 
 # Legacy color mapping for existing widgets
 COLORS = {
@@ -456,10 +457,9 @@ QComboBox::drop-down {{
 }}
 
 QComboBox::down-arrow {{
-    image: url(none);
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
-    border-top: 6px solid {COLORS['text']};
+    image: url("{qss_icon_url('disclosure.dropdown', COLORS['text'])}");
+    width: 12px;
+    height: 12px;
     margin-right: 8px;
 }}
 
@@ -501,17 +501,13 @@ QTreeWidget::branch {{
 }}
 
 QTreeWidget::branch:has-children:closed {{
-    image: url(none);
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
-    border-top: 6px solid {COLORS['text']};
+    image: url("{qss_icon_url('disclosure.expand', COLORS['text_secondary'])}");
+    border: none;
 }}
 
 QTreeWidget::branch:has-children:open {{
-    image: url(none);
-    border-left: 6px solid transparent;
-    border-right: 6px solid transparent;
-    border-bottom: 6px solid {COLORS['text']};
+    image: url("{qss_icon_url('disclosure.collapse', COLORS['text_secondary'])}");
+    border: none;
 }}
 
 QHeaderView {{

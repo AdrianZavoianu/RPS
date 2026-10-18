@@ -13,15 +13,24 @@ from .comparison_builder import (
     build_element_comparison,
     build_global_comparison,
     build_joint_comparison,
+    build_load_case_comparison,
 )
 from .maxmin_builder import build_drift_maxmin_dataset, build_generic_maxmin_dataset
 from .metadata import build_display_label
 from .rotation_builder import (
+    build_brace_axial_hinge_displacements_dataset,
     build_beam_rotations_dataset,
     build_column_rotations_dataset,
     build_quad_rotations_dataset,
+    build_wall_shear_hinge_displacements_dataset,
 )
-from .models import ComparisonDataset, MaxMinDataset, ResultDataset, ResultDatasetMeta
+from .models import (
+    ComparisonDataset,
+    LoadCaseComparisonDataset,
+    MaxMinDataset,
+    ResultDataset,
+    ResultDatasetMeta,
+)
 from .providers import (
     ElementDatasetProvider,
     JointDatasetProvider,
@@ -59,6 +68,7 @@ class ResultDataService:
         self._maxmin_cache: Dict[Tuple[str, int], Optional[MaxMinDataset]] = {}
         self._category_cache: Dict[int, Optional[int]] = {}
         self._comparison_cache: Dict[Tuple, Optional[ComparisonDataset]] = {}
+        self._load_case_comparison_cache: Dict[Tuple, Optional[LoadCaseComparisonDataset]] = {}
 
         self._stories = StoryProvider(self.story_repo, self.project_id)
         self._dataset_providers = {
@@ -75,6 +85,7 @@ class ResultDataService:
             ResultCategory.JOINT: JointDatasetProvider(
                 project_id=self.project_id,
                 joint_cache_repo=self.joint_cache_repo,
+                story_provider=self._stories,
             ),
         }
         self._element_result_query_repo = (
@@ -284,6 +295,26 @@ class ResultDataService:
         if not self.session or not self.element_repo:
             return None
         return build_quad_rotations_dataset(self.session, self.project_id, result_set_id, max_min)
+
+    def get_all_wall_shear_hinge_displacements_dataset(
+        self, result_set_id: int, max_min: str = "Max"
+    ) -> Optional[pd.DataFrame]:
+        """Return wall shear-hinge displacement points for the all-walls view."""
+        if not self.session or not self.element_repo:
+            return None
+        return build_wall_shear_hinge_displacements_dataset(
+            self.session, self.project_id, result_set_id, max_min
+        )
+
+    def get_all_brace_axial_hinge_displacements_dataset(
+        self, result_set_id: int, max_min: str = "Max"
+    ) -> Optional[pd.DataFrame]:
+        """Return brace axial-hinge displacement points for the all-braces view."""
+        if not self.session or not self.element_repo:
+            return None
+        return build_brace_axial_hinge_displacements_dataset(
+            self.session, self.project_id, result_set_id, max_min
+        )
 
     def get_all_column_rotations_dataset(
         self, result_set_id: int, max_min: str = "Max"
@@ -606,9 +637,63 @@ class ResultDataService:
         self._comparison_cache[cache_key] = dataset
         return dataset
 
+    def get_load_case_comparison(
+        self,
+        result_type: str,
+        direction: Optional[str],
+        result_set_ids: List[int],
+        element_id: Optional[int] = None,
+    ) -> Optional[LoadCaseComparisonDataset]:
+        """Per-load-case breakdown of a comparison (one panel per load case).
+
+        Companion to :meth:`get_comparison_dataset`, which averages the load
+        cases into a single line per result set.
+
+        Args:
+            result_type: Result type (e.g., 'Drifts', 'WallShears')
+            direction: Direction (e.g., 'X', 'V2') or None
+            result_set_ids: Result sets to compare
+            element_id: Element ID for element comparisons (None for global)
+        """
+        if not result_set_ids or not self.session:
+            return None
+
+        scope = "element" if element_id is not None else "global"
+        cache_key = (scope, result_type, direction, element_id, frozenset(result_set_ids))
+        if cache_key in self._load_case_comparison_cache:
+            return self._load_case_comparison_cache[cache_key]
+
+        transformer_key = f"{result_type}_{direction}" if direction else result_type
+        config = get_config(transformer_key)
+
+        from database.repositories import ResultSetRepository
+
+        if element_id is not None:
+
+            def fetch(result_set_id: int):
+                return self.get_element_dataset(element_id, result_type, direction, result_set_id)
+
+        else:
+
+            def fetch(result_set_id: int):
+                return self.get_standard_dataset(result_type, direction, result_set_id)
+
+        dataset = build_load_case_comparison(
+            result_type=result_type,
+            direction=direction,
+            result_set_ids=result_set_ids,
+            config=config,
+            fetch_dataset=fetch,
+            result_set_repo=ResultSetRepository(self.session),
+        )
+
+        self._load_case_comparison_cache[cache_key] = dataset
+        return dataset
+
     def invalidate_comparison_cache(self) -> None:
         """Clear all comparison cache entries."""
         self._comparison_cache.clear()
+        self._load_case_comparison_cache.clear()
 
     # ------------------------------------------------------------------
     # Cache controls

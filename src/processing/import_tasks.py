@@ -38,7 +38,7 @@ DEFAULT_IMPORT_TASKS: tuple[ImportTask, ...] = (
     ),
     ImportTask(
         label="Floors Displacements",
-        handler="_import_joint_displacements",
+        handler="_import_floor_displacements",
         phase="floor_displacements",
         sheets=("Joint Displacements",),
     ),
@@ -79,6 +79,18 @@ DEFAULT_IMPORT_TASKS: tuple[ImportTask, ...] = (
         sheets=("Hinge States",),
     ),
     ImportTask(
+        label="Wall Shear Hinges",
+        handler="_import_wall_shear_hinges",
+        phase="wall_shear_hinges",
+        sheets=("Hinge States",),
+    ),
+    ImportTask(
+        label="Brace Axial Hinges",
+        handler="_import_brace_axial_hinges",
+        phase="brace_axial_hinges",
+        sheets=("Hinge States",),
+    ),
+    ImportTask(
         label="Quad Rotations",
         handler="_import_quad_rotations",
         phase="quad_rotations",
@@ -94,6 +106,32 @@ DEFAULT_IMPORT_TASKS: tuple[ImportTask, ...] = (
         label="Vertical Displacements",
         handler="_import_vertical_displacements",
         phase="vertical_displacements",
-        sheets=("Joint Displacements", "Fou"),
+        sheets=("Joint Displacements",),
+    ),
+    ImportTask(
+        label="Joint Reactions",
+        handler="_import_joint_reactions",
+        phase="joint_reactions",
+        sheets=("Joint Reactions",),
+    ),
+    ImportTask(
+        label="Joint Drifts",
+        handler="_import_joint_drifts",
+        phase="joint_drifts",
+        sheets=("Joint Drifts",),
+    ),
+    ImportTask(
+        label="Joint Displacements",
+        handler="_import_joint_displacements",
+        phase="joint_displacements",
+        sheets=("Joint Displacements",),
+    ),
+    ImportTask(
+        label="Joint Accelerations",
+        handler="_import_joint_accelerations",
+        phase="joint_accelerations",
+        # ETABS names the sheet either way depending on export options
+        sheets=("Joint Accelerations - Absolute", "Joint Accelerations"),
+        require_all_sheets=False,
     ),
 )

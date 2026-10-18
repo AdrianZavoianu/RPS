@@ -14,7 +14,7 @@ import logging
 from pathlib import Path
 from typing import Optional, Set, List
 
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
+from PyQt6.QtCore import QSize, Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (
     QDialog,
     QVBoxLayout,
@@ -34,7 +34,8 @@ from PyQt6.QtWidgets import (
 )
 
 from ..design_tokens import FormStyles
-from ..ui_helpers import create_styled_button, create_styled_label, create_checkbox_icons
+from ..ui_helpers import create_styled_button, create_styled_label
+from gui.icons.qt_adapter import IconColors, get_icon
 
 logger = logging.getLogger(__name__)
 
@@ -87,7 +88,8 @@ class ImportDialogBase(QDialog):
         self._is_importing = False
 
         # Create checkbox icons
-        self._unchecked_icon, self._checked_icon = create_checkbox_icons()
+        self._unchecked_icon = get_icon("state.unchecked")
+        self._checked_icon = get_icon("state.checked")
 
         self._setup_base_ui()
         self._setup_specific_ui()
@@ -208,6 +210,8 @@ class ImportDialogBase(QDialog):
         layout.addWidget(cancel_btn)
 
         import_btn = create_styled_button("Import", variant="primary")
+        import_btn.setIcon(get_icon("action.import-results", colors=IconColors.on_accent()))
+        import_btn.setIconSize(QSize(16, 16))
         import_btn.clicked.connect(self._start_import)
         import_btn.setEnabled(False)
         layout.addWidget(import_btn)

@@ -208,6 +208,23 @@ RESULT_TYPE_SPECS: Tuple[ResultTypeSpec, ...] = (
         ),
     ),
     ResultTypeSpec(
+        key="WallShearHinges",
+        direction_suffix="_Displacement",
+        unit="mm",
+        decimal_places=2,
+        multiplier=1.0,
+        y_label="Wall Shear Hinge Displacement (mm)",
+        plot_mode="building_profile",
+        color_scheme="blue_orange",
+        variants=(
+            ResultTypeVariantSpec(
+                key_suffix="Displacement",
+                direction_suffix="_Displacement",
+                y_label="Wall Shear Hinge U2 Plastic Displacement (mm)",
+            ),
+        ),
+    ),
+    ResultTypeSpec(
         key="QuadRotations",
         direction_suffix="",
         unit="%",
@@ -280,6 +297,23 @@ RESULT_TYPE_SPECS: Tuple[ResultTypeSpec, ...] = (
                 key_suffix="Max",
                 direction_suffix="_Max",
                 y_label="Max Brace Axial Force (kN)",
+            ),
+        ),
+    ),
+    ResultTypeSpec(
+        key="BraceAxialHinges",
+        direction_suffix="_Displacement",
+        unit="mm",
+        decimal_places=2,
+        multiplier=1.0,
+        y_label="Brace Axial Hinge Displacement (mm)",
+        plot_mode="building_profile",
+        color_scheme="blue_orange",
+        variants=(
+            ResultTypeVariantSpec(
+                key_suffix="Displacement",
+                direction_suffix="_Displacement",
+                y_label="Brace Axial Hinge U1 Plastic Displacement (mm)",
             ),
         ),
     ),
@@ -362,6 +396,72 @@ RESULT_TYPE_SPECS: Tuple[ResultTypeSpec, ...] = (
         plot_mode="tabs",
         color_scheme="orange_blue",
     ),
+    ResultTypeSpec(
+        key="JointDrifts",
+        direction_suffix="",
+        unit="%",
+        decimal_places=3,
+        multiplier=1.0,
+        y_label="Joint Drift [%]",
+        plot_mode="tabs",
+        color_scheme="blue_orange",
+        variants=(
+            ResultTypeVariantSpec(
+                key_suffix="X",
+                direction_suffix="_X",
+                y_label="Joint Drift X [%]",
+            ),
+            ResultTypeVariantSpec(
+                key_suffix="Y",
+                direction_suffix="_Y",
+                y_label="Joint Drift Y [%]",
+            ),
+        ),
+    ),
+    ResultTypeSpec(
+        key="JointDisplacements",
+        direction_suffix="",
+        unit="mm",
+        decimal_places=1,
+        multiplier=1.0,
+        y_label="Joint Displacement (mm)",
+        plot_mode="tabs",
+        color_scheme="blue_orange",
+        variants=(
+            ResultTypeVariantSpec(
+                key_suffix="X",
+                direction_suffix="_X",
+                y_label="Joint Displacement UX (mm)",
+            ),
+            ResultTypeVariantSpec(
+                key_suffix="Y",
+                direction_suffix="_Y",
+                y_label="Joint Displacement UY (mm)",
+            ),
+        ),
+    ),
+    ResultTypeSpec(
+        key="JointAccelerations",
+        direction_suffix="",
+        unit="g",
+        decimal_places=3,
+        multiplier=1.0,
+        y_label="Joint Acceleration (g)",
+        plot_mode="tabs",
+        color_scheme="orange_blue",
+        variants=(
+            ResultTypeVariantSpec(
+                key_suffix="X",
+                direction_suffix="_X",
+                y_label="Joint Acceleration UX (g)",
+            ),
+            ResultTypeVariantSpec(
+                key_suffix="Y",
+                direction_suffix="_Y",
+                y_label="Joint Acceleration UY (g)",
+            ),
+        ),
+    ),
 )
 
 
@@ -390,6 +490,8 @@ def format_result_type_with_unit(result_type: str, direction: str = None) -> str
         "Forces": "Story Forces",
         "Displacements": "Floor Displacements",
         "WallShears": "Wall Shears",
+        "WallShearHinges": "Wall Shear Hinges",
+        "WallShearHinges_Displacement": "Wall Shear Hinge Displacements",
         "QuadRotations": "Quad Rotations",
         "ColumnShears": "Column Shears",
         "ColumnAxials": "Column Axials",
@@ -398,12 +500,23 @@ def format_result_type_with_unit(result_type: str, direction: str = None) -> str
         "BraceAxials": "Brace Axials",
         "BraceAxials_Min": "Min Brace Axial Force",
         "BraceAxials_Max": "Max Brace Axial Force",
+        "BraceAxialHinges": "Brace Axial Hinges",
+        "BraceAxialHinges_Displacement": "Brace Axial Hinge Displacements",
         "ColumnRotations": "Column Rotations",
         "BeamRotations": "Beam Rotations",
         "SoilPressures_Min": "Min Soil Pressures",
         "VerticalDisplacements_Min": "Min Vertical Displacements",
         "JointReactions_Max": "Joint Reactions - Compression (Max FZ)",
         "JointReactions_Min": "Joint Reactions - Tension (Min FZ)",
+        "JointDrifts": "Joint Drifts",
+        "JointDrifts_X": "Joint Drifts - X",
+        "JointDrifts_Y": "Joint Drifts - Y",
+        "JointAccelerations": "Joint Accelerations",
+        "JointAccelerations_X": "Joint Accelerations - X",
+        "JointAccelerations_Y": "Joint Accelerations - Y",
+        "JointDisplacements": "Joint Displacements",
+        "JointDisplacements_X": "Joint Displacements - X",
+        "JointDisplacements_Y": "Joint Displacements - Y",
     }
 
     # Get display name

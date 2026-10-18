@@ -118,3 +118,69 @@ def test_load_comparison_all_beam_rotations(monkeypatch):
     assert area.show_called
     assert area.comparison_all_rotations_widget.loaded
     assert len(area.comparison_all_rotations_widget.datasets) == 2
+
+
+def test_load_comparison_all_wall_shear_hinges_keeps_both_signs():
+    area = DummyArea()
+    window = DummyWindow()
+    comparison_set = DummyComparisonSet([1, 2])
+    window.data_service = RepoStub()
+
+    def get_displacements(result_set_id, max_min):
+        value = result_set_id if max_min == "Max" else -result_set_id
+        return pd.DataFrame(
+            {
+                "Element": ["W1"],
+                "Story": ["L1"],
+                "Rotation": [value],
+            }
+        )
+
+    window.result_service = type(
+        "RS",
+        (),
+        {"get_all_wall_shear_hinge_displacements_dataset": staticmethod(get_displacements)},
+    )
+
+    view_loaders.load_comparison_all_wall_shear_hinge_displacements(window, comparison_set, area)
+
+    assert area.show_called
+    assert area.comparison_all_rotations_widget.x_label.endswith("(mm)")
+    assert len(area.comparison_all_rotations_widget.datasets) == 2
+    assert list(area.comparison_all_rotations_widget.datasets[0][1]["Rotation"]) == [
+        1,
+        -1,
+    ]
+
+
+def test_load_comparison_all_brace_axial_hinges_keeps_both_signs():
+    area = DummyArea()
+    window = DummyWindow()
+    comparison_set = DummyComparisonSet([1, 2])
+    window.data_service = RepoStub()
+
+    def get_displacements(result_set_id, max_min):
+        value = 10 * result_set_id if max_min == "Max" else -11 * result_set_id
+        return pd.DataFrame(
+            {
+                "Element": ["D2"],
+                "Story": ["L1"],
+                "Rotation": [value],
+            }
+        )
+
+    window.result_service = type(
+        "RS",
+        (),
+        {"get_all_brace_axial_hinge_displacements_dataset": staticmethod(get_displacements)},
+    )
+
+    view_loaders.load_comparison_all_brace_axial_hinge_displacements(window, comparison_set, area)
+
+    assert area.show_called
+    assert "U1" in area.comparison_all_rotations_widget.x_label
+    assert len(area.comparison_all_rotations_widget.datasets) == 2
+    assert list(area.comparison_all_rotations_widget.datasets[0][1]["Rotation"]) == [
+        10,
+        -11,
+    ]

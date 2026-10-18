@@ -4,23 +4,28 @@ from __future__ import annotations
 
 import pandas as pd
 import pyqtgraph as pg
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import QSize, Qt, QTimer
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
     QSplitter,
-    QTableWidgetItem,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
+from gui.components.results_table_header import NumericTableWidgetItem
 from gui.styles import COLORS
-from services.result_service import ComparisonDataset
+from gui.icons.qt_adapter import IconColors, get_icon
+from gui.icons.widget import IconWidget
+from gui.ui_helpers import create_tab_button
+from services.result_service import ComparisonDataset, LoadCaseComparisonDataset
 from utils.color_utils import get_gradient_color
 
 from ..results_table_widget import ResultsTableWidget
+from .comparison_load_case_grid import ComparisonLoadCaseGrid, result_set_color
 
 
 class ComparisonPlotWidget(QWidget):
@@ -163,6 +168,10 @@ class ComparisonTableWidget(ResultsTableWidget):
             return
 
         # Set up table
+        self._column_names = list(dataset.data.columns)
+        self._non_selectable_columns = {"Story"}
+        self._current_sort_col = -1
+        self._current_sort_order = Qt.SortOrder.AscendingOrder
         self.table.setRowCount(len(dataset.data))
         self.table.setColumnCount(len(dataset.data.columns))
         self.table.setHorizontalHeaderLabels(list(dataset.data.columns))
@@ -170,7 +179,12 @@ class ComparisonTableWidget(ResultsTableWidget):
         # Populate table
         for row_idx, (_, row) in enumerate(dataset.data.iterrows()):
             for col_idx, (col_name, value) in enumerate(row.items()):
-                item = QTableWidgetItem()
+                sort_val = (
+                    None
+                    if col_name == "Story"
+                    else (float(value) if pd.notna(value) else float("-inf"))
+                )
+                item = NumericTableWidgetItem(sort_value=sort_val)
 
                 if col_name == "Story":
                     # Story column - centered
@@ -229,6 +243,7 @@ class ComparisonResultView(QWidget):
 
         self.table = ComparisonTableWidget()
         self.plot = ComparisonPlotWidget()
+        self.load_case_grid = ComparisonLoadCaseGrid()
         self.warnings_banner = None
         self._initial_sizes_set = False
 
@@ -246,8 +261,18 @@ class ComparisonResultView(QWidget):
             QTimer.singleShot(0, self._apply_splitter_proportions)
             self._initial_sizes_set = True
 
-    def set_dataset(self, dataset: ComparisonDataset) -> None:
-        """Populate the table and plot with the provided comparison dataset."""
+    def set_dataset(
+        self,
+        dataset: ComparisonDataset,
+        load_case_dataset: LoadCaseComparisonDataset | None = None,
+    ) -> None:
+        """Populate the comparison view.
+
+        Args:
+            dataset: Averaged comparison (one line per result set).
+            load_case_dataset: Optional per-load-case breakdown powering the
+                "By load case" mode; that mode is disabled when omitted.
+        """
         # Show/hide warnings banner
         if dataset.warnings:
             if not self.warnings_banner:
@@ -264,13 +289,26 @@ class ComparisonResultView(QWidget):
         # Load data into plot (multi-series)
         self._load_plot(dataset)
 
+        # Supplementary per-load-case page
+        self.load_case_grid.set_dataset(load_case_dataset)
+        has_panels = bool(load_case_dataset and load_case_dataset.panels)
+        self._load_case_button.setEnabled(has_panels)
+        self._load_case_button.setToolTip(
+            "Compare each load case separately"
+            if has_panels
+            else "No load cases are shared by the selected result sets"
+        )
+        if not has_panels:
+            self._set_mode(average=True)
+
         # Force splitter proportions
         QTimer.singleShot(100, self._apply_splitter_proportions)
 
     def clear(self) -> None:
-        """Reset table, plot, and warnings."""
+        """Reset table, plot, grid, and warnings."""
         self.table.clear_data()
         self.plot.clear_plots()
+        self.load_case_grid.clear()
         if self.warnings_banner:
             self.warnings_banner.hide()
 
@@ -286,6 +324,22 @@ class ComparisonResultView(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
+
+        # Mode switch: averaged comparison vs per-load-case grid
+        mode_bar = QWidget()
+        mode_layout = QHBoxLayout(mode_bar)
+        mode_layout.setContentsMargins(4, 0, 4, 4)
+        mode_layout.setSpacing(4)
+
+        self._average_button = create_tab_button("Average", active=True)
+        self._average_button.clicked.connect(lambda: self._set_mode(average=True))
+        self._load_case_button = create_tab_button("By load case")
+        self._load_case_button.clicked.connect(lambda: self._set_mode(average=False))
+
+        mode_layout.addStretch()
+        mode_layout.addWidget(self._average_button)
+        mode_layout.addWidget(self._load_case_button)
+        layout.addWidget(mode_bar)
 
         # Splitter for table and plot
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -309,9 +363,19 @@ class ComparisonResultView(QWidget):
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
 
-        layout.addWidget(splitter)
-
         self._splitter = splitter
+
+        # The grid replaces table+plot so it gets the full width
+        self._pages = QStackedWidget()
+        self._pages.addWidget(splitter)
+        self._pages.addWidget(self.load_case_grid)
+        layout.addWidget(self._pages)
+
+    def _set_mode(self, average: bool) -> None:
+        """Switch between the averaged comparison and the per-load-case grid."""
+        self._pages.setCurrentIndex(0 if average else 1)
+        self._average_button.setChecked(average)
+        self._load_case_button.setChecked(not average)
 
     def _create_warnings_banner(self) -> None:
         """Create warnings banner (inserted at top of layout)."""
@@ -321,8 +385,10 @@ class ComparisonResultView(QWidget):
         banner_layout.setSpacing(12)
 
         # Warning icon
-        icon_label = QLabel("⚠")
-        icon_label.setStyleSheet(f"color: {COLORS['warning']}; font-size: 16px; font-weight: bold;")
+        icon_label = IconWidget(
+            get_icon("state.warning", colors=IconColors(*([COLORS["warning"]] * 5))),
+            accessible_name="Warning",
+        )
 
         # Warning text
         self.warnings_text = QLabel()
@@ -330,7 +396,11 @@ class ComparisonResultView(QWidget):
         self.warnings_text.setStyleSheet(f"color: {COLORS['text']}; font-size: 13px;")
 
         # Dismiss button
-        dismiss_btn = QPushButton("✗")
+        dismiss_btn = QPushButton()
+        dismiss_btn.setIcon(get_icon("core.close"))
+        dismiss_btn.setIconSize(QSize(16, 16))
+        dismiss_btn.setAccessibleName("Dismiss warnings")
+        dismiss_btn.setToolTip("Dismiss warnings")
         dismiss_btn.setFixedSize(24, 24)
         dismiss_btn.setStyleSheet(f"""
             QPushButton {{
@@ -434,16 +504,6 @@ class ComparisonResultView(QWidget):
         story_labels = stories
         story_positions = list(range(len(stories)))
 
-        # Define colors for each result set
-        colors = [
-            "#3b82f6",  # Blue
-            "#ef4444",  # Red
-            "#10b981",  # Green
-            "#f59e0b",  # Orange
-            "#8b5cf6",  # Purple
-            "#ec4899",  # Pink
-        ]
-
         # Clear plot items
         self.plot._plot_items.clear()
         self.plot._average_plot_item = None
@@ -458,8 +518,8 @@ class ComparisonResultView(QWidget):
 
             numeric_values = [0.0 if pd.isna(v) else v for v in values]
 
-            # Use cycling colors
-            color = colors[idx % len(colors)]
+            # Same colour the result set gets in the per-load-case grid
+            color = result_set_color(idx)
 
             # Plot the series
             plot_item = plot.plot(numeric_values, story_positions, pen=pg.mkPen(color, width=3))

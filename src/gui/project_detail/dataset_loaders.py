@@ -51,6 +51,18 @@ def load_all_rotations(window, result_set_id: int):
     view_loaders.load_all_rotations(window, result_set_id, window.content_area)
 
 
+def load_all_wall_shear_hinge_displacements(window, result_set_id: int):
+    """Load and display all wall shear-hinge displacements."""
+    view_loaders.load_all_wall_shear_hinge_displacements(window, result_set_id, window.content_area)
+
+
+def load_all_brace_axial_hinge_displacements(window, result_set_id: int):
+    """Load and display all brace axial-hinge displacements."""
+    view_loaders.load_all_brace_axial_hinge_displacements(
+        window, result_set_id, window.content_area
+    )
+
+
 def load_all_column_rotations(window, result_set_id: int):
     """Load and display all column rotations."""
     view_loaders.load_all_column_rotations(window, result_set_id, window.content_area)
@@ -111,6 +123,20 @@ def load_comparison_all_rotations(window, comparison_set):
     view_loaders.load_comparison_all_rotations(window, comparison_set, window.content_area)
 
 
+def load_comparison_all_wall_shear_hinge_displacements(window, comparison_set):
+    """Load and display the all-wall shear-hinge displacement comparison."""
+    view_loaders.load_comparison_all_wall_shear_hinge_displacements(
+        window, comparison_set, window.content_area
+    )
+
+
+def load_comparison_all_brace_axial_hinge_displacements(window, comparison_set):
+    """Load and display the all-brace axial-hinge displacement comparison."""
+    view_loaders.load_comparison_all_brace_axial_hinge_displacements(
+        window, comparison_set, window.content_area
+    )
+
+
 def load_comparison_joint_scatter(window, comparison_set, result_type: str):
     """Load and display joint results comparison scatter plot."""
     view_loaders.load_comparison_joint_scatter(
@@ -166,11 +192,14 @@ def create_comparison_set(window):
                 description=data["description"],
             )
 
+            window.session.expire_all()
+            if hasattr(window, "result_service") and window.result_service:
+                window.result_service.invalidate_comparison_cache()
+
             QMessageBox.information(
                 window,
                 "Comparison Set Created",
-                f"Comparison set '{data['name']}' has been created successfully!\n\n"
-                "Reload the project data to see it in the browser.",
+                f"Comparison set '{data['name']}' has been created successfully!",
             )
 
             window.load_project_data()
@@ -218,6 +247,8 @@ __all__ = [
     "load_maxmin_dataset",
     "load_element_maxmin_dataset",
     "load_all_rotations",
+    "load_all_wall_shear_hinge_displacements",
+    "load_all_brace_axial_hinge_displacements",
     "load_all_column_rotations",
     "load_all_beam_rotations",
     "load_all_brace_axials",
@@ -230,6 +261,8 @@ __all__ = [
     "load_pushover_curve",
     "load_all_pushover_curves",
     "load_comparison_all_rotations",
+    "load_comparison_all_wall_shear_hinge_displacements",
+    "load_comparison_all_brace_axial_hinge_displacements",
     "load_comparison_joint_scatter",
     "create_comparison_set",
     "get_available_result_types",

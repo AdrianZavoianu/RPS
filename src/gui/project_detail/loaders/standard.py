@@ -32,7 +32,7 @@ def load_standard_dataset(
             window.statusBar().showMessage(f"No data available for {result_type} ({direction})")
             return
 
-        area.content_title.setText(f"> {dataset.meta.display_name}")
+        area.content_title.setText(f"{dataset.meta.display_name}")
         area.standard_view.set_dataset(dataset, shorthand_mapping=shorthand_mapping)
 
         story_count = len(dataset.data.index)
@@ -74,7 +74,7 @@ def load_element_dataset(
             window.statusBar().showMessage("No data available for element results")
             return
 
-        area.content_title.setText(f"> {dataset.meta.display_name}")
+        area.content_title.setText(f"{dataset.meta.display_name}")
         logger.debug("Passing mapping to standard_view: %s", shorthand_mapping is not None)
         area.standard_view.set_dataset(dataset, shorthand_mapping=shorthand_mapping)
 
@@ -113,7 +113,7 @@ def load_joint_dataset(
             window.statusBar().showMessage("No data available for joint results")
             return
 
-        area.content_title.setText(f"> {dataset.meta.display_name}")
+        area.content_title.setText(f"{dataset.meta.display_name}")
         logger.debug("Passing mapping to standard_view: %s", shorthand_mapping is not None)
         area.standard_view.set_dataset(dataset, shorthand_mapping=shorthand_mapping)
 
@@ -140,12 +140,12 @@ def load_maxmin_dataset(
 
         if not dataset or dataset.data.empty:
             area.maxmin_widget.clear_data()
-            area.content_title.setText("> Max/Min Results")
+            area.content_title.setText("Max/Min Results")
             window.statusBar().showMessage("No absolute max/min data available")
             return
 
         area.maxmin_widget.load_dataset(dataset)
-        area.content_title.setText(f"> {dataset.meta.display_name}")
+        area.content_title.setText(f"{dataset.meta.display_name}")
 
         story_count = len(dataset.data.index)
         window.statusBar().showMessage(
@@ -173,12 +173,12 @@ def load_element_maxmin_dataset(
 
         if not dataset or dataset.data.empty:
             area.maxmin_widget.clear_data()
-            area.content_title.setText("> Element Max/Min Results")
+            area.content_title.setText("Element Max/Min Results")
             window.statusBar().showMessage("No element max/min data available")
             return
 
         area.maxmin_widget.load_dataset(dataset)
-        area.content_title.setText(f"> {dataset.meta.display_name}")
+        area.content_title.setText(f"{dataset.meta.display_name}")
 
         story_count = len(dataset.data.index)
         window.statusBar().showMessage(

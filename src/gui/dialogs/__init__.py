@@ -14,6 +14,8 @@ from .load_case import (
     SheetConflictDialog,
 )
 from .settings import DiagnosticsDialog
+from .manage_results_dialog import ManageResultsDialog
+from .rename_dialog import RenameDialog
 
 __all__ = [
     # Import dialogs
@@ -30,4 +32,7 @@ __all__ = [
     "SheetConflictDialog",
     # Settings dialogs
     "DiagnosticsDialog",
+    # Management dialogs
+    "ManageResultsDialog",
+    "RenameDialog",
 ]

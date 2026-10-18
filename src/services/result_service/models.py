@@ -62,3 +62,34 @@ class ComparisonDataset:
     data: pd.DataFrame  # Columns: Story | DES_Avg | MCE_Avg | SLE_Avg | Delta
     meta: ResultDatasetMeta
     warnings: List[str] = field(default_factory=list)  # Aggregate warnings for missing data
+
+
+@dataclass
+class LoadCaseComparisonPanel:
+    """One load case, compared across result sets.
+
+    ``values`` maps a result set name to its value per story, aligned with the
+    parent dataset's ``stories`` list (None where the story has no data).
+    """
+
+    load_case: str
+    values: Dict[str, List[Optional[float]]]
+
+
+@dataclass
+class LoadCaseComparisonDataset:
+    """Per-load-case breakdown behind an averaged comparison.
+
+    The averaged comparison collapses every ground motion into one line per
+    result set; this keeps them separate so each load case can be compared
+    side by side.
+    """
+
+    result_type: str
+    direction: Optional[str]
+    config: ResultTypeConfig
+    stories: List[str]
+    result_set_names: List[str]
+    panels: List[LoadCaseComparisonPanel]
+    meta: ResultDatasetMeta
+    warnings: List[str] = field(default_factory=list)

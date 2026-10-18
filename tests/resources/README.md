@@ -66,3 +66,16 @@ def test_parser_produces_expected_output(sample_nltha_file):
 - Update fixtures when data format changes
 - Keep fixtures minimal (few rows) for fast tests
 - Document any special cases in fixture comments
+
+## Project Workbooks
+
+Full ETABS exports from real projects are not committed. They live in the data
+workspace `RPS_DATA_DIR` (default `C:\SoftDev\RPS_Data`) under `test_input/`, and
+`tests/conftest.py` records their sha256 fingerprints. Tests that need a full workbook
+take the `project_workbook` fixture: it skips with the missing path when the file is
+absent and fails when its bytes no longer match the fingerprint.
+
+`nltha/joint_results_trimmed.xlsx` is the committed CI fixture for joint drifts and
+joint accelerations: the three header rows plus the Max/Min rows of two joints for
+TH01 and TH02 from each workbook, without the Program Control sheet. Rebuild it with
+`pipenv run python tests/resources/build_joint_results_fixture.py`.

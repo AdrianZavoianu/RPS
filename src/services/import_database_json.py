@@ -17,6 +17,7 @@ from database.models import (
     WallShear,
     GlobalResultsCache,
     ElementResultsCache,
+    JointResultsCache,
 )
 
 logger = logging.getLogger(__name__)
@@ -42,7 +43,7 @@ def import_database_from_json(
 
         # Import normalized tables
         if progress_callback:
-            progress_callback("Importing story drifts...", 0, 9)
+            progress_callback("Importing story drifts...", 0, 10)
 
         drift_records = normalized_data.get("story_drifts", [])
         logger.debug("Found %s story_drifts records in JSON", len(drift_records))
@@ -67,7 +68,7 @@ def import_database_from_json(
         logger.debug("Imported %s story_drifts records", drift_count)
 
         if progress_callback:
-            progress_callback("Importing story accelerations...", 1, 9)
+            progress_callback("Importing story accelerations...", 1, 10)
 
         accel_records = normalized_data.get("story_accelerations", [])
         logger.debug("Found %s story_accelerations records in JSON", len(accel_records))
@@ -106,7 +107,7 @@ def import_database_from_json(
         logger.debug("Imported %s story_accelerations records", accel_count)
 
         if progress_callback:
-            progress_callback("Importing story forces...", 2, 6)
+            progress_callback("Importing story forces...", 2, 10)
 
         force_records = normalized_data.get("story_forces", [])
         logger.debug("Found %s story_forces records in JSON", len(force_records))
@@ -141,7 +142,7 @@ def import_database_from_json(
         logger.debug("Imported %s story_forces records", force_count)
 
         if progress_callback:
-            progress_callback("Importing story displacements...", 3, 6)
+            progress_callback("Importing story displacements...", 3, 10)
 
         disp_records = normalized_data.get("story_displacements", [])
         logger.debug("Found %s story_displacements records in JSON", len(disp_records))
@@ -176,7 +177,7 @@ def import_database_from_json(
 
         # Import absolute max/min drifts
         if progress_callback:
-            progress_callback("Importing max/min drifts...", 4, 9)
+            progress_callback("Importing max/min drifts...", 4, 10)
 
         maxmin_records = normalized_data.get("absolute_maxmin_drifts", [])
         logger.debug("Found %s absolute_maxmin_drifts records in JSON", len(maxmin_records))
@@ -205,7 +206,7 @@ def import_database_from_json(
 
         # Import quad rotations
         if progress_callback:
-            progress_callback("Importing quad rotations...", 5, 9)
+            progress_callback("Importing quad rotations...", 5, 10)
 
         quad_records = normalized_data.get("quad_rotations", [])
         logger.debug("Found %s quad_rotations records in JSON", len(quad_records))
@@ -232,7 +233,7 @@ def import_database_from_json(
 
         # Import wall shears
         if progress_callback:
-            progress_callback("Importing wall shears...", 6, 9)
+            progress_callback("Importing wall shears...", 6, 10)
 
         wall_records = normalized_data.get("wall_shears", [])
         logger.debug("Found %s wall_shears records in JSON", len(wall_records))
@@ -261,7 +262,7 @@ def import_database_from_json(
 
         # Import cache tables
         if progress_callback:
-            progress_callback("Importing global cache...", 7, 9)
+            progress_callback("Importing global cache...", 7, 10)
 
         global_cache_records = cache_data.get("global_results_cache", [])
         logger.debug("Found %s global_results_cache records in JSON", len(global_cache_records))
@@ -285,7 +286,7 @@ def import_database_from_json(
         logger.debug("Imported %s global_results_cache records", global_cache_count)
 
         if progress_callback:
-            progress_callback("Importing element cache...", 8, 9)
+            progress_callback("Importing element cache...", 8, 10)
 
         element_cache_records = cache_data.get("element_results_cache", [])
         logger.debug("Found %s element_results_cache records in JSON", len(element_cache_records))
@@ -309,6 +310,29 @@ def import_database_from_json(
                 element_cache_count += 1
 
         logger.debug("Imported %s element_results_cache records", element_cache_count)
+
+        if progress_callback:
+            progress_callback("Importing joint cache...", 9, 10)
+
+        joint_cache_records = cache_data.get("joint_results_cache", [])
+        logger.debug("Found %s joint_results_cache records in JSON", len(joint_cache_records))
+        joint_cache_count = 0
+
+        for cache_data_row in joint_cache_records:
+            result_set_id = result_set_mapping.get(cache_data_row["result_set_name"])
+            if result_set_id:
+                entry = JointResultsCache(
+                    project_id=project_id,
+                    result_set_id=result_set_id,
+                    result_type=cache_data_row["result_type"],
+                    shell_object=cache_data_row["shell_object"],
+                    unique_name=cache_data_row["unique_name"],
+                    results_matrix=cache_data_row["results_matrix"],
+                )
+                session.add(entry)
+                joint_cache_count += 1
+
+        logger.debug("Imported %s joint_results_cache records", joint_cache_count)
 
         session.commit()
         logger.info("Database import complete")

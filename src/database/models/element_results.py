@@ -1,4 +1,4 @@
-"""Element-level result models: WallShear, QuadRotation, ColumnShear, ColumnAxial, BraceAxial, ColumnRotation, BeamRotation."""
+"""Element-level structural response models."""
 
 from sqlalchemy import (
     Column,
@@ -48,6 +48,98 @@ class WallShear(Base):
 
     def __repr__(self):
         return f"<WallShear(element_id={self.element_id}, story_id={self.story_id}, case={self.load_case_id}, dir={self.direction}, force={self.force})>"
+
+
+class WallShearHinge(Base):
+    """Wall shear-hinge U2 plastic displacement results from Hinge States.
+
+    These rows are intentionally independent of :class:`BeamRotation`: wall
+    hinges use translational U2 plastic displacement in millimetres, while beam
+    hinges use R3 plastic rotation in radians.
+    """
+
+    __tablename__ = "wall_shear_hinges"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    element_id = Column(Integer, ForeignKey("elements.id"), nullable=False)
+    story_id = Column(Integer, ForeignKey("stories.id"), nullable=False)
+    load_case_id = Column(Integer, ForeignKey("load_cases.id"), nullable=False)
+    result_category_id = Column(Integer, ForeignKey("result_categories.id"), nullable=True)
+    frame_unique_name = Column(String(100), nullable=True)
+    hinge = Column(String(100), nullable=True)
+    generated_hinge = Column(String(100), nullable=True)
+    rel_dist = Column(Float, nullable=True)
+    displacement = Column(Float, nullable=False)
+    max_displacement = Column(Float, nullable=True)
+    min_displacement = Column(Float, nullable=True)
+    story_sort_order = Column(Integer, nullable=True)
+
+    element = relationship("Element", back_populates="wall_shear_hinges")
+    story = relationship("Story")
+    load_case = relationship("LoadCase", back_populates="wall_shear_hinges")
+    result_category = relationship("ResultCategory", back_populates="wall_shear_hinges")
+
+    __table_args__ = (
+        Index(
+            "ix_wallhinge_element_story_case",
+            "element_id",
+            "story_id",
+            "load_case_id",
+        ),
+        Index("ix_wallhinge_category", "result_category_id"),
+    )
+
+    def __repr__(self):
+        return (
+            f"<WallShearHinge(element_id={self.element_id}, story_id={self.story_id}, "
+            f"case={self.load_case_id}, displacement={self.displacement})>"
+        )
+
+
+class BraceAxialHinge(Base):
+    """Brace axial-hinge U1 plastic displacement results from Hinge States.
+
+    Brace axial hinges are intentionally independent of brace axial forces,
+    wall U2 shear hinges, and beam R3 rotation hinges.  Their translational U1
+    plastic displacement is stored in millimetres.
+    """
+
+    __tablename__ = "brace_axial_hinges"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    element_id = Column(Integer, ForeignKey("elements.id"), nullable=False)
+    story_id = Column(Integer, ForeignKey("stories.id"), nullable=False)
+    load_case_id = Column(Integer, ForeignKey("load_cases.id"), nullable=False)
+    result_category_id = Column(Integer, ForeignKey("result_categories.id"), nullable=True)
+    frame_unique_name = Column(String(100), nullable=True)
+    hinge = Column(String(100), nullable=True)
+    generated_hinge = Column(String(100), nullable=True)
+    rel_dist = Column(Float, nullable=True)
+    displacement = Column(Float, nullable=False)
+    max_displacement = Column(Float, nullable=True)
+    min_displacement = Column(Float, nullable=True)
+    story_sort_order = Column(Integer, nullable=True)
+
+    element = relationship("Element", back_populates="brace_axial_hinges")
+    story = relationship("Story")
+    load_case = relationship("LoadCase", back_populates="brace_axial_hinges")
+    result_category = relationship("ResultCategory", back_populates="brace_axial_hinges")
+
+    __table_args__ = (
+        Index(
+            "ix_bracehinge_element_story_case",
+            "element_id",
+            "story_id",
+            "load_case_id",
+        ),
+        Index("ix_bracehinge_category", "result_category_id"),
+    )
+
+    def __repr__(self):
+        return (
+            f"<BraceAxialHinge(element_id={self.element_id}, story_id={self.story_id}, "
+            f"case={self.load_case_id}, displacement={self.displacement})>"
+        )
 
 
 class QuadRotation(Base):

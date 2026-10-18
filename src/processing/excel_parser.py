@@ -3,11 +3,95 @@
 Refactored from ETDB_Functions.py to be more modular and database-oriented.
 """
 
-import pandas as pd
+import logging
 from pathlib import Path
 from typing import List, Tuple, Optional, Dict, Any
 
+import pandas as pd
+
 from utils.timing import timed
+
+logger = logging.getLogger(__name__)
+
+# Lateral displacement tolerance (mm) for identifying fully-restrained
+# foundation joints.  ETABS may report small solver-noise values
+# (~1e-5 mm) even on restrained DOFs, so we use 0.001 mm.
+FOUNDATION_LATERAL_TOLERANCE_MM = 1e-3
+
+
+def normalize_joint_names(values: pd.Series) -> pd.Series:
+    """Normalize Excel joint identifiers without truncating named joints."""
+    return values.astype("string").str.strip().str.replace(r"\.0+$", "", regex=True)
+
+
+def read_foundation_joint_list(excel_file: pd.ExcelFile) -> List[str]:
+    """Read a case-insensitive Fou sheet in plain-list or ETABS format."""
+    sheet = next((s for s in excel_file.sheet_names if s.strip().lower() == "fou"), None)
+    if sheet is None:
+        return []
+
+    raw = excel_file.parse(sheet_name=sheet, header=None).dropna(how="all")
+    if raw.empty:
+        return []
+
+    # Locate the header so plain lists and ETABS layouts retain every joint.
+    values = raw.iloc[1:, 0]
+    for column in raw.columns:
+        headers = raw[column].astype("string").str.strip().str.lower().eq("unique name")
+        if headers.any():
+            values = raw.loc[headers[headers].index[0] + 1 :, column]
+            break
+
+    names = normalize_joint_names(values).dropna()
+    return names[names.ne("")].drop_duplicates().tolist()
+
+
+def detect_foundation_joints(df: pd.DataFrame) -> List[str]:
+    """Detect foundation spring joints from displacement envelopes in mm.
+
+    Prefer Base (case-insensitive) if present. Otherwise use candidate stories
+    containing laterally restrained, vertically deforming joints; story names
+    alone cannot establish elevation order. Every case/step must have numeric
+    data, max(abs(Ux/Uy)) <= 0.001 mm, and max(abs(Uz)) > 0.
+    Return unique names in first-appearance order without modifying the input.
+    """
+    required = ["Story", "Unique Name", "Ux", "Uy", "Uz"]
+    if df.empty or not set(required).issubset(df.columns):
+        return []
+
+    data = df[required].dropna(subset=["Story", "Unique Name"]).copy()
+    data["Unique Name"] = normalize_joint_names(data["Unique Name"])
+    data["Story"] = data["Story"].astype("string").str.strip().str.lower()
+    data = data[data["Story"].ne("") & data["Unique Name"].ne("")]
+    for col in ("Ux", "Uy", "Uz"):
+        data[col] = pd.to_numeric(data[col], errors="coerce").replace(
+            [float("inf"), -float("inf")], float("nan")
+        )
+
+    base_rows = data["Story"].eq("base")
+    if base_rows.any():
+        data = data[base_rows].copy()
+
+    # Missing/invalid numbers cannot establish restraint, even when other
+    # cases for the same joint contain valid values.
+    displacement_columns = ["Ux", "Uy", "Uz"]
+    data[displacement_columns] = data[displacement_columns].abs()
+    grouped = data.groupby("Unique Name", sort=False)
+    maxima = grouped[displacement_columns].max()
+    complete = grouped[displacement_columns].count().eq(grouped.size(), axis=0).all(axis=1)
+    valid = (
+        complete
+        & maxima["Ux"].le(FOUNDATION_LATERAL_TOLERANCE_MM)
+        & maxima["Uy"].le(FOUNDATION_LATERAL_TOLERANCE_MM)
+        & maxima["Uz"].gt(0)
+    )
+    result = maxima.index[valid].tolist()
+    if result:
+        logger.info(
+            "Auto-detected %d foundation joints from Joint Displacements",
+            len(result),
+        )
+    return result
 
 
 class ExcelParser:
@@ -215,10 +299,11 @@ class ExcelParser:
 
         return df, load_cases, stories, piers
 
-    def get_joint_displacements(self) -> Tuple[pd.DataFrame, List[str], List[str]]:
-        """Parse joint displacement data (global) from Excel file.
+    def get_floor_displacements(self) -> Tuple[pd.DataFrame, List[str], List[str]]:
+        """Parse floor (story-level) displacements from the 'Joint Displacements' sheet.
 
-        Uses 'Joint Displacements' sheet for global story displacements.
+        Feeds the "Floors Displacements" import task. See
+        :meth:`get_joint_displacements` for the per-joint view of the same sheet.
 
         Returns:
             Tuple of (DataFrame, load_cases, stories)
@@ -496,6 +581,130 @@ class ExcelParser:
 
         return df, load_cases, stories, beams_list
 
+    def get_wall_shear_hinge_states(
+        self,
+    ) -> Tuple[pd.DataFrame, List[str], List[str], List[str]]:
+        """Parse wall U2 plastic shear-hinge displacements from Hinge States.
+
+        This path is deliberately separate from :meth:`get_hinge_states`, which
+        remains beam-only and reads R3 Plastic rotations. Wall rows are selected
+        by their ``W`` Frame/Wall prefix and retain hinge identity metadata.
+        """
+        sheet = "Hinge States"
+        # Story, Frame/Wall, Unique Name, Output Case, Step Type, Hinge,
+        # Generated Hinge, Rel Dist, U2 Plastic
+        columns = [0, 1, 2, 3, 5, 6, 7, 8, 17]
+        df = self.read_sheet(sheet, columns)
+
+        if "Frame/Wall" in df.columns:
+            wall_names = df["Frame/Wall"].astype(str).str.upper()
+            df = df[wall_names.str.startswith("W", na=False)].copy()
+
+        unique_vals = self.get_unique_values(df, ["Output Case", "Story", "Frame/Wall"])
+        return (
+            df,
+            unique_vals["Output Case"],
+            unique_vals["Story"],
+            unique_vals["Frame/Wall"],
+        )
+
+    def get_brace_axial_hinge_states(
+        self,
+    ) -> Tuple[pd.DataFrame, List[str], List[str], List[str]]:
+        """Parse brace U1 plastic axial-hinge displacements from Hinge States.
+
+        Brace rows are selected by their ``D`` Frame/Wall prefix.  This keeps
+        them separate from wall U2 shear hinges and beam R3 rotation hinges,
+        even though ETABS exports all three families on the same sheet.
+        """
+        sheet = "Hinge States"
+        # Story, Frame/Wall, Unique Name, Output Case, Step Type, Hinge,
+        # Generated Hinge, Rel Dist, U1 Plastic
+        columns = [0, 1, 2, 3, 5, 6, 7, 8, 16]
+        df = self.read_sheet(sheet, columns)
+
+        if "Frame/Wall" in df.columns:
+            brace_names = df["Frame/Wall"].astype(str).str.upper()
+            df = df[brace_names.str.startswith("D", na=False)].copy()
+
+        unique_vals = self.get_unique_values(df, ["Output Case", "Story", "Frame/Wall"])
+        return (
+            df,
+            unique_vals["Output Case"],
+            unique_vals["Story"],
+            unique_vals["Frame/Wall"],
+        )
+
+    def get_joint_reactions(self) -> Tuple[pd.DataFrame, List[str], List[str]]:
+        """Parse joint FZ reaction Max/Min envelopes from Joint Reactions.
+
+        Dedicated pile/spring reaction exports do not necessarily include a
+        ``Fou`` sheet, so every joint present on this sheet is retained.
+        """
+        sheet = "Joint Reactions"
+        if not self.validate_sheet_exists(sheet):
+            return pd.DataFrame(), [], []
+
+        # Story, Label, Unique Name, Output Case, Step Type, FZ
+        df = self.read_sheet(sheet, [0, 1, 2, 3, 5, 8], skiprows=[0, 2])
+        df.columns = [
+            "Story",
+            "Label",
+            "Unique Name",
+            "Output Case",
+            "Step Type",
+            "FZ",
+        ]
+        if df.empty:
+            return pd.DataFrame(), [], []
+
+        df = df.dropna(subset=["Story", "Unique Name", "Output Case", "Step Type", "FZ"]).copy()
+        for column in ("Story", "Label", "Unique Name", "Output Case", "Step Type"):
+            df[column] = df[column].astype(str).str.strip()
+        for column in ("Label", "Unique Name"):
+            df[column] = df[column].str.replace(r"\.0$", "", regex=True)
+
+        df["FZ"] = pd.to_numeric(df["FZ"], errors="coerce")
+        df = df.dropna(subset=["FZ"])
+        df = df[(df["Story"] != "") & (df["Unique Name"] != "") & (df["Output Case"] != "")]
+        df = df[df["Step Type"].isin(["Max", "Min"])].copy()
+        if df.empty:
+            return pd.DataFrame(), [], []
+
+        keys = ["Unique Name", "Output Case"]
+        metadata = df.groupby(keys, sort=False, as_index=False).agg(
+            {"Story": "first", "Label": "first"}
+        )
+        max_values = (
+            df[df["Step Type"] == "Max"]
+            .groupby(keys, sort=False, as_index=False)["FZ"]
+            .max()
+            .rename(columns={"FZ": "Max FZ"})
+        )
+        min_values = (
+            df[df["Step Type"] == "Min"]
+            .groupby(keys, sort=False, as_index=False)["FZ"]
+            .min()
+            .rename(columns={"FZ": "Min FZ"})
+        )
+
+        result = metadata.merge(max_values, on=keys, how="left").merge(
+            min_values, on=keys, how="left"
+        )
+        result = result[
+            [
+                "Story",
+                "Label",
+                "Unique Name",
+                "Output Case",
+                "Max FZ",
+                "Min FZ",
+            ]
+        ]
+        load_cases = result["Output Case"].dropna().unique().tolist()
+        unique_joints = result["Unique Name"].dropna().unique().tolist()
+        return result, load_cases, unique_joints
+
     def get_soil_pressures(self) -> Tuple[pd.DataFrame, List[str], List[str]]:
         """Parse soil pressure data from 'Soil Pressures' sheet.
 
@@ -547,38 +756,49 @@ class ExcelParser:
 
         return grp, load_cases, unique_elements
 
+    def get_explicit_foundation_joints(self) -> List[str]:
+        """Return the workbook's manual Fou list, if populated."""
+        return read_foundation_joint_list(self._get_excel_file())
+
     def get_foundation_joints(self) -> List[str]:
-        """Parse foundation joint list from 'Fou' sheet.
+        """Identify foundation joints for vertical displacement analysis.
+
+        Resolution order:
+        1. If a ``Fou`` / ``FOU`` sheet exists and is non-empty, use it
+           (backwards-compatible).
+        2. Otherwise, auto-detect from the ``Joint Displacements`` sheet
+           using :func:`detect_foundation_joints`.
 
         Returns:
-            List of unique joint names (strings) to monitor for vertical displacements
+            List of unique joint names (strings) to monitor for vertical
+            displacements.
         """
-        sheet = "Fou"
+        joint_names = self.get_explicit_foundation_joints()
+        if joint_names:
+            return joint_names
 
-        if not self.validate_sheet_exists(sheet):
-            return []
+        # --- Priority 2: auto-detect from Joint Displacements ------------
+        if self.validate_sheet_exists("Joint Displacements"):
+            try:
+                jd_df = self._load_joint_displacements_full()
+                return detect_foundation_joints(jd_df)
+            except Exception:
+                logger.debug(
+                    "Auto-detection of foundation joints failed",
+                    exc_info=True,
+                )
 
-        # Only read first column (Unique Name)
-        df = self.read_sheet(sheet, columns=[0])
-
-        # Column might be named "Unique Name" or just take first column
-        if "Unique Name" in df.columns:
-            joint_names = df["Unique Name"].dropna().astype(str).unique().tolist()
-        else:
-            # Use first column regardless of name
-            joint_names = df.iloc[:, 0].dropna().astype(str).unique().tolist()
-
-        return joint_names
+        return []
 
     def get_vertical_displacements(
         self, foundation_joints: Optional[List[str]] = None
     ) -> Tuple[pd.DataFrame, List[str], List[str]]:
         """Parse vertical displacement data from 'Joint Displacements' sheet.
 
-        Filters to joints specified in foundation_joints parameter or from 'Fou' sheet.
+        Filters to supplied joints, a populated Fou list, or auto-detected joints.
 
         Args:
-            foundation_joints: Optional list of joint names to filter. If None, reads from Fou sheet.
+            foundation_joints: Optional list of joint names to filter. If None, resolve from the workbook.
 
         Returns:
             Tuple of (DataFrame, load_cases, unique_joints)
@@ -588,9 +808,7 @@ class ExcelParser:
             Each unique name represents a specific joint at a foundation location.
             Returns aggregated data: one row per (Story, Label, Unique Name, Output Case) with minimum Uz.
         """
-        sheet = "Joint Displacements"
-
-        # Get foundation joint list from parameter or Fou sheet
+        # Resolve workbook joints unless a shared list was supplied.
         if foundation_joints is None:
             foundation_joints = self.get_foundation_joints()
 
@@ -600,7 +818,7 @@ class ExcelParser:
         df = self._load_joint_displacements_full()
 
         # Convert Unique Name to string and filter to foundation joints only
-        df["Unique Name"] = df["Unique Name"].astype(str)
+        df["Unique Name"] = normalize_joint_names(df["Unique Name"])
         df = df[df["Unique Name"].isin(foundation_joints)].copy()
 
         if df.empty:
@@ -628,6 +846,193 @@ class ExcelParser:
         grp = grp.rename(columns={"Uz": "Min Uz"})
 
         # Get unique values
+        load_cases = grp["Output Case"].unique().tolist()
+        unique_joints = grp["Unique Name"].unique().tolist()
+
+        return grp, load_cases, unique_joints
+
+    def get_joint_displacements(self) -> Tuple[pd.DataFrame, List[str], List[str]]:
+        """Parse per-joint displacements from the 'Joint Displacements' sheet.
+
+        Returns:
+            Tuple of (DataFrame, load_cases, unique_joints)
+
+        Note:
+            ETABS writes separate Max/Min step rows; the larger magnitude per
+            (Unique Name, Output Case) is kept for each direction, in mm.
+            Covers every joint on the sheet - :meth:`get_vertical_displacements`
+            is the foundation-only Uz view, :meth:`get_floor_displacements` the
+            story-level one.
+        """
+        if not self.validate_sheet_exists("Joint Displacements"):
+            return pd.DataFrame(), [], []
+
+        df = self._load_joint_displacements_full()
+        if df.empty:
+            return pd.DataFrame(), [], []
+
+        df["Unique Name"] = df["Unique Name"].astype(str)
+        df["Story"] = df["Story"].astype(str)
+        df["Label"] = df["Label"].astype(str)
+        df["Output Case"] = df["Output Case"].astype(str)
+
+        # Magnitude only - Min rows carry the negative peak of the same envelope
+        df["Ux"] = pd.to_numeric(df["Ux"], errors="coerce").abs()
+        df["Uy"] = pd.to_numeric(df["Uy"], errors="coerce").abs()
+
+        grp = (
+            df.groupby(["Unique Name", "Output Case"], as_index=False)
+            .agg(
+                {
+                    "Ux": "max",
+                    "Uy": "max",
+                    "Story": "first",
+                    "Label": "first",
+                }
+            )
+            .rename(columns={"Ux": "Max Disp X", "Uy": "Max Disp Y"})
+        )
+
+        grp = grp.dropna(subset=["Max Disp X", "Max Disp Y"])
+        if grp.empty:
+            return pd.DataFrame(), [], []
+
+        load_cases = grp["Output Case"].unique().tolist()
+        unique_joints = grp["Unique Name"].unique().tolist()
+
+        return grp, load_cases, unique_joints
+
+    # Sheet names ETABS uses for absolute joint accelerations, in preference order
+    JOINT_ACCELERATION_SHEETS = ("Joint Accelerations - Absolute", "Joint Accelerations")
+
+    # mm/sec2 -> g (same conversion used for the global diaphragm accelerations)
+    GRAVITY_MM_S2 = 9810
+
+    def get_joint_accelerations(self) -> Tuple[pd.DataFrame, List[str], List[str]]:
+        """Parse joint acceleration data from the 'Joint Accelerations - Absolute' sheet.
+
+        Returns:
+            Tuple of (DataFrame, load_cases, unique_joints)
+
+        Note:
+            ETABS writes separate Max/Min step rows in mm/sec2. The larger
+            magnitude per (Unique Name, Output Case) is kept for each direction
+            and converted to g, matching the global acceleration handling.
+            Returns one row per (Story, Label, Unique Name, Output Case).
+        """
+        sheet = next(
+            (name for name in self.JOINT_ACCELERATION_SHEETS if self.validate_sheet_exists(name)),
+            None,
+        )
+        if sheet is None:
+            return pd.DataFrame(), [], []
+
+        # Columns: Story, Label, Unique Name, Output Case, Case Type, Step Type, UX, UY, UZ, ...
+        # Indices:   0      1         2            3           4          5       6   7   8
+        columns = [0, 1, 2, 3, 5, 6, 7]
+
+        df = self.read_sheet(sheet, columns, skiprows=[0, 2])
+        df.columns = [
+            "Story",
+            "Label",
+            "Unique Name",
+            "Output Case",
+            "Step Type",
+            "UX",
+            "UY",
+        ]
+
+        df["Unique Name"] = df["Unique Name"].astype(str)
+        df["Story"] = df["Story"].astype(str)
+        df["Label"] = df["Label"].astype(str)
+        df["Output Case"] = df["Output Case"].astype(str)
+
+        # Magnitude only - Min rows carry the negative peak of the same envelope
+        df["UX"] = pd.to_numeric(df["UX"], errors="coerce").abs()
+        df["UY"] = pd.to_numeric(df["UY"], errors="coerce").abs()
+
+        grp = (
+            df.groupby(["Unique Name", "Output Case"], as_index=False)
+            .agg(
+                {
+                    "UX": "max",
+                    "UY": "max",
+                    "Story": "first",
+                    "Label": "first",
+                }
+            )
+            .rename(columns={"UX": "Max Accel X", "UY": "Max Accel Y"})
+        )
+
+        for column in ("Max Accel X", "Max Accel Y"):
+            grp[column] = (grp[column] / self.GRAVITY_MM_S2).round(3)
+
+        load_cases = grp["Output Case"].unique().tolist()
+        unique_joints = grp["Unique Name"].unique().tolist()
+
+        return grp, load_cases, unique_joints
+
+    def get_joint_drifts(self) -> Tuple[pd.DataFrame, List[str], List[str]]:
+        """Parse joint drift data from 'Joint Drifts' sheet.
+
+        Returns:
+            Tuple of (DataFrame, load_cases, unique_joints)
+
+        Note:
+            Computes maximum Drift X, Drift Y, and combined Max Drift per (Unique Name, Output Case).
+            Each unique name represents a specific joint.
+            Returns aggregated data: one row per (Story, Label, Unique Name, Output Case) with maximum drift.
+        """
+        sheet = "Joint Drifts"
+
+        if not self.validate_sheet_exists(sheet):
+            return pd.DataFrame(), [], []
+
+        # Columns: Story, Label, Unique Name, Output Case, Step Type, Disp X, Disp Y, Drift X, Drift Y
+        # Indices:   0      1         2           3           5         6       7        8        9
+        columns = [0, 1, 2, 3, 5, 6, 7, 8, 9]
+
+        df = self.read_sheet(sheet, columns, skiprows=[0, 2])
+        df.columns = [
+            "Story",
+            "Label",
+            "Unique Name",
+            "Output Case",
+            "Step Type",
+            "Disp X",
+            "Disp Y",
+            "Drift X",
+            "Drift Y",
+        ]
+
+        df["Unique Name"] = df["Unique Name"].astype(str)
+        df["Story"] = df["Story"].astype(str)
+        df["Label"] = df["Label"].astype(str)
+        df["Output Case"] = df["Output Case"].astype(str)
+
+        # Numeric safety for drifts and displacements
+        df["Drift X"] = pd.to_numeric(df["Drift X"], errors="coerce").abs()
+        df["Drift Y"] = pd.to_numeric(df["Drift Y"], errors="coerce").abs()
+        df["Disp X"] = pd.to_numeric(df["Disp X"], errors="coerce")
+        df["Disp Y"] = pd.to_numeric(df["Disp Y"], errors="coerce")
+
+        grp = (
+            df.groupby(["Unique Name", "Output Case"], as_index=False)
+            .agg(
+                {
+                    "Drift X": "max",
+                    "Drift Y": "max",
+                    "Story": "first",
+                    "Label": "first",
+                    "Disp X": "first",
+                    "Disp Y": "first",
+                }
+            )
+            .rename(columns={"Drift X": "Max Drift X", "Drift Y": "Max Drift Y"})
+        )
+
+        grp["Max Drift"] = grp[["Max Drift X", "Max Drift Y"]].max(axis=1)
+
         load_cases = grp["Output Case"].unique().tolist()
         unique_joints = grp["Unique Name"].unique().tolist()
 

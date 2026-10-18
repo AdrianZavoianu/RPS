@@ -9,7 +9,13 @@ import pandas as pd
 from config.result_config import ResultTypeConfig
 from database.repositories import ResultSetRepository
 
-from .models import ComparisonDataset, ComparisonSeries, ResultDatasetMeta
+from .models import (
+    ComparisonDataset,
+    ComparisonSeries,
+    LoadCaseComparisonDataset,
+    LoadCaseComparisonPanel,
+    ResultDatasetMeta,
+)
 from config.result_config import format_result_type_with_unit
 
 
@@ -536,3 +542,130 @@ def build_all_joints_comparison(
             continue
 
     return datasets
+
+
+def build_load_case_comparison(
+    result_type: str,
+    direction: Optional[str],
+    result_set_ids: List[int],
+    config: ResultTypeConfig,
+    fetch_dataset,  # Callable: (result_set_id) -> Optional[ResultDataset]
+    result_set_repo: ResultSetRepository,
+) -> LoadCaseComparisonDataset:
+    """Build the per-load-case breakdown for a comparison.
+
+    One panel per load case, each holding a story profile for every result set,
+    so individual ground motions can be compared instead of only their average.
+    Only load cases present in every result set are kept - a panel with a single
+    side is not a comparison.
+
+    Args:
+        result_type: Result type (e.g., 'Drifts', 'WallShears')
+        direction: Direction (e.g., 'X', 'V2') or None
+        result_set_ids: Result sets to compare
+        config: Result type configuration
+        fetch_dataset: Returns the single-result-set dataset for a result set id
+        result_set_repo: Repository for result set names
+
+    Returns:
+        LoadCaseComparisonDataset (panels may be empty when nothing is shared)
+    """
+    warnings: List[str] = []
+    per_set: List[tuple] = []  # (name, {story: {load_case: value}}, [load cases])
+
+    for result_set_id in result_set_ids:
+        result_set = result_set_repo.get_by_id(result_set_id)
+        if not result_set:
+            warnings.append(f"Result set ID {result_set_id} not found")
+            continue
+
+        try:
+            dataset = fetch_dataset(result_set_id)
+        except Exception as exc:  # pragma: no cover - defensive, mirrors sibling builders
+            warnings.append(f"{result_set.name}: Error loading data - {exc}")
+            continue
+
+        if not dataset or dataset.data is None or dataset.data.empty:
+            warnings.append(f"{result_set.name} has no data for this result type")
+            continue
+
+        load_cases = [
+            column for column in dataset.load_case_columns if column in dataset.data.columns
+        ]
+        if not load_cases:
+            warnings.append(f"{result_set.name} has no individual load cases")
+            continue
+
+        story_map: Dict[str, Dict[str, float]] = {}
+        for _, row in dataset.data.iterrows():
+            story = row["Story"]
+            story_map[story] = {
+                load_case: float(row[load_case])
+                for load_case in load_cases
+                if pd.notna(row[load_case])
+            }
+
+        per_set.append((result_set.name, story_map, load_cases, list(dataset.data["Story"])))
+
+    if not per_set:
+        return LoadCaseComparisonDataset(
+            result_type=result_type,
+            direction=direction,
+            config=config,
+            stories=[],
+            result_set_names=[],
+            panels=[],
+            meta=_load_case_meta(result_type, direction, result_set_ids),
+            warnings=warnings,
+        )
+
+    # Story order follows the first result set that has data
+    stories = per_set[0][3]
+    result_set_names = [name for name, _, _, _ in per_set]
+
+    # Load cases common to every result set, in the first set's order
+    shared: List[str] = [
+        load_case
+        for load_case in per_set[0][2]
+        if all(load_case in cases for _, _, cases, _ in per_set[1:])
+    ]
+    dropped = sorted({lc for _, _, cases, _ in per_set for lc in cases} - set(shared))
+    if dropped:
+        warnings.append(
+            "Load cases missing from one or more result sets (excluded): " + ", ".join(dropped)
+        )
+
+    panels = [
+        LoadCaseComparisonPanel(
+            load_case=load_case,
+            values={
+                name: [story_map.get(story, {}).get(load_case) for story in stories]
+                for name, story_map, _, _ in per_set
+            },
+        )
+        for load_case in shared
+    ]
+
+    return LoadCaseComparisonDataset(
+        result_type=result_type,
+        direction=direction,
+        config=config,
+        stories=stories,
+        result_set_names=result_set_names,
+        panels=panels,
+        meta=_load_case_meta(result_type, direction, result_set_ids),
+        warnings=warnings,
+    )
+
+
+def _load_case_meta(
+    result_type: str, direction: Optional[str], result_set_ids: List[int]
+) -> ResultDatasetMeta:
+    return ResultDatasetMeta(
+        result_type=result_type,
+        direction=direction,
+        result_set_id=result_set_ids[0] if result_set_ids else 0,
+        display_name=(
+            f"Comparison by load case: {format_result_type_with_unit(result_type, direction)}"
+        ),
+    )

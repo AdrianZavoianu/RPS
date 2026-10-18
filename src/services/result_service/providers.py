@@ -23,6 +23,29 @@ DEFAULT_MAX_CACHE_SIZE = int(os.getenv("RPS_MAX_CACHE_SIZE", "100"))
 K = TypeVar("K")
 V = TypeVar("V")
 
+# Joint result types whose cached ``shell_object`` encodes "<story> - <label>"
+# and whose views are scoped to a single story.
+JOINT_STORY_SCOPED_PREFIXES = ("JointDrifts", "JointAccelerations", "JointDisplacements")
+
+
+def _split_story_label(shell_object: object) -> Tuple[str, str]:
+    """Split a cached joint label ("L07 - 12") into (story, label)."""
+    text = str(shell_object)
+    if " - " in text:
+        story, label = text.rsplit(" - ", 1)
+        return story.strip(), label.strip()
+    return "", text
+
+
+def _sort_by_story(df: pd.DataFrame, story_order: Dict[str, int]) -> pd.DataFrame:
+    """Sort joint rows by story (building order) then numeric joint label."""
+    fallback = len(story_order)
+    df = df.copy()
+    df["_story_rank"] = df["Story"].map(lambda name: story_order.get(name, fallback))
+    df["_label_rank"] = pd.to_numeric(df["Label"], errors="coerce")
+    df = df.sort_values(["_story_rank", "Story", "_label_rank", "Label"], na_position="last")
+    return df.drop(columns=["_story_rank", "_label_rank"]).reset_index(drop=True)
+
 
 class LRUCache(OrderedDict[K, V]):
     """Simple LRU cache with configurable max size."""
@@ -285,13 +308,24 @@ class JointDatasetProvider:
     """Builds cached datasets for joint/foundation results."""
 
     def __init__(
-        self, project_id: int, joint_cache_repo, max_cache_size: int = DEFAULT_MAX_CACHE_SIZE
+        self,
+        project_id: int,
+        joint_cache_repo,
+        story_provider=None,
+        max_cache_size: int = DEFAULT_MAX_CACHE_SIZE,
     ) -> None:
         self.project_id = project_id
         self.joint_cache_repo = joint_cache_repo
+        self.story_provider = story_provider
         self._cache: LRUCache[Tuple[str, int, bool], Optional[ResultDataset]] = LRUCache(
             max_cache_size
         )
+
+    def _story_order(self) -> Dict[str, int]:
+        """Map story name -> global sort index (top-of-building first)."""
+        if not self.story_provider:
+            return {}
+        return {(story.name or ""): idx for idx, story in enumerate(self.story_provider.stories)}
 
     def get(
         self, result_type: str, result_set_id: int, is_pushover: bool = False
@@ -326,20 +360,35 @@ class JointDatasetProvider:
         config = get_config(result_type)
         rows: List[Dict[str, object]] = []
 
+        # Story-scoped joints cache the story inside shell_object ("L07 - 12").
+        # Split it out so views can filter/group per story.
+        is_story_scoped = result_type.startswith(JOINT_STORY_SCOPED_PREFIXES)
+
         for entry in cache_entries:
-            row_data = {
-                "Shell Object": entry.shell_object,
-                "Unique Name": entry.unique_name,
-            }
+            if is_story_scoped:
+                story, label = _split_story_label(entry.shell_object)
+                row_data = {
+                    "Story": story,
+                    "Label": label,
+                    "Unique Name": entry.unique_name,
+                }
+            else:
+                row_data = {
+                    "Shell Object": entry.shell_object,
+                    "Unique Name": entry.unique_name,
+                }
             row_data.update(entry.results_matrix)
             rows.append(row_data)
 
         df = pd.DataFrame(rows)
 
         if not df.empty:
-            df = df.sort_values(["Shell Object", "Unique Name"]).reset_index(drop=True)
+            if is_story_scoped:
+                df = _sort_by_story(df, self._story_order())
+            else:
+                df = df.sort_values(["Shell Object", "Unique Name"]).reset_index(drop=True)
 
-        non_data_cols = ["Shell Object", "Unique Name"]
+        non_data_cols = ["Story", "Label", "Shell Object", "Unique Name"]
         load_case_columns = [col for col in df.columns if col not in non_data_cols]
 
         # Add summary columns only for NLTHA, not Pushover

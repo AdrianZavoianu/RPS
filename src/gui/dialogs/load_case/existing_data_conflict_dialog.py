@@ -15,6 +15,8 @@ from PyQt6.QtWidgets import (
 )
 
 from gui.styles import COLORS
+from gui.icons.qt_adapter import IconColors, get_icon
+from gui.icons.widget import IconWidget
 from gui.ui_helpers import create_styled_button, create_styled_label
 
 
@@ -81,7 +83,10 @@ class ExistingDataConflictDialog(QDialog):
             border-radius: 6px;
         """)
         warning_layout = QHBoxLayout(warning_box)
-        warning_icon = QLabel("⚠️")
+        warning_icon = IconWidget(
+            get_icon("state.warning", colors=IconColors(*([COLORS["warning"]] * 5))),
+            accessible_name="Warning",
+        )
         warning_label = QLabel(
             "<b>Warning:</b> Selecting 'Replace with New Data' will completely delete "
             "the existing rows for that load case and result type before importing."

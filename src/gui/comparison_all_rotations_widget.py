@@ -6,13 +6,20 @@ import pyqtgraph as pg
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
-    QCheckBox,
     QHBoxLayout,
     QLabel,
     QVBoxLayout,
     QWidget,
 )
 
+from gui.components.point_inspector import (
+    ROTATION_IDENTITY_FIELDS,
+    PointInspector,
+    build_row_payloads,
+    create_plot_toggle,
+    format_crosshair_template,
+    format_point_value,
+)
 from gui.design_tokens import PALETTE
 
 
@@ -21,7 +28,8 @@ class ComparisonAllRotationsWidget(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._crosshair_enabled = False
+        self._crosshair_enabled = True  # checked and enabled by default
+        self._x_label = "Rotation (%)"
         self.setup_ui()
         self.current_datasets = []  # List of (result_set_name, df_data)
 
@@ -36,28 +44,20 @@ class ComparisonAllRotationsWidget(QWidget):
         toolbar.setContentsMargins(4, 2, 4, 0)
         toolbar.addStretch()
 
-        self._crosshair_cb = QCheckBox("Crosshair")
-        self._crosshair_cb.setChecked(False)
-        self._crosshair_cb.setToolTip(
-            "Show a vertical crosshair with the exact rotation value when hovering over the scatter plot"
+        self._inspect_cb = create_plot_toggle(
+            "Inspect",
+            "Hover a data point to show its value and host element. "
+            "Click to pin info; click again to deactivate.",
+            checked=True,
         )
-        self._crosshair_cb.setStyleSheet("""
-            QCheckBox {
-                color: #94a3b8;
-                font-size: 11px;
-                spacing: 5px;
-            }
-            QCheckBox::indicator {
-                width: 13px; height: 13px;
-                border: 1px solid #475569;
-                border-radius: 3px;
-                background: #1e293b;
-            }
-            QCheckBox::indicator:checked {
-                background: #06b6d4;
-                border-color: #06b6d4;
-            }
-        """)
+        self._inspect_cb.toggled.connect(self._on_inspect_toggled)
+        toolbar.addWidget(self._inspect_cb)
+
+        self._crosshair_cb = create_plot_toggle(
+            "Crosshair",
+            "Show a vertical crosshair with the exact rotation value when hovering over the scatter plot",
+            checked=True,
+        )
         self._crosshair_cb.toggled.connect(self._on_crosshair_toggled)
         toolbar.addWidget(self._crosshair_cb)
         main_layout.addLayout(toolbar)
@@ -91,16 +91,16 @@ class ComparisonAllRotationsWidget(QWidget):
         self.legend_items = []
 
         # ── Crosshair: cyan vertical line with built-in bottom label ──
-        _CYAN = "#06b6d4"
+        _CYAN = PALETTE["accent_secondary"]
         self._vline = pg.InfiniteLine(
             angle=90,
             movable=False,
             pen=pg.mkPen(QColor(_CYAN), width=1, style=Qt.PenStyle.DashLine),
-            label="{value:.4f} %",
+            label="{value:.2f} %",
             labelOpts={
                 "position": 0.04,  # 0 = bottom of line, 1 = top
                 "color": QColor(_CYAN),
-                "fill": pg.mkBrush(QColor(15, 23, 42, 200)),  # dark semi-transparent bg
+                "fill": pg.mkBrush(QColor(22, 27, 34, 220)),  # dark semi-transparent bg
                 "movable": False,
             },
         )
@@ -117,9 +117,17 @@ class ComparisonAllRotationsWidget(QWidget):
         vb = self.plot_widget.getViewBox()
         vb.hoverEvent = self._on_vb_hover
 
+        # Point inspection mode (chains onto the crosshair hover hook above)
+        self._inspector = PointInspector(self.plot_widget)
+        self._inspector.set_enabled(True)
+
     # ------------------------------------------------------------------
     # Crosshair helpers
     # ------------------------------------------------------------------
+
+    def _on_inspect_toggled(self, checked: bool):
+        """Enable or disable the per-point hover readout."""
+        self._inspector.set_enabled(checked)
 
     def _on_crosshair_toggled(self, checked: bool):
         """Enable or disable the hover crosshair."""
@@ -152,7 +160,20 @@ class ComparisonAllRotationsWidget(QWidget):
         Args:
             label: New X-axis label text
         """
+        self._x_label = label
         self.plot_widget.setLabel("bottom", label)
+        self._set_crosshair_label_unit(label)
+
+    def _set_crosshair_label_unit(self, label: str):
+        """Keep the hover label unit aligned with the current x-axis label."""
+        label_format = format_crosshair_template(label)
+        line_label = getattr(self._vline, "label", None)
+        if line_label is None:
+            return
+        if hasattr(line_label, "setFormat"):
+            line_label.setFormat(label_format)
+        else:
+            line_label.format = label_format
 
     def load_comparison_datasets(self, datasets: list):
         """Load and display all rotation data points for multiple result sets.
@@ -174,6 +195,7 @@ class ComparisonAllRotationsWidget(QWidget):
         """Plot scatter plot with data from multiple result sets."""
         self.plot_widget.clear()
         self._clear_legend()
+        self._inspector.begin_plot()
 
         # Re-add persistent crosshair line
         self.plot_widget.addItem(self._vline, ignoreBounds=True)
@@ -220,7 +242,9 @@ class ComparisonAllRotationsWidget(QWidget):
             color = colors[idx % len(colors)]
 
             # Prepare scatter data with jitter
-            x_values, y_values = self._prepare_scatter_data(df_data, story_to_index, idx)
+            x_values, y_values, payloads = self._prepare_scatter_data(
+                df_data, story_to_index, idx, result_set_name
+            )
 
             if x_values:
                 scatter_item = pg.ScatterPlotItem(
@@ -232,6 +256,7 @@ class ComparisonAllRotationsWidget(QWidget):
                     symbol="o",
                 )
                 self.plot_widget.addItem(scatter_item)
+                self._inspector.add_points(scatter_item, payloads)
                 all_x_values.extend(x_values)
 
                 # Add legend item for this result set
@@ -271,19 +296,27 @@ class ComparisonAllRotationsWidget(QWidget):
             # Set symmetric range around 0
             self.plot_widget.setXRange(-(max_abs + padding_x), max_abs + padding_x, padding=0)
 
-    def _prepare_scatter_data(self, df: pd.DataFrame, story_to_index: dict, seed_offset: int):
+    def _prepare_scatter_data(
+        self,
+        df: pd.DataFrame,
+        story_to_index: dict,
+        seed_offset: int,
+        result_set_name: str = "",
+    ):
         """Prepare scatter data with jitter for a dataset.
 
         Args:
             df: DataFrame with rotation data
             story_to_index: Mapping of story names to y-axis indices
             seed_offset: Offset for random seed to ensure different jitter per result set
+            result_set_name: Result set the points belong to (shown in the Inspect readout)
 
         Returns:
-            Tuple of (x_values, y_values)
+            Tuple of (x_values, y_values, payloads)
         """
         x_values = []
         y_values = []
+        payloads = []
 
         # Get unique stories in the dataframe
         story_names = df["Story"].unique()
@@ -308,14 +341,24 @@ class ComparisonAllRotationsWidget(QWidget):
 
             x_values.extend(rotations)
             y_values.extend(jittered_y)
+            payloads.extend(
+                build_row_payloads(
+                    story_data,
+                    value_column="Rotation",
+                    value_label=self._x_label,
+                    identity_fields=ROTATION_IDENTITY_FIELDS,
+                    extra={"Result set": result_set_name} if result_set_name else None,
+                    value_format=lambda val: format_point_value(val, self._x_label),
+                )
+            )
 
-        return x_values, y_values
+        return x_values, y_values, payloads
 
     def _add_legend_item(self, color: str, label: str):
         """Add a legend item to the external legend with rounded card style."""
         # Create rounded card-style legend item
         legend_item = QWidget()
-        legend_item.setStyleSheet(f"""
+        legend_item.setStyleSheet("""
             QWidget {{
                 background-color: #161b22;
                 border: 1px solid #2c313a;
@@ -375,4 +418,5 @@ class ComparisonAllRotationsWidget(QWidget):
         # Re-add crosshair line and hide it
         self.plot_widget.addItem(self._vline, ignoreBounds=True)
         self._vline.setVisible(False)
+        self._inspector.begin_plot()
         self.current_datasets = []

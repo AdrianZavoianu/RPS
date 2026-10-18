@@ -90,11 +90,14 @@ class ImportPreparationService:
                 except Exception as exc:  # noqa: PERF203
                     sheets_errored.append(f"{sheet_name}: {str(exc)[:30]}")
 
-            if "Fou" in available_sheets:
+            if (
+                any(sheet.strip().lower() == "fou" for sheet in available_sheets)
+                or "Joint Displacements" in available_sheets
+            ):
                 try:
                     foundation_joints = parser.get_foundation_joints()
                 except Exception as exc:  # noqa: PERF203
-                    sheets_errored.append(f"Fou: {str(exc)[:30]}")
+                    sheets_errored.append(f"Foundation joints: {str(exc)[:30]}")
 
             if "Joint Displacements" in available_sheets:
                 if result_types is None or "vertical displacements" in result_types:
@@ -102,7 +105,7 @@ class ImportPreparationService:
                         if hasattr(parser, "get_load_cases_only"):
                             load_cases = parser.get_load_cases_only("Joint Displacements") or []
                         else:
-                            _, load_cases, _ = parser.get_joint_displacements()
+                            _, load_cases, _ = parser.get_floor_displacements()
                         if load_cases:
                             load_cases_by_sheet["Vertical Displacements"] = load_cases
                             sheets_found.append(f"Vertical Displacements({len(load_cases)})")
@@ -193,7 +196,7 @@ class ImportPreparationService:
             _, load_cases, _ = parser.get_story_forces()
             return load_cases
         if sheet_name == "Joint Displacements":
-            _, load_cases, _ = parser.get_joint_displacements()
+            _, load_cases, _ = parser.get_floor_displacements()
             return load_cases
         if sheet_name == "Pier Forces":
             _, load_cases, _, _ = parser.get_pier_forces()
@@ -208,8 +211,23 @@ class ImportPreparationService:
             _, load_cases, _, _ = parser.get_fiber_hinge_states()
             return load_cases
         if sheet_name == "Hinge States":
-            _, load_cases, _, _ = parser.get_hinge_states()
-            return load_cases
+            # Legacy parsers without get_load_cases_only need all independent
+            # families because a workbook can contain only beam, wall, or brace
+            # rows on this shared ETABS sheet.
+            combined_cases: List[str] = []
+            for getter_name in (
+                "get_hinge_states",
+                "get_wall_shear_hinge_states",
+                "get_brace_axial_hinge_states",
+            ):
+                getter = getattr(parser, getter_name, None)
+                if not callable(getter):
+                    continue
+                _, family_cases, _, _ = getter()
+                for case_name in family_cases:
+                    if case_name not in combined_cases:
+                        combined_cases.append(case_name)
+            return combined_cases
         if sheet_name == "Quad Strain Gauge - Rotation":
             _, load_cases, _, _ = parser.get_quad_rotations()
             return load_cases
