@@ -40,7 +40,7 @@ class ImportMappings:
 
     project_id: int
     result_set_mapping: Dict[str, int]
-    result_category_mapping: Dict[Tuple[str, str], int]
+    result_category_mapping: Dict[Tuple[str, str, str], int]
     load_case_mapping: Dict[str, int]
     story_mapping: Dict[str, int]
     element_mapping: Dict[str, int]

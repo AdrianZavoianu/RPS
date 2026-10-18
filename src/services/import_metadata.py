@@ -42,7 +42,7 @@ def import_metadata(context: ProjectContext, import_metadata: dict) -> ImportMap
 
         # Import result categories
         result_category_repo = ResultCategoryRepository(session)
-        result_category_mapping: dict[tuple[str, str], int] = {}
+        result_category_mapping: dict[tuple[str, str, str], int] = {}
         for rc_data in import_metadata.get("result_categories", []):
             result_set_id = result_set_mapping.get(rc_data.get("result_set_name"))
             if result_set_id:
@@ -51,8 +51,8 @@ def import_metadata(context: ProjectContext, import_metadata: dict) -> ImportMap
                     category_name=rc_data["category_name"],
                     category_type=rc_data.get("category_type", "Global"),
                 )
-                # Use composite key: (result_set_name, category_name) -> category_id
-                key = (rc_data.get("result_set_name"), rc_data["category_name"])
+                # Global and Joints categories can share the same display name.
+                key = (rc_data.get("result_set_name"), rc.category_name, rc.category_type)
                 result_category_mapping[key] = rc.id
 
         # Import load cases

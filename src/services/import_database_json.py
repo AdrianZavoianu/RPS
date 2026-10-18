@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections import defaultdict
 from typing import Callable, Optional
 
 from services.import_models import ImportMappings
@@ -21,6 +22,31 @@ from database.models import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _drift_category_ids(normalized_data: dict, mappings: ImportMappings) -> dict:
+    """Recover only associations supported unambiguously by existing records.
+
+    Drift rows omit their category/set identity. The max/min rows retain the
+    result set for the same story, load case and direction. Multiple matching
+    sets or multiple Global categories leave the legacy association unset.
+    """
+    sets_by_drift = defaultdict(set)
+    for row in normalized_data.get("absolute_maxmin_drifts", []):
+        key = (row["story_name"], row["load_case_name"], row["direction"])
+        sets_by_drift[key].add(row["result_set_name"])
+    categories_by_set = defaultdict(set)
+    for key, category_id in mappings.result_category_mapping.items():
+        set_name, _, category_type = key
+        if category_type == "Global":
+            categories_by_set[set_name].add(category_id)
+    recovered = {}
+    for key, set_names in sets_by_drift.items():
+        if len(set_names) == 1:
+            category_ids = categories_by_set[next(iter(set_names))]
+            if len(category_ids) == 1:
+                recovered[key] = next(iter(category_ids))
+    return recovered
 
 
 def import_database_from_json(
@@ -48,14 +74,26 @@ def import_database_from_json(
         drift_records = normalized_data.get("story_drifts", [])
         logger.debug("Found %s story_drifts records in JSON", len(drift_records))
         drift_count = 0
+        drift_categories = _drift_category_ids(normalized_data, mappings)
+        unassociated_drifts = 0
 
         for drift_data in drift_records:
             story_id = story_mapping.get(drift_data["story_name"])
             load_case_id = load_case_mapping.get(drift_data["load_case_name"])
             if story_id and load_case_id:
+                category_id = drift_categories.get(
+                    (
+                        drift_data["story_name"],
+                        drift_data["load_case_name"],
+                        drift_data["direction"],
+                    )
+                )
+                if category_id is None:
+                    unassociated_drifts += 1
                 entry = StoryDrift(
                     story_id=story_id,
                     load_case_id=load_case_id,
+                    result_category_id=category_id,
                     direction=drift_data["direction"],
                     drift=drift_data["drift"],
                     max_drift=drift_data.get("max_drift"),
@@ -66,6 +104,12 @@ def import_database_from_json(
                 drift_count += 1
 
         logger.debug("Imported %s story_drifts records", drift_count)
+        if unassociated_drifts:
+            logger.warning(
+                "%s drift rows have no unambiguous Global category in the package; "
+                "imported with the legacy unset association",
+                unassociated_drifts,
+            )
 
         if progress_callback:
             progress_callback("Importing story accelerations...", 1, 10)
@@ -82,7 +126,7 @@ def import_database_from_json(
             result_category_id = None
             if result_set_name and result_category_name:
                 result_category_id = result_category_mapping.get(
-                    (result_set_name, result_category_name)
+                    (result_set_name, result_category_name, "Global")
                 )
 
             if story_id and load_case_id:
@@ -121,7 +165,7 @@ def import_database_from_json(
             result_category_id = None
             if result_set_name and result_category_name:
                 result_category_id = result_category_mapping.get(
-                    (result_set_name, result_category_name)
+                    (result_set_name, result_category_name, "Global")
                 )
 
             if story_id and load_case_id:
@@ -156,7 +200,7 @@ def import_database_from_json(
             result_category_id = None
             if result_set_name and result_category_name:
                 result_category_id = result_category_mapping.get(
-                    (result_set_name, result_category_name)
+                    (result_set_name, result_category_name, "Global")
                 )
 
             if story_id and load_case_id:

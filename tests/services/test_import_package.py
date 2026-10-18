@@ -10,7 +10,14 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 from database.base import Base
-from database.models import GlobalResultsCache, Project, StoryAcceleration, StoryDrift
+from database.models import (
+    GlobalResultsCache,
+    Project,
+    StoryAcceleration,
+    StoryDisplacement,
+    StoryDrift,
+    StoryForce,
+)
 from services.import_models import ImportProjectExcelOptions
 from services.import_service import ImportService
 from services.result_package import LEGACY_WARNING, attach_v0_fields, digest
@@ -293,3 +300,85 @@ def test_unreadable_workbook_preview_has_safe_defaults(tmp_path):
     assert preview.digest_state == "absent"
     assert preview.producer == ""
     assert preview.warnings[0].startswith("Failed to read Excel file:")
+
+
+def maxmin_row(result_set_name: str = "DES") -> dict:
+    """Synthetic evidence linking the test drift to a result set."""
+    return {
+        "story_name": "Roof",
+        "load_case_name": "LC1",
+        "result_set_name": result_set_name,
+        "direction": "X",
+        "absolute_max_drift": 0.01,
+        "sign": "positive",
+        "original_max": 0.01,
+        "original_min": -0.005,
+    }
+
+
+def test_import_recovers_drift_set_and_keeps_category_types_distinct(
+    package, import_database, tmp_path
+):
+    package["result_sets"].append({"name": "MCE"})
+    package["result_categories"].extend(
+        [
+            {"category_name": "Envelopes", "result_set_name": "DES", "category_type": "Joints"},
+            {"category_name": "Envelopes", "result_set_name": "MCE", "category_type": "Global"},
+        ]
+    )
+    package["normalized_data"]["absolute_maxmin_drifts"] = [maxmin_row()]
+    common = {
+        "story_name": "Roof",
+        "load_case_name": "LC1",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "story_sort_order": 0,
+    }
+    package["normalized_data"]["story_forces"] = [dict(common, direction="VX", force=1.25)]
+    package["normalized_data"]["story_displacements"] = [
+        dict(common, direction="UX", displacement=2.5)
+    ]
+    package["digest"] = digest(package)
+    path = tmp_path / "categories.xlsx"
+    write_workbook(path, package)
+    ImportService().import_project_excel(ImportProjectExcelOptions(path))
+    with import_database.session() as session:
+        for model in (StoryDrift, StoryAcceleration, StoryForce, StoryDisplacement):
+            category = session.query(model).one().result_category
+            assert category.category_name == "Envelopes"
+            assert category.category_type == "Global"
+            assert category.result_set.name == "DES"
+
+
+@pytest.mark.parametrize("legacy", [False, True], ids=["v0", "legacy"])
+@pytest.mark.parametrize("ambiguity", ["no-evidence", "unknown-set", "multiple-sets", "categories"])
+def test_import_preserves_unresolved_drift_without_guessing_or_refusing(
+    package, import_database, tmp_path, caplog, ambiguity, legacy
+):
+    if ambiguity == "unknown-set":
+        package["normalized_data"]["absolute_maxmin_drifts"] = [maxmin_row("Unknown")]
+    elif ambiguity != "no-evidence":
+        package["normalized_data"]["absolute_maxmin_drifts"] = [maxmin_row()]
+        if ambiguity == "multiple-sets":
+            package["result_sets"].append({"name": "MCE"})
+            package["result_categories"].append(
+                {"category_name": "Envelopes", "result_set_name": "MCE", "category_type": "Global"}
+            )
+            package["normalized_data"]["absolute_maxmin_drifts"].append(maxmin_row("MCE"))
+        else:
+            package["result_categories"].append(
+                {"category_name": "Other", "result_set_name": "DES", "category_type": "Global"}
+            )
+    if legacy:
+        del package["schema_version"]
+    package["digest"] = digest(package)
+    path = tmp_path / "unresolved.xlsx"
+    write_workbook(path, package)
+    service = ImportService()
+    assert service.preview_import(path).can_import
+    service.import_project_excel(ImportProjectExcelOptions(path))
+    with import_database.session() as session:
+        drift = session.query(StoryDrift).one()
+        assert drift.drift == 0.01
+        assert drift.result_category_id is None
+    assert "1 drift rows have no unambiguous Global category" in caplog.text

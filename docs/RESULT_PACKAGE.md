@@ -107,3 +107,16 @@ the first refusal in contract order, unchanged. A valid prior preview does not
 bypass this check. Legacy imports log their warning once and continue through
 the existing import path. Name resolution and existing unknown-name skips are
 unchanged; no storage-unit conversion is performed.
+
+## Association recovery during import (R4)
+
+The existing drift rows omit their result-set/category identity. The importer
+uses `absolute_maxmin_drifts` records with the same story, load case and direction
+to recover a category only when they identify exactly one result set with exactly
+one `Global` category. Missing or ambiguous evidence leaves the association unset,
+as in legacy imports, and logs a count; it does not refuse the document or guess
+an association. This recovery changes no package key, result value or sheet format.
+
+Category mappings include category type as well as result-set and category name.
+Thus `Global` and `Joints` categories both named `Envelopes` remain distinct;
+normalized story accelerations, forces and displacements use the `Global` category.
