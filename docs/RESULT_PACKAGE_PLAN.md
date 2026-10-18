@@ -1,6 +1,6 @@
 # Result package v0 (RPS side): the IMPORT_DATA document, versioned and checked
 
-Status: **R1 implemented; R2-R4 and R6 pending; R5 awaits the OPS fixture.**
+Status: **R1-R2 implemented; R3-R4 and R6 pending; R5 awaits the OPS fixture.**
 Originally written 2026-10-18 from `main` (last commit 2026-07-10,
 v2.23) with 113 modified and 36 untracked files, including four uncommitted alembic versions.
 This is work package **1.5**, later **R5**, of the SGL Vault's

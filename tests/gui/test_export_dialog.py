@@ -59,6 +59,33 @@ class TestExportWorkers:
 class TestExportDialogs:
     """Tests for export dialog classes."""
 
+    def test_project_export_completion_names_both_files(self, qt_app, monkeypatch, tmp_path):
+        from gui.export.project_excel_dialog import ExportProjectExcelDialog, QMessageBox
+
+        dialog = ExportProjectExcelDialog(MagicMock(), MagicMock(), "Synthetic export")
+        output = tmp_path / "project.v0.xlsx"
+        messages = []
+        monkeypatch.setattr(
+            QMessageBox, "information", lambda parent, title, text: messages.append(text)
+        )
+        dialog._on_finished(True, "Export succeeded", str(output))
+        assert len(messages) == 1
+        assert str(output) in messages[0]
+        assert str(output.with_suffix(".result-package.json")) in messages[0]
+        assert dialog.result() == dialog.DialogCode.Accepted
+
+    def test_project_export_failure_keeps_dialog_open(self, qt_app, monkeypatch):
+        from gui.export.project_excel_dialog import ExportProjectExcelDialog, QMessageBox
+
+        dialog = ExportProjectExcelDialog(MagicMock(), MagicMock(), "Synthetic export")
+        errors = []
+        monkeypatch.setattr(
+            QMessageBox, "critical", lambda parent, title, text: errors.append(text)
+        )
+        dialog._on_finished(False, "sidecar write denied", "")
+        assert errors == ["sidecar write denied"]
+        assert dialog.result() != dialog.DialogCode.Accepted
+
     def test_comprehensive_dialog_inherits_qdialog(self):
         """Test that ComprehensiveExportDialog inherits from QDialog."""
         from gui.export import ComprehensiveExportDialog

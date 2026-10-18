@@ -31,8 +31,9 @@ seven additive keys: `schema_version`, `producer`, `units`, `conventions`,
 properties; existing nested records retain their freedom.
 
 `src/services/result_package.py` provides the local contract helpers. It has no
-database, Excel, or third-party validation dependency. Export/import integration
-is assigned to R2/R3 in [the execution plan](RESULT_PACKAGE_PLAN.md).
+database, Excel, or third-party validation dependency. Export integration is
+implemented in R2; import enforcement remains assigned to R3 in
+[the execution plan](RESULT_PACKAGE_PLAN.md).
 
 - `attach_v0_fields(document, producer)` returns an independent copy with the v0
   fields and digest. The caller supplies the producer and export timestamp.
@@ -57,3 +58,28 @@ is assigned to R2/R3 in [the execution plan](RESULT_PACKAGE_PLAN.md).
 Runtime validation implements the plan's import refusal rules. The published
 schema additionally describes producer and payload structure for producers;
 it is not loaded as a general-purpose runtime validator.
+
+## Project workbook export (R2)
+
+Full-project Excel exports attach v0 fields after building the existing document.
+The producer is `RPS`, with the application version, connector ID
+`rps.export.excel`, and a UTC ISO `exported_at` timestamp. The original `version`
+and local `export_timestamp` fields keep their existing meanings and types.
+Result sheets and serialized payload values are unchanged.
+
+The hidden `IMPORT_DATA` sheet still stores compact JSON in 30,000-character
+chunks under `import_metadata`. Its builder returns the same document to the
+project exporter. The README remains the first worksheet and adds `Package:`
+(`rps.result-package.v0`) and `Digest:` (the first twelve digest characters).
+
+After the workbook is closed and formatted, the exporter writes
+`<workbook stem>.result-package.json` beside it: the same complete document,
+pretty-printed with two-space indentation, UTF-8 and a trailing newline.
+The digest covers the complete document except its own top-level key, including
+producer metadata and both export timestamps.
+
+The completion dialog lists both files. Success is reported only after the
+sidecar write completes. A sidecar write failure propagates through the existing
+export error path; the already-written workbook may remain on disk. Standalone
+dataset exports retain their existing output behavior. The sidecar is for other
+consumers; desktop JSON import is outside this plan.

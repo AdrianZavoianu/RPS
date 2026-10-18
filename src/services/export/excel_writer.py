@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 from typing import Callable, Optional, TYPE_CHECKING
@@ -60,10 +61,9 @@ class ProjectExcelExporter:
             progress_callback("Creating Excel workbook...", 2, total_steps)
 
         with pd.ExcelWriter(options.output_path, engine="openpyxl") as writer:
-            if progress_callback:
-                progress_callback("Writing README sheet...", 3, total_steps)
-            with timer.measure("readme"):
-                write_readme_sheet(writer, metadata, self.app_version)
+            # Keep the overview first; its digest is available only after the
+            # result-sheet mapping and the IMPORT_DATA document are complete.
+            writer.book.create_sheet("README", 0)
 
             if progress_callback:
                 progress_callback("Writing metadata sheets...", 4, total_steps)
@@ -88,16 +88,27 @@ class ProjectExcelExporter:
             if progress_callback:
                 progress_callback("Writing import metadata...", 9, total_steps)
             with timer.measure("import_data"):
-                ImportDataBuilder(self.context, self.app_version).write_import_data_sheet(
+                package = ImportDataBuilder(self.context, self.app_version).write_import_data_sheet(
                     writer,
                     metadata,
                     result_sheets,
                 )
+            with timer.measure("readme"):
+                write_readme_sheet(writer, metadata, self.app_version, package)
 
         if progress_callback:
             progress_callback("Applying formatting...", 10, total_steps)
         with timer.measure("formatting"):
             apply_excel_formatting(options.output_path)
+
+        sidecar_path = options.output_path.with_suffix(".result-package.json")
+        if progress_callback:
+            progress_callback("Writing result package sidecar...", 10, total_steps)
+        with timer.measure("sidecar"):
+            sidecar_path.write_text(
+                json.dumps(package, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+                encoding="utf-8",
+            )
 
         if progress_callback:
             progress_callback("Export complete!", total_steps, total_steps)
@@ -106,6 +117,7 @@ class ProjectExcelExporter:
             "export_project_excel.complete",
             extra={
                 "output_path": str(options.output_path),
+                "sidecar_path": str(sidecar_path),
                 "timings": timer.as_list(),
             },
         )

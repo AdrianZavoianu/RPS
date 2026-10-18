@@ -193,10 +193,12 @@ class ExportProjectExcelDialog(QDialog):
         self.status_label.setVisible(False)
 
         if success:
+            sidecar_path = Path(output_path).with_suffix(".result-package.json")
             QMessageBox.information(
                 self,
                 "Export Complete",
-                f"{message}\n\nSaved to:\n{output_path}\n\nYou can now open this file in Excel.",
+                f"{message}\n\nSaved files:\n{output_path}\n{sidecar_path}"
+                "\n\nYou can now open the workbook in Excel.",
             )
             self.accept()
         else:

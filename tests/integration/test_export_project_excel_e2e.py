@@ -1,10 +1,12 @@
 from datetime import datetime
+import json
 from types import SimpleNamespace
 
 import pandas as pd
 
 from services.export.excel_writer import ProjectExcelExporter
 from services.export.service import ExportService, ProjectExportExcelOptions
+from services.result_package import attach_v0_fields
 
 
 class _ContextStub:
@@ -66,9 +68,19 @@ def test_export_project_excel_writes_basic_sheets(monkeypatch, tmp_path):
     )
 
     def _fake_import_data_sheet(self, writer, metadata, result_sheets):
-        pd.DataFrame([{"import_metadata": "{}"}]).to_excel(
+        package = attach_v0_fields(
+            {"result_sheet_mapping": result_sheets},
+            {
+                "software": "RPS",
+                "version": "test",
+                "connector_id": "test",
+                "exported_at": "2026-10-19T00:00:00Z",
+            },
+        )
+        pd.DataFrame([{"import_metadata": json.dumps(package)}]).to_excel(
             writer, sheet_name="IMPORT_DATA", index=False
         )
+        return package
 
     monkeypatch.setattr(
         "services.export.import_data.ImportDataBuilder.write_import_data_sheet",
@@ -84,6 +96,7 @@ def test_export_project_excel_writes_basic_sheets(monkeypatch, tmp_path):
     svc.export_project_excel(opts)
 
     assert output.exists() and output.stat().st_size > 0
+    assert output.with_suffix(".result-package.json").exists()
 
     xls = pd.ExcelFile(output)
     sheets = set(xls.sheet_names)

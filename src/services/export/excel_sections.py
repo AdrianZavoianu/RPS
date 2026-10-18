@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pandas as pd
 
 
-def write_readme_sheet(writer, metadata: dict, app_version: str) -> None:
+def write_readme_sheet(writer, metadata: dict, app_version: str, package: dict) -> None:
     """Write README sheet with project overview."""
     catalog = metadata["catalog_project"]
     summary = metadata["summary"]
@@ -22,6 +22,8 @@ def write_readme_sheet(writer, metadata: dict, app_version: str) -> None:
         ["Created:", catalog.created_at.strftime("%Y-%m-%d %H:%M:%S")],
         ["Exported:", datetime.now().strftime("%Y-%m-%d %H:%M:%S")],
         ["RPS Version:", app_version],
+        ["Package:", package["schema_version"]],
+        ["Digest:", package["digest"][:12]],
         [""],
         ["DATABASE SUMMARY"],
         ["================"],

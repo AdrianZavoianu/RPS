@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
+from typing import Any
+
 import pandas as pd
+
+from services.result_package import attach_v0_fields
 
 from .serialization import (
     serialize_absolute_maxmin_drifts,
@@ -27,8 +31,10 @@ class ImportDataBuilder:
         self.context = context
         self.app_version = app_version
 
-    def write_import_data_sheet(self, writer, metadata: dict, result_sheets: dict) -> None:
-        """Write IMPORT_DATA sheet with complete database dump."""
+    def write_import_data_sheet(
+        self, writer, metadata: dict, result_sheets: dict
+    ) -> dict[str, Any]:
+        """Write the complete v0 document and return it for the README and sidecar."""
         with self.context.session() as session:
             import_data = {
                 "version": self.app_version,
@@ -95,11 +101,21 @@ class ImportDataBuilder:
                 },
             }
 
-            json_str = json.dumps(import_data, separators=(",", ":"))
+            import_data = attach_v0_fields(
+                import_data,
+                producer={
+                    "software": "RPS",
+                    "version": self.app_version,
+                    "connector_id": "rps.export.excel",
+                    "exported_at": datetime.now(timezone.utc).isoformat(),
+                },
+            )
+            json_str = json.dumps(import_data, separators=(",", ":"), allow_nan=False)
             chunk_size = 30000
             chunks = [json_str[i : i + chunk_size] for i in range(0, len(json_str), chunk_size)]
             df = pd.DataFrame(chunks, columns=["import_metadata"])
             df.to_excel(writer, sheet_name="IMPORT_DATA", index=False)
+            return import_data
 
     def _serialize_story_drifts(self, session) -> list:
         return serialize_story_drifts(session)

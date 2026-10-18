@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pandas as pd
 
 from services.export.excel_sections import write_readme_sheet, write_metadata_sheets
+from services.result_package import attach_v0_fields
 
 
 def _build_metadata():
@@ -33,9 +34,18 @@ def _build_metadata():
 def test_write_readme_and_metadata_sheets(tmp_path):
     meta = _build_metadata()
     output = tmp_path / "meta.xlsx"
+    package = attach_v0_fields(
+        {},
+        {
+            "software": "RPS",
+            "version": "2.0",
+            "connector_id": "test",
+            "exported_at": "2026-10-19T00:00:00Z",
+        },
+    )
 
     with pd.ExcelWriter(output, engine="openpyxl") as writer:
-        write_readme_sheet(writer, meta, app_version="2.0")
+        write_readme_sheet(writer, meta, app_version="2.0", package=package)
         write_metadata_sheets(writer, meta)
 
     xls = pd.ExcelFile(output)
@@ -45,3 +55,8 @@ def test_write_readme_and_metadata_sheets(tmp_path):
     assert "Load Cases" in sheets
     assert "Stories" in sheets
     assert "Elements" in sheets
+    readme = pd.read_excel(output, sheet_name="README", header=None).dropna()
+    values = dict(readme.itertuples(index=False, name=None))
+    assert values["RPS Version:"] == "2.0"
+    assert values["Package:"] == "rps.result-package.v0"
+    assert values["Digest:"] == package["digest"][:12]
