@@ -15,8 +15,15 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
-    QPushButton, QSlider, QFrame, QSizePolicy,
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QGridLayout,
+    QLabel,
+    QPushButton,
+    QSlider,
+    QFrame,
+    QSizePolicy,
 )
 from PyQt6.QtGui import QColor
 import pyqtgraph as pg
@@ -112,11 +119,12 @@ class AnimatedBuildingProfilePlot(QWidget):
         # Plot widget using factory
         pg.setConfigOptions(antialias=True)
         from gui.components.plot_factory import create_plot_widget
+
         self.plot_widget = create_plot_widget(grid_alpha=0.3)
 
         # Format the value (bottom) axis in real units: disable SI-prefix
         # scaling and use fixed decimals so drifts/accelerations read cleanly.
-        bottom_axis = self.plot_widget.getAxis('bottom')
+        bottom_axis = self.plot_widget.getAxis("bottom")
         bottom_axis.enableAutoSIPrefix(False)
         decimals = self.decimals
 
@@ -127,7 +135,7 @@ class AnimatedBuildingProfilePlot(QWidget):
 
         # Hide the story axis on all but the leftmost plot.
         if not self.show_stories:
-            left_axis = self.plot_widget.getAxis('left')
+            left_axis = self.plot_widget.getAxis("left")
             left_axis.setStyle(showValues=False)
             left_axis.setWidth(0)
 
@@ -135,21 +143,24 @@ class AnimatedBuildingProfilePlot(QWidget):
 
         # Current profile line (will be updated during animation)
         self.profile_line = self.plot_widget.plot(
-            [], [],
-            pen=pg.mkPen(COLORS['accent'], width=3),
-            symbol='o',
+            [],
+            [],
+            pen=pg.mkPen(COLORS["accent"], width=3),
+            symbol="o",
             symbolSize=6,
-            symbolBrush=COLORS['accent'],
+            symbolBrush=COLORS["accent"],
         )
 
         # Envelope lines (max/min over all time)
         self.max_line = self.plot_widget.plot(
-            [], [],
-            pen=pg.mkPen('#e74c3c', width=1, style=Qt.PenStyle.DashLine),
+            [],
+            [],
+            pen=pg.mkPen("#e74c3c", width=1, style=Qt.PenStyle.DashLine),
         )
         self.min_line = self.plot_widget.plot(
-            [], [],
-            pen=pg.mkPen('#3498db', width=1, style=Qt.PenStyle.DashLine),
+            [],
+            [],
+            pen=pg.mkPen("#3498db", width=1, style=Qt.PenStyle.DashLine),
         )
 
     def set_data(self, data: TimeSeriesPlotData):
@@ -174,7 +185,7 @@ class AnimatedBuildingProfilePlot(QWidget):
         # Only the leftmost plot shows them; the rest stay hidden so the
         # building height is labelled once across the row.
         if self.show_stories:
-            y_axis = self.plot_widget.getAxis('left')
+            y_axis = self.plot_widget.getAxis("left")
             ticks = [(i, data.stories[i]) for i in story_positions]
             y_axis.setTicks([ticks])
 
@@ -190,9 +201,7 @@ class AnimatedBuildingProfilePlot(QWidget):
         # PyQtGraph's auto-chosen, range-dependent positions.
         interval = _nice_tick_interval(x_max - x_min)
         if interval:
-            self.plot_widget.getAxis('bottom').setTickSpacing(
-                major=interval, minor=interval / 2
-            )
+            self.plot_widget.getAxis("bottom").setTickSpacing(major=interval, minor=interval / 2)
 
         # Draw envelope lines (data already in correct order)
         self.max_line.setData(self.max_envelope, story_positions)
@@ -299,9 +308,7 @@ class TimeSeriesAnimatedView(QWidget):
         self.displacement_plot = AnimatedBuildingProfilePlot(
             "Displacements", "mm", show_stories=True, decimals=0
         )
-        self.drift_plot = AnimatedBuildingProfilePlot(
-            "Drifts", "%", show_stories=False, decimals=2
-        )
+        self.drift_plot = AnimatedBuildingProfilePlot("Drifts", "%", show_stories=False, decimals=2)
         self.acceleration_plot = AnimatedBuildingProfilePlot(
             "Accelerations", "g", show_stories=False, decimals=2
         )
@@ -478,13 +485,14 @@ class TimeSeriesAnimatedView(QWidget):
 
         # Plot widget using factory
         from gui.components.plot_factory import create_plot_widget, configure_time_series
+
         plot_widget = create_plot_widget(grid_alpha=0.3)
         plot_widget.setFixedHeight(112)  # Reduced height (75% of 150px)
-        configure_time_series(plot_widget, x_label='Time [s]', y_label='Acceleration [g]')
+        configure_time_series(plot_widget, x_label="Time [s]", y_label="Acceleration [g]")
 
         # Format the acceleration (Y) axis like the building-profile plots:
         # no SI-prefix scaling, fixed 2-decimal values.
-        accel_axis = plot_widget.getAxis('left')
+        accel_axis = plot_widget.getAxis("left")
         accel_axis.enableAutoSIPrefix(False)
 
         def fixed_accel_ticks(axis_self, values, scale, spacing):
@@ -495,7 +503,7 @@ class TimeSeriesAnimatedView(QWidget):
         # Elapsed time shading region (from start to current time)
         self._elapsed_region = pg.LinearRegionItem(
             values=[0, 0],
-            orientation='vertical',
+            orientation="vertical",
             brush=pg.mkBrush(74, 125, 137, 50),  # Accent color with low alpha
             pen=pg.mkPen(None),
             movable=False,
@@ -504,15 +512,16 @@ class TimeSeriesAnimatedView(QWidget):
 
         # Time series line
         self._base_accel_line = plot_widget.plot(
-            [], [],
-            pen=pg.mkPen(COLORS['accent'], width=1.5),
+            [],
+            [],
+            pen=pg.mkPen(COLORS["accent"], width=1.5),
         )
 
         # Current time marker (vertical line)
         self._time_marker = pg.InfiniteLine(
             pos=0,
             angle=90,
-            pen=pg.mkPen('#e74c3c', width=2),
+            pen=pg.mkPen("#e74c3c", width=2),
         )
         plot_widget.addItem(self._time_marker)
 
@@ -579,14 +588,15 @@ class TimeSeriesAnimatedView(QWidget):
 
             # Set axis ranges
             self._base_accel_plot_widget.setXRange(
-                self._base_accel_start_time,
-                max(self._base_accel_time_steps)
+                self._base_accel_start_time, max(self._base_accel_time_steps)
             )
             y_max = max(abs(np.min(self._base_accel_values)), abs(np.max(self._base_accel_values)))
             self._base_accel_plot_widget.setYRange(-y_max * 1.1, y_max * 1.1)
 
             # Reset elapsed region
-            self._elapsed_region.setRegion([self._base_accel_start_time, self._base_accel_start_time])
+            self._elapsed_region.setRegion(
+                [self._base_accel_start_time, self._base_accel_start_time]
+            )
         else:
             self._base_accel_time_steps = []
             self._base_accel_values = []
@@ -660,17 +670,17 @@ class TimeSeriesAnimatedView(QWidget):
 
     # Speed levels: 0.25x, 0.5x, 0.75x, 1.0x, 1.25x, 1.5x, 2.0x, 2.5x, 3.0x, 4.0x, 5.0x
     SPEED_LEVELS = [
-        (0.25, 200),   # 0.25x - very slow (200ms per frame)
-        (0.5, 100),    # 0.5x - slow
-        (0.75, 67),    # 0.75x - slightly slow
-        (1.0, 50),     # 1.0x - normal (50ms per frame)
-        (1.25, 40),    # 1.25x - slightly fast
-        (1.5, 33),     # 1.5x - fast
-        (2.0, 25),     # 2.0x - faster
-        (2.5, 20),     # 2.5x - even faster
-        (3.0, 17),     # 3.0x - very fast
-        (4.0, 12),     # 4.0x - ultra fast
-        (5.0, 10),     # 5.0x - maximum (10ms per frame)
+        (0.25, 200),  # 0.25x - very slow (200ms per frame)
+        (0.5, 100),  # 0.5x - slow
+        (0.75, 67),  # 0.75x - slightly slow
+        (1.0, 50),  # 1.0x - normal (50ms per frame)
+        (1.25, 40),  # 1.25x - slightly fast
+        (1.5, 33),  # 1.5x - fast
+        (2.0, 25),  # 2.0x - faster
+        (2.5, 20),  # 2.5x - even faster
+        (3.0, 17),  # 3.0x - very fast
+        (4.0, 12),  # 4.0x - ultra fast
+        (5.0, 10),  # 5.0x - maximum (10ms per frame)
     ]
 
     def _decrease_speed(self):

@@ -53,8 +53,12 @@ class ProjectDetailWindow(QMainWindow):
         self.result_service = runtime.result_service
 
         # Selection + context controller
-        self.controller = ProjectDetailController(project_id=self.project_id, cache_repo=self.cache_repo)
-        self.view_controller = ResultViewController(self.project_id, self.cache_repo, self.controller)
+        self.controller = ProjectDetailController(
+            project_id=self.project_id, cache_repo=self.cache_repo
+        )
+        self.view_controller = ResultViewController(
+            self.project_id, self.cache_repo, self.controller
+        )
 
         self.setup_ui()
         self.load_project_data()
@@ -163,7 +167,14 @@ class ProjectDetailWindow(QMainWindow):
     # Event handlers - delegate to event_handlers module
     # -------------------------------------------------------------------------
 
-    def on_browser_selection_changed(self, result_set_id: int, category: str, result_type: str, direction: str, element_id: int = 0):
+    def on_browser_selection_changed(
+        self,
+        result_set_id: int,
+        category: str,
+        result_type: str,
+        direction: str,
+        element_id: int = 0,
+    ):
         """Handle browser selection changes."""
         event_handlers.on_browser_selection_changed(
             self, result_set_id, category, result_type, direction, element_id
@@ -173,7 +184,9 @@ class ProjectDetailWindow(QMainWindow):
         """Handle comparison set selection."""
         event_handlers.on_comparison_selected(self, comparison_set_id, result_type, direction)
 
-    def on_comparison_element_selected(self, comparison_set_id: int, result_type: str, element_id: int, direction: str):
+    def on_comparison_element_selected(
+        self, comparison_set_id: int, result_type: str, element_id: int, direction: str
+    ):
         """Handle comparison element selection."""
         event_handlers.on_comparison_element_selected(
             self, comparison_set_id, result_type, element_id, direction
@@ -186,8 +199,12 @@ class ProjectDetailWindow(QMainWindow):
     def load_standard_dataset(self, result_type: str, direction: str, result_set_id: int) -> None:
         return dataset_loaders.load_standard_dataset(self, result_type, direction, result_set_id)
 
-    def load_element_dataset(self, element_id: int, result_type: str, direction: str, result_set_id: int) -> None:
-        return dataset_loaders.load_element_dataset(self, element_id, result_type, direction, result_set_id)
+    def load_element_dataset(
+        self, element_id: int, result_type: str, direction: str, result_set_id: int
+    ) -> None:
+        return dataset_loaders.load_element_dataset(
+            self, element_id, result_type, direction, result_set_id
+        )
 
     def load_joint_dataset(self, result_type: str, result_set_id: int) -> None:
         return dataset_loaders.load_joint_dataset(self, result_type, result_set_id)
@@ -195,8 +212,12 @@ class ProjectDetailWindow(QMainWindow):
     def load_maxmin_dataset(self, result_set_id: int, base_result_type: str = "Drifts"):
         return dataset_loaders.load_maxmin_dataset(self, result_set_id, base_result_type)
 
-    def load_element_maxmin_dataset(self, element_id: int, result_set_id: int, base_result_type: str = "WallShears"):
-        return dataset_loaders.load_element_maxmin_dataset(self, element_id, result_set_id, base_result_type)
+    def load_element_maxmin_dataset(
+        self, element_id: int, result_set_id: int, base_result_type: str = "WallShears"
+    ):
+        return dataset_loaders.load_element_maxmin_dataset(
+            self, element_id, result_set_id, base_result_type
+        )
 
     def load_all_rotations(self, result_set_id: int):
         return dataset_loaders.load_all_rotations(self, result_set_id)
@@ -323,7 +344,7 @@ class ProjectDetailWindow(QMainWindow):
 
     def _apply_layout_borders(self):
         """Apply or remove layout borders based on settings."""
-        border_color = COLORS['border']
+        border_color = COLORS["border"]
         if settings.layout_borders_enabled:
             # Convert spacer to border line (1px height with border color)
             self._header_spacer.setFixedHeight(1)

@@ -3,7 +3,13 @@ from sqlalchemy.orm import sessionmaker
 
 from database.base import Base
 import database.models as models
-from database.repositories import CacheRepository, StoryRepository, LoadCaseRepository, ElementRepository, ResultSetRepository
+from database.repositories import (
+    CacheRepository,
+    StoryRepository,
+    LoadCaseRepository,
+    ElementRepository,
+    ResultSetRepository,
+)
 from services.result_service import ResultDataService
 
 
@@ -32,7 +38,9 @@ def test_element_maxmin_preserves_signs_for_column_axials():
     session.add(lc1)
     session.commit()
 
-    element = models.Element(project_id=project.id, element_type="Column", unique_name="C1", name="C1")
+    element = models.Element(
+        project_id=project.id, element_type="Column", unique_name="C1", name="C1"
+    )
     session.add(element)
     session.commit()
 

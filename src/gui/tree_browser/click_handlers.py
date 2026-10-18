@@ -307,7 +307,7 @@ def _handle_pushover_global_result(browser: "ResultsTreeBrowser", data: dict) ->
     type_map = {
         "Story Drifts": "Drifts",
         "Story Forces": "Forces",
-        "Floor Displacements": "Displacements"
+        "Floor Displacements": "Displacements",
     }
     internal_type = type_map.get(result_type, result_type)
     browser.selection_changed.emit(result_set_id, "Pushover", internal_type, direction, 0)
@@ -357,7 +357,9 @@ def _handle_pushover_column_result(browser: "ResultsTreeBrowser", data: dict) ->
         direction,
         element_id,
     )
-    browser.selection_changed.emit(result_set_id, "Pushover", "ColumnRotations", direction, element_id)
+    browser.selection_changed.emit(
+        result_set_id, "Pushover", "ColumnRotations", direction, element_id
+    )
 
 
 def _handle_pushover_column_shear_result(browser: "ResultsTreeBrowser", data: dict) -> None:
@@ -396,7 +398,9 @@ def _handle_pushover_all_column_rotations(browser: "ResultsTreeBrowser", data: d
     result_set_id = data.get("result_set_id")
     category = data.get("category")
 
-    logger.debug("Browser: pushover_all_column_rotations clicked - result_type=%s", "AllColumnRotations")
+    logger.debug(
+        "Browser: pushover_all_column_rotations clicked - result_type=%s", "AllColumnRotations"
+    )
     browser.selection_changed.emit(result_set_id, category, "AllColumnRotations", "", -1)
 
 
@@ -405,7 +409,9 @@ def _handle_pushover_beam_rotations_plot(browser: "ResultsTreeBrowser", data: di
     result_set_id = data.get("result_set_id")
     category = data.get("category")
 
-    logger.debug("Browser: pushover_beam_rotations_plot clicked - result_type=%s", "AllBeamRotations")
+    logger.debug(
+        "Browser: pushover_beam_rotations_plot clicked - result_type=%s", "AllBeamRotations"
+    )
     browser.selection_changed.emit(result_set_id, category, "AllBeamRotations", "", -1)
 
 
@@ -414,7 +420,9 @@ def _handle_pushover_beam_rotations_table(browser: "ResultsTreeBrowser", data: d
     result_set_id = data.get("result_set_id")
     category = data.get("category")
 
-    logger.debug("Browser: pushover_beam_rotations_table clicked - result_type=%s", "BeamRotationsTable")
+    logger.debug(
+        "Browser: pushover_beam_rotations_table clicked - result_type=%s", "BeamRotationsTable"
+    )
     browser.selection_changed.emit(result_set_id, category, "BeamRotationsTable", "", -1)
 
 
@@ -437,7 +445,9 @@ def _handle_pushover_soil_pressure_plot(browser: "ResultsTreeBrowser", data: dic
     result_set_id = data.get("result_set_id")
     category = data.get("category")
 
-    logger.debug("Browser: pushover_soil_pressure_plot clicked - result_type=%s", "AllSoilPressures")
+    logger.debug(
+        "Browser: pushover_soil_pressure_plot clicked - result_type=%s", "AllSoilPressures"
+    )
     browser.selection_changed.emit(result_set_id, category, "AllSoilPressures", "", -3)
 
 
@@ -446,7 +456,9 @@ def _handle_pushover_soil_pressure_table(browser: "ResultsTreeBrowser", data: di
     result_set_id = data.get("result_set_id")
     category = data.get("category")
 
-    logger.debug("Browser: pushover_soil_pressure_table clicked - result_type=%s", "SoilPressuresTable")
+    logger.debug(
+        "Browser: pushover_soil_pressure_table clicked - result_type=%s", "SoilPressuresTable"
+    )
     browser.selection_changed.emit(result_set_id, category, "SoilPressuresTable", "", -4)
 
 
@@ -455,7 +467,10 @@ def _handle_pushover_vertical_displacement_plot(browser: "ResultsTreeBrowser", d
     result_set_id = data.get("result_set_id")
     category = data.get("category")
 
-    logger.debug("Browser: pushover_vertical_displacement_plot clicked - result_type=%s", "AllVerticalDisplacements")
+    logger.debug(
+        "Browser: pushover_vertical_displacement_plot clicked - result_type=%s",
+        "AllVerticalDisplacements",
+    )
     browser.selection_changed.emit(result_set_id, category, "AllVerticalDisplacements", "", -5)
 
 
@@ -464,7 +479,10 @@ def _handle_pushover_vertical_displacement_table(browser: "ResultsTreeBrowser", 
     result_set_id = data.get("result_set_id")
     category = data.get("category")
 
-    logger.debug("Browser: pushover_vertical_displacement_table clicked - result_type=%s", "VerticalDisplacementsTable")
+    logger.debug(
+        "Browser: pushover_vertical_displacement_table clicked - result_type=%s",
+        "VerticalDisplacementsTable",
+    )
     browser.selection_changed.emit(result_set_id, category, "VerticalDisplacementsTable", "", -6)
 
 
@@ -485,7 +503,13 @@ def _handle_time_series_global(browser: "ResultsTreeBrowser", data: dict) -> Non
     direction = data.get("direction", "X")
     load_case_name = data.get("load_case_name", "")
 
-    logger.debug("Browser: time_series_global clicked - direction=%s, load_case=%s", direction, load_case_name)
+    logger.debug(
+        "Browser: time_series_global clicked - direction=%s, load_case=%s",
+        direction,
+        load_case_name,
+    )
     # Encode load_case_name in direction parameter as "direction:load_case_name"
     direction_with_load_case = f"{direction}:{load_case_name}" if load_case_name else direction
-    browser.selection_changed.emit(result_set_id, category, "TimeSeriesGlobal", direction_with_load_case, 0)
+    browser.selection_changed.emit(
+        result_set_id, category, "TimeSeriesGlobal", direction_with_load_case, 0
+    )

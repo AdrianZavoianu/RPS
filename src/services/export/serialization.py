@@ -49,9 +49,9 @@ def _serialize_story_results(
     query = query.join(Story, model.story_id == Story.id)
     query = query.join(LoadCase, model.load_case_id == LoadCase.id)
     if category:
-        query = query.join(
-            ResultCategory, model.result_category_id == ResultCategory.id
-        ).join(ResultSet, ResultCategory.result_set_id == ResultSet.id)
+        query = query.join(ResultCategory, model.result_category_id == ResultCategory.id).join(
+            ResultSet, ResultCategory.result_set_id == ResultSet.id
+        )
     elif direct_result_set:
         query = query.join(ResultSet, model.result_set_id == ResultSet.id)
 

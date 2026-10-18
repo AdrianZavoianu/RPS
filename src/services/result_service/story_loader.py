@@ -18,9 +18,7 @@ class StoryProvider:
             return
         stories = self._story_repo.get_by_project(self._project_id)
         self._stories = stories
-        self._story_index = {
-            story.id: (idx, story.name or "") for idx, story in enumerate(stories)
-        }
+        self._story_index = {story.id: (idx, story.name or "") for idx, story in enumerate(stories)}
         self._loaded = True
 
     @property

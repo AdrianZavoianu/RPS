@@ -27,9 +27,7 @@ class StoryRepository(BaseRepository[Story]):
             sort_order=sort_order,
         )
 
-    def get_or_create(
-        self, project_id: int, name: str, sort_order: Optional[int] = None
-    ) -> Story:
+    def get_or_create(self, project_id: int, name: str, sort_order: Optional[int] = None) -> Story:
         """Get existing story or create new one.
 
         Note: sort_order is only set during initial creation. Once a story exists,
@@ -85,19 +83,14 @@ class StoryDriftDataRepository(BaseRepository[StoryDrift]):
     def get_by_project(self, project_id: int) -> List[StoryDrift]:
         """Get all drifts for a project."""
         return (
-            self.session.query(StoryDrift)
-            .join(Story)
-            .filter(Story.project_id == project_id)
-            .all()
+            self.session.query(StoryDrift).join(Story).filter(Story.project_id == project_id).all()
         )
 
     def get_drifts_by_case(
         self, load_case_id: int, direction: Optional[str] = None
     ) -> List[StoryDrift]:
         """Get drifts for a specific load case, optionally filtered by direction."""
-        query = self.session.query(StoryDrift).filter(
-            StoryDrift.load_case_id == load_case_id
-        )
+        query = self.session.query(StoryDrift).filter(StoryDrift.load_case_id == load_case_id)
         if direction:
             query = query.filter(StoryDrift.direction == direction)
         return query.all()
@@ -197,4 +190,3 @@ class StoryDisplacementDataRepository(BaseRepository[StoryDisplacement]):
             return
         self.session.bulk_save_objects(displacements)
         self.session.commit()
-

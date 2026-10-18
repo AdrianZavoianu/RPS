@@ -14,27 +14,17 @@ class CatalogProjectRepository:
         self.session = session
 
     def get_all(self) -> List[CatalogProject]:
-        return (
-            self.session.query(CatalogProject)
-            .order_by(CatalogProject.created_at.desc())
-            .all()
-        )
+        return self.session.query(CatalogProject).order_by(CatalogProject.created_at.desc()).all()
 
     def get_by_name(self, name: str) -> Optional[CatalogProject]:
-        return (
-            self.session.query(CatalogProject)
-            .filter(CatalogProject.name == name)
-            .first()
-        )
+        return self.session.query(CatalogProject).filter(CatalogProject.name == name).first()
 
     def get_by_slug(self, slug: str) -> Optional[CatalogProject]:
-        return (
-            self.session.query(CatalogProject)
-            .filter(CatalogProject.slug == slug)
-            .first()
-        )
+        return self.session.query(CatalogProject).filter(CatalogProject.slug == slug).first()
 
-    def create(self, name: str, slug: str, db_path: Path, description: Optional[str] = None) -> CatalogProject:
+    def create(
+        self, name: str, slug: str, db_path: Path, description: Optional[str] = None
+    ) -> CatalogProject:
         project = CatalogProject(
             name=name,
             slug=slug,

@@ -250,9 +250,7 @@ def test_detect_existing_result_set_conflicts_finds_cached_load_cases() -> None:
         session.commit()
 
         # Without a prescan, all tasks with existing data are checked.
-        conflicts = detect_existing_result_set_conflicts(
-            session, "P1", "DES", {"LC1", "LC9"}
-        )
+        conflicts = detect_existing_result_set_conflicts(session, "P1", "DES", {"LC1", "LC9"})
         assert "LC1" in conflicts
         assert "LC9" not in conflicts
     finally:

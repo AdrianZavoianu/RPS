@@ -18,7 +18,7 @@ class PushoverTransformer:
         curves: Dict[str, PushoverCurveData],
         project_id: int,
         result_set_id: int,
-        base_story: str
+        base_story: str,
     ) -> List[PushoverCase]:
         """
         Transform pushover curve data into PushoverCase ORM models.
@@ -41,7 +41,7 @@ class PushoverTransformer:
                 result_set_id=result_set_id,
                 name=case_name,
                 direction=curve_data.direction,
-                base_story=base_story
+                base_story=base_story,
             )
 
             # Create curve points
@@ -49,7 +49,7 @@ class PushoverTransformer:
                 point = PushoverCurvePoint(
                     step_number=curve_data.step_numbers[i],
                     displacement=curve_data.displacements[i],
-                    base_shear=curve_data.base_shears[i]
+                    base_shear=curve_data.base_shears[i],
                 )
                 pushover_case.curve_points.append(point)
 
@@ -65,7 +65,6 @@ class PushoverTransformer:
     def delete_existing_cases(self, project_id: int, result_set_id: int) -> None:
         """Delete existing pushover cases for a result set (for reimport)."""
         self.session.query(PushoverCase).filter(
-            PushoverCase.project_id == project_id,
-            PushoverCase.result_set_id == result_set_id
+            PushoverCase.project_id == project_id, PushoverCase.result_set_id == result_set_id
         ).delete()
         self.session.commit()

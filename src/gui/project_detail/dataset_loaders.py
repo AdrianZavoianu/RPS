@@ -9,12 +9,18 @@ from . import view_loaders
 
 def load_standard_dataset(window, result_type: str, direction: str, result_set_id: int) -> None:
     """Load and display directional results for the selected type."""
-    view_loaders.load_standard_dataset(window, result_type, direction, result_set_id, window.content_area)
+    view_loaders.load_standard_dataset(
+        window, result_type, direction, result_set_id, window.content_area
+    )
 
 
-def load_element_dataset(window, element_id: int, result_type: str, direction: str, result_set_id: int) -> None:
+def load_element_dataset(
+    window, element_id: int, result_type: str, direction: str, result_set_id: int
+) -> None:
     """Load and display element-specific results."""
-    view_loaders.load_element_dataset(window, element_id, result_type, direction, result_set_id, window.content_area)
+    view_loaders.load_element_dataset(
+        window, element_id, result_type, direction, result_set_id, window.content_area
+    )
 
 
 def load_joint_dataset(window, result_type: str, result_set_id: int) -> None:
@@ -27,7 +33,9 @@ def load_maxmin_dataset(window, result_set_id: int, base_result_type: str = "Dri
     view_loaders.load_maxmin_dataset(window, result_set_id, window.content_area, base_result_type)
 
 
-def load_element_maxmin_dataset(window, element_id: int, result_set_id: int, base_result_type: str = "WallShears"):
+def load_element_maxmin_dataset(
+    window, element_id: int, result_set_id: int, base_result_type: str = "WallShears"
+):
     """Load and display element-specific Max/Min results."""
     view_loaders.load_element_maxmin_dataset(
         window,
@@ -105,7 +113,9 @@ def load_comparison_all_rotations(window, comparison_set):
 
 def load_comparison_joint_scatter(window, comparison_set, result_type: str):
     """Load and display joint results comparison scatter plot."""
-    view_loaders.load_comparison_joint_scatter(window, comparison_set, result_type, window.content_area)
+    view_loaders.load_comparison_joint_scatter(
+        window, comparison_set, result_type, window.content_area
+    )
 
 
 # -------------------------------------------------------------------------
@@ -127,49 +137,46 @@ def create_comparison_set(window):
             window,
             "Insufficient Result Sets",
             "You need at least 2 result sets to create a comparison.\n\n"
-            "Please import more result sets first."
+            "Please import more result sets first.",
         )
         return
 
     from gui.ui_helpers import show_dialog_with_blur
+
     # Pass session_factory for DataAccessService usage
     dialog = ComparisonSetDialog(window.project_id, result_sets, window.context.session, window)
     if show_dialog_with_blur(dialog, window) == QDialog.DialogCode.Accepted:
         data = dialog.get_comparison_data()
 
-        if data_service.check_comparison_set_duplicate(window.project_id, data['name']):
+        if data_service.check_comparison_set_duplicate(window.project_id, data["name"]):
             QMessageBox.warning(
                 window,
                 "Duplicate Name",
                 f"A comparison set named '{data['name']}' already exists.\n"
-                "Please choose a different name."
+                "Please choose a different name.",
             )
             return
 
         try:
             data_service.create_comparison_set(
                 project_id=window.project_id,
-                name=data['name'],
-                result_set_ids=data['result_set_ids'],
-                result_types=data['result_types'],
-                description=data['description']
+                name=data["name"],
+                result_set_ids=data["result_set_ids"],
+                result_types=data["result_types"],
+                description=data["description"],
             )
 
             QMessageBox.information(
                 window,
                 "Comparison Set Created",
                 f"Comparison set '{data['name']}' has been created successfully!\n\n"
-                "Reload the project data to see it in the browser."
+                "Reload the project data to see it in the browser.",
             )
 
             window.load_project_data()
 
         except Exception as e:
-            QMessageBox.critical(
-                window,
-                "Error",
-                f"Failed to create comparison set:\n{str(e)}"
-            )
+            QMessageBox.critical(window, "Error", f"Failed to create comparison set:\n{str(e)}")
 
 
 def get_available_result_types(window, result_sets):

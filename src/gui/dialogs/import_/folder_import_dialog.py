@@ -40,7 +40,6 @@ from services.project_service import (
 )
 from .folder_import_workers import LoadCaseScanWorker, FolderImportWorker
 
-
 EXCEL_PATTERNS: Sequence[str] = ("*.xlsx", "*.xls")
 
 
@@ -223,15 +222,13 @@ class FolderImportDialog(QDialog):
         self.load_case_scroll = QScrollArea()
         self.load_case_scroll.setWidgetResizable(True)
         self.load_case_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.load_case_scroll.setStyleSheet(
-            f"""
+        self.load_case_scroll.setStyleSheet(f"""
             QScrollArea {{
                 border: 1px solid {COLORS['border']};
                 border-radius: 4px;
                 background-color: {COLORS['background']};
             }}
-        """
-        )
+        """)
 
         # Container for load case checkboxes
         self.load_case_container = QWidget()

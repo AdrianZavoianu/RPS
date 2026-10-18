@@ -29,35 +29,53 @@ class ExportMetadataBuilder:
 
         session = self.context.session()
         try:
-            result_sets_orm = session.query(ResultSet).filter(
-                ResultSet.project_id == self.result_service.project_id
-            ).all()
+            result_sets_orm = (
+                session.query(ResultSet)
+                .filter(ResultSet.project_id == self.result_service.project_id)
+                .all()
+            )
             result_set_ids = [rs.id for rs in result_sets_orm]
-            result_categories_orm = session.query(ResultCategory).filter(
-                ResultCategory.result_set_id.in_(result_set_ids)
-            ).all() if result_set_ids else []
-            load_cases_orm = session.query(LoadCase).filter(
-                LoadCase.project_id == self.result_service.project_id
-            ).all()
-            stories_orm = session.query(Story).filter(
-                Story.project_id == self.result_service.project_id
-            ).order_by(Story.sort_order).all()
-            elements_orm = session.query(Element).filter(
-                Element.project_id == self.result_service.project_id
-            ).all()
+            result_categories_orm = (
+                session.query(ResultCategory)
+                .filter(ResultCategory.result_set_id.in_(result_set_ids))
+                .all()
+                if result_set_ids
+                else []
+            )
+            load_cases_orm = (
+                session.query(LoadCase)
+                .filter(LoadCase.project_id == self.result_service.project_id)
+                .all()
+            )
+            stories_orm = (
+                session.query(Story)
+                .filter(Story.project_id == self.result_service.project_id)
+                .order_by(Story.sort_order)
+                .all()
+            )
+            elements_orm = (
+                session.query(Element)
+                .filter(Element.project_id == self.result_service.project_id)
+                .all()
+            )
 
             # Convert ORM objects to plain objects to avoid detached instance errors
             result_sets = [
                 SimpleNamespace(
-                    id=rs.id, name=rs.name, description=rs.description,
-                    created_at=rs.created_at, analysis_type=rs.analysis_type
+                    id=rs.id,
+                    name=rs.name,
+                    description=rs.description,
+                    created_at=rs.created_at,
+                    analysis_type=rs.analysis_type,
                 )
                 for rs in result_sets_orm
             ]
             result_categories = [
                 SimpleNamespace(
-                    id=rc.id, category_name=rc.category_name,
-                    result_set_id=rc.result_set_id, category_type=rc.category_type
+                    id=rc.id,
+                    category_name=rc.category_name,
+                    result_set_id=rc.result_set_id,
+                    category_type=rc.category_type,
                 )
                 for rc in result_categories_orm
             ]

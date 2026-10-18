@@ -46,8 +46,12 @@ class Harness:
 
 
 def test_task_sheets_available_respects_require_all():
-    task_all = ImportTask(label="All", handler="h", phase="p", sheets=("A", "B"), require_all_sheets=True)
-    task_any = ImportTask(label="Any", handler="h", phase="p", sheets=("A", "B"), require_all_sheets=False)
+    task_all = ImportTask(
+        label="All", handler="h", phase="p", sheets=("A", "B"), require_all_sheets=True
+    )
+    task_any = ImportTask(
+        label="Any", handler="h", phase="p", sheets=("A", "B"), require_all_sheets=False
+    )
 
     assert not task_sheets_available(task_all, lambda n: n == "A")
     assert task_sheets_available(task_any, lambda n: n == "A")

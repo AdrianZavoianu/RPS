@@ -1,6 +1,14 @@
 """Pushover curve view - displays displacement vs base shear curves."""
 
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QSplitter, QTableWidget, QTableWidgetItem, QHeaderView, QFrame
+from PyQt6.QtWidgets import (
+    QWidget,
+    QVBoxLayout,
+    QSplitter,
+    QTableWidget,
+    QTableWidgetItem,
+    QHeaderView,
+    QFrame,
+)
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QFont
 import pyqtgraph as pg
@@ -24,8 +32,7 @@ class PushoverCurveView(QWidget):
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.setChildrenCollapsible(False)
         splitter.setHandleWidth(8)
-        splitter.setStyleSheet(
-            """
+        splitter.setStyleSheet("""
             QSplitter {
                 padding: 0px;
                 margin: 0px;
@@ -34,19 +41,22 @@ class PushoverCurveView(QWidget):
                 background-color: transparent;
                 margin: 0px 4px;
             }
-            """
-        )
+            """)
 
         # ============ TABLE WIDGET ============
         # Container with no border - can stretch
         from PyQt6.QtWidgets import QSizePolicy
+
         self.table_container = QWidget()
-        self.table_container.setStyleSheet("QWidget { background-color: #0a0c10; border: none; }")  # Match background, no border
+        self.table_container.setStyleSheet(
+            "QWidget { background-color: #0a0c10; border: none; }"
+        )  # Match background, no border
         container_layout = QVBoxLayout(self.table_container)
         container_layout.setContentsMargins(0, 0, 0, 0)
         container_layout.setSpacing(0)
 
         from gui.components.results_table_header import ClickableTableWidget
+
         self.table = ClickableTableWidget()
         # Remove native frame; rely only on explicit borders
         self.table.setFrameStyle(QFrame.Shape.NoFrame)
@@ -111,7 +121,7 @@ class PushoverCurveView(QWidget):
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignCenter)
 
         # Set individual column widths
-        header.resizeSection(0, 50)   # Step column - narrow
+        header.resizeSection(0, 50)  # Step column - narrow
         header.resizeSection(1, 120)  # Base Shear (kN) - wider to fit header
         header.resizeSection(2, 140)  # Displacement (mm) - wider to fit header
 
@@ -132,17 +142,20 @@ class PushoverCurveView(QWidget):
 
         # Create plot using factory
         from gui.components.plot_factory import create_plot_widget
+
         self.plot_widget = create_plot_widget(grid_alpha=0.35)
 
         # Set axis labels
-        self.plot_widget.setLabel('left', 'Base Shear', units='kN',
-                                  color='#d1d5db', **{'font-size': '12pt'})
-        self.plot_widget.setLabel('bottom', 'Displacement', units='mm',
-                                  color='#d1d5db', **{'font-size': '12pt'})
+        self.plot_widget.setLabel(
+            "left", "Base Shear", units="kN", color="#d1d5db", **{"font-size": "12pt"}
+        )
+        self.plot_widget.setLabel(
+            "bottom", "Displacement", units="mm", color="#d1d5db", **{"font-size": "12pt"}
+        )
 
         # Disable auto-SI prefix scaling
-        self.plot_widget.getAxis('left').enableAutoSIPrefix(False)
-        self.plot_widget.getAxis('bottom').enableAutoSIPrefix(False)
+        self.plot_widget.getAxis("left").enableAutoSIPrefix(False)
+        self.plot_widget.getAxis("bottom").enableAutoSIPrefix(False)
 
         # Add widgets to splitter
         splitter.addWidget(self.table_container)
@@ -167,7 +180,9 @@ class PushoverCurveView(QWidget):
         """Let table take minimum width needed, give remaining space to plot."""
         pass
 
-    def display_curve(self, case_name: str, step_numbers: list, displacements: list, base_shears: list):
+    def display_curve(
+        self, case_name: str, step_numbers: list, displacements: list, base_shears: list
+    ):
         """
         Display pushover curve data.
 
@@ -230,17 +245,17 @@ class PushoverCurveView(QWidget):
             self.plot_widget.setYRange(0, max_shear * 1.05, padding=0)
 
         # Plot the curve
-        pen = pg.mkPen(color='#4a7d89', width=2)
-        symbol_brush = pg.mkBrush('#4a7d89')
+        pen = pg.mkPen(color="#4a7d89", width=2)
+        symbol_brush = pg.mkBrush("#4a7d89")
 
         self.plot_widget.plot(
             displacements,
             base_shears,
             pen=pen,
-            symbol='o',
+            symbol="o",
             symbolSize=8,
             symbolBrush=symbol_brush,
-            name=case_name
+            name=case_name,
         )
 
     def display_all_curves(self, curves_data: list):
@@ -262,16 +277,16 @@ class PushoverCurveView(QWidget):
 
         # Define distinct colors for multiple curves
         curve_colors = [
-            '#4a7d89',  # Teal (primary accent)
-            '#fb923c',  # Orange
-            '#3b82f6',  # Blue
-            '#2ed573',  # Green
-            '#f87171',  # Red
-            '#fbbf24',  # Yellow
-            '#a78bfa',  # Purple
-            '#ec4899',  # Pink
-            '#14b8a6',  # Cyan
-            '#f59e0b',  # Amber
+            "#4a7d89",  # Teal (primary accent)
+            "#fb923c",  # Orange
+            "#3b82f6",  # Blue
+            "#2ed573",  # Green
+            "#f87171",  # Red
+            "#fbbf24",  # Yellow
+            "#a78bfa",  # Purple
+            "#ec4899",  # Pink
+            "#14b8a6",  # Cyan
+            "#f59e0b",  # Amber
         ]
 
         # Track max values for range setting
@@ -280,9 +295,9 @@ class PushoverCurveView(QWidget):
 
         # Plot each curve
         for i, curve_data in enumerate(curves_data):
-            case_name = curve_data['case_name']
-            displacements = curve_data['displacements']
-            base_shears = curve_data['base_shears']
+            case_name = curve_data["case_name"]
+            displacements = curve_data["displacements"]
+            base_shears = curve_data["base_shears"]
 
             if not displacements or not base_shears:
                 continue
@@ -301,10 +316,10 @@ class PushoverCurveView(QWidget):
                 displacements,
                 base_shears,
                 pen=pen,
-                symbol='o',
+                symbol="o",
                 symbolSize=6,
                 symbolBrush=symbol_brush,
-                name=case_name
+                name=case_name,
             )
 
         # Set range from (0,0) with 5% padding
@@ -315,8 +330,8 @@ class PushoverCurveView(QWidget):
 
         # Add legend
         legend = self.plot_widget.addLegend(offset=(10, 10))
-        legend.setLabelTextSize('10pt')
-        legend.setLabelTextColor('#d1d5db')
+        legend.setLabelTextSize("10pt")
+        legend.setLabelTextColor("#d1d5db")
 
     def clear(self):
         """Clear all data from the view."""

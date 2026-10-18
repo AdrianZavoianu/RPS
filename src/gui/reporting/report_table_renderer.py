@@ -12,7 +12,9 @@ from .constants import PRINT_COLORS
 class ReportTableRenderer:
     """Renders tables for report preview sections."""
 
-    def draw_table(self, painter: QPainter, x: int, y: int, width: int, dataset, is_pushover: bool = False) -> int:
+    def draw_table(
+        self, painter: QPainter, x: int, y: int, width: int, dataset, is_pushover: bool = False
+    ) -> int:
         """Draw table, return height used."""
         df = dataset.data
         config = dataset.config
@@ -61,7 +63,11 @@ class ReportTableRenderer:
                 painter.fillRect(x, ry, width, row_h, QColor(PRINT_COLORS["row_alt"]))
 
             # Story
-            story = str(df["Story"].iloc[row_i])[:8] if "Story" in df.columns else str(df.index[row_i])[:8]
+            story = (
+                str(df["Story"].iloc[row_i])[:8]
+                if "Story" in df.columns
+                else str(df.index[row_i])[:8]
+            )
             painter.setPen(QColor(PRINT_COLORS["text"]))
             painter.drawText(x, ry, story_w, row_h, Qt.AlignmentFlag.AlignCenter, story)
 
@@ -91,7 +97,9 @@ class ReportTableRenderer:
 
         return total_h
 
-    def draw_beam_rotations_table(self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list) -> int:
+    def draw_beam_rotations_table(
+        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list
+    ) -> int:
         """Draw beam rotations table showing top 10 elements by absolute average.
 
         Returns height used.
@@ -220,7 +228,9 @@ class ReportTableRenderer:
 
         return total_h
 
-    def draw_column_rotations_table(self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list) -> int:
+    def draw_column_rotations_table(
+        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list
+    ) -> int:
         """Draw column rotations table showing top 10 elements by absolute average.
 
         Returns height used.
@@ -351,7 +361,9 @@ class ReportTableRenderer:
 
         return total_h
 
-    def draw_soil_pressures_table(self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list) -> int:
+    def draw_soil_pressures_table(
+        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list
+    ) -> int:
         """Draw soil pressures table showing top 10 elements by absolute average.
 
         Returns height used.
@@ -416,12 +428,16 @@ class ReportTableRenderer:
             cx = x
 
             # Shell Object
-            shell_obj = str(df["Shell Object"].iloc[row_i])[:6] if "Shell Object" in df.columns else ""
+            shell_obj = (
+                str(df["Shell Object"].iloc[row_i])[:6] if "Shell Object" in df.columns else ""
+            )
             painter.drawText(cx, ry, shell_w, row_h, Qt.AlignmentFlag.AlignCenter, shell_obj)
             cx += shell_w
 
             # Unique Name
-            unique_name = str(df["Unique Name"].iloc[row_i])[:6] if "Unique Name" in df.columns else ""
+            unique_name = (
+                str(df["Unique Name"].iloc[row_i])[:6] if "Unique Name" in df.columns else ""
+            )
             painter.drawText(cx, ry, name_w, row_h, Qt.AlignmentFlag.AlignCenter, unique_name)
             cx += name_w
 
@@ -471,7 +487,9 @@ class ReportTableRenderer:
 
         return total_h
 
-    def draw_generic_element_table(self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list) -> int:
+    def draw_generic_element_table(
+        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list
+    ) -> int:
         """Draw generic element table showing top 10 elements."""
         row_h = 14
         header_h = 16
@@ -486,12 +504,16 @@ class ReportTableRenderer:
         summary_cols = [c for c in ["Avg", "Max", "Min"] if c in df.columns]
         num_summary = len(summary_cols)
 
-        meta_cols = [c for c in df.columns if c not in load_cases and c not in ["Avg", "Max", "Min", "StoryOrder", "_abs_avg"]]
+        meta_cols = [
+            c
+            for c in df.columns
+            if c not in load_cases and c not in ["Avg", "Max", "Min", "StoryOrder", "_abs_avg"]
+        ]
         meta_cols = meta_cols[:4]
-        
+
         meta_w = 36
         summary_w = 30
-        
+
         fixed_cols_w = (meta_w * len(meta_cols)) + (summary_w * num_summary)
         remaining_w = width - fixed_cols_w
         lc_w = max(24, remaining_w // num_load_cases) if num_load_cases > 0 else 24
@@ -505,7 +527,7 @@ class ReportTableRenderer:
         for col in meta_cols:
             painter.drawText(cx, y, meta_w, header_h, Qt.AlignmentFlag.AlignCenter, str(col)[:6])
             cx += meta_w
-            
+
         for lc in displayed_load_cases:
             painter.drawText(cx, y, lc_w, header_h, Qt.AlignmentFlag.AlignCenter, str(lc)[:4])
             cx += lc_w
@@ -522,12 +544,12 @@ class ReportTableRenderer:
 
             painter.setPen(QColor(PRINT_COLORS["text"]))
             cx = x
-            
+
             for col in meta_cols:
                 val = str(df[col].iloc[row_i])[:6]
                 painter.drawText(cx, ry, meta_w, row_h, Qt.AlignmentFlag.AlignCenter, val)
                 cx += meta_w
-                
+
             for lc in displayed_load_cases:
                 val = df[lc].iloc[row_i] if lc in df.columns else 0
                 txt = "-" if pd.isna(val) else f"{val:.2f}"
@@ -561,6 +583,8 @@ class ReportTableRenderer:
 
         return total_h
 
-    def draw_generic_joint_table(self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list) -> int:
+    def draw_generic_joint_table(
+        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list
+    ) -> int:
         """Draw generic joint table showing top 10 joints."""
         return self.draw_generic_element_table(painter, x, y, width, df, load_cases)

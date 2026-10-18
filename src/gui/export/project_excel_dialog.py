@@ -1,9 +1,16 @@
 """Project export dialog for Excel workbook output."""
 
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel,
-    QLineEdit, QGroupBox, QFileDialog,
-    QMessageBox, QProgressBar, QCheckBox,
+    QDialog,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QGroupBox,
+    QFileDialog,
+    QMessageBox,
+    QProgressBar,
+    QCheckBox,
 )
 from PyQt6.QtCore import QStandardPaths
 from pathlib import Path
@@ -26,7 +33,9 @@ class ExportProjectExcelDialog(QDialog):
         self.project_name = project_name
 
         # Default output folder
-        self.output_folder = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation))
+        self.output_folder = Path(
+            QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation)
+        )
 
         # Generate default filename
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -47,7 +56,9 @@ class ExportProjectExcelDialog(QDialog):
 
         # Header
         header = QLabel("Export Project to Excel")
-        header.setStyleSheet(f"color: {COLORS['text']}; font-size: 24px; font-weight: 600; margin: 0px; padding: 0px; line-height: 1.0;")
+        header.setStyleSheet(
+            f"color: {COLORS['text']}; font-size: 24px; font-weight: 600; margin: 0px; padding: 0px; line-height: 1.0;"
+        )
         layout.addWidget(header)
 
         # Info label
@@ -137,10 +148,7 @@ class ExportProjectExcelDialog(QDialog):
     def _browse_folder(self):
         """Open folder browser to select output location."""
         folder = QFileDialog.getExistingDirectory(
-            self,
-            "Select Output Folder",
-            str(self.output_folder),
-            QFileDialog.Option.ShowDirsOnly
+            self, "Select Output Folder", str(self.output_folder), QFileDialog.Option.ShowDirsOnly
         )
 
         if folder:
@@ -155,8 +163,8 @@ class ExportProjectExcelDialog(QDialog):
             return
 
         # Ensure .xlsx extension
-        if not filename.endswith('.xlsx'):
-            filename += '.xlsx'
+        if not filename.endswith(".xlsx"):
+            filename += ".xlsx"
 
         # Build full output path
         output_path = self.output_folder / filename
@@ -164,8 +172,7 @@ class ExportProjectExcelDialog(QDialog):
         from services.export.service import ProjectExportExcelOptions
 
         options = ProjectExportExcelOptions(
-            output_path=output_path,
-            include_all_results=True  # Always include all results
+            output_path=output_path, include_all_results=True  # Always include all results
         )
 
         self.progress_bar.setVisible(True)
@@ -187,8 +194,9 @@ class ExportProjectExcelDialog(QDialog):
 
         if success:
             QMessageBox.information(
-                self, "Export Complete",
-                f"{message}\n\nSaved to:\n{output_path}\n\nYou can now open this file in Excel."
+                self,
+                "Export Complete",
+                f"{message}\n\nSaved to:\n{output_path}\n\nYou can now open this file in Excel.",
             )
             self.accept()
         else:
@@ -221,8 +229,6 @@ class ExportProjectExcelDialog(QDialog):
         """
         return base + extras
 
-
     @staticmethod
     def _checkbox_style() -> str:
         return FormStyles.checkbox(indent=False)
-

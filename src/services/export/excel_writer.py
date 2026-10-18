@@ -78,9 +78,11 @@ class ProjectExcelExporter:
                     writer,
                     metadata,
                     options,
-                    (lambda msg, curr, tot: progress_callback(msg, 5 + curr, total_steps))
-                    if progress_callback
-                    else None,
+                    (
+                        (lambda msg, curr, tot: progress_callback(msg, 5 + curr, total_steps))
+                        if progress_callback
+                        else None
+                    ),
                 )
 
             if progress_callback:

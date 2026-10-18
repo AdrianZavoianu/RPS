@@ -24,22 +24,21 @@ import pyqtgraph as pg
 
 from gui.design_tokens import PALETTE
 
-
 # Plot color constants derived from design tokens
 PLOT_COLORS = {
-    'background': PALETTE['bg_primary'],           # '#0a0c10'
-    'plot_area': '#0f1419',                        # Slightly lighter for plot area
-    'grid': 0.5,                                   # Grid alpha
-    'axis_line': '#1a1f26',                        # Subtle axis line color
-    'axis_text': PALETTE['text_primary'],          # '#d1d5db'
-    'border': PALETTE['border_default'],           # '#2c313a'
-    'accent': PALETTE['accent_primary'],           # '#4a7d89'
+    "background": PALETTE["bg_primary"],  # '#0a0c10'
+    "plot_area": "#0f1419",  # Slightly lighter for plot area
+    "grid": 0.5,  # Grid alpha
+    "axis_line": "#1a1f26",  # Subtle axis line color
+    "axis_text": PALETTE["text_primary"],  # '#d1d5db'
+    "border": PALETTE["border_default"],  # '#2c313a'
+    "accent": PALETTE["accent_primary"],  # '#4a7d89'
 }
 
 
 def create_plot_widget(
     *,
-    plot_type: Literal['standard', 'histogram', 'scatter'] = 'standard',
+    plot_type: Literal["standard", "histogram", "scatter"] = "standard",
     interactive: bool = False,
     show_grid: bool = True,
     grid_alpha: float = 0.5,
@@ -60,14 +59,14 @@ def create_plot_widget(
     plot_widget = pg.PlotWidget()
 
     # Set outer background
-    plot_widget.setBackground(PLOT_COLORS['background'])
+    plot_widget.setBackground(PLOT_COLORS["background"])
 
     # Configure plot area (ViewBox)
     view_box = plot_widget.getPlotItem().getViewBox()
-    view_box.setBackgroundColor(PLOT_COLORS['plot_area'])
+    view_box.setBackgroundColor(PLOT_COLORS["plot_area"])
 
     if show_border:
-        view_box.setBorder(pg.mkPen(PLOT_COLORS['border'], width=1))
+        view_box.setBorder(pg.mkPen(PLOT_COLORS["border"], width=1))
     else:
         view_box.setBorder(None)
 
@@ -76,13 +75,13 @@ def create_plot_widget(
         plot_widget.showGrid(x=True, y=True, alpha=grid_alpha)
 
     # Configure axis styling
-    axis_pen = pg.mkPen(PLOT_COLORS['axis_line'], width=1)
-    text_pen = PLOT_COLORS['axis_text']
+    axis_pen = pg.mkPen(PLOT_COLORS["axis_line"], width=1)
+    text_pen = PLOT_COLORS["axis_text"]
 
-    plot_widget.getAxis('bottom').setPen(axis_pen)
-    plot_widget.getAxis('left').setPen(axis_pen)
-    plot_widget.getAxis('bottom').setTextPen(text_pen)
-    plot_widget.getAxis('left').setTextPen(text_pen)
+    plot_widget.getAxis("bottom").setPen(axis_pen)
+    plot_widget.getAxis("left").setPen(axis_pen)
+    plot_widget.getAxis("bottom").setTextPen(text_pen)
+    plot_widget.getAxis("left").setTextPen(text_pen)
 
     # Configure interactivity
     plot_widget.setMenuEnabled(interactive)
@@ -111,10 +110,10 @@ def configure_building_profile(
         invert_y: Whether to invert Y-axis (top-to-bottom, default: False)
     """
     if x_label:
-        plot_widget.setLabel('bottom', x_label)
+        plot_widget.setLabel("bottom", x_label)
 
     if y_label:
-        plot_widget.setLabel('left', y_label)
+        plot_widget.setLabel("left", y_label)
 
     if invert_y:
         plot_widget.getPlotItem().invertY(True)
@@ -134,10 +133,10 @@ def configure_scatter_plot(
         y_label: Label for Y-axis
     """
     if x_label:
-        plot_widget.setLabel('bottom', x_label)
+        plot_widget.setLabel("bottom", x_label)
 
     if y_label:
-        plot_widget.setLabel('left', y_label)
+        plot_widget.setLabel("left", y_label)
 
 
 def configure_time_series(
@@ -155,10 +154,10 @@ def configure_time_series(
         y_label: Label for Y-axis
         show_crosshair: Whether to enable crosshair (default: False)
     """
-    plot_widget.setLabel('bottom', x_label)
+    plot_widget.setLabel("bottom", x_label)
 
     if y_label:
-        plot_widget.setLabel('left', y_label)
+        plot_widget.setLabel("left", y_label)
 
     if show_crosshair:
         # Enable crosshair for time series navigation
@@ -187,19 +186,11 @@ def set_plot_range(
     """
     if x_min is not None and x_max is not None:
         x_range = x_max - x_min
-        plot_widget.setXRange(
-            x_min - x_range * padding,
-            x_max + x_range * padding,
-            padding=0
-        )
+        plot_widget.setXRange(x_min - x_range * padding, x_max + x_range * padding, padding=0)
 
     if y_min is not None and y_max is not None:
         y_range = y_max - y_min
-        plot_widget.setYRange(
-            y_min - y_range * padding,
-            y_max + y_range * padding,
-            padding=0
-        )
+        plot_widget.setYRange(y_min - y_range * padding, y_max + y_range * padding, padding=0)
 
 
 def clear_plot(plot_widget: pg.PlotWidget) -> None:
@@ -214,15 +205,12 @@ def clear_plot(plot_widget: pg.PlotWidget) -> None:
 # Convenience function for common pattern: scatter plot with element display
 def create_element_scatter_plot() -> pg.PlotWidget:
     """Create a plot configured for element-level scatter visualization."""
-    plot = create_plot_widget(plot_type='scatter')
+    plot = create_plot_widget(plot_type="scatter")
     return plot
 
 
 # Convenience function for common pattern: building profile plot
-def create_building_profile_plot(
-    x_label: str,
-    y_label: str = "Story"
-) -> pg.PlotWidget:
+def create_building_profile_plot(x_label: str, y_label: str = "Story") -> pg.PlotWidget:
     """Create a plot configured for building profile display.
 
     Args:

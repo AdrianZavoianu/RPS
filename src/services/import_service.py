@@ -22,7 +22,6 @@ from services.import_results import (
 from services.project_service import ProjectContext, ensure_project_context
 from utils.timing import timed
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -38,7 +37,7 @@ class ImportService:
     def import_project_excel(
         self,
         options: ImportProjectExcelOptions,
-        progress_callback: Optional[Callable[[str, int, int], None]] = None
+        progress_callback: Optional[Callable[[str, int, int], None]] = None,
     ) -> ProjectContext:
         """Import project from Excel workbook.
 
@@ -62,13 +61,13 @@ class ImportService:
         import_data_df = pd.read_excel(options.excel_path, sheet_name="IMPORT_DATA")
 
         # Concatenate all rows to reassemble the JSON (may be chunked)
-        json_chunks = import_data_df['import_metadata'].tolist()
-        json_str = ''.join(str(chunk) for chunk in json_chunks if pd.notna(chunk))
+        json_chunks = import_data_df["import_metadata"].tolist()
+        json_str = "".join(str(chunk) for chunk in json_chunks if pd.notna(chunk))
 
         import_metadata = json.loads(json_str)
 
-        project_info = import_metadata.get('project', {})
-        project_name = options.new_project_name or project_info.get('name')
+        project_info = import_metadata.get("project", {})
+        project_name = options.new_project_name or project_info.get("name")
 
         # Step 2: Create project
         if progress_callback:
@@ -76,8 +75,7 @@ class ImportService:
 
         # Create project context (name is already validated by UI)
         context = ensure_project_context(
-            name=project_name,
-            description=project_info.get('description', '')
+            name=project_name, description=project_info.get("description", "")
         )
 
         # Step 3: Import metadata (result sets, load cases, stories, elements)
@@ -91,8 +89,11 @@ class ImportService:
             progress_callback("Importing database...", 4, total_steps)
 
         self._import_database_from_json(
-            context, import_metadata,
-            lambda msg, curr, tot: progress_callback(msg, 4 + curr, total_steps) if progress_callback else None
+            context,
+            import_metadata,
+            lambda msg, curr, tot: (
+                progress_callback(msg, 4 + curr, total_steps) if progress_callback else None
+            ),
         )
 
         # Step 8: Complete
@@ -109,7 +110,7 @@ class ImportService:
         self,
         context: ProjectContext,
         import_metadata: dict,
-        progress_callback: Optional[Callable] = None
+        progress_callback: Optional[Callable] = None,
     ) -> None:
         """Import complete per-project database from JSON in IMPORT_DATA sheet."""
         import_database_from_json_payload(
@@ -124,7 +125,7 @@ class ImportService:
         context: ProjectContext,
         excel_path: Path,
         import_metadata: dict,
-        progress_callback: Optional[Callable] = None
+        progress_callback: Optional[Callable] = None,
     ) -> None:
         """Import result data from Excel sheets into cache tables."""
         import_result_data_sheets(
@@ -135,7 +136,9 @@ class ImportService:
             progress_callback,
         )
 
-    def _import_global_result(self, session, cache_repo, result_type: str, df: pd.DataFrame) -> None:
+    def _import_global_result(
+        self, session, cache_repo, result_type: str, df: pd.DataFrame
+    ) -> None:
         """Import global result data into GlobalResultsCache."""
         import_global_result_helper(
             session,
@@ -170,7 +173,9 @@ class ImportService:
             story_sort_order=story_sort_order,
         )
 
-    def _import_element_result(self, session, element_cache_repo, result_type: str, df: pd.DataFrame) -> None:
+    def _import_element_result(
+        self, session, element_cache_repo, result_type: str, df: pd.DataFrame
+    ) -> None:
         """Import element result data into ElementResultsCache."""
         import_element_result_helper(
             session,

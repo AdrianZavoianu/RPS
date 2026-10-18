@@ -43,10 +43,11 @@ def build_display_label(result_type: str, direction: Optional[str]) -> str:
 
         # MaxMin views don't have direction, but may have unit
         from config.result_config import RESULT_CONFIGS
+
         config = RESULT_CONFIGS.get(base_type)
         if config and config.unit:
             # Check if unitless (drifts/rotations)
-            is_unitless = 'Drift' in result_type or 'Rotation' in result_type
+            is_unitless = "Drift" in result_type or "Rotation" in result_type
             if not is_unitless:
                 return f"{base_label} [{config.unit}]"
         return base_label

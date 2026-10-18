@@ -30,7 +30,9 @@ class MaxMinDataProcessor:
             return {"X": "V2", "Y": "V3"}
         if "R2" in available_directions and "R3" in available_directions:
             return {"X": "R2", "Y": "R3"}
-        if "" in available_directions or (len(available_directions) == 1 and not available_directions[0]):
+        if "" in available_directions or (
+            len(available_directions) == 1 and not available_directions[0]
+        ):
             return {"X": "", "Y": ""}
         return {"X": "X", "Y": "Y"}
 
@@ -85,7 +87,9 @@ class MaxMinDataProcessor:
     def calculate_row_average(values: list[float]) -> Optional[float]:
         """Return the mean of valid numeric values, ignoring None/NaN."""
         valid = [
-            val for val in values if val is not None and not (isinstance(val, float) and math.isnan(val))
+            val
+            for val in values
+            if val is not None and not (isinstance(val, float) and math.isnan(val))
         ]
         if not valid:
             return None

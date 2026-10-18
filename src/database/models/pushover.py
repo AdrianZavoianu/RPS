@@ -30,10 +30,14 @@ class PushoverCase(Base):
     # Relationships
     project = relationship("Project", backref="pushover_cases")
     result_set = relationship("ResultSet")
-    curve_points = relationship("PushoverCurvePoint", back_populates="pushover_case", cascade="all, delete-orphan")
+    curve_points = relationship(
+        "PushoverCurvePoint", back_populates="pushover_case", cascade="all, delete-orphan"
+    )
 
     # Composite unique constraint
-    __table_args__ = (Index("ix_project_pushover_case", "project_id", "result_set_id", "name", unique=True),)
+    __table_args__ = (
+        Index("ix_project_pushover_case", "project_id", "result_set_id", "name", unique=True),
+    )
 
     def __repr__(self):
         return f"<PushoverCase(id={self.id}, name='{self.name}', direction='{self.direction}')>"
@@ -54,9 +58,7 @@ class PushoverCurvePoint(Base):
     pushover_case = relationship("PushoverCase", back_populates="curve_points")
 
     # Index for ordering points by step
-    __table_args__ = (
-        Index("ix_curve_case_step", "pushover_case_id", "step_number"),
-    )
+    __table_args__ = (Index("ix_curve_case_step", "pushover_case_id", "step_number"),)
 
     def __repr__(self):
         return f"<PushoverCurvePoint(case={self.pushover_case_id}, step={self.step_number}, disp={self.displacement}, shear={self.base_shear})>"

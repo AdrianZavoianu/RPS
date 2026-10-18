@@ -405,9 +405,7 @@ def detect_existing_result_set_conflicts(
     )
 
     result_type_filter = (
-        {label.strip().lower() for label in result_types if label.strip()}
-        if result_types
-        else None
+        {label.strip().lower() for label in result_types if label.strip()} if result_types else None
     )
     conflicts: Dict[str, Set[str]] = {}
 
@@ -415,10 +413,7 @@ def detect_existing_result_set_conflicts(
         for file_sheets in prescan_result.file_load_cases.values():
             available_sheets = set(file_sheets)
             for task in DEFAULT_IMPORT_TASKS:
-                if (
-                    result_type_filter
-                    and task.label.strip().lower() not in result_type_filter
-                ):
+                if result_type_filter and task.label.strip().lower() not in result_type_filter:
                     continue
                 task_available = task_sheets_available(
                     task, lambda sheet_name: sheet_name in available_sheets
@@ -438,9 +433,7 @@ def detect_existing_result_set_conflicts(
                     task_cases.update(file_sheets.get("Vertical Displacements", []))
 
                 for load_case in (
-                    selected_load_cases
-                    & task_cases
-                    & existing_by_task.get(task.label, set())
+                    selected_load_cases & task_cases & existing_by_task.get(task.label, set())
                 ):
                     conflicts.setdefault(load_case, set()).add(task.label)
     else:

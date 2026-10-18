@@ -54,6 +54,7 @@ class TestFormatErrorMessage:
 
     def test_custom_exception(self):
         """Test formatting custom exception types."""
+
         class CustomError(Exception):
             pass
 
@@ -169,11 +170,7 @@ class TestSafeOperation:
 
     def test_returns_default_on_error(self):
         """Test that default is returned on error."""
-        result = safe_operation(
-            lambda: 1 / 0,
-            "Division operation",
-            default="error"
-        )
+        result = safe_operation(lambda: 1 / 0, "Division operation", default="error")
         assert result == "error"
 
     def test_returns_none_by_default_on_error(self):
@@ -190,21 +187,13 @@ class TestSafeOperation:
     def test_reraises_exception_when_requested(self):
         """Test that exception is reraised when reraise=True."""
         with pytest.raises(ZeroDivisionError):
-            safe_operation(
-                lambda: 1 / 0,
-                "Division operation",
-                reraise=True
-            )
+            safe_operation(lambda: 1 / 0, "Division operation", reraise=True)
 
     def test_logs_before_reraising(self):
         """Test that exception is logged before reraising."""
         with patch("utils.error_handling.log_exception") as mock_log:
             with pytest.raises(ZeroDivisionError):
-                safe_operation(
-                    lambda: 1 / 0,
-                    "Division operation",
-                    reraise=True
-                )
+                safe_operation(lambda: 1 / 0, "Division operation", reraise=True)
             mock_log.assert_called_once()
 
 

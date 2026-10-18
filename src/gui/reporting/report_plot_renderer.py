@@ -14,7 +14,9 @@ from .paint_primitives import nice_ticks, nice_ticks_range
 class ReportPlotRenderer:
     """Renders plots for report preview sections."""
 
-    def draw_placeholder(self, painter: QPainter, x: int, y: int, w: int, h: int, title: str) -> None:
+    def draw_placeholder(
+        self, painter: QPainter, x: int, y: int, w: int, h: int, title: str
+    ) -> None:
         painter.fillRect(x, y, w, h, QColor("#f8fafc"))
         painter.setPen(QPen(QColor(PRINT_COLORS["border"]), 1))
         painter.drawRect(x, y, w, h)
@@ -22,7 +24,16 @@ class ReportPlotRenderer:
         painter.setFont(QFont("Segoe UI", 8))
         painter.drawText(x, y, w, h, Qt.AlignmentFlag.AlignCenter, f"No data\n{title}")
 
-    def draw_plot(self, painter: QPainter, x: int, y: int, width: int, height: int, section, is_pushover: bool = False) -> None:
+    def draw_plot(
+        self,
+        painter: QPainter,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        section,
+        is_pushover: bool = False,
+    ) -> None:
         """Draw building profile plot filling the given area."""
         if not hasattr(section, "dataset") or section.dataset is None:
             self.draw_placeholder(painter, x, y, width, height, section.title)
@@ -126,7 +137,9 @@ class ReportPlotRenderer:
                 )
 
         # Legend setup - calculate layout for later drawing
-        legend_items = [(col[:6], PLOT_COLORS[i % len(PLOT_COLORS)]) for i, col in enumerate(drawn_cols)]
+        legend_items = [
+            (col[:6], PLOT_COLORS[i % len(PLOT_COLORS)]) for i, col in enumerate(drawn_cols)
+        ]
         # Add Avg to legend only for NLTHA (not Pushover)
         if len(drawn_cols) > 1 and not is_pushover:
             legend_items.append(("Avg", AVERAGE_COLOR))
@@ -191,7 +204,9 @@ class ReportPlotRenderer:
         if not x_label:
             unit = getattr(section.dataset.config, "unit", "")
             x_label = f"{section.result_type} ({unit})" if unit else section.result_type
-        painter.drawText(plot_x, plot_y + plot_h + 11, plot_w, 14, Qt.AlignmentFlag.AlignCenter, x_label)
+        painter.drawText(
+            plot_x, plot_y + plot_h + 11, plot_w, 14, Qt.AlignmentFlag.AlignCenter, x_label
+        )
 
         # Legend - below axis name
         legend_y_final = plot_y + plot_h + 24
@@ -349,7 +364,9 @@ class ReportPlotRenderer:
         for rot_val, story_y in scatter_points:
             px = int(to_px_x(rot_val))
             py = int(to_px_y(story_y))
-            painter.drawEllipse(px - point_radius, py - point_radius, point_radius * 2, point_radius * 2)
+            painter.drawEllipse(
+                px - point_radius, py - point_radius, point_radius * 2, point_radius * 2
+            )
 
         # Reset brush to prevent blue fill on subsequent draws
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -388,7 +405,9 @@ class ReportPlotRenderer:
         for tick_val in grid_ticks:
             px = int(to_px_x(tick_val))
             label = f"{tick_val:.1f}" if abs(tick_val) < 10 else f"{tick_val:.0f}"
-            painter.drawText(px - 15, plot_y + plot_h + 2, 30, 10, Qt.AlignmentFlag.AlignCenter, label)
+            painter.drawText(
+                px - 15, plot_y + plot_h + 2, 30, 10, Qt.AlignmentFlag.AlignCenter, label
+            )
 
         # X-axis label
         painter.setFont(QFont("Segoe UI", 6, QFont.Weight.DemiBold))
@@ -527,7 +546,9 @@ class ReportPlotRenderer:
         for rot_val, story_y in scatter_points:
             px = int(to_px_x(rot_val))
             py = int(to_px_y(story_y))
-            painter.drawEllipse(px - point_radius, py - point_radius, point_radius * 2, point_radius * 2)
+            painter.drawEllipse(
+                px - point_radius, py - point_radius, point_radius * 2, point_radius * 2
+            )
 
         # Reset brush to prevent blue fill on subsequent draws
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -566,12 +587,19 @@ class ReportPlotRenderer:
         for tick_val in grid_ticks:
             px = int(to_px_x(tick_val))
             label = f"{tick_val:.1f}" if abs(tick_val) < 10 else f"{tick_val:.0f}"
-            painter.drawText(px - 15, plot_y + plot_h + 2, 30, 10, Qt.AlignmentFlag.AlignCenter, label)
+            painter.drawText(
+                px - 15, plot_y + plot_h + 2, 30, 10, Qt.AlignmentFlag.AlignCenter, label
+            )
 
         # X-axis label
         painter.setFont(QFont("Segoe UI", 6, QFont.Weight.DemiBold))
         painter.drawText(
-            plot_x, plot_y + plot_h + 12, plot_w, 12, Qt.AlignmentFlag.AlignCenter, "Column Rotation [%]"
+            plot_x,
+            plot_y + plot_h + 12,
+            plot_w,
+            12,
+            Qt.AlignmentFlag.AlignCenter,
+            "Column Rotation [%]",
         )
 
     def draw_soil_pressures_plot(
@@ -665,7 +693,9 @@ class ReportPlotRenderer:
             jitter = np.random.uniform(-slot_w * 0.35, slot_w * 0.35)
             px = int(to_px_x(lc_idx) + jitter)
             py = int(to_px_y(pressure))
-            painter.drawEllipse(px - point_radius, py - point_radius, point_radius * 2, point_radius * 2)
+            painter.drawEllipse(
+                px - point_radius, py - point_radius, point_radius * 2, point_radius * 2
+            )
 
         # Reset brush to prevent blue fill on subsequent draws
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -704,11 +734,15 @@ class ReportPlotRenderer:
         for i, lc in enumerate(load_cases):
             px = int(to_px_x(i))
             label = str(lc)[:4]
-            painter.drawText(px - 15, plot_y + plot_h + 2, 30, 10, Qt.AlignmentFlag.AlignCenter, label)
+            painter.drawText(
+                px - 15, plot_y + plot_h + 2, 30, 10, Qt.AlignmentFlag.AlignCenter, label
+            )
 
         # X-axis label
         painter.setFont(QFont("Segoe UI", 6, QFont.Weight.DemiBold))
-        painter.drawText(plot_x, plot_y + plot_h + 12, plot_w, 12, Qt.AlignmentFlag.AlignCenter, "Load Case")
+        painter.drawText(
+            plot_x, plot_y + plot_h + 12, plot_w, 12, Qt.AlignmentFlag.AlignCenter, "Load Case"
+        )
 
     def draw_generic_element_plot(
         self,
@@ -720,10 +754,12 @@ class ReportPlotRenderer:
         plot_data_max: list,
         plot_data_min: list,
         stories: list | None = None,
-        x_label: str = "Value"
+        x_label: str = "Value",
     ) -> None:
         """Draw scatter plot showing all generic element values."""
-        self.draw_beam_rotations_plot(painter, x, y, width, height, plot_data_max, plot_data_min, stories, x_label)
+        self.draw_beam_rotations_plot(
+            painter, x, y, width, height, plot_data_max, plot_data_min, stories, x_label
+        )
 
     def draw_generic_joint_plot(
         self,
@@ -734,7 +770,7 @@ class ReportPlotRenderer:
         height: int,
         plot_data: list,
         load_cases: list,
-        y_label: str = "Value"
+        y_label: str = "Value",
     ) -> None:
         """Draw scatter plot showing generic joint values."""
         self.draw_soil_pressures_plot(painter, x, y, width, height, plot_data, load_cases, y_label)

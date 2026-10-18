@@ -264,11 +264,7 @@ class TestAllCacheConfigs:
 
     def test_total_count(self):
         """Test total config count."""
-        expected = (
-            len(GLOBAL_CACHE_CONFIGS) +
-            len(ELEMENT_CACHE_CONFIGS) +
-            len(JOINT_CACHE_CONFIGS)
-        )
+        expected = len(GLOBAL_CACHE_CONFIGS) + len(ELEMENT_CACHE_CONFIGS) + len(JOINT_CACHE_CONFIGS)
         assert len(ALL_CACHE_CONFIGS) == expected
 
 

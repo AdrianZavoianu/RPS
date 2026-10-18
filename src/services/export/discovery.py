@@ -28,8 +28,12 @@ class ExportDiscovery:
         result_sheets: Dict[str, List[str]] = {"global": [], "element": []}
 
         with self.context.session() as session:
-            self._export_global_tables(session, writer, result_set_id, result_sheets, progress_callback)
-            self._export_element_tables(session, writer, result_set_id, result_sheets, progress_callback)
+            self._export_global_tables(
+                session, writer, result_set_id, result_sheets, progress_callback
+            )
+            self._export_element_tables(
+                session, writer, result_set_id, result_sheets, progress_callback
+            )
 
         return result_sheets
 
@@ -104,36 +108,40 @@ class ExportDiscovery:
 
         # Check if this is a Pushover result set
         result_set = session.query(ResultSet).filter(ResultSet.id == result_set_id).first()
-        is_pushover = result_set and result_set.analysis_type == 'Pushover'
+        is_pushover = result_set and result_set.analysis_type == "Pushover"
 
         # Export BeamRotations with special wide-format handling
-        self._export_beam_rotations_wide(session, writer, result_set_id, result_sheets, is_pushover, progress_callback)
+        self._export_beam_rotations_wide(
+            session, writer, result_set_id, result_sheets, is_pushover, progress_callback
+        )
 
-        element_types = session.query(ElementResultsCache.result_type).filter(
-            ElementResultsCache.result_set_id == result_set_id
-        ).distinct().all()
+        element_types = (
+            session.query(ElementResultsCache.result_type)
+            .filter(ElementResultsCache.result_set_id == result_set_id)
+            .distinct()
+            .all()
+        )
 
         element_cache_repo = ElementCacheRepository(session)
 
-        for result_type, in element_types:
+        for (result_type,) in element_types:
             # Skip BeamRotations - already exported above
             if result_type.startswith("BeamRotations"):
                 continue
 
             # Query all cache entries for this result type
             # Order by cache entry id to preserve source Excel order
-            entries = session.query(
-                ElementResultsCache, Element, Story
-            ).join(
-                Element, ElementResultsCache.element_id == Element.id
-            ).join(
-                Story, ElementResultsCache.story_id == Story.id
-            ).filter(
-                ElementResultsCache.result_set_id == result_set_id,
-                ElementResultsCache.result_type == result_type
-            ).order_by(
-                ElementResultsCache.id
-            ).all()
+            entries = (
+                session.query(ElementResultsCache, Element, Story)
+                .join(Element, ElementResultsCache.element_id == Element.id)
+                .join(Story, ElementResultsCache.story_id == Story.id)
+                .filter(
+                    ElementResultsCache.result_set_id == result_set_id,
+                    ElementResultsCache.result_type == result_type,
+                )
+                .order_by(ElementResultsCache.id)
+                .all()
+            )
 
             if not entries:
                 continue
@@ -180,21 +188,16 @@ class ExportDiscovery:
         from database.models import BeamRotation, Element, Story, LoadCase, ResultCategory
 
         # Query all beam rotations for this result set, ordered by source order
-        query = session.query(
-            BeamRotation, Element, Story, LoadCase
-        ).join(
-            Element, BeamRotation.element_id == Element.id
-        ).join(
-            Story, BeamRotation.story_id == Story.id
-        ).join(
-            LoadCase, BeamRotation.load_case_id == LoadCase.id
-        ).join(
-            ResultCategory, BeamRotation.result_category_id == ResultCategory.id
-        ).filter(
-            ResultCategory.result_set_id == result_set_id
-        ).order_by(
-            BeamRotation.story_sort_order,  # Preserves source Excel row order
-            LoadCase.name
+        query = (
+            session.query(BeamRotation, Element, Story, LoadCase)
+            .join(Element, BeamRotation.element_id == Element.id)
+            .join(Story, BeamRotation.story_id == Story.id)
+            .join(LoadCase, BeamRotation.load_case_id == LoadCase.id)
+            .join(ResultCategory, BeamRotation.result_category_id == ResultCategory.id)
+            .filter(ResultCategory.result_set_id == result_set_id)
+            .order_by(
+                BeamRotation.story_sort_order, LoadCase.name  # Preserves source Excel row order
+            )
         )
 
         results = query.all()
@@ -249,7 +252,15 @@ class ExportDiscovery:
         df = pd.DataFrame(rows)
 
         # Reorder columns: metadata first, then load cases, then summary
-        meta_cols = ["Story", "Frame/Wall", "Unique Name", "Step Type", "Hinge", "Hinge ID", "Rel Dist"]
+        meta_cols = [
+            "Story",
+            "Frame/Wall",
+            "Unique Name",
+            "Step Type",
+            "Hinge",
+            "Hinge ID",
+            "Rel Dist",
+        ]
         lc_cols = [c for c in load_cases if c in df.columns]
         df = df[[c for c in meta_cols if c in df.columns] + lc_cols]
 
@@ -264,6 +275,7 @@ class ExportDiscovery:
         result_sheets["element"].append("BeamRotations_R3Plastic")
         if progress_callback:
             progress_callback("Exported BeamRotations_R3Plastic", 0, 1)
+
 
 __all__ = ["ExportDiscovery", "ExportDiscoveryService"]
 
@@ -283,10 +295,7 @@ class ExportDiscoveryService:
             if not project:
                 return []
             sets = result_set_repo.get_by_project(project.id)
-            return [
-                rs for rs in sets
-                if (rs.analysis_type or "NLTHA") == analysis_context
-            ]
+            return [rs for rs in sets if (rs.analysis_type or "NLTHA") == analysis_context]
         finally:
             session.close()
 
@@ -294,14 +303,16 @@ class ExportDiscoveryService:
         session = self.session_factory()
         try:
             global_types = set(
-                rt for (rt,) in session.query(GlobalResultsCache.result_type)
+                rt
+                for (rt,) in session.query(GlobalResultsCache.result_type)
                 .filter(GlobalResultsCache.result_set_id.in_(result_set_ids))
                 .distinct()
                 .all()
             )
 
             element_types_raw = set(
-                rt for (rt,) in session.query(ElementResultsCache.result_type)
+                rt
+                for (rt,) in session.query(ElementResultsCache.result_type)
                 .filter(ElementResultsCache.result_set_id.in_(result_set_ids))
                 .distinct()
                 .all()
@@ -309,7 +320,8 @@ class ExportDiscoveryService:
             element_types = {rt.split("_")[0] for rt in element_types_raw}
 
             joint_types_raw = set(
-                rt for (rt,) in session.query(JointResultsCache.result_type)
+                rt
+                for (rt,) in session.query(JointResultsCache.result_type)
                 .filter(JointResultsCache.result_set_id.in_(result_set_ids))
                 .distinct()
                 .all()
@@ -318,9 +330,11 @@ class ExportDiscoveryService:
 
             if analysis_context == "Pushover":
                 # If pushover cases exist, add Curves to global types
-                has_curves = session.query(PushoverCase.id).filter(
-                    PushoverCase.result_set_id.in_(result_set_ids)
-                ).first()
+                has_curves = (
+                    session.query(PushoverCase.id)
+                    .filter(PushoverCase.result_set_id.in_(result_set_ids))
+                    .first()
+                )
                 if has_curves:
                     global_types.add("Curves")
 

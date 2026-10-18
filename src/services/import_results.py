@@ -167,7 +167,9 @@ def create_normalized_result(
     from database.models import StoryDrift, StoryAcceleration, StoryForce, StoryDisplacement
 
     if not direction:
-        logger.warning("No direction provided for %s, skipping normalized table creation", result_type)
+        logger.warning(
+            "No direction provided for %s, skipping normalized table creation", result_type
+        )
         return
 
     if result_type == "Drifts":

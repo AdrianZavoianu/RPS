@@ -18,7 +18,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def load_all_soil_pressures(window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea") -> None:
+def load_all_soil_pressures(
+    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
+) -> None:
     """Load and display all soil pressures as bar chart."""
     try:
         dataset = window.result_service.get_joint_dataset(
@@ -52,7 +54,9 @@ def load_all_soil_pressures(window: "ProjectDetailWindow", result_set_id: int, a
         log_exception(exc, "Error loading data")
 
 
-def load_soil_pressures_table(window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea") -> None:
+def load_soil_pressures_table(
+    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
+) -> None:
     """Load and display soil pressures table in wide format."""
     try:
         logger.debug(
@@ -114,7 +118,9 @@ def load_soil_pressures_table(window: "ProjectDetailWindow", result_set_id: int,
         log_exception(exc, "Error loading data")
 
 
-def load_all_vertical_displacements(window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea") -> None:
+def load_all_vertical_displacements(
+    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
+) -> None:
     """Load and display all vertical displacements as scatter plot."""
     try:
         dataset = window.result_service.get_joint_dataset(
@@ -132,7 +138,9 @@ def load_all_vertical_displacements(window: "ProjectDetailWindow", result_set_id
         df = dataset.data
         load_cases = dataset.load_case_columns
 
-        area.soil_pressure_plot_widget.load_dataset(df, load_cases, result_type="VerticalDisplacements")
+        area.soil_pressure_plot_widget.load_dataset(
+            df, load_cases, result_type="VerticalDisplacements"
+        )
         area.content_title.setText("> Vertical Displacements (Min) - Distribution by Load Case")
 
         num_joints = len(df)
@@ -207,7 +215,9 @@ def _load_joint_reactions_table(
             area.beam_rotations_table.setRowCount(1)
             area.beam_rotations_table.setColumnCount(1)
             area.beam_rotations_table.setHorizontalHeaderLabels(["Message"])
-            area.beam_rotations_table.setItem(0, 0, QTableWidgetItem("No joint reaction data available"))
+            area.beam_rotations_table.setItem(
+                0, 0, QTableWidgetItem("No joint reaction data available")
+            )
             window.statusBar().showMessage("No joint reaction data available")
             return
 
@@ -241,45 +251,63 @@ def _load_joint_reactions_table(
         log_exception(exc, "Error loading data")
 
 
-def load_joint_reactions_compression(window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea") -> None:
+def load_joint_reactions_compression(
+    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
+) -> None:
     """Load joint reaction compression (Max FZ) plot."""
     _load_joint_reactions_plot(
-        window, result_set_id, area,
+        window,
+        result_set_id,
+        area,
         result_type="JointReactions_Max",
         title="Joint Reactions - Compression (Max FZ)",
         value_label="Reaction FZ - Compression (kN)",
     )
 
 
-def load_joint_reactions_compression_table(window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea") -> None:
+def load_joint_reactions_compression_table(
+    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
+) -> None:
     """Load joint reaction compression (Max FZ) table."""
     _load_joint_reactions_table(
-        window, result_set_id, area,
+        window,
+        result_set_id,
+        area,
         result_type="JointReactions_Max",
         title="Joint Reactions - Compression (Max FZ)",
     )
 
 
-def load_joint_reactions_tension(window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea") -> None:
+def load_joint_reactions_tension(
+    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
+) -> None:
     """Load joint reaction tension (Min FZ) plot."""
     _load_joint_reactions_plot(
-        window, result_set_id, area,
+        window,
+        result_set_id,
+        area,
         result_type="JointReactions_Min",
         title="Joint Reactions - Tension (Min FZ)",
         value_label="Reaction FZ - Tension (kN)",
     )
 
 
-def load_joint_reactions_tension_table(window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea") -> None:
+def load_joint_reactions_tension_table(
+    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
+) -> None:
     """Load joint reaction tension (Min FZ) table."""
     _load_joint_reactions_table(
-        window, result_set_id, area,
+        window,
+        result_set_id,
+        area,
         result_type="JointReactions_Min",
         title="Joint Reactions - Tension (Min FZ)",
     )
 
 
-def load_vertical_displacements_table(window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea") -> None:
+def load_vertical_displacements_table(
+    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
+) -> None:
     """Load and display vertical displacements table in wide format."""
     try:
         logger.debug(

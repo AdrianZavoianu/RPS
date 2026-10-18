@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class PushoverJointReactionsResults:
     """Container for pushover joint reaction data (FZ)."""
+
     max_reactions: Optional[pd.DataFrame] = None  # Max FZ (Compression) per joint
     min_reactions: Optional[pd.DataFrame] = None  # Min FZ (Tension) per joint
     direction: str = ""  # 'X' or 'Y'
@@ -36,9 +37,9 @@ class PushoverJointReactionsParser(BasePushoverParser):
     - Min (Tension): minimum FZ from the 'Min' step rows
     """
 
-    PRIMARY_SHEET = 'Joint Reactions'
-    VALID_DIRECTIONS = ('X', 'Y')
-    VALUE_COLUMN = 'FZ'
+    PRIMARY_SHEET = "Joint Reactions"
+    VALID_DIRECTIONS = ("X", "Y")
+    VALUE_COLUMN = "FZ"
 
     def __init__(self, file_path):
         super().__init__(file_path)
@@ -48,13 +49,13 @@ class PushoverJointReactionsParser(BasePushoverParser):
         results = PushoverJointReactionsResults(direction=direction)
 
         try:
-            results.max_reactions = self._extract_reactions(direction, 'Max')
+            results.max_reactions = self._extract_reactions(direction, "Max")
         except Exception as e:
             logger.warning(f"Failed to extract Max joint reactions for {direction}: {e}")
             results.max_reactions = None
 
         try:
-            results.min_reactions = self._extract_reactions(direction, 'Min')
+            results.min_reactions = self._extract_reactions(direction, "Min")
         except Exception as e:
             logger.warning(f"Failed to extract Min joint reactions for {direction}: {e}")
             results.min_reactions = None
@@ -81,13 +82,13 @@ class PushoverJointReactionsParser(BasePushoverParser):
             return pd.DataFrame()
 
         df = self._read_sheet(self.PRIMARY_SHEET)
-        df = df[['Story', 'Label', 'Unique Name', 'Output Case', 'Step Type', self.VALUE_COLUMN]]
+        df = df[["Story", "Label", "Unique Name", "Output Case", "Step Type", self.VALUE_COLUMN]]
 
         # Convert Unique Name to string for filtering (drop decimal part)
-        df['Unique Name'] = df['Unique Name'].astype(str).str.split('.').str[0]
+        df["Unique Name"] = df["Unique Name"].astype(str).str.split(".").str[0]
 
         # Filter to foundation joints only
-        df = df[df['Unique Name'].isin(foundation_joints)]
+        df = df[df["Unique Name"].isin(foundation_joints)]
 
         if df.empty:
             logger.warning(f"No foundation joint data found for direction {direction}")
@@ -96,38 +97,40 @@ class PushoverJointReactionsParser(BasePushoverParser):
         df = self._filter_by_direction_regex(df, direction)
 
         # Numeric safety
-        df[self.VALUE_COLUMN] = pd.to_numeric(df[self.VALUE_COLUMN], errors='coerce')
+        df[self.VALUE_COLUMN] = pd.to_numeric(df[self.VALUE_COLUMN], errors="coerce")
 
         # Keep only the requested step type
-        df = df[df['Step Type'] == step_type].copy()
+        df = df[df["Step Type"] == step_type].copy()
         if df.empty:
             return pd.DataFrame()
 
         # Preserve joint order from Excel
-        story_order = df['Story'].unique().tolist()
-        label_order = df['Label'].unique().tolist()
-        unique_name_order = df['Unique Name'].unique().tolist()
+        story_order = df["Story"].unique().tolist()
+        label_order = df["Label"].unique().tolist()
+        unique_name_order = df["Unique Name"].unique().tolist()
 
         # Compression keeps the largest FZ; tension keeps the smallest FZ.
-        agg = 'max' if step_type == 'Max' else 'min'
-        reactions = df.groupby(
-            ['Story', 'Label', 'Unique Name', 'Output Case'],
-            sort=False
-        )[self.VALUE_COLUMN].agg(agg).unstack().reset_index()
+        agg = "max" if step_type == "Max" else "min"
+        reactions = (
+            df.groupby(["Story", "Label", "Unique Name", "Output Case"], sort=False)[
+                self.VALUE_COLUMN
+            ]
+            .agg(agg)
+            .unstack()
+            .reset_index()
+        )
         reactions.columns.name = None
 
-        reactions['Story'] = pd.Categorical(
-            reactions['Story'], categories=story_order, ordered=True
+        reactions["Story"] = pd.Categorical(
+            reactions["Story"], categories=story_order, ordered=True
         )
-        reactions['Label'] = pd.Categorical(
-            reactions['Label'], categories=label_order, ordered=True
+        reactions["Label"] = pd.Categorical(
+            reactions["Label"], categories=label_order, ordered=True
         )
-        reactions['Unique Name'] = pd.Categorical(
-            reactions['Unique Name'], categories=unique_name_order, ordered=True
+        reactions["Unique Name"] = pd.Categorical(
+            reactions["Unique Name"], categories=unique_name_order, ordered=True
         )
-        reactions = reactions.sort_values(
-            ['Story', 'Label', 'Unique Name']
-        ).reset_index(drop=True)
+        reactions = reactions.sort_values(["Story", "Label", "Unique Name"]).reset_index(drop=True)
 
         return reactions
 
@@ -158,16 +161,12 @@ class PushoverJointReactionsParser(BasePushoverParser):
         joints: List[str] = []
         for col in raw.columns:
             series = raw[col].astype(str).str.strip()
-            header_rows = series[series.str.lower() == 'unique name'].index
+            header_rows = series[series.str.lower() == "unique name"].index
             if len(header_rows) == 0:
                 continue
             start = header_rows[0] + 1
             values = raw[col].iloc[start:].dropna()
-            joints = [
-                str(v).split('.')[0]
-                for v in values
-                if str(v).strip() not in ('', 'nan')
-            ]
+            joints = [str(v).split(".")[0] for v in values if str(v).strip() not in ("", "nan")]
             break
 
         # Dedupe while preserving order
@@ -184,7 +183,7 @@ class PushoverJointReactionsParser(BasePushoverParser):
     def _find_fou_sheet(self) -> Optional[str]:
         """Return the actual sheet name matching 'fou' case-insensitively."""
         for name in self.excel_data.sheet_names:
-            if str(name).strip().lower() == 'fou':
+            if str(name).strip().lower() == "fou":
                 return name
         return None
 
@@ -195,16 +194,16 @@ class PushoverJointReactionsParser(BasePushoverParser):
 
         df = self._read_sheet(self.PRIMARY_SHEET)
 
-        if 'Output Case' not in df.columns:
+        if "Output Case" not in df.columns:
             return []
 
-        output_cases = df['Output Case'].dropna().unique()
+        output_cases = df["Output Case"].dropna().unique()
 
         directions = []
-        if any('X' in str(case).upper() for case in output_cases):
-            directions.append('X')
-        if any('Y' in str(case).upper() for case in output_cases):
-            directions.append('Y')
+        if any("X" in str(case).upper() for case in output_cases):
+            directions.append("X")
+        if any("Y" in str(case).upper() for case in output_cases):
+            directions.append("Y")
 
         return directions
 
@@ -212,8 +211,8 @@ class PushoverJointReactionsParser(BasePushoverParser):
         """Get list of output cases for a direction."""
         df = self._read_sheet(self.PRIMARY_SHEET)
 
-        if 'Output Case' not in df.columns:
+        if "Output Case" not in df.columns:
             return []
 
-        cases = self._filter_by_direction_regex(df, direction.upper())['Output Case'].unique()
+        cases = self._filter_by_direction_regex(df, direction.upper())["Output Case"].unique()
         return sorted(cases.tolist())

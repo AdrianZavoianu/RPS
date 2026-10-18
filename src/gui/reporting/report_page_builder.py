@@ -38,7 +38,11 @@ class ReportPageBuilder:
         height = 20  # Title
 
         # Check for element results (beam/column rotations)
-        if section.category == "Element" and hasattr(section, "element_data") and section.element_data is not None:
+        if (
+            section.category == "Element"
+            and hasattr(section, "element_data")
+            and section.element_data is not None
+        ):
             # Table: top 10 rows
             rows = min(len(section.element_data.get("top_10", [])), 10)
             height += 16 + rows * 14 + 8  # header + rows + gap
@@ -47,7 +51,11 @@ class ReportPageBuilder:
             return height
 
         # Check for joint results (soil pressures)
-        if section.category == "Joint" and hasattr(section, "joint_data") and section.joint_data is not None:
+        if (
+            section.category == "Joint"
+            and hasattr(section, "joint_data")
+            and section.joint_data is not None
+        ):
             # Table: top 10 rows
             rows = min(len(section.joint_data.get("top_10", [])), 10)
             height += 16 + rows * 14 + 8  # header + rows + gap
@@ -72,7 +80,9 @@ class ReportPageBuilder:
         """Available content height."""
         return A4_HEIGHT_PX - 2 * PAGE_MARGIN - HEADER_HEIGHT - FOOTER_HEIGHT - 10
 
-    def draw_page(self, painter: QPainter, sections: list, project_name: str, page_number: int) -> None:
+    def draw_page(
+        self, painter: QPainter, sections: list, project_name: str, page_number: int
+    ) -> None:
         """Draw the full page with header, sections, and footer."""
         content_x = PAGE_MARGIN
         content_width = A4_WIDTH_PX - 2 * PAGE_MARGIN
@@ -80,7 +90,9 @@ class ReportPageBuilder:
         content_bottom = A4_HEIGHT_PX - PAGE_MARGIN - FOOTER_HEIGHT
 
         # Header
-        self._header_footer.draw_header(painter, content_x, PAGE_MARGIN, content_width, project_name)
+        self._header_footer.draw_header(
+            painter, content_x, PAGE_MARGIN, content_width, project_name
+        )
 
         # Calculate available height for sections
         available_height = content_bottom - content_top
@@ -104,19 +116,32 @@ class ReportPageBuilder:
             page_number,
         )
 
-    def _draw_section(self, painter: QPainter, x: int, y: int, width: int, total_height: int, section) -> None:
+    def _draw_section(
+        self, painter: QPainter, x: int, y: int, width: int, total_height: int, section
+    ) -> None:
         """Draw a section with table and plot filling the allocated height."""
         # Title
         painter.setPen(QColor(PRINT_COLORS["text"]))
         painter.setFont(QFont("Segoe UI", 8, QFont.Weight.DemiBold))
         title_h = 18
         title_gap = 6  # Space below title
-        painter.drawText(x, y, width, title_h, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, section.title)
+        painter.drawText(
+            x,
+            y,
+            width,
+            title_h,
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            section.title,
+        )
 
         current_y = y + title_h + title_gap
 
         # Check if this is an element section
-        if section.category == "Element" and hasattr(section, "element_data") and section.element_data is not None:
+        if (
+            section.category == "Element"
+            and hasattr(section, "element_data")
+            and section.element_data is not None
+        ):
             if section.result_type == "BeamRotations":
                 self._draw_beam_rotations_section(
                     painter, x, current_y, width, total_height - title_h - title_gap, section
@@ -132,7 +157,11 @@ class ReportPageBuilder:
             return
 
         # Check if this is a joint section
-        if section.category == "Joint" and hasattr(section, "joint_data") and section.joint_data is not None:
+        if (
+            section.category == "Joint"
+            and hasattr(section, "joint_data")
+            and section.joint_data is not None
+        ):
             if section.result_type == "SoilPressures_Min":
                 self._draw_soil_pressures_section(
                     painter, x, current_y, width, total_height - title_h - title_gap, section
@@ -149,16 +178,24 @@ class ReportPageBuilder:
 
         # Table
         table_h = 0
-        if hasattr(section, "dataset") and section.dataset is not None and section.dataset.data is not None:
+        if (
+            hasattr(section, "dataset")
+            and section.dataset is not None
+            and section.dataset.data is not None
+        ):
             df = section.dataset.data
             if not df.empty:
-                table_h = self._table_renderer.draw_table(painter, x, current_y, width, section.dataset, is_pushover)
+                table_h = self._table_renderer.draw_table(
+                    painter, x, current_y, width, section.dataset, is_pushover
+                )
                 current_y += table_h + 4
 
         # Plot fills remaining space
         remaining = total_height - title_h - title_gap - table_h - 8
         if remaining > 50:
-            self._plot_renderer.draw_plot(painter, x, current_y, width, remaining, section, is_pushover)
+            self._plot_renderer.draw_plot(
+                painter, x, current_y, width, remaining, section, is_pushover
+            )
 
     def _draw_beam_rotations_section(
         self,
@@ -178,7 +215,9 @@ class ReportPageBuilder:
         plot_data_min = element_data.get("plot_data_min", [])
 
         # Table for top 10 elements (by absolute average)
-        table_h = self._table_renderer.draw_beam_rotations_table(painter, x, y, width, top_10_df, load_cases)
+        table_h = self._table_renderer.draw_beam_rotations_table(
+            painter, x, y, width, top_10_df, load_cases
+        )
         current_y = y + table_h + 8
 
         # Plot for all data (scatter) - pass both Max and Min data separately
@@ -206,7 +245,9 @@ class ReportPageBuilder:
         plot_data_min = element_data.get("plot_data_min", [])
 
         # Table for top 10 elements (by absolute average)
-        table_h = self._table_renderer.draw_column_rotations_table(painter, x, y, width, top_10_df, load_cases)
+        table_h = self._table_renderer.draw_column_rotations_table(
+            painter, x, y, width, top_10_df, load_cases
+        )
         current_y = y + table_h + 8
 
         # Plot for all data (scatter) - pass both Max and Min data separately
@@ -232,13 +273,17 @@ class ReportPageBuilder:
         plot_data = joint_data.get("plot_data", [])
 
         # Table for top 10 elements (by absolute average)
-        table_h = self._table_renderer.draw_soil_pressures_table(painter, x, y, width, top_10_df, load_cases)
+        table_h = self._table_renderer.draw_soil_pressures_table(
+            painter, x, y, width, top_10_df, load_cases
+        )
         current_y = y + table_h + 8
 
         # Plot for all data (scatter)
         remaining = available_height - table_h - 12
         if remaining > 60:
-            self._plot_renderer.draw_soil_pressures_plot(painter, x, current_y, width, remaining, plot_data, load_cases)
+            self._plot_renderer.draw_soil_pressures_plot(
+                painter, x, current_y, width, remaining, plot_data, load_cases
+            )
 
     def _draw_generic_element_section(
         self,
@@ -257,7 +302,9 @@ class ReportPageBuilder:
         plot_data_max = element_data.get("plot_data_max", [])
         plot_data_min = element_data.get("plot_data_min", [])
 
-        table_h = self._table_renderer.draw_generic_element_table(painter, x, y, width, top_10_df, load_cases)
+        table_h = self._table_renderer.draw_generic_element_table(
+            painter, x, y, width, top_10_df, load_cases
+        )
         current_y = y + table_h + 8
 
         # Try to infer label and unit from result type
@@ -278,7 +325,15 @@ class ReportPageBuilder:
         remaining = available_height - table_h - 12
         if remaining > 60:
             self._plot_renderer.draw_generic_element_plot(
-                painter, x, current_y, width, remaining, plot_data_max, plot_data_min, stories, x_label
+                painter,
+                x,
+                current_y,
+                width,
+                remaining,
+                plot_data_max,
+                plot_data_min,
+                stories,
+                x_label,
             )
 
     def _draw_generic_joint_section(
@@ -296,7 +351,9 @@ class ReportPageBuilder:
         load_cases = joint_data["load_cases"]
         plot_data = joint_data.get("plot_data", [])
 
-        table_h = self._table_renderer.draw_generic_joint_table(painter, x, y, width, top_10_df, load_cases)
+        table_h = self._table_renderer.draw_generic_joint_table(
+            painter, x, y, width, top_10_df, load_cases
+        )
         current_y = y + table_h + 8
 
         rt = section.result_type
@@ -307,4 +364,6 @@ class ReportPageBuilder:
 
         remaining = available_height - table_h - 12
         if remaining > 60:
-            self._plot_renderer.draw_generic_joint_plot(painter, x, current_y, width, remaining, plot_data, load_cases, y_label)
+            self._plot_renderer.draw_generic_joint_plot(
+                painter, x, current_y, width, remaining, plot_data, load_cases, y_label
+            )

@@ -59,11 +59,7 @@ def test_create_load_case(session):
 
     # Create load case
     case_repo = LoadCaseRepository(session)
-    load_case = case_repo.create(
-        project_id=project.id,
-        name="TH01",
-        case_type="Time History"
-    )
+    load_case = case_repo.create(project_id=project.id, name="TH01", case_type="Time History")
 
     assert load_case.id is not None
     assert load_case.name == "TH01"
@@ -82,12 +78,7 @@ def test_create_story(session):
 
     # Create story
     story_repo = StoryRepository(session)
-    story = story_repo.create(
-        project_id=project.id,
-        name="Floor 1",
-        elevation=3.5,
-        sort_order=1
-    )
+    story = story_repo.create(project_id=project.id, name="Floor 1", elevation=3.5, sort_order=1)
 
     assert story.id is not None
     assert story.name == "Floor 1"

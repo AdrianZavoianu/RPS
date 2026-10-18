@@ -2,9 +2,15 @@
 
 from pathlib import Path
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel,
-    QLineEdit, QPushButton, QFileDialog, QComboBox,
-    QDialogButtonBox
+    QDialog,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QFileDialog,
+    QComboBox,
+    QDialogButtonBox,
 )
 from PyQt6.QtCore import Qt
 
@@ -99,10 +105,7 @@ class ImportDialog(QDialog):
     def _browse_file(self):
         """Open file browser to select Excel file."""
         file_path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Select Excel Data File",
-            str(Path.home()),
-            "Excel Files (*.xlsx *.xls)"
+            self, "Select Excel Data File", str(Path.home()), "Excel Files (*.xlsx *.xls)"
         )
 
         if file_path:

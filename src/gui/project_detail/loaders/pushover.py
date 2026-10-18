@@ -66,7 +66,9 @@ def load_pushover_curve(window: "ProjectDetailWindow", case_name: str, area: "Co
         log_exception(exc, "Error loading data")
 
 
-def load_all_pushover_curves(window: "ProjectDetailWindow", direction: str, area: "ContentArea") -> None:
+def load_all_pushover_curves(
+    window: "ProjectDetailWindow", direction: str, area: "ContentArea"
+) -> None:
     """Load and display all pushover curves for a given direction."""
     try:
         # Hide other views and show the pushover curve area
@@ -87,11 +89,13 @@ def load_all_pushover_curves(window: "ProjectDetailWindow", direction: str, area
             curve_points = data_service.get_pushover_curve_data(case.id)
 
             if curve_points:
-                curves_data.append({
-                    "case_name": case.name,
-                    "displacements": [pt.displacement for pt in curve_points],
-                    "base_shears": [pt.base_shear for pt in curve_points],
-                })
+                curves_data.append(
+                    {
+                        "case_name": case.name,
+                        "displacements": [pt.displacement for pt in curve_points],
+                        "base_shears": [pt.base_shear for pt in curve_points],
+                    }
+                )
 
         if not curves_data:
             window.statusBar().showMessage(f"No curve data found for {direction} direction")

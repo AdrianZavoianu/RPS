@@ -15,15 +15,16 @@ from PyQt6.QtGui import QColor
 
 def calculate_row_average(values: List) -> Optional[float]:
     """Return the mean of valid numeric values, ignoring None/NaN.
-    
+
     Args:
         values: List of numeric values (may contain None/NaN)
-        
+
     Returns:
         Mean of valid values, or None if no valid values
     """
     valid = [
-        val for val in values
+        val
+        for val in values
         if val is not None and not (isinstance(val, float) and math.isnan(val))
     ]
     if not valid:
@@ -32,17 +33,15 @@ def calculate_row_average(values: List) -> Optional[float]:
 
 
 def compute_average_series(
-    df: pd.DataFrame,
-    columns: List[str],
-    absolute: bool = False
+    df: pd.DataFrame, columns: List[str], absolute: bool = False
 ) -> Optional[pd.Series]:
     """Return a per-row average series for the provided columns.
-    
+
     Args:
         df: DataFrame containing the data
         columns: List of column names to average
         absolute: Whether to use absolute values
-        
+
     Returns:
         Series with per-row averages, or None if no valid data
     """
@@ -53,7 +52,7 @@ def compute_average_series(
     if not valid_cols:
         return None
 
-    numeric_df = df[valid_cols].apply(pd.to_numeric, errors='coerce')
+    numeric_df = df[valid_cols].apply(pd.to_numeric, errors="coerce")
     if numeric_df.empty:
         return None
 
@@ -69,7 +68,7 @@ def compute_average_series(
 
 def resize_table_to_content(table: QTableWidget) -> None:
     """Resize table height to show all rows without scrolling.
-    
+
     Args:
         table: QTableWidget to resize
     """
@@ -93,27 +92,27 @@ def create_styled_table_item(
     editable: bool = False,
 ) -> QTableWidgetItem:
     """Create a styled QTableWidgetItem.
-    
+
     Args:
         text: Text to display
         color: Optional foreground color
         alignment: Text alignment flag
         editable: Whether item is editable
-        
+
     Returns:
         Configured QTableWidgetItem
     """
     item = QTableWidgetItem(text)
-    
+
     if not editable:
         item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-    
+
     item.setTextAlignment(alignment)
-    
+
     if color:
         item.setForeground(color)
         item._original_color = QColor(color)  # Store for hover effects
-    
+
     return item
 
 
@@ -123,33 +122,33 @@ def format_number(
     show_sign: bool = False,
 ) -> str:
     """Format a numeric value for display.
-    
+
     Args:
         value: Value to format
         decimals: Number of decimal places
         show_sign: Whether to show + for positive values
-        
+
     Returns:
         Formatted string
     """
     if value is None or (isinstance(value, float) and math.isnan(value)):
         return "-"
-    
+
     fmt = f"{{:+.{decimals}f}}" if show_sign else f"{{:.{decimals}f}}"
     return fmt.format(value)
 
 
 def get_decimals_for_result_type(base_type: str) -> int:
     """Get the number of decimal places for a result type.
-    
+
     Args:
         base_type: Base result type name
-        
+
     Returns:
         Number of decimal places
     """
     from config.result_config import RESULT_CONFIGS
-    
+
     config = RESULT_CONFIGS.get(base_type)
     if not config:
         return 4
@@ -165,7 +164,7 @@ def apply_row_style(
     text_color: Optional[QColor] = None,
 ) -> None:
     """Apply consistent styling to a table row.
-    
+
     Args:
         table: QTableWidget to style
         row: Row index
@@ -187,7 +186,7 @@ def apply_alternating_row_colors(
     start_row: int = 0,
 ) -> None:
     """Apply alternating row colors to a table.
-    
+
     Args:
         table: QTableWidget to style
         color1: Color for even rows
@@ -201,7 +200,7 @@ def apply_alternating_row_colors(
 
 def clear_table(table: QTableWidget) -> None:
     """Clear all content from a table while preserving headers.
-    
+
     Args:
         table: QTableWidget to clear
     """
@@ -211,24 +210,24 @@ def clear_table(table: QTableWidget) -> None:
 
 def hide_table_widget(table: QTableWidget) -> None:
     """Hide a table widget properly.
-    
+
     Args:
         table: QTableWidget to hide
     """
     table.hide()
-    if hasattr(table, '_label_widget'):
+    if hasattr(table, "_label_widget"):
         table._label_widget.hide()
 
 
 def show_table_widget(table: QTableWidget, label_text: Optional[str] = None) -> None:
     """Show a table widget with optional label update.
-    
+
     Args:
         table: QTableWidget to show
         label_text: Optional text to set on associated label
     """
     table.show()
-    if hasattr(table, '_label_widget'):
+    if hasattr(table, "_label_widget"):
         if label_text:
             table._label_widget.setText(label_text)
         table._label_widget.show()

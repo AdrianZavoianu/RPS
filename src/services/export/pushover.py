@@ -58,4 +58,6 @@ class PushoverExporter:
                 df.to_excel(writer, sheet_name=case_name[:31], index=False)
 
                 if progress_callback:
-                    progress_callback(f"Exported {case_name}", len(curves_to_export), len(curves_to_export))
+                    progress_callback(
+                        f"Exported {case_name}", len(curves_to_export), len(curves_to_export)
+                    )

@@ -25,13 +25,17 @@ class ResultSet(Base):
     project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
     name = Column(String(100), nullable=False)  # 'DES', 'MCE', 'SLE', etc.
     description = Column(Text, nullable=True)
-    analysis_type = Column(String(50), nullable=True, default='NLTHA')  # 'NLTHA' or 'Pushover'
+    analysis_type = Column(String(50), nullable=True, default="NLTHA")  # 'NLTHA' or 'Pushover'
     created_at = Column(DateTime, default=datetime.utcnow)
 
     # Relationships
     project = relationship("Project", back_populates="result_sets")
-    categories = relationship("ResultCategory", back_populates="result_set", cascade="all, delete-orphan")
-    cache_entries = relationship("GlobalResultsCache", back_populates="result_set", cascade="all, delete-orphan")
+    categories = relationship(
+        "ResultCategory", back_populates="result_set", cascade="all, delete-orphan"
+    )
+    cache_entries = relationship(
+        "GlobalResultsCache", back_populates="result_set", cascade="all, delete-orphan"
+    )
 
     # Composite unique constraint
     __table_args__ = (Index("ix_project_resultset", "project_id", "name", unique=True),)
@@ -50,7 +54,9 @@ class ComparisonSet(Base):
     name = Column(String(100), nullable=False)  # 'COM1', 'COM2', etc.
     description = Column(Text, nullable=True)
     result_set_ids = Column(JSON, nullable=False)  # List of result set IDs to compare [1, 2, 3]
-    result_types = Column(JSON, nullable=False)  # List of result types to include ['Drifts', 'Forces', etc.]
+    result_types = Column(
+        JSON, nullable=False
+    )  # List of result types to include ['Drifts', 'Forces', etc.]
     created_at = Column(DateTime, default=datetime.utcnow)
 
     # Relationships
@@ -75,21 +81,45 @@ class ResultCategory(Base):
 
     # Relationships
     result_set = relationship("ResultSet", back_populates="categories")
-    drifts = relationship("StoryDrift", back_populates="result_category", cascade="all, delete-orphan")
-    accelerations = relationship("StoryAcceleration", back_populates="result_category", cascade="all, delete-orphan")
-    forces = relationship("StoryForce", back_populates="result_category", cascade="all, delete-orphan")
-    displacements = relationship("StoryDisplacement", back_populates="result_category", cascade="all, delete-orphan")
-    wall_shears = relationship("WallShear", back_populates="result_category", cascade="all, delete-orphan")
-    column_shears = relationship("ColumnShear", back_populates="result_category", cascade="all, delete-orphan")
-    column_axials = relationship("ColumnAxial", back_populates="result_category", cascade="all, delete-orphan")
-    brace_axials = relationship("BraceAxial", back_populates="result_category", cascade="all, delete-orphan")
-    column_rotations = relationship("ColumnRotation", back_populates="result_category", cascade="all, delete-orphan")
-    beam_rotations = relationship("BeamRotation", back_populates="result_category", cascade="all, delete-orphan")
-    quad_rotations = relationship("QuadRotation", back_populates="result_category", cascade="all, delete-orphan")
+    drifts = relationship(
+        "StoryDrift", back_populates="result_category", cascade="all, delete-orphan"
+    )
+    accelerations = relationship(
+        "StoryAcceleration", back_populates="result_category", cascade="all, delete-orphan"
+    )
+    forces = relationship(
+        "StoryForce", back_populates="result_category", cascade="all, delete-orphan"
+    )
+    displacements = relationship(
+        "StoryDisplacement", back_populates="result_category", cascade="all, delete-orphan"
+    )
+    wall_shears = relationship(
+        "WallShear", back_populates="result_category", cascade="all, delete-orphan"
+    )
+    column_shears = relationship(
+        "ColumnShear", back_populates="result_category", cascade="all, delete-orphan"
+    )
+    column_axials = relationship(
+        "ColumnAxial", back_populates="result_category", cascade="all, delete-orphan"
+    )
+    brace_axials = relationship(
+        "BraceAxial", back_populates="result_category", cascade="all, delete-orphan"
+    )
+    column_rotations = relationship(
+        "ColumnRotation", back_populates="result_category", cascade="all, delete-orphan"
+    )
+    beam_rotations = relationship(
+        "BeamRotation", back_populates="result_category", cascade="all, delete-orphan"
+    )
+    quad_rotations = relationship(
+        "QuadRotation", back_populates="result_category", cascade="all, delete-orphan"
+    )
 
     # Composite unique constraint
     __table_args__ = (
-        Index("ix_resultset_category", "result_set_id", "category_name", "category_type", unique=True),
+        Index(
+            "ix_resultset_category", "result_set_id", "category_name", "category_type", unique=True
+        ),
     )
 
     def __repr__(self):

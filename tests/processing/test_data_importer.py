@@ -72,7 +72,9 @@ def test_import_all_persists_story_drifts(sqlite_session_factory, tmp_path):
         project = session.query(Project).filter_by(name="Test Tower").one()
         result_set = session.query(ResultSet).filter_by(project_id=project.id).one()
         load_cases = session.query(LoadCase).filter_by(project_id=project.id).all()
-        stories = session.query(Story).filter_by(project_id=project.id).order_by(Story.sort_order).all()
+        stories = (
+            session.query(Story).filter_by(project_id=project.id).order_by(Story.sort_order).all()
+        )
         drifts = session.query(StoryDrift).order_by(StoryDrift.id).all()
 
         assert len(load_cases) == 1
@@ -84,6 +86,7 @@ def test_import_all_persists_story_drifts(sqlite_session_factory, tmp_path):
 
 
 # --- Tests for sheet hint functionality ---
+
 
 class StubParserNoCall:
     """Stub that raises if called - used to verify hint path is taken."""

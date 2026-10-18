@@ -22,9 +22,13 @@ logger = logging.getLogger(__name__)
 class ResultsTreeBrowser(QWidget):
     """Tree browser for navigating project results."""
 
-    selection_changed = pyqtSignal(int, str, str, str, int)  # (result_set_id, category, result_type, direction, element_id)
+    selection_changed = pyqtSignal(
+        int, str, str, str, int
+    )  # (result_set_id, category, result_type, direction, element_id)
     comparison_selected = pyqtSignal(int, str, str)  # (comparison_set_id, result_type, direction)
-    comparison_element_selected = pyqtSignal(int, str, int, str)  # (comparison_set_id, result_type, element_id, direction)
+    comparison_element_selected = pyqtSignal(
+        int, str, int, str
+    )  # (comparison_set_id, result_type, element_id, direction)
 
     def __init__(self, project_id: int, parent=None):
         super().__init__(parent)
@@ -171,22 +175,31 @@ class ResultsTreeBrowser(QWidget):
         """)
 
         tree_container_layout.addWidget(self.tree)
-        
+
         layout.addWidget(tree_container)
-        
+
         # Fade indicators overlay widget (parented to tree_container to position correctly)
         self.fade_overlay = _FadeIndicatorOverlay(tree_container, self.tree)
         self.fade_overlay.raise_()  # Ensure overlay is on top
-        
+
         # Update fade indicators after layout and when tree is populated
         QTimer.singleShot(100, self._update_fade_indicators)
-    
+
     def _update_fade_indicators(self):
         """Update fade indicators based on scroll position."""
-        if hasattr(self, 'fade_overlay'):
+        if hasattr(self, "fade_overlay"):
             self.fade_overlay.update_indicators()
 
-    def populate_tree(self, result_sets, stories, elements=None, available_result_types=None, comparison_sets=None, pushover_cases=None, time_series_load_cases=None):
+    def populate_tree(
+        self,
+        result_sets,
+        stories,
+        elements=None,
+        available_result_types=None,
+        comparison_sets=None,
+        pushover_cases=None,
+        time_series_load_cases=None,
+    ):
         """Populate tree with project structure.
 
         Args:
@@ -215,22 +228,32 @@ class ResultsTreeBrowser(QWidget):
             placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
         else:
             # Separate result sets by analysis type
-            nltha_sets = [rs for rs in result_sets if getattr(rs, 'analysis_type', 'NLTHA') == 'NLTHA']
-            pushover_sets = [rs for rs in result_sets if getattr(rs, 'analysis_type', 'NLTHA') == 'Pushover']
+            nltha_sets = [
+                rs for rs in result_sets if getattr(rs, "analysis_type", "NLTHA") == "NLTHA"
+            ]
+            pushover_sets = [
+                rs for rs in result_sets if getattr(rs, "analysis_type", "NLTHA") == "Pushover"
+            ]
 
             # NLTHA section (top-level, if any NLTHA result sets exist)
             if nltha_sets:
                 nltha_root = QTreeWidgetItem(self.tree)
                 nltha_root.setText(0, "◆ NLTHA")
-                nltha_root.setData(0, Qt.ItemDataRole.UserRole, {"type": "analysis_section", "analysis_type": "NLTHA"})
+                nltha_root.setData(
+                    0,
+                    Qt.ItemDataRole.UserRole,
+                    {"type": "analysis_section", "analysis_type": "NLTHA"},
+                )
                 nltha_root.setExpanded(True)
 
                 # Only expand first result set, rest collapsed
                 for idx, result_set in enumerate(nltha_sets):
-                    is_first = (idx == 0)
+                    is_first = idx == 0
                     # Get the child count before adding to track which item we're adding
                     child_count_before = nltha_root.childCount()
-                    nltha_builders.add_result_set(self, nltha_root, result_set, expand_first_path=is_first)
+                    nltha_builders.add_result_set(
+                        self, nltha_root, result_set, expand_first_path=is_first
+                    )
                     # Explicitly collapse non-first result sets
                     if not is_first:
                         result_set_item = nltha_root.child(child_count_before)
@@ -252,16 +275,22 @@ class ResultsTreeBrowser(QWidget):
             if pushover_sets:
                 pushover_root = QTreeWidgetItem(self.tree)
                 pushover_root.setText(0, "◆ Pushover")
-                pushover_root.setData(0, Qt.ItemDataRole.UserRole, {"type": "analysis_section", "analysis_type": "Pushover"})
+                pushover_root.setData(
+                    0,
+                    Qt.ItemDataRole.UserRole,
+                    {"type": "analysis_section", "analysis_type": "Pushover"},
+                )
                 # Only expand Pushover if there are no NLTHA sets (Pushover is first/only)
                 pushover_root.setExpanded(not bool(nltha_sets))
 
                 # Only expand first result set, rest collapsed
                 for idx, result_set in enumerate(pushover_sets):
-                    is_first = (idx == 0)
+                    is_first = idx == 0
                     # Get the child count before adding to track which item we're adding
                     child_count_before = pushover_root.childCount()
-                    pushover_builders.add_pushover_result_set(self, pushover_root, result_set, expand_first_path=is_first)
+                    pushover_builders.add_pushover_result_set(
+                        self, pushover_root, result_set, expand_first_path=is_first
+                    )
                     # Explicitly collapse non-first result sets
                     if not is_first:
                         result_set_item = pushover_root.child(child_count_before)
@@ -270,7 +299,7 @@ class ResultsTreeBrowser(QWidget):
                             # Also collapse all children of non-first result sets
                             for i in range(result_set_item.childCount()):
                                 result_set_item.child(i).setExpanded(False)
-            
+
             # Auto-select first selectable item after tree is populated
             QTimer.singleShot(100, self._auto_select_first_item)
 
@@ -278,38 +307,44 @@ class ResultsTreeBrowser(QWidget):
         """Automatically expand to first category and select first selectable item."""
         # Find first selectable leaf item (result_type with direction)
         first_item = self._find_first_selectable_item(self.tree.invisibleRootItem())
-        
+
         if first_item:
             # Expand path to item
             parent = first_item.parent()
             while parent:
                 parent.setExpanded(True)
                 parent = parent.parent()
-            
+
             # Select and trigger the item
             self.tree.setCurrentItem(first_item)
             self.tree.scrollToItem(first_item)
             self.on_item_clicked(first_item, 0)
-    
+
     def _find_first_selectable_item(self, parent_item: QTreeWidgetItem) -> QTreeWidgetItem:
         """Recursively find first selectable item (result_type with direction or pushover items)."""
         for i in range(parent_item.childCount()):
             item = parent_item.child(i)
             data = item.data(0, Qt.ItemDataRole.UserRole)
-            
+
             if data and isinstance(data, dict):
                 item_type = data.get("type")
                 # Look for selectable leaf nodes
-                if item_type in ("result_type", "pushover_curve", "pushover_global_result", 
-                                "pushover_wall_result", "pushover_quad_rotation_result",
-                                "pushover_column_result", "pushover_beam_result"):
+                if item_type in (
+                    "result_type",
+                    "pushover_curve",
+                    "pushover_global_result",
+                    "pushover_wall_result",
+                    "pushover_quad_rotation_result",
+                    "pushover_column_result",
+                    "pushover_beam_result",
+                ):
                     return item
-            
+
             # Recursively search children
             found = self._find_first_selectable_item(item)
             if found:
                 return found
-        
+
         return None
 
     def on_item_clicked(self, item: QTreeWidgetItem, column: int):
@@ -380,7 +415,10 @@ class ResultsTreeBrowser(QWidget):
             data = item.data(0, Qt.ItemDataRole.UserRole)
             if not data or not isinstance(data, dict):
                 continue
-            if data.get("type") in ("result_set", "pushover_result_set") and item is not active_item:
+            if (
+                data.get("type") in ("result_set", "pushover_result_set")
+                and item is not active_item
+            ):
                 item.setExpanded(False)
 
     def _iter_tree_items(self, parent_item: QTreeWidgetItem):
@@ -393,7 +431,7 @@ class ResultsTreeBrowser(QWidget):
 
 class _FadeIndicatorOverlay(QWidget):
     """Overlay widget that shows fade gradients at top/bottom to indicate scrollability."""
-    
+
     def __init__(self, container: QWidget, tree: QTreeWidget):
         super().__init__(container)
         self.tree = tree
@@ -402,7 +440,7 @@ class _FadeIndicatorOverlay(QWidget):
         self._show_top_fade = False
         self._show_bottom_fade = False
         self.hide()  # Hidden by default
-        
+
     def update_indicators(self):
         """Update fade indicators based on scroll position."""
         scrollbar = self.tree.verticalScrollBar()
@@ -411,44 +449,44 @@ class _FadeIndicatorOverlay(QWidget):
             self._show_bottom_fade = False
             self.hide()
             return
-            
+
         value = scrollbar.value()
         minimum = scrollbar.minimum()
         maximum = scrollbar.maximum()
-        
+
         # Show top fade if not at top
         self._show_top_fade = value > minimum
         # Show bottom fade if not at bottom
         self._show_bottom_fade = value < maximum
-        
+
         # Update geometry to match container
         if self.container:
             self.setGeometry(0, 0, self.container.width(), self.container.height())
-        
+
         if self._show_top_fade or self._show_bottom_fade:
             self.show()
             self.update()
         else:
             self.hide()
-    
+
     def paintEvent(self, event):
         """Paint fade gradients at top and/or bottom."""
         if not self._show_top_fade and not self._show_bottom_fade:
             return
-            
+
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        
+
         height = self.height()
         fade_height = 16  # Height of fade gradient
-        
+
         # Top fade
         if self._show_top_fade:
             gradient = QLinearGradient(0, 0, 0, fade_height)
             gradient.setColorAt(0, QColor(10, 12, 16, 200))  # Background color with opacity
             gradient.setColorAt(1, QColor(10, 12, 16, 0))
             painter.fillRect(0, 0, self.width(), fade_height, gradient)
-        
+
         # Bottom fade
         if self._show_bottom_fade:
             gradient = QLinearGradient(0, height - fade_height, 0, height)

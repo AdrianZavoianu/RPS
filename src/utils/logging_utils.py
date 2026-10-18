@@ -8,7 +8,6 @@ from logging import Handler
 from pathlib import Path
 from typing import Optional
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 LOG_DIR = PROJECT_ROOT / "data" / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
@@ -62,8 +61,10 @@ class StructuredFormatter(logging.Formatter):
         try:
             return json.dumps(payload, default=str)
         except TypeError:
-            sanitized = {k: (str(v) if not isinstance(v, (str, int, float, bool, type(None))) else v)
-                         for k, v in payload.items()}
+            sanitized = {
+                k: (str(v) if not isinstance(v, (str, int, float, bool, type(None))) else v)
+                for k, v in payload.items()
+            }
             return json.dumps(sanitized)
 
 

@@ -55,7 +55,9 @@ def _seed_minimal_data(session):
     session.commit()
 
     # Element cache entry
-    element = models.Element(project_id=project.id, element_type="Wall", name="W1", unique_name="W1")
+    element = models.Element(
+        project_id=project.id, element_type="Wall", name="W1", unique_name="W1"
+    )
     session.add(element)
     session.commit()
 
@@ -100,21 +102,51 @@ def test_export_discovery_and_import_data_end_to_end(tmp_path):
 
         # Build minimal metadata for import data builder
         metadata = {
-            "catalog_project": type("CatalogStub", (), {
-                "name": "P1",
-                "slug": "p1",
-                "description": "",
-                "created_at": datetime.utcnow(),
-            })(),
+            "catalog_project": type(
+                "CatalogStub",
+                (),
+                {
+                    "name": "P1",
+                    "slug": "p1",
+                    "description": "",
+                    "created_at": datetime.utcnow(),
+                },
+            )(),
             "summary": type("SummaryStub", (), {"result_sets": 1, "load_cases": 1, "stories": 1})(),
-            "result_sets": [type("RS", (), {"id": result_set_id, "name": "DES", "description": "", "created_at": datetime.utcnow()})()],
-            "result_categories": [type("RC", (), {"id": category_id, "result_set_id": result_set_id, "category_name": "Envelopes", "category_type": "Global"})()],
+            "result_sets": [
+                type(
+                    "RS",
+                    (),
+                    {
+                        "id": result_set_id,
+                        "name": "DES",
+                        "description": "",
+                        "created_at": datetime.utcnow(),
+                    },
+                )()
+            ],
+            "result_categories": [
+                type(
+                    "RC",
+                    (),
+                    {
+                        "id": category_id,
+                        "result_set_id": result_set_id,
+                        "category_name": "Envelopes",
+                        "category_type": "Global",
+                    },
+                )()
+            ],
             "load_cases": [type("LC", (), {"name": "LC1", "description": ""})()],
             "stories": [type("ST", (), {"name": "S1", "sort_order": 1, "elevation": 0.0})()],
-            "elements": [type("EL", (), {"name": "W1", "unique_name": "W1", "element_type": "Wall"})()],
+            "elements": [
+                type("EL", (), {"name": "W1", "unique_name": "W1", "element_type": "Wall"})()
+            ],
         }
 
-        ImportDataBuilder(context, app_version="test").write_import_data_sheet(writer, metadata, result_sheets)
+        ImportDataBuilder(context, app_version="test").write_import_data_sheet(
+            writer, metadata, result_sheets
+        )
 
     xls = pd.ExcelFile(output)
     sheets = set(xls.sheet_names)

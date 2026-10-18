@@ -3,9 +3,17 @@
 from pathlib import Path
 from typing import Callable
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel,
-    QLineEdit, QPushButton, QFileDialog, QComboBox,
-    QMessageBox, QProgressBar, QTextEdit
+    QDialog,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QFileDialog,
+    QComboBox,
+    QMessageBox,
+    QProgressBar,
+    QTextEdit,
 )
 from PyQt6.QtCore import pyqtSignal
 
@@ -24,7 +32,9 @@ class PushoverImportDialog(QDialog):
 
     import_completed = pyqtSignal(dict)  # Emit stats when import succeeds
 
-    def __init__(self, project_id: int, project_name: str, session_factory: Callable[[], object], parent=None):
+    def __init__(
+        self, project_id: int, project_name: str, session_factory: Callable[[], object], parent=None
+    ):
         super().__init__(parent)
         self.project_id = project_id
         self.project_name = project_name
@@ -95,8 +105,12 @@ class PushoverImportDialog(QDialog):
         layout.addLayout(story_layout)
 
         # Help text for base story
-        story_help = QLabel("↑ Select the story at building base for shear extraction (typically foundation or first floor)")
-        story_help.setStyleSheet(f"color: {COLORS['text_secondary']}; font-size: 12px; font-style: italic;")
+        story_help = QLabel(
+            "↑ Select the story at building base for shear extraction (typically foundation or first floor)"
+        )
+        story_help.setStyleSheet(
+            f"color: {COLORS['text_secondary']}; font-size: 12px; font-style: italic;"
+        )
         story_help.setWordWrap(True)
         layout.addWidget(story_help)
 
@@ -107,7 +121,9 @@ class PushoverImportDialog(QDialog):
 
         # Progress area
         progress_group = QLabel("Import Progress:")
-        progress_group.setStyleSheet(f"color: {COLORS['text']}; font-weight: bold; margin-top: 8px;")
+        progress_group.setStyleSheet(
+            f"color: {COLORS['text']}; font-weight: bold; margin-top: 8px;"
+        )
         layout.addWidget(progress_group)
 
         self.progress_bar = QProgressBar()
@@ -151,10 +167,7 @@ class PushoverImportDialog(QDialog):
     def _browse_file(self):
         """Open file browser to select Excel file."""
         file_path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Select Pushover Excel File",
-            "",
-            "Excel Files (*.xlsx *.xls)"
+            self, "Select Pushover Excel File", "", "Excel Files (*.xlsx *.xls)"
         )
 
         if file_path:
@@ -177,7 +190,7 @@ class PushoverImportDialog(QDialog):
                 QMessageBox.warning(
                     self,
                     "No Stories Found",
-                    "Could not find any stories in the Story Forces sheet."
+                    "Could not find any stories in the Story Forces sheet.",
                 )
                 return
 
@@ -195,11 +208,7 @@ class PushoverImportDialog(QDialog):
 
         except Exception as e:
             self._log(f"✗ Error reading file: {str(e)}", error=True)
-            QMessageBox.critical(
-                self,
-                "File Read Error",
-                f"Failed to read Excel file:\n{str(e)}"
-            )
+            QMessageBox.critical(self, "File Read Error", f"Failed to read Excel file:\n{str(e)}")
 
     def _on_import(self):
         """Start import process."""
@@ -237,7 +246,7 @@ class PushoverImportDialog(QDialog):
             result_set_name=result_set_name,
             base_story=base_story,
             direction=None,  # Import both X and Y
-            overwrite=True  # self.overwrite_check.isChecked()
+            overwrite=True,  # self.overwrite_check.isChecked()
         )
         self.worker.progress.connect(self._on_progress)
         self.worker.finished.connect(self._on_import_finished)
@@ -266,7 +275,7 @@ class PushoverImportDialog(QDialog):
             "Import Successful",
             f"Successfully imported {stats['curves_imported']} pushover curves.\n\n"
             f"Result Set: {stats['result_set_name']}\n"
-            f"Total Points: {stats['total_points']}"
+            f"Total Points: {stats['total_points']}",
         )
 
         # Emit signal for parent to refresh
@@ -285,9 +294,7 @@ class PushoverImportDialog(QDialog):
         self._log(f"✗ Import failed: {error_msg}", error=True)
 
         QMessageBox.critical(
-            self,
-            "Import Failed",
-            f"Failed to import pushover curves:\n\n{error_msg}"
+            self, "Import Failed", f"Failed to import pushover curves:\n\n{error_msg}"
         )
 
     def _log(self, message: str, error: bool = False):

@@ -75,13 +75,11 @@ class ExistingDataConflictDialog(QDialog):
 
         # Warning
         warning_box = QWidget()
-        warning_box.setStyleSheet(
-            f"""
+        warning_box.setStyleSheet(f"""
             background-color: rgba(255, 140, 0, 0.1);
             border: 1px solid #ff8c00;
             border-radius: 6px;
-        """
-        )
+        """)
         warning_layout = QHBoxLayout(warning_box)
         warning_icon = QLabel("⚠️")
         warning_label = QLabel(
@@ -111,8 +109,7 @@ class ExistingDataConflictDialog(QDialog):
 
         # Result-type bulk actions
         type_bulk_group = QGroupBox("Apply by result type")
-        type_bulk_group.setStyleSheet(
-            f"""
+        type_bulk_group.setStyleSheet(f"""
             QGroupBox {{
                 background-color: {COLORS['card']};
                 border: 1px solid {COLORS['border']};
@@ -127,8 +124,7 @@ class ExistingDataConflictDialog(QDialog):
                 left: 12px;
                 padding: 0 4px;
             }}
-        """
-        )
+        """)
         type_bulk_layout = QVBoxLayout(type_bulk_group)
         type_bulk_layout.setSpacing(6)
 
@@ -154,15 +150,13 @@ class ExistingDataConflictDialog(QDialog):
         # Scrollable list of conflicts
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setStyleSheet(
-            f"""
+        scroll.setStyleSheet(f"""
             QScrollArea {{
                 border: 1px solid {COLORS['border']};
                 border-radius: 6px;
                 background-color: {COLORS['background']};
             }}
-        """
-        )
+        """)
 
         container = QWidget()
         container_layout = QVBoxLayout(container)

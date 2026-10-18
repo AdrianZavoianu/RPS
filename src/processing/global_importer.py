@@ -52,9 +52,7 @@ class GlobalImporter:
             drift_repo = StoryDriftDataRepository(self.session)
 
             for direction in ["X", "Y"]:
-                processed = ResultProcessor.process_story_drifts(
-                    df, load_cases, stories, direction
-                )
+                processed = ResultProcessor.process_story_drifts(df, load_cases, stories, direction)
 
                 drift_objects = []
                 for _, row in processed.iterrows():
@@ -142,9 +140,7 @@ class GlobalImporter:
             force_repo = StoryForceDataRepository(self.session)
 
             for direction in ["VX", "VY"]:
-                processed = ResultProcessor.process_story_forces(
-                    df, load_cases, stories, direction
-                )
+                processed = ResultProcessor.process_story_forces(df, load_cases, stories, direction)
 
                 force_objects = []
                 for _, row in processed.iterrows():

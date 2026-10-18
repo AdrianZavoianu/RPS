@@ -24,23 +24,29 @@ class ResultProcessor:
             Processed DataFrame with columns: [Story, LoadCase, Direction, Drift, MaxDrift, MinDrift]
         """
         if df.empty or "Drift" not in df.columns:
-            return pd.DataFrame(columns=["Story", "LoadCase", "Direction", "Drift", "MaxDrift", "MinDrift"])
+            return pd.DataFrame(
+                columns=["Story", "LoadCase", "Direction", "Drift", "MaxDrift", "MinDrift"]
+            )
 
         # Filter by direction once
         df_dir = df[df["Direction"] == direction].copy()
         if df_dir.empty:
-            return pd.DataFrame(columns=["Story", "LoadCase", "Direction", "Drift", "MaxDrift", "MinDrift"])
+            return pd.DataFrame(
+                columns=["Story", "LoadCase", "Direction", "Drift", "MaxDrift", "MinDrift"]
+            )
 
         # Convert Drift to numeric
         df_dir["Drift"] = pd.to_numeric(df_dir["Drift"], errors="coerce")
         df_dir = df_dir.dropna(subset=["Drift"])
         if df_dir.empty:
-            return pd.DataFrame(columns=["Story", "LoadCase", "Direction", "Drift", "MaxDrift", "MinDrift"])
+            return pd.DataFrame(
+                columns=["Story", "LoadCase", "Direction", "Drift", "MaxDrift", "MinDrift"]
+            )
 
         # Group by Story, Output Case and aggregate
-        grouped = df_dir.groupby(["Story", "Output Case"], as_index=False).agg({
-            "Drift": ["max", "min", lambda x: x.abs().max()]
-        })
+        grouped = df_dir.groupby(["Story", "Output Case"], as_index=False).agg(
+            {"Drift": ["max", "min", lambda x: x.abs().max()]}
+        )
 
         # Flatten multi-level column names
         grouped.columns = ["Story", "LoadCase", "MaxDrift", "MinDrift", "Drift"]
@@ -70,11 +76,20 @@ class ResultProcessor:
         Returns:
             Processed DataFrame with acceleration in g-units (converted from mm/sec²)
         """
-        max_col = f'Max {direction}'
-        min_col = f'Min {direction}'
+        max_col = f"Max {direction}"
+        min_col = f"Min {direction}"
 
         if df.empty or max_col not in df.columns or min_col not in df.columns:
-            return pd.DataFrame(columns=["Story", "LoadCase", "Direction", "Acceleration", "MaxAcceleration", "MinAcceleration"])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "LoadCase",
+                    "Direction",
+                    "Acceleration",
+                    "MaxAcceleration",
+                    "MinAcceleration",
+                ]
+            )
 
         df = df.copy()
 
@@ -87,7 +102,16 @@ class ResultProcessor:
         df_min = df[df["Step Type"] == "Min"].copy()
 
         if df_max.empty or df_min.empty:
-            return pd.DataFrame(columns=["Story", "LoadCase", "Direction", "Acceleration", "MaxAcceleration", "MinAcceleration"])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "LoadCase",
+                    "Direction",
+                    "Acceleration",
+                    "MaxAcceleration",
+                    "MinAcceleration",
+                ]
+            )
 
         # Aggregate max values per Story, Case
         max_grouped = df_max.groupby(["Story", "Output Case"], as_index=False).agg({max_col: "max"})
@@ -100,7 +124,16 @@ class ResultProcessor:
         # Merge max and min
         merged = max_grouped.merge(min_grouped, on=["Story", "Output Case"], how="inner")
         if merged.empty:
-            return pd.DataFrame(columns=["Story", "LoadCase", "Direction", "Acceleration", "MaxAcceleration", "MinAcceleration"])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "LoadCase",
+                    "Direction",
+                    "Acceleration",
+                    "MaxAcceleration",
+                    "MinAcceleration",
+                ]
+            )
 
         # Convert to g (divide by 9810)
         merged["MaxAcceleration"] = merged["MaxAcceleration"] / 9810
@@ -115,8 +148,9 @@ class ResultProcessor:
         merged["MinAcceleration"] = merged["MinAcceleration"].round(3)
         merged["Direction"] = direction
 
-        return merged.rename(columns={"Output Case": "LoadCase"})[["Story", "LoadCase", "Direction", "Acceleration", "MaxAcceleration", "MinAcceleration"]]
-
+        return merged.rename(columns={"Output Case": "LoadCase"})[
+            ["Story", "LoadCase", "Direction", "Acceleration", "MaxAcceleration", "MinAcceleration"]
+        ]
 
     @staticmethod
     def process_joint_displacements(
@@ -124,14 +158,16 @@ class ResultProcessor:
     ) -> pd.DataFrame:
         """Process joint displacement data for a specific translational direction."""
         if direction_column not in df.columns:
-            return pd.DataFrame(columns=[
-                "Story",
-                "LoadCase",
-                "Direction",
-                "Displacement",
-                "MaxDisplacement",
-                "MinDisplacement",
-            ])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "LoadCase",
+                    "Direction",
+                    "Displacement",
+                    "MaxDisplacement",
+                    "MinDisplacement",
+                ]
+            )
 
         working = df[["Story", "Output Case", direction_column]].copy()
         working.rename(columns={"Output Case": "LoadCase", direction_column: "Value"}, inplace=True)
@@ -139,14 +175,16 @@ class ResultProcessor:
         working = working.dropna(subset=["Value"])
 
         if working.empty:
-            return pd.DataFrame(columns=[
-                "Story",
-                "LoadCase",
-                "Direction",
-                "Displacement",
-                "MaxDisplacement",
-                "MinDisplacement",
-            ])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "LoadCase",
+                    "Direction",
+                    "Displacement",
+                    "MaxDisplacement",
+                    "MinDisplacement",
+                ]
+            )
 
         grouped = working.groupby(["Story", "LoadCase"])["Value"].agg(["max", "min"])
         grouped = grouped.reset_index()
@@ -176,23 +214,53 @@ class ResultProcessor:
             Processed DataFrame with force values
         """
         if df.empty or direction not in df.columns:
-            return pd.DataFrame(columns=["Story", "LoadCase", "Direction", "Location", "Force", "MaxForce", "MinForce"])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "LoadCase",
+                    "Direction",
+                    "Location",
+                    "Force",
+                    "MaxForce",
+                    "MinForce",
+                ]
+            )
 
         # Filter for Bottom location only
         df_bottom = df[df["Location"] == "Bottom"].copy()
         if df_bottom.empty:
-            return pd.DataFrame(columns=["Story", "LoadCase", "Direction", "Location", "Force", "MaxForce", "MinForce"])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "LoadCase",
+                    "Direction",
+                    "Location",
+                    "Force",
+                    "MaxForce",
+                    "MinForce",
+                ]
+            )
 
         # Convert direction column to numeric
         df_bottom[direction] = pd.to_numeric(df_bottom[direction], errors="coerce")
         df_bottom = df_bottom.dropna(subset=[direction])
         if df_bottom.empty:
-            return pd.DataFrame(columns=["Story", "LoadCase", "Direction", "Location", "Force", "MaxForce", "MinForce"])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "LoadCase",
+                    "Direction",
+                    "Location",
+                    "Force",
+                    "MaxForce",
+                    "MinForce",
+                ]
+            )
 
         # Group by Story, Output Case and aggregate
-        grouped = df_bottom.groupby(["Story", "Output Case"], as_index=False).agg({
-            direction: ["max", "min", lambda x: x.abs().max()]
-        })
+        grouped = df_bottom.groupby(["Story", "Output Case"], as_index=False).agg(
+            {direction: ["max", "min", lambda x: x.abs().max()]}
+        )
 
         # Flatten multi-level column names
         grouped.columns = ["Story", "LoadCase", "MaxForce", "MinForce", "Force"]
@@ -204,11 +272,17 @@ class ResultProcessor:
         grouped["Direction"] = direction
         grouped["Location"] = "Bottom"
 
-        return grouped[["Story", "LoadCase", "Direction", "Location", "Force", "MaxForce", "MinForce"]]
+        return grouped[
+            ["Story", "LoadCase", "Direction", "Location", "Force", "MaxForce", "MinForce"]
+        ]
 
     @staticmethod
     def process_pier_forces(
-        df: pd.DataFrame, load_cases: List[str], stories: List[str], piers: List[str], direction: str
+        df: pd.DataFrame,
+        load_cases: List[str],
+        stories: List[str],
+        piers: List[str],
+        direction: str,
     ) -> pd.DataFrame:
         """Process pier force data for a specific direction - vectorized.
 
@@ -223,12 +297,34 @@ class ResultProcessor:
             Processed DataFrame with columns: [Story, Pier, LoadCase, Direction, Location, Force, MaxForce, MinForce]
         """
         if df.empty or direction not in df.columns:
-            return pd.DataFrame(columns=["Story", "Pier", "LoadCase", "Direction", "Location", "Force", "MaxForce", "MinForce"])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "Pier",
+                    "LoadCase",
+                    "Direction",
+                    "Location",
+                    "Force",
+                    "MaxForce",
+                    "MinForce",
+                ]
+            )
 
         # Filter for Bottom location only (user requirement)
         df_bottom = df[df["Location"] == "Bottom"].copy()
         if df_bottom.empty:
-            return pd.DataFrame(columns=["Story", "Pier", "LoadCase", "Direction", "Location", "Force", "MaxForce", "MinForce"])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "Pier",
+                    "LoadCase",
+                    "Direction",
+                    "Location",
+                    "Force",
+                    "MaxForce",
+                    "MinForce",
+                ]
+            )
 
         # Convert direction column to numeric once
         df_bottom[direction] = pd.to_numeric(df_bottom[direction], errors="coerce")
@@ -236,12 +332,23 @@ class ResultProcessor:
         # Filter to valid values
         df_bottom = df_bottom.dropna(subset=[direction])
         if df_bottom.empty:
-            return pd.DataFrame(columns=["Story", "Pier", "LoadCase", "Direction", "Location", "Force", "MaxForce", "MinForce"])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "Pier",
+                    "LoadCase",
+                    "Direction",
+                    "Location",
+                    "Force",
+                    "MaxForce",
+                    "MinForce",
+                ]
+            )
 
         # Group by Story, Pier, Output Case and aggregate
-        grouped = df_bottom.groupby(["Story", "Pier", "Output Case"], as_index=False).agg({
-            direction: ["max", "min", lambda x: x.abs().max()]
-        })
+        grouped = df_bottom.groupby(["Story", "Pier", "Output Case"], as_index=False).agg(
+            {direction: ["max", "min", lambda x: x.abs().max()]}
+        )
 
         # Flatten multi-level column names
         grouped.columns = ["Story", "Pier", "LoadCase", "MaxForce", "MinForce", "Force"]
@@ -253,11 +360,17 @@ class ResultProcessor:
         grouped["Direction"] = direction
         grouped["Location"] = "Bottom"
 
-        return grouped[["Story", "Pier", "LoadCase", "Direction", "Location", "Force", "MaxForce", "MinForce"]]
+        return grouped[
+            ["Story", "Pier", "LoadCase", "Direction", "Location", "Force", "MaxForce", "MinForce"]
+        ]
 
     @staticmethod
     def process_column_forces(
-        df: pd.DataFrame, load_cases: List[str], stories: List[str], columns: List[str], direction: str
+        df: pd.DataFrame,
+        load_cases: List[str],
+        stories: List[str],
+        columns: List[str],
+        direction: str,
     ) -> pd.DataFrame:
         """Process column force data for a specific direction (vectorized).
 
@@ -272,7 +385,19 @@ class ResultProcessor:
             Processed DataFrame with columns: [Story, Column, UniqueName, LoadCase, Direction, Location, Force, MaxForce, MinForce]
         """
         if df.empty or direction not in df.columns:
-            return pd.DataFrame(columns=["Story", "Column", "UniqueName", "LoadCase", "Direction", "Location", "Force", "MaxForce", "MinForce"])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "Column",
+                    "UniqueName",
+                    "LoadCase",
+                    "Direction",
+                    "Location",
+                    "Force",
+                    "MaxForce",
+                    "MinForce",
+                ]
+            )
 
         # Convert direction column to numeric once
         df = df.copy()
@@ -281,7 +406,19 @@ class ResultProcessor:
         # Filter to valid values
         df = df.dropna(subset=[direction])
         if df.empty:
-            return pd.DataFrame(columns=["Story", "Column", "UniqueName", "LoadCase", "Direction", "Location", "Force", "MaxForce", "MinForce"])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "Column",
+                    "UniqueName",
+                    "LoadCase",
+                    "Direction",
+                    "Location",
+                    "Force",
+                    "MaxForce",
+                    "MinForce",
+                ]
+            )
 
         # Build aggregation dict - only include Location if it exists
         agg_dict = {direction: ["max", "min", lambda x: x.abs().max()]}
@@ -291,13 +428,32 @@ class ResultProcessor:
             agg_dict["Location"] = "first"
 
         # Group by Story, Column, Unique Name, Output Case and aggregate
-        grouped = df.groupby(["Story", "Column", "Unique Name", "Output Case"], as_index=False).agg(agg_dict)
+        grouped = df.groupby(["Story", "Column", "Unique Name", "Output Case"], as_index=False).agg(
+            agg_dict
+        )
 
         # Flatten multi-level column names
         if has_location:
-            grouped.columns = ["Story", "Column", "UniqueName", "LoadCase", "MaxForce", "MinForce", "Force", "Location"]
+            grouped.columns = [
+                "Story",
+                "Column",
+                "UniqueName",
+                "LoadCase",
+                "MaxForce",
+                "MinForce",
+                "Force",
+                "Location",
+            ]
         else:
-            grouped.columns = ["Story", "Column", "UniqueName", "LoadCase", "MaxForce", "MinForce", "Force"]
+            grouped.columns = [
+                "Story",
+                "Column",
+                "UniqueName",
+                "LoadCase",
+                "MaxForce",
+                "MinForce",
+                "Force",
+            ]
             grouped["Location"] = None
 
         # Round values
@@ -306,7 +462,19 @@ class ResultProcessor:
         grouped["MinForce"] = grouped["MinForce"].round(1)
         grouped["Direction"] = direction
 
-        return grouped[["Story", "Column", "UniqueName", "LoadCase", "Direction", "Location", "Force", "MaxForce", "MinForce"]]
+        return grouped[
+            [
+                "Story",
+                "Column",
+                "UniqueName",
+                "LoadCase",
+                "Direction",
+                "Location",
+                "Force",
+                "MaxForce",
+                "MinForce",
+            ]
+        ]
 
     @staticmethod
     def process_column_axials(
@@ -328,7 +496,17 @@ class ResultProcessor:
             MaxAxial = maximum P (most tension, most positive value)
         """
         if df.empty or "P" not in df.columns:
-            return pd.DataFrame(columns=["Story", "Column", "UniqueName", "LoadCase", "Location", "MinAxial", "MaxAxial"])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "Column",
+                    "UniqueName",
+                    "LoadCase",
+                    "Location",
+                    "MinAxial",
+                    "MaxAxial",
+                ]
+            )
 
         # Convert P column to numeric once
         df = df.copy()
@@ -337,7 +515,17 @@ class ResultProcessor:
         # Filter to valid values
         df = df.dropna(subset=["P"])
         if df.empty:
-            return pd.DataFrame(columns=["Story", "Column", "UniqueName", "LoadCase", "Location", "MinAxial", "MaxAxial"])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "Column",
+                    "UniqueName",
+                    "LoadCase",
+                    "Location",
+                    "MinAxial",
+                    "MaxAxial",
+                ]
+            )
 
         # Build aggregation dict - only include Location if it exists
         agg_dict = {"P": ["min", "max"]}
@@ -347,11 +535,21 @@ class ResultProcessor:
             agg_dict["Location"] = "first"
 
         # Group by Story, Column, Unique Name, Output Case and aggregate
-        grouped = df.groupby(["Story", "Column", "Unique Name", "Output Case"], as_index=False).agg(agg_dict)
+        grouped = df.groupby(["Story", "Column", "Unique Name", "Output Case"], as_index=False).agg(
+            agg_dict
+        )
 
         # Flatten multi-level column names
         if has_location:
-            grouped.columns = ["Story", "Column", "UniqueName", "LoadCase", "MinAxial", "MaxAxial", "Location"]
+            grouped.columns = [
+                "Story",
+                "Column",
+                "UniqueName",
+                "LoadCase",
+                "MinAxial",
+                "MaxAxial",
+                "Location",
+            ]
         else:
             grouped.columns = ["Story", "Column", "UniqueName", "LoadCase", "MinAxial", "MaxAxial"]
             grouped["Location"] = None
@@ -360,7 +558,9 @@ class ResultProcessor:
         grouped["MinAxial"] = grouped["MinAxial"].round(1)
         grouped["MaxAxial"] = grouped["MaxAxial"].round(1)
 
-        return grouped[["Story", "Column", "UniqueName", "LoadCase", "Location", "MinAxial", "MaxAxial"]]
+        return grouped[
+            ["Story", "Column", "UniqueName", "LoadCase", "Location", "MinAxial", "MaxAxial"]
+        ]
 
     @staticmethod
     def process_brace_axials(
@@ -379,18 +579,24 @@ class ResultProcessor:
             [Story, Brace, UniqueName, LoadCase, MinAxial, MaxAxial]
         """
         if df.empty or "P" not in df.columns:
-            return pd.DataFrame(columns=["Story", "Brace", "UniqueName", "LoadCase", "MinAxial", "MaxAxial"])
+            return pd.DataFrame(
+                columns=["Story", "Brace", "UniqueName", "LoadCase", "MinAxial", "MaxAxial"]
+            )
 
         df = df.copy()
         df["P"] = pd.to_numeric(df["P"], errors="coerce")
         df = df.dropna(subset=["P"])
         if df.empty:
-            return pd.DataFrame(columns=["Story", "Brace", "UniqueName", "LoadCase", "MinAxial", "MaxAxial"])
+            return pd.DataFrame(
+                columns=["Story", "Brace", "UniqueName", "LoadCase", "MinAxial", "MaxAxial"]
+            )
 
-        grouped = df.groupby(["Story", "Brace", "Output Case"], as_index=False).agg({
-            "Unique Name": "first",
-            "P": ["min", "max"],
-        })
+        grouped = df.groupby(["Story", "Brace", "Output Case"], as_index=False).agg(
+            {
+                "Unique Name": "first",
+                "P": ["min", "max"],
+            }
+        )
 
         grouped.columns = ["Story", "Brace", "LoadCase", "UniqueName", "MinAxial", "MaxAxial"]
         grouped["MinAxial"] = grouped["MinAxial"].round(1)
@@ -400,7 +606,11 @@ class ResultProcessor:
 
     @staticmethod
     def process_column_rotations(
-        df: pd.DataFrame, load_cases: List[str], stories: List[str], columns: List[str], direction: str
+        df: pd.DataFrame,
+        load_cases: List[str],
+        stories: List[str],
+        columns: List[str],
+        direction: str,
     ) -> pd.DataFrame:
         """Process column rotation data for a specific direction (R2 or R3) - vectorized.
 
@@ -418,7 +628,18 @@ class ResultProcessor:
             Rotations are stored in radians. They will be converted to percentage (× 100) in the cache.
         """
         if df.empty or direction not in df.columns:
-            return pd.DataFrame(columns=["Story", "Column", "Element", "LoadCase", "Direction", "Rotation", "MaxRotation", "MinRotation"])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "Column",
+                    "Element",
+                    "LoadCase",
+                    "Direction",
+                    "Rotation",
+                    "MaxRotation",
+                    "MinRotation",
+                ]
+            )
 
         # Convert direction column to numeric once
         df = df.copy()
@@ -427,15 +648,34 @@ class ResultProcessor:
         # Filter to valid values
         df = df.dropna(subset=[direction])
         if df.empty:
-            return pd.DataFrame(columns=["Story", "Column", "Element", "LoadCase", "Direction", "Rotation", "MaxRotation", "MinRotation"])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "Column",
+                    "Element",
+                    "LoadCase",
+                    "Direction",
+                    "Rotation",
+                    "MaxRotation",
+                    "MinRotation",
+                ]
+            )
 
         # Group by Story, Frame/Wall, Unique Name, Output Case and aggregate
-        grouped = df.groupby(["Story", "Frame/Wall", "Unique Name", "Output Case"], as_index=False).agg({
-            direction: ["max", "min", lambda x: x.abs().max()]
-        })
+        grouped = df.groupby(
+            ["Story", "Frame/Wall", "Unique Name", "Output Case"], as_index=False
+        ).agg({direction: ["max", "min", lambda x: x.abs().max()]})
 
         # Flatten multi-level column names
-        grouped.columns = ["Story", "Column", "Element", "LoadCase", "MaxRotation", "MinRotation", "Rotation"]
+        grouped.columns = [
+            "Story",
+            "Column",
+            "Element",
+            "LoadCase",
+            "MaxRotation",
+            "MinRotation",
+            "Rotation",
+        ]
 
         # Round values (keep precision for radians)
         grouped["Rotation"] = grouped["Rotation"].round(6)
@@ -443,7 +683,18 @@ class ResultProcessor:
         grouped["MinRotation"] = grouped["MinRotation"].round(6)
         grouped["Direction"] = direction
 
-        return grouped[["Story", "Column", "Element", "LoadCase", "Direction", "Rotation", "MaxRotation", "MinRotation"]]
+        return grouped[
+            [
+                "Story",
+                "Column",
+                "Element",
+                "LoadCase",
+                "Direction",
+                "Rotation",
+                "MaxRotation",
+                "MinRotation",
+            ]
+        ]
 
     @staticmethod
     def process_beam_rotations(
@@ -480,17 +731,21 @@ class ResultProcessor:
             return pd.DataFrame()
 
         # Vectorized column selection and rename
-        result_df = pd.DataFrame({
-            "Story": df["Story"].values,
-            "Beam": df["Frame/Wall"].values,
-            "Element": df["Unique Name"].values,
-            "StepType": df["Step Type"].values if "Step Type" in df.columns else "",
-            "Hinge": df["Hinge"].values if "Hinge" in df.columns else "",
-            "GeneratedHinge": df["Generated Hinge"].values if "Generated Hinge" in df.columns else "",
-            "RelDist": df["Rel Dist"].values if "Rel Dist" in df.columns else 0.0,
-            "LoadCase": df["Output Case"].values,
-            "R3Plastic": df["R3 Plastic"].values,
-        })
+        result_df = pd.DataFrame(
+            {
+                "Story": df["Story"].values,
+                "Beam": df["Frame/Wall"].values,
+                "Element": df["Unique Name"].values,
+                "StepType": df["Step Type"].values if "Step Type" in df.columns else "",
+                "Hinge": df["Hinge"].values if "Hinge" in df.columns else "",
+                "GeneratedHinge": (
+                    df["Generated Hinge"].values if "Generated Hinge" in df.columns else ""
+                ),
+                "RelDist": df["Rel Dist"].values if "Rel Dist" in df.columns else 0.0,
+                "LoadCase": df["Output Case"].values,
+                "R3Plastic": df["R3 Plastic"].values,
+            }
+        )
 
         return result_df
 
@@ -597,9 +852,7 @@ class ResultProcessor:
             story_data = df[df["Story"] == story]
 
             if not story_data.empty:
-                stats = ResultProcessor.calculate_statistics(
-                    story_data, value_column
-                )
+                stats = ResultProcessor.calculate_statistics(story_data, value_column)
                 envelope_data.append(
                     {
                         "Story": story,
@@ -631,12 +884,32 @@ class ResultProcessor:
             Rotations are in radians and will be converted to percentage (multiply by 100) later.
         """
         if df.empty:
-            return pd.DataFrame(columns=["Story", "Pier", "QuadName", "LoadCase", "Rotation", "MaxRotation", "MinRotation"])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "Pier",
+                    "QuadName",
+                    "LoadCase",
+                    "Rotation",
+                    "MaxRotation",
+                    "MinRotation",
+                ]
+            )
 
         # Only keep Max/Min step types needed for envelopes
         df_filtered = df[df["StepType"].isin(["Max", "Min"])].copy()
         if df_filtered.empty:
-            return pd.DataFrame(columns=["Story", "Pier", "QuadName", "LoadCase", "Rotation", "MaxRotation", "MinRotation"])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "Pier",
+                    "QuadName",
+                    "LoadCase",
+                    "Rotation",
+                    "MaxRotation",
+                    "MinRotation",
+                ]
+            )
 
         # Pivot Max/Min into columns to avoid nested loops
         pivot = (
@@ -653,10 +926,22 @@ class ResultProcessor:
         # Drop rows missing either Max or Min
         pivot = pivot.dropna(subset=["Max", "Min"])
         if pivot.empty:
-            return pd.DataFrame(columns=["Story", "Pier", "QuadName", "LoadCase", "Rotation", "MaxRotation", "MinRotation"])
+            return pd.DataFrame(
+                columns=[
+                    "Story",
+                    "Pier",
+                    "QuadName",
+                    "LoadCase",
+                    "Rotation",
+                    "MaxRotation",
+                    "MinRotation",
+                ]
+            )
 
         pivot["MaxRotation"] = pivot["Max"].round(6)
         pivot["MinRotation"] = pivot["Min"].round(6)
         pivot["Rotation"] = pivot[["MaxRotation", "MinRotation"]].abs().max(axis=1)
 
-        return pivot[["Story", "Pier", "QuadName", "LoadCase", "Rotation", "MaxRotation", "MinRotation"]]
+        return pivot[
+            ["Story", "Pier", "QuadName", "LoadCase", "Rotation", "MaxRotation", "MinRotation"]
+        ]

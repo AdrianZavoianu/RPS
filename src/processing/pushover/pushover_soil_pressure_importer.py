@@ -26,7 +26,9 @@ class PushoverSoilPressureImporter(BasePushoverJointImporter):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.soil_pressure_data: Dict[tuple, Dict] = {}  # (shell_object, unique_name) → {load_case: value}
+        self.soil_pressure_data: Dict[tuple, Dict] = (
+            {}
+        )  # (shell_object, unique_name) → {load_case: value}
 
     def _create_parser(self) -> PushoverSoilPressureParser:
         """Create soil pressure parser."""
@@ -34,32 +36,30 @@ class PushoverSoilPressureImporter(BasePushoverJointImporter):
 
     def _get_result_types(self) -> List[str]:
         """Return result types for soil pressures."""
-        return ['SoilPressures_Min']
+        return ["SoilPressures_Min"]
 
     def _get_stats_template(self) -> Dict:
         """Return initial stats dictionary."""
-        return {
-            'x_soil_pressures': 0,
-            'y_soil_pressures': 0,
-            'errors': []
-        }
+        return {"x_soil_pressures": 0, "y_soil_pressures": 0, "errors": []}
 
     def _validate_required_sheets(self) -> bool:
         """Check if Soil Pressures sheet exists."""
         parser = self._create_parser()
-        if not require_sheets(['Soil Pressures'], parser.validate_sheet_exists):
+        if not require_sheets(["Soil Pressures"], parser.validate_sheet_exists):
             logger.warning("Soil Pressures sheet not found, skipping")
             return False
         return True
 
-    def _import_direction(self, parser: PushoverSoilPressureParser, direction: str, selected_load_cases: Set[str]) -> Dict:
+    def _import_direction(
+        self, parser: PushoverSoilPressureParser, direction: str, selected_load_cases: Set[str]
+    ) -> Dict:
         """Import data for one direction."""
-        stats = {'soil_pressures': 0}
+        stats = {"soil_pressures": 0}
 
         results = parser.parse(direction)
 
         if results.soil_pressures is not None:
-            stats['soil_pressures'] += self._import_soil_pressures(
+            stats["soil_pressures"] += self._import_soil_pressures(
                 results.soil_pressures, selected_load_cases
             )
 
@@ -107,7 +107,7 @@ class PushoverSoilPressureImporter(BasePushoverJointImporter):
                 shell_object=shell_object,
                 unique_name=unique_name,
                 result_type=result_type,
-                results_matrix=pressure_data
+                results_matrix=pressure_data,
             )
             self.session.add(cache_entry)
             count += 1

@@ -23,19 +23,25 @@ class SoilPressurePlotWidget(QWidget):
 
         # Create tab widget
         from gui.design_tokens import FormStyles
+
         self.tabs = QTabWidget()
         self.tabs.setStyleSheet(FormStyles.tab_widget_minimal())
 
         # Create scatter plot widget using factory
         from gui.components.plot_factory import create_plot_widget, configure_scatter_plot
+
         self.plot_widget = create_plot_widget(show_border=False, grid_alpha=0.35)
-        configure_scatter_plot(self.plot_widget, x_label='Load Case', y_label='Soil Pressure (kN/m²)')
+        configure_scatter_plot(
+            self.plot_widget, x_label="Load Case", y_label="Soil Pressure (kN/m²)"
+        )
 
         # Create histogram widget using factory
         self.histogram_widget = create_plot_widget(
-            plot_type='histogram', show_border=False, grid_alpha=0.35
+            plot_type="histogram", show_border=False, grid_alpha=0.35
         )
-        configure_scatter_plot(self.histogram_widget, x_label='Soil Pressure (kN/m²)', y_label='Count')
+        configure_scatter_plot(
+            self.histogram_widget, x_label="Soil Pressure (kN/m²)", y_label="Count"
+        )
 
         # Add tabs
         self.tabs.addTab(self.plot_widget, "Scatter")
@@ -65,20 +71,20 @@ class SoilPressurePlotWidget(QWidget):
 
         # Update axis labels based on the dataset being rendered
         if value_label:
-            self.plot_widget.setLabel('bottom', 'Load Case')
-            self.plot_widget.setLabel('left', value_label)
-            self.histogram_widget.setLabel('bottom', value_label)
-            self.histogram_widget.setLabel('left', 'Count')
+            self.plot_widget.setLabel("bottom", "Load Case")
+            self.plot_widget.setLabel("left", value_label)
+            self.histogram_widget.setLabel("bottom", value_label)
+            self.histogram_widget.setLabel("left", "Count")
         elif result_type == "VerticalDisplacements":
-            self.plot_widget.setLabel('bottom', 'Load Case')
-            self.plot_widget.setLabel('left', 'Vertical Displacement (mm)')
-            self.histogram_widget.setLabel('bottom', 'Vertical Displacement (mm)')
-            self.histogram_widget.setLabel('left', 'Count')
+            self.plot_widget.setLabel("bottom", "Load Case")
+            self.plot_widget.setLabel("left", "Vertical Displacement (mm)")
+            self.histogram_widget.setLabel("bottom", "Vertical Displacement (mm)")
+            self.histogram_widget.setLabel("left", "Count")
         else:
-            self.plot_widget.setLabel('bottom', 'Load Case')
-            self.plot_widget.setLabel('left', 'Soil Pressure (kN/mı)')
-            self.histogram_widget.setLabel('bottom', 'Soil Pressure (kN/mı)')
-            self.histogram_widget.setLabel('left', 'Count')
+            self.plot_widget.setLabel("bottom", "Load Case")
+            self.plot_widget.setLabel("left", "Soil Pressure (kN/mı)")
+            self.histogram_widget.setLabel("bottom", "Soil Pressure (kN/mı)")
+            self.histogram_widget.setLabel("left", "Count")
 
         self.current_data = df
 
@@ -88,11 +94,9 @@ class SoilPressurePlotWidget(QWidget):
             if load_case in df.columns:
                 values = df[load_case].dropna().abs()  # Use absolute values
                 if len(values) > 0:
-                    load_case_data.append({
-                        'load_case': load_case,
-                        'index': i,
-                        'values': values.values
-                    })
+                    load_case_data.append(
+                        {"load_case": load_case, "index": i, "values": values.values}
+                    )
 
         if not load_case_data:
             self.clear_data()
@@ -116,20 +120,22 @@ class SoilPressurePlotWidget(QWidget):
             return
 
         # Extract load case names for axis labels
-        load_case_names = [item['load_case'] for item in load_case_data]
+        load_case_names = [item["load_case"] for item in load_case_data]
 
         # Track global min/max for Y-axis range
         all_values = []
 
         # Plot scatter points for each load case
         for item in load_case_data:
-            x_index = item['index']
-            values = item['values']
+            x_index = item["index"]
+            values = item["values"]
             all_values.extend(values)
 
             # Add small random jitter to X positions to avoid overlapping points
             # Jitter range: ±0.15 around the center position
-            x_positions = np.ones(len(values)) * x_index + np.random.uniform(-0.15, 0.15, len(values))
+            x_positions = np.ones(len(values)) * x_index + np.random.uniform(
+                -0.15, 0.15, len(values)
+            )
 
             # Create scatter plot
             scatter = pg.ScatterPlotItem(
@@ -138,12 +144,12 @@ class SoilPressurePlotWidget(QWidget):
                 size=6,
                 pen=pg.mkPen(None),
                 brush=pg.mkBrush(251, 146, 60, 180),  # #fb923c (orange) with alpha
-                symbol='o'
+                symbol="o",
             )
             self.plot_widget.addItem(scatter)
 
         # Set X-axis labels
-        axis = self.plot_widget.getAxis('bottom')
+        axis = self.plot_widget.getAxis("bottom")
         ticks = [(i, name) for i, name in enumerate(load_case_names)]
         axis.setTicks([ticks])
 
@@ -164,7 +170,7 @@ class SoilPressurePlotWidget(QWidget):
         # Collect all pressure values from all load cases
         all_pressures = []
         for item in load_case_data:
-            all_pressures.extend(item['values'])
+            all_pressures.extend(item["values"])
 
         if not all_pressures:
             return
@@ -183,7 +189,7 @@ class SoilPressurePlotWidget(QWidget):
             height=counts,
             width=bin_width,
             brush=pg.mkBrush(251, 146, 60, 180),  # Orange with alpha
-            pen=pg.mkPen('#fb923c', width=1)
+            pen=pg.mkPen("#fb923c", width=1),
         )
         self.histogram_widget.addItem(bar_item)
 

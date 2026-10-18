@@ -28,7 +28,9 @@ class WallShear(Base):
     force = Column(Float, nullable=False)
     max_force = Column(Float, nullable=True)
     min_force = Column(Float, nullable=True)
-    story_sort_order = Column(Integer, nullable=True)  # Story order from Pier Forces sheet (per element)
+    story_sort_order = Column(
+        Integer, nullable=True
+    )  # Story order from Pier Forces sheet (per element)
 
     # Relationships
     element = relationship("Element", back_populates="wall_shears")
@@ -38,7 +40,9 @@ class WallShear(Base):
 
     # Indexes
     __table_args__ = (
-        Index("ix_wallshear_element_story_case", "element_id", "story_id", "load_case_id", "direction"),
+        Index(
+            "ix_wallshear_element_story_case", "element_id", "story_id", "load_case_id", "direction"
+        ),
         Index("ix_wallshear_category", "result_category_id"),
     )
 
@@ -65,7 +69,9 @@ class QuadRotation(Base):
     rotation = Column(Float, nullable=False)  # Rotation in radians
     max_rotation = Column(Float, nullable=True)  # Max rotation in radians
     min_rotation = Column(Float, nullable=True)  # Min rotation in radians
-    story_sort_order = Column(Integer, nullable=True)  # Story order from Quad Strain sheet (per element)
+    story_sort_order = Column(
+        Integer, nullable=True
+    )  # Story order from Quad Strain sheet (per element)
 
     # Relationships
     element = relationship("Element", back_populates="quad_rotations")
@@ -98,11 +104,15 @@ class ColumnShear(Base):
     load_case_id = Column(Integer, ForeignKey("load_cases.id"), nullable=False)
     result_category_id = Column(Integer, ForeignKey("result_categories.id"), nullable=True)
     direction = Column(String(10), nullable=False)  # 'V2' or 'V3'
-    location = Column(String(20), nullable=True)  # 'Top' or 'Bottom' (typically use both for columns)
+    location = Column(
+        String(20), nullable=True
+    )  # 'Top' or 'Bottom' (typically use both for columns)
     force = Column(Float, nullable=False)
     max_force = Column(Float, nullable=True)
     min_force = Column(Float, nullable=True)
-    story_sort_order = Column(Integer, nullable=True)  # Story order from Column Forces sheet (per element)
+    story_sort_order = Column(
+        Integer, nullable=True
+    )  # Story order from Column Forces sheet (per element)
 
     # Relationships
     element = relationship("Element", back_populates="column_shears")
@@ -112,7 +122,9 @@ class ColumnShear(Base):
 
     # Indexes
     __table_args__ = (
-        Index("ix_colshear_element_story_case", "element_id", "story_id", "load_case_id", "direction"),
+        Index(
+            "ix_colshear_element_story_case", "element_id", "story_id", "load_case_id", "direction"
+        ),
         Index("ix_colshear_category", "result_category_id"),
     )
 
@@ -137,7 +149,9 @@ class ColumnAxial(Base):
     location = Column(String(20), nullable=True)  # 'Top' or 'Bottom'
     min_axial = Column(Float, nullable=False)  # Minimum (most compression) P value
     max_axial = Column(Float, nullable=True)  # Maximum (most tension) P value
-    story_sort_order = Column(Integer, nullable=True)  # Story order from Column Forces sheet (per element)
+    story_sort_order = Column(
+        Integer, nullable=True
+    )  # Story order from Column Forces sheet (per element)
 
     # Relationships
     element = relationship("Element", back_populates="column_axials")
@@ -208,7 +222,9 @@ class ColumnRotation(Base):
     rotation = Column(Float, nullable=False)  # Rotation in radians
     max_rotation = Column(Float, nullable=True)  # Max rotation in radians
     min_rotation = Column(Float, nullable=True)  # Min rotation in radians
-    story_sort_order = Column(Integer, nullable=True)  # Story order from Fiber Hinge States sheet (per element)
+    story_sort_order = Column(
+        Integer, nullable=True
+    )  # Story order from Fiber Hinge States sheet (per element)
 
     # Relationships
     element = relationship("Element", back_populates="column_rotations")
@@ -218,7 +234,9 @@ class ColumnRotation(Base):
 
     # Indexes
     __table_args__ = (
-        Index("ix_colrot_element_story_case", "element_id", "story_id", "load_case_id", "direction"),
+        Index(
+            "ix_colrot_element_story_case", "element_id", "story_id", "load_case_id", "direction"
+        ),
         Index("ix_colrot_category", "result_category_id"),
     )
 
@@ -233,6 +251,7 @@ class BeamRotation(Base):
     R3 Plastic rotations are stored in radians but displayed as percentages (multiplied by 100).
     Only processes beams (Frame/Wall starts with 'B').
     """
+
     __tablename__ = "beam_rotations"
 
     id = Column(Integer, primary_key=True, autoincrement=True)

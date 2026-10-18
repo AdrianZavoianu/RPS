@@ -33,7 +33,7 @@ class SheetConflictDialog(QDialog):
         self,
         file_load_cases: Dict[str, Dict[str, List[str]]],
         selected_load_cases: Set[str],
-        parent=None
+        parent=None,
     ):
         """
         Initialize sheet-based conflict dialog.
@@ -107,10 +107,7 @@ class SheetConflictDialog(QDialog):
                     lc_files[load_case].append(file_name)
 
             # Find conflicts (more than one file per load case)
-            conflicts = {
-                lc: files for lc, files in lc_files.items()
-                if len(files) > 1
-            }
+            conflicts = {lc: files for lc, files in lc_files.items() if len(files) > 1}
 
             if conflicts:
                 sheet_conflicts[sheet_name] = conflicts
@@ -344,7 +341,7 @@ class SheetConflictDialog(QDialog):
             table.setItem(row, 0, lc_item)
 
             # Files
-            files_str = ', '.join(sorted(files))
+            files_str = ", ".join(sorted(files))
             files_item = QTableWidgetItem(files_str)
             files_item.setFlags(files_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             files_item.setToolTip(files_str)
@@ -364,8 +361,7 @@ class SheetConflictDialog(QDialog):
                 combo.setCurrentText(current)
 
             combo.currentTextChanged.connect(
-                lambda text, sn=sheet_name, lc=load_case:
-                self._on_file_selected(sn, lc, text)
+                lambda text, sn=sheet_name, lc=load_case: self._on_file_selected(sn, lc, text)
             )
 
             table.setCellWidget(row, 2, combo)

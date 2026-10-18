@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from ..window import ProjectDetailWindow
     from ..content import ContentArea
 
+
 def _get_data_service(window: "ProjectDetailWindow"):
     data_service = getattr(window, "data_service", None)
     if data_service is None:
@@ -22,7 +23,9 @@ def _get_data_service(window: "ProjectDetailWindow"):
     return data_service
 
 
-def load_comparison_all_rotations(window: "ProjectDetailWindow", comparison_set, area: "ContentArea") -> None:
+def load_comparison_all_rotations(
+    window: "ProjectDetailWindow", comparison_set, area: "ContentArea"
+) -> None:
     """Load and display all quad rotations comparison across multiple result sets."""
     try:
         area.show_comparison_rotations()
@@ -73,7 +76,9 @@ def load_comparison_all_rotations(window: "ProjectDetailWindow", comparison_set,
         log_exception(exc, "Error loading data")
 
 
-def load_comparison_all_column_rotations(window: "ProjectDetailWindow", comparison_set, area: "ContentArea") -> None:
+def load_comparison_all_column_rotations(
+    window: "ProjectDetailWindow", comparison_set, area: "ContentArea"
+) -> None:
     """Load and display all column rotations comparison across multiple result sets."""
     try:
         area.show_comparison_rotations()
@@ -124,7 +129,9 @@ def load_comparison_all_column_rotations(window: "ProjectDetailWindow", comparis
         log_exception(exc, "Error loading data")
 
 
-def load_comparison_all_beam_rotations(window: "ProjectDetailWindow", comparison_set, area: "ContentArea") -> None:
+def load_comparison_all_beam_rotations(
+    window: "ProjectDetailWindow", comparison_set, area: "ContentArea"
+) -> None:
     """Load and display all beam rotations comparison across multiple result sets."""
     try:
         area.show_comparison_rotations()

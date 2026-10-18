@@ -127,7 +127,9 @@ class ReportCheckboxTree(QTreeWidget):
         self._signal_timer.setInterval(100)  # 100ms debounce
         self._signal_timer.timeout.connect(self.selection_changed.emit)
 
-    def populate_from_result_set(self, result_set_id: int, session_factory: Callable[[], Session]) -> None:
+    def populate_from_result_set(
+        self, result_set_id: int, session_factory: Callable[[], Session]
+    ) -> None:
         """Populate tree with available result types for the given result set.
 
         Args:
@@ -156,9 +158,9 @@ class ReportCheckboxTree(QTreeWidget):
         if available_types:
             global_parent = QTreeWidgetItem(self, ["Global Results"])
             global_parent.setFlags(
-                Qt.ItemFlag.ItemIsEnabled |
-                Qt.ItemFlag.ItemIsUserCheckable |
-                Qt.ItemFlag.ItemIsAutoTristate
+                Qt.ItemFlag.ItemIsEnabled
+                | Qt.ItemFlag.ItemIsUserCheckable
+                | Qt.ItemFlag.ItemIsAutoTristate
             )
             global_parent.setCheckState(0, Qt.CheckState.Unchecked)
             global_parent.setData(0, Qt.ItemDataRole.UserRole, {"category": "Global"})
@@ -169,29 +171,25 @@ class ReportCheckboxTree(QTreeWidget):
 
                 type_item = QTreeWidgetItem(global_parent, [display_name])
                 type_item.setFlags(
-                    Qt.ItemFlag.ItemIsEnabled |
-                    Qt.ItemFlag.ItemIsUserCheckable |
-                    Qt.ItemFlag.ItemIsAutoTristate
+                    Qt.ItemFlag.ItemIsEnabled
+                    | Qt.ItemFlag.ItemIsUserCheckable
+                    | Qt.ItemFlag.ItemIsAutoTristate
                 )
                 type_item.setCheckState(0, Qt.CheckState.Unchecked)
-                type_item.setData(0, Qt.ItemDataRole.UserRole, {
-                    "category": "Global",
-                    "result_type": base_type
-                })
+                type_item.setData(
+                    0, Qt.ItemDataRole.UserRole, {"category": "Global", "result_type": base_type}
+                )
 
                 # Add direction children
                 for direction in sorted(directions):
                     dir_item = QTreeWidgetItem(type_item, [f"{direction} Direction"])
-                    dir_item.setFlags(
-                        Qt.ItemFlag.ItemIsEnabled |
-                        Qt.ItemFlag.ItemIsUserCheckable
-                    )
+                    dir_item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
                     dir_item.setCheckState(0, Qt.CheckState.Unchecked)
-                    dir_item.setData(0, Qt.ItemDataRole.UserRole, {
-                        "category": "Global",
-                        "result_type": base_type,
-                        "direction": direction
-                    })
+                    dir_item.setData(
+                        0,
+                        Qt.ItemDataRole.UserRole,
+                        {"category": "Global", "result_type": base_type, "direction": direction},
+                    )
 
             global_parent.setExpanded(True)
 
@@ -199,9 +197,9 @@ class ReportCheckboxTree(QTreeWidget):
         if available_element_types:
             element_parent = QTreeWidgetItem(self, ["Element Results"])
             element_parent.setFlags(
-                Qt.ItemFlag.ItemIsEnabled |
-                Qt.ItemFlag.ItemIsUserCheckable |
-                Qt.ItemFlag.ItemIsAutoTristate
+                Qt.ItemFlag.ItemIsEnabled
+                | Qt.ItemFlag.ItemIsUserCheckable
+                | Qt.ItemFlag.ItemIsAutoTristate
             )
             element_parent.setCheckState(0, Qt.CheckState.Unchecked)
             element_parent.setData(0, Qt.ItemDataRole.UserRole, {"category": "Element"})
@@ -211,16 +209,17 @@ class ReportCheckboxTree(QTreeWidget):
                 display_name = self.ELEMENT_TYPE_LABELS.get(elem_type, elem_type)
 
                 type_item = QTreeWidgetItem(element_parent, [display_name])
-                type_item.setFlags(
-                    Qt.ItemFlag.ItemIsEnabled |
-                    Qt.ItemFlag.ItemIsUserCheckable
-                )
+                type_item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
                 type_item.setCheckState(0, Qt.CheckState.Unchecked)
-                type_item.setData(0, Qt.ItemDataRole.UserRole, {
-                    "category": "Element",
-                    "result_type": elem_type,
-                    "direction": ""  # No direction for beam rotations
-                })
+                type_item.setData(
+                    0,
+                    Qt.ItemDataRole.UserRole,
+                    {
+                        "category": "Element",
+                        "result_type": elem_type,
+                        "direction": "",  # No direction for beam rotations
+                    },
+                )
 
             element_parent.setExpanded(True)
 
@@ -228,9 +227,9 @@ class ReportCheckboxTree(QTreeWidget):
         if available_joint_types:
             joint_parent = QTreeWidgetItem(self, ["Joint Results"])
             joint_parent.setFlags(
-                Qt.ItemFlag.ItemIsEnabled |
-                Qt.ItemFlag.ItemIsUserCheckable |
-                Qt.ItemFlag.ItemIsAutoTristate
+                Qt.ItemFlag.ItemIsEnabled
+                | Qt.ItemFlag.ItemIsUserCheckable
+                | Qt.ItemFlag.ItemIsAutoTristate
             )
             joint_parent.setCheckState(0, Qt.CheckState.Unchecked)
             joint_parent.setData(0, Qt.ItemDataRole.UserRole, {"category": "Joint"})
@@ -240,22 +239,25 @@ class ReportCheckboxTree(QTreeWidget):
                 display_name = self.JOINT_TYPE_LABELS.get(joint_type, joint_type)
 
                 type_item = QTreeWidgetItem(joint_parent, [display_name])
-                type_item.setFlags(
-                    Qt.ItemFlag.ItemIsEnabled |
-                    Qt.ItemFlag.ItemIsUserCheckable
-                )
+                type_item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
                 type_item.setCheckState(0, Qt.CheckState.Unchecked)
-                type_item.setData(0, Qt.ItemDataRole.UserRole, {
-                    "category": "Joint",
-                    "result_type": joint_type,
-                    "direction": ""  # No direction for joint results
-                })
+                type_item.setData(
+                    0,
+                    Qt.ItemDataRole.UserRole,
+                    {
+                        "category": "Joint",
+                        "result_type": joint_type,
+                        "direction": "",  # No direction for joint results
+                    },
+                )
 
             joint_parent.setExpanded(True)
 
         self._updating = False
 
-    def _get_available_types(self, result_set_id: int, data_service: DataAccessService) -> dict[str, set[str]]:
+    def _get_available_types(
+        self, result_set_id: int, data_service: DataAccessService
+    ) -> dict[str, set[str]]:
         """Query cache for available result types and directions via DataAccessService.
 
         The cache stores result_type as base type (e.g., "Drifts") and directions
@@ -277,7 +279,11 @@ class ReportCheckboxTree(QTreeWidget):
             # Parse the results_matrix JSON to extract directions from load case names
             if results_matrix:
                 try:
-                    matrix = json.loads(results_matrix) if isinstance(results_matrix, str) else results_matrix
+                    matrix = (
+                        json.loads(results_matrix)
+                        if isinstance(results_matrix, str)
+                        else results_matrix
+                    )
                     for key in matrix.keys():
                         # Different result types use different direction suffixes:
                         # Drifts: _X, _Y
@@ -292,7 +298,9 @@ class ReportCheckboxTree(QTreeWidget):
 
         return available
 
-    def _get_available_element_types(self, result_set_id: int, data_service: DataAccessService) -> list[str]:
+    def _get_available_element_types(
+        self, result_set_id: int, data_service: DataAccessService
+    ) -> list[str]:
         """Query element cache for available element result types via DataAccessService.
 
         Returns list of available element result types (e.g., BeamRotations, ColumnRotations).
@@ -326,7 +334,9 @@ class ReportCheckboxTree(QTreeWidget):
 
         return available
 
-    def _get_available_joint_types(self, result_set_id: int, data_service: DataAccessService) -> list[str]:
+    def _get_available_joint_types(
+        self, result_set_id: int, data_service: DataAccessService
+    ) -> list[str]:
         """Query joint cache for available joint result types via DataAccessService.
 
         Returns list of available joint result types (e.g., SoilPressures_Min).
@@ -398,10 +408,18 @@ class ReportCheckboxTree(QTreeWidget):
     def get_selected_sections(self, result_set_id: int, analysis_context: str = "NLTHA") -> list:
         """Get list of selected sections as ReportSection objects."""
         sections = []
-        self._collect_selected_items(self.invisibleRootItem(), result_set_id, sections, analysis_context)
+        self._collect_selected_items(
+            self.invisibleRootItem(), result_set_id, sections, analysis_context
+        )
         return sections
 
-    def _collect_selected_items(self, parent: QTreeWidgetItem, result_set_id: int, sections: list, analysis_context: str = "NLTHA") -> None:
+    def _collect_selected_items(
+        self,
+        parent: QTreeWidgetItem,
+        result_set_id: int,
+        sections: list,
+        analysis_context: str = "NLTHA",
+    ) -> None:
         """Recursively collect checked leaf items."""
         for i in range(parent.childCount()):
             item = parent.child(i)
@@ -426,7 +444,7 @@ class ReportCheckboxTree(QTreeWidget):
                                 direction=direction,
                                 result_set_id=result_set_id,
                                 category=category,
-                                analysis_context=analysis_context
+                                analysis_context=analysis_context,
                             )
                             sections.append(section)
                         elif category == "Joint":
@@ -439,7 +457,7 @@ class ReportCheckboxTree(QTreeWidget):
                                 direction=direction,
                                 result_set_id=result_set_id,
                                 category=category,
-                                analysis_context=analysis_context
+                                analysis_context=analysis_context,
                             )
                             sections.append(section)
                         elif direction:
@@ -447,14 +465,18 @@ class ReportCheckboxTree(QTreeWidget):
                             display_name = self.RESULT_TYPE_LABELS.get(result_type, result_type)
                             unit = self.RESULT_TYPE_UNITS.get(result_type, "")
                             # Match normal window format: "Story Drifts [%] - X Direction"
-                            title = f"{display_name} [{unit}] - {direction} Direction" if unit else f"{display_name} - {direction} Direction"
+                            title = (
+                                f"{display_name} [{unit}] - {direction} Direction"
+                                if unit
+                                else f"{display_name} - {direction} Direction"
+                            )
                             section = ReportSection(
                                 title=title,
                                 result_type=result_type,
                                 direction=direction,
                                 result_set_id=result_set_id,
                                 category=category,
-                                analysis_context=analysis_context
+                                analysis_context=analysis_context,
                             )
                             sections.append(section)
             else:

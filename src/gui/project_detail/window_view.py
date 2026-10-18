@@ -22,8 +22,7 @@ class ProjectDetailWindowView(QWidget):
         self.main_splitter.setObjectName("mainSplitter")
         self.main_splitter.setChildrenCollapsible(False)
         self.main_splitter.setHandleWidth(1)
-        self.main_splitter.setStyleSheet(
-            """
+        self.main_splitter.setStyleSheet("""
             QSplitter#mainSplitter::handle {
                 background-color: transparent;
                 border: none;
@@ -31,5 +30,4 @@ class ProjectDetailWindowView(QWidget):
             QSplitter#mainSplitter::handle:hover {
                 background-color: rgba(74, 125, 137, 0.2);
             }
-        """
-        )
+        """)

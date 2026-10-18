@@ -21,12 +21,14 @@ from PyQt6.QtWidgets import (
 )
 
 from utils.color_utils import get_gradient_color
-from .components.results_table_header import ClickableTableWidget, SelectableHeaderView, PerimeterBorderDelegate
+from .components.results_table_header import (
+    ClickableTableWidget,
+    SelectableHeaderView,
+    PerimeterBorderDelegate,
+)
 
 if TYPE_CHECKING:
     pass
-
-
 
 
 if TYPE_CHECKING:
@@ -76,7 +78,9 @@ class ResultsTableWidget(QWidget):
 
     def setup_ui(self):
         """Setup the table UI."""
-        from PyQt6.QtWidgets import QHeaderView  # Local import to avoid missing symbol during hot reload
+        from PyQt6.QtWidgets import (
+            QHeaderView,
+        )  # Local import to avoid missing symbol during hot reload
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -103,13 +107,16 @@ class ResultsTableWidget(QWidget):
 
         self.table.setAlternatingRowColors(False)  # Disable alternating row colors
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)  # Disable Qt selection - use manual tracking
+        self.table.setSelectionMode(
+            QAbstractItemView.SelectionMode.NoSelection
+        )  # Disable Qt selection - use manual tracking
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSortingEnabled(False)  # Disable automatic sorting - we'll handle manually
         self.table.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Prevent focus styling
 
         # Override palette to prevent Qt from changing text colors on selection
         from PyQt6.QtGui import QPalette, QColor
+
         palette = self.table.palette()
         # Set highlight text color to match normal text (prevents color change)
         palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#d1d5db"))
@@ -270,7 +277,9 @@ class ResultsTableWidget(QWidget):
 
         # Set shorthand mapping if provided (check for None, not just falsy, since {} is valid)
         if shorthand_mapping is not None:
-            logger.debug("Table load_dataset: received mapping with %s entries", len(shorthand_mapping))
+            logger.debug(
+                "Table load_dataset: received mapping with %s entries", len(shorthand_mapping)
+            )
             if shorthand_mapping:
                 logger.debug("Table sample mapping: %s", list(shorthand_mapping.items())[:2])
             self.set_shorthand_mapping(shorthand_mapping)
@@ -300,10 +309,14 @@ class ResultsTableWidget(QWidget):
         # Apply shorthand mapping to column headers if available
         if self._shorthand_mapping:
             display_names = [self._shorthand_mapping.get(name, name) for name in column_names]
-            logger.debug("Setting headers WITH mapping: %s -> %s", column_names[:3], display_names[:3])
+            logger.debug(
+                "Setting headers WITH mapping: %s -> %s", column_names[:3], display_names[:3]
+            )
             self.table.setHorizontalHeaderLabels(display_names)
         else:
-            logger.debug("Setting headers WITHOUT mapping (using original names): %s", column_names[:3])
+            logger.debug(
+                "Setting headers WITHOUT mapping (using original names): %s", column_names[:3]
+            )
             self.table.setHorizontalHeaderLabels(column_names)
 
         min_val, max_val = self._compute_value_range(df, self._load_case_columns)
@@ -457,7 +470,7 @@ class ResultsTableWidget(QWidget):
 
     def _on_header_clicked(self, logical_index: int):
         """Handle header clicks - toggle selection for load case columns, allow sorting only for Story."""
-        if not hasattr(self, '_column_names') or logical_index >= len(self._column_names):
+        if not hasattr(self, "_column_names") or logical_index >= len(self._column_names):
             return
 
         col_name = self._column_names[logical_index]
@@ -476,7 +489,7 @@ class ResultsTableWidget(QWidget):
             # Emit selection changed signal with list of selected cases
             self.selection_changed.emit(list(self._selected_load_cases))
 
-        elif col_name == 'Story':
+        elif col_name == "Story":
             # Story column - toggle sort order
             if self._story_sort_order == Qt.SortOrder.AscendingOrder:
                 self._story_sort_order = Qt.SortOrder.DescendingOrder
@@ -503,8 +516,8 @@ class ResultsTableWidget(QWidget):
             item = table.itemAt(pos)
             new_row = item.row() if item else -1
             new_col = item.column() if item else -1
-            old_row = getattr(table, '_hovered_row', -1)
-            old_col = getattr(table, '_hovered_col', -1)
+            old_row = getattr(table, "_hovered_row", -1)
+            old_col = getattr(table, "_hovered_col", -1)
 
             # Only update if hovered cell changed
             if new_row != old_row or new_col != old_col:
@@ -513,8 +526,12 @@ class ResultsTableWidget(QWidget):
                     old_item = table.item(old_row, old_col)
                     if old_item:
                         # Only remove bold if not in selected row/column
-                        old_col_name = self._column_names[old_col] if old_col < len(self._column_names) else ""
-                        is_selected = (old_row in self._selected_rows) or (old_col_name in self._selected_load_cases)
+                        old_col_name = (
+                            self._column_names[old_col] if old_col < len(self._column_names) else ""
+                        )
+                        is_selected = (old_row in self._selected_rows) or (
+                            old_col_name in self._selected_load_cases
+                        )
                         old_item.setData(PerimeterBorderDelegate.BoldRole, is_selected)
 
                 # Set bold on new hovered cell
@@ -529,13 +546,17 @@ class ResultsTableWidget(QWidget):
 
         elif event.type() in (QEvent.Type.Leave, QEvent.Type.HoverLeave):
             # Clear bold on hovered cell when mouse leaves
-            old_row = getattr(table, '_hovered_row', -1)
-            old_col = getattr(table, '_hovered_col', -1)
+            old_row = getattr(table, "_hovered_row", -1)
+            old_col = getattr(table, "_hovered_col", -1)
             if old_row >= 0 and old_col >= 0:
                 old_item = table.item(old_row, old_col)
                 if old_item:
-                    old_col_name = self._column_names[old_col] if old_col < len(self._column_names) else ""
-                    is_selected = (old_row in self._selected_rows) or (old_col_name in self._selected_load_cases)
+                    old_col_name = (
+                        self._column_names[old_col] if old_col < len(self._column_names) else ""
+                    )
+                    is_selected = (old_row in self._selected_rows) or (
+                        old_col_name in self._selected_load_cases
+                    )
                     old_item.setData(PerimeterBorderDelegate.BoldRole, is_selected)
             table._hovered_row = -1
             table._hovered_col = -1
@@ -550,7 +571,7 @@ class ResultsTableWidget(QWidget):
         if row < 0 or row >= table.rowCount():
             return
 
-        is_row_selected = (row in self._selected_rows)
+        is_row_selected = row in self._selected_rows
         selection_color = QColor("#1f2937")
         col_select_color = QColor("#1a2a30")  # Subtle teal tint for column selection
 
@@ -559,7 +580,7 @@ class ResultsTableWidget(QWidget):
             if not item:
                 continue
 
-            original_color = getattr(item, '_original_color', None)
+            original_color = getattr(item, "_original_color", None)
             if original_color is not None:
                 item.setForeground(original_color)
 
@@ -618,7 +639,7 @@ class ResultsTableWidget(QWidget):
                 if not item:
                     continue
 
-                is_row_selected = (row_idx in self._selected_rows)
+                is_row_selected = row_idx in self._selected_rows
 
                 # Determine background color based on states (row selection takes priority)
                 if is_row_selected:
@@ -637,9 +658,9 @@ class ResultsTableWidget(QWidget):
 
                 # Set bold for selected cells (column or row selection)
                 # But preserve hover bold state if cell is currently hovered
-                hovered_row = getattr(self.table, '_hovered_row', -1)
-                hovered_col = getattr(self.table, '_hovered_col', -1)
-                is_hovered = (row_idx == hovered_row and col_idx == hovered_col)
+                hovered_row = getattr(self.table, "_hovered_row", -1)
+                hovered_col = getattr(self.table, "_hovered_col", -1)
+                is_hovered = row_idx == hovered_row and col_idx == hovered_col
                 should_bold = is_col_selected or is_row_selected or is_hovered
                 item.setData(PerimeterBorderDelegate.BoldRole, should_bold)
 

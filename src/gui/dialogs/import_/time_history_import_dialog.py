@@ -6,10 +6,23 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Set
 
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel,
-    QLineEdit, QPushButton, QFileDialog, QCheckBox,
-    QMessageBox, QProgressBar, QTextEdit, QScrollArea,
-    QWidget, QComboBox, QGroupBox, QListWidget, QApplication,
+    QDialog,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QFileDialog,
+    QCheckBox,
+    QMessageBox,
+    QProgressBar,
+    QTextEdit,
+    QScrollArea,
+    QWidget,
+    QComboBox,
+    QGroupBox,
+    QListWidget,
+    QApplication,
 )
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QPainter, QColor, QPixmap, QPen
@@ -32,7 +45,9 @@ class TimeHistoryImportDialog(QDialog):
 
     import_completed = pyqtSignal(int)  # Emit count when import succeeds
 
-    def __init__(self, project_id: int, project_name: str, session_factory: Callable[[], object], parent=None):
+    def __init__(
+        self, project_id: int, project_name: str, session_factory: Callable[[], object], parent=None
+    ):
         super().__init__(parent)
         self.project_id = project_id
         self.project_name = project_name
@@ -134,7 +149,9 @@ class TimeHistoryImportDialog(QDialog):
         result_set_layout.addWidget(self.result_set_combo)
 
         help_text = QLabel("↑ Select the NLTHA result set to add time series data to")
-        help_text.setStyleSheet(f"color: {COLORS['text_secondary']}; font-size: 11px; font-style: italic;")
+        help_text.setStyleSheet(
+            f"color: {COLORS['text_secondary']}; font-size: 11px; font-style: italic;"
+        )
         result_set_layout.addWidget(help_text)
 
         config_row.addWidget(result_set_group, stretch=1)
@@ -261,7 +278,9 @@ class TimeHistoryImportDialog(QDialog):
             self.result_set_combo.addItem(rs.name, rs.id)
 
         if not nltha_sets:
-            self.status_text.append("⚠️ No NLTHA result sets found. Import envelope data first using 'Load NLTHA Data'.")
+            self.status_text.append(
+                "⚠️ No NLTHA result sets found. Import envelope data first using 'Load NLTHA Data'."
+            )
 
     def _browse_folder(self):
         """Open folder browser to select folder with Excel files."""
@@ -360,7 +379,7 @@ class TimeHistoryImportDialog(QDialog):
         if conflicts:
             self.status_text.append(f"- Found {len(conflicts)} load case(s) in multiple files:")
             for lc, files in sorted(conflicts.items())[:5]:
-                file_names = ', '.join(Path(f).name for f in files)
+                file_names = ", ".join(Path(f).name for f in files)
                 self.status_text.append(f"  {lc}: {file_names}")
             if len(conflicts) > 5:
                 self.status_text.append(f"  ... and {len(conflicts) - 5} more")
@@ -504,7 +523,9 @@ class TimeHistoryImportDialog(QDialog):
         has_load_cases = len(self._get_selected_load_cases()) > 0
         scan_complete = self.prescan_worker is None
 
-        self.import_btn.setEnabled(has_folder and has_result_set and has_load_cases and scan_complete)
+        self.import_btn.setEnabled(
+            has_folder and has_result_set and has_load_cases and scan_complete
+        )
 
     def _on_import(self):
         """Start the import process."""
@@ -639,7 +660,9 @@ class TimeHistoryImportDialog(QDialog):
         self.progress_bar.setValue(0)
         self.status_text.append(f"\n❌ Error: {error_msg}")
 
-        QMessageBox.critical(self, "Import Error", f"Failed to import time history data:\n{error_msg}")
+        QMessageBox.critical(
+            self, "Import Error", f"Failed to import time history data:\n{error_msg}"
+        )
 
         # Re-enable controls
         self.import_btn.setEnabled(True)
@@ -705,7 +728,6 @@ class TimeHistoryImportDialog(QDialog):
                 background-color: {COLORS['card']};
             }}
         """
-
 
     @staticmethod
     def _log_style() -> str:

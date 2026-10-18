@@ -40,20 +40,33 @@ class ResultViewController:
         return [mapping.get(name, name) for name in column_names]
 
     def get_standard_view(
-        self, result_service: ResultServiceProtocol, result_type: str, direction: str, result_set_id: int
+        self,
+        result_service: ResultServiceProtocol,
+        result_type: str,
+        direction: str,
+        result_set_id: int,
     ) -> Tuple[Any, Optional[dict]]:
         """Fetch standard dataset and optional mapping."""
         is_pushover = self.should_apply_pushover_mapping()
-        dataset = result_service.get_standard_dataset(result_type, direction, result_set_id, is_pushover=is_pushover)
+        dataset = result_service.get_standard_dataset(
+            result_type, direction, result_set_id, is_pushover=is_pushover
+        )
         mapping = self.get_pushover_mapping(result_set_id) if is_pushover else None
         return dataset, mapping
 
     def get_element_view(
-        self, result_service: ResultServiceProtocol, element_id: int, result_type: str, direction: str, result_set_id: int
+        self,
+        result_service: ResultServiceProtocol,
+        element_id: int,
+        result_type: str,
+        direction: str,
+        result_set_id: int,
     ) -> Tuple[Any, Optional[dict]]:
         """Fetch element dataset and optional mapping."""
         is_pushover = self.should_apply_pushover_mapping()
-        dataset = result_service.get_element_dataset(element_id, result_type, direction, result_set_id, is_pushover=is_pushover)
+        dataset = result_service.get_element_dataset(
+            element_id, result_type, direction, result_set_id, is_pushover=is_pushover
+        )
         mapping = self.get_pushover_mapping(result_set_id) if is_pushover else None
         return dataset, mapping
 
@@ -62,6 +75,8 @@ class ResultViewController:
     ) -> Tuple[Any, Optional[dict]]:
         """Fetch joint dataset and optional mapping."""
         is_pushover = self.should_apply_pushover_mapping()
-        dataset = result_service.get_joint_dataset(result_type, result_set_id, is_pushover=is_pushover)
+        dataset = result_service.get_joint_dataset(
+            result_type, result_set_id, is_pushover=is_pushover
+        )
         mapping = self.get_pushover_mapping(result_set_id) if is_pushover else None
         return dataset, mapping

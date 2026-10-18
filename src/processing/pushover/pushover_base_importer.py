@@ -103,14 +103,14 @@ class BasePushoverImporter(ABC):
             # Import X direction
             if self.selected_load_cases_x:
                 self._log_progress("Importing X direction...", 30, 100)
-                x_stats = self._import_direction('X', self.selected_load_cases_x)
-                self._merge_stats(stats, x_stats, 'x')
+                x_stats = self._import_direction("X", self.selected_load_cases_x)
+                self._merge_stats(stats, x_stats, "x")
 
             # Import Y direction
             if self.selected_load_cases_y:
                 self._log_progress("Importing Y direction...", 60, 100)
-                y_stats = self._import_direction('Y', self.selected_load_cases_y)
-                self._merge_stats(stats, y_stats, 'y')
+                y_stats = self._import_direction("Y", self.selected_load_cases_y)
+                self._merge_stats(stats, y_stats, "y")
 
             # Step 3: Flush all records
             self._log_progress("Flushing data...", 85, 100)
@@ -140,7 +140,7 @@ class BasePushoverImporter(ABC):
         Returns:
             Dict with stat keys initialized to 0
         """
-        return {'errors': []}
+        return {"errors": []}
 
     def _merge_stats(self, stats: Dict, direction_stats: Dict, prefix: str):
         """Merge direction-specific stats into main stats.
@@ -151,8 +151,8 @@ class BasePushoverImporter(ABC):
             prefix: Prefix for direction ('x' or 'y')
         """
         for key, value in direction_stats.items():
-            if key == 'errors':
-                stats['errors'].extend(value if isinstance(value, list) else [value])
+            if key == "errors":
+                stats["errors"].extend(value if isinstance(value, list) else [value])
             else:
                 stat_key = f"{prefix}_{key}"
                 stats[stat_key] = stats.get(stat_key, 0) + value
@@ -184,17 +184,14 @@ class BasePushoverImporter(ABC):
         if story_name in self.stories_cache:
             return self.stories_cache[story_name]
 
-        story = self.session.query(Story).filter(
-            Story.project_id == self.project_id,
-            Story.name == story_name
-        ).first()
+        story = (
+            self.session.query(Story)
+            .filter(Story.project_id == self.project_id, Story.name == story_name)
+            .first()
+        )
 
         if not story:
-            story = Story(
-                project_id=self.project_id,
-                name=story_name,
-                sort_order=sort_order
-            )
+            story = Story(project_id=self.project_id, name=story_name, sort_order=sort_order)
             self.session.add(story)
             self.session.flush()
 
@@ -213,16 +210,15 @@ class BasePushoverImporter(ABC):
         if load_case_name in self.load_cases_cache:
             return self.load_cases_cache[load_case_name]
 
-        load_case = self.session.query(LoadCase).filter(
-            LoadCase.project_id == self.project_id,
-            LoadCase.name == load_case_name
-        ).first()
+        load_case = (
+            self.session.query(LoadCase)
+            .filter(LoadCase.project_id == self.project_id, LoadCase.name == load_case_name)
+            .first()
+        )
 
         if not load_case:
             load_case = LoadCase(
-                project_id=self.project_id,
-                name=load_case_name,
-                case_type="Pushover"
+                project_id=self.project_id, name=load_case_name, case_type="Pushover"
             )
             self.session.add(load_case)
             self.session.flush()
@@ -230,11 +226,7 @@ class BasePushoverImporter(ABC):
         self.load_cases_cache[load_case_name] = load_case
         return load_case
 
-    def _get_or_create_element(
-        self,
-        element_name: str,
-        element_type: str
-    ) -> Element:
+    def _get_or_create_element(self, element_name: str, element_type: str) -> Element:
         """Get or create an element entity.
 
         Args:
@@ -248,17 +240,19 @@ class BasePushoverImporter(ABC):
         if cache_key in self.elements_cache:
             return self.elements_cache[cache_key]
 
-        element = self.session.query(Element).filter(
-            Element.project_id == self.project_id,
-            Element.name == element_name,
-            Element.element_type == element_type
-        ).first()
+        element = (
+            self.session.query(Element)
+            .filter(
+                Element.project_id == self.project_id,
+                Element.name == element_name,
+                Element.element_type == element_type,
+            )
+            .first()
+        )
 
         if not element:
             element = Element(
-                project_id=self.project_id,
-                name=element_name,
-                element_type=element_type
+                project_id=self.project_id, name=element_name, element_type=element_type
             )
             self.session.add(element)
             self.session.flush()

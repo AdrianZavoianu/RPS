@@ -90,11 +90,11 @@ class MaxMinDriftsWidget(QWidget):
 
         # Plots tab
         self.plots_tab = self._create_plots_tab()
-        self.tabs.addTab(self.plots_tab, load_svg_icon("chart", 16, COLORS['muted']), "Plots")
+        self.tabs.addTab(self.plots_tab, load_svg_icon("chart", 16, COLORS["muted"]), "Plots")
 
         # Tables tab
         self.tables_tab = self._create_tables_tab()
-        self.tabs.addTab(self.tables_tab, load_svg_icon("table", 16, COLORS['muted']), "Tables")
+        self.tabs.addTab(self.tables_tab, load_svg_icon("table", 16, COLORS["muted"]), "Tables")
 
         layout.addWidget(self.tabs)
 
@@ -139,6 +139,7 @@ class MaxMinDriftsWidget(QWidget):
 
         # Create external legend
         from PyQt6.QtWidgets import QFrame, QSizePolicy, QSpacerItem
+
         legend_wrapper = QWidget()
         legend_wrapper.setMaximumWidth(150)
         legend_wrapper_layout = QVBoxLayout(legend_wrapper)
@@ -146,7 +147,9 @@ class MaxMinDriftsWidget(QWidget):
         legend_wrapper_layout.setSpacing(0)
 
         # Add spacer to align legend with plot area
-        top_spacer = QSpacerItem(0, 42, QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)  # 80px down from previous position (33 + 80 = 113)
+        top_spacer = QSpacerItem(
+            0, 42, QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed
+        )  # 80px down from previous position (33 + 80 = 113)
         legend_wrapper_layout.addItem(top_spacer)
 
         legend_frame = QFrame()
@@ -320,6 +323,7 @@ class MaxMinDriftsWidget(QWidget):
 
         # Set smaller font for compact display on smaller screens
         from PyQt6.QtGui import QFont
+
         table_font = QFont("Inter", 7)  # Ultra-compact font for Max/Min tables
         table.setFont(table_font)
         table.horizontalHeader().setFont(table_font)
@@ -329,13 +333,17 @@ class MaxMinDriftsWidget(QWidget):
 
         # Configure selection
         from PyQt6.QtWidgets import QAbstractItemView
+
         table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)  # Disable Qt selection - use manual tracking
+        table.setSelectionMode(
+            QAbstractItemView.SelectionMode.NoSelection
+        )  # Disable Qt selection - use manual tracking
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         table.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Prevent focus styling
 
         # Override palette to prevent Qt from changing text colors on selection
         from PyQt6.QtGui import QPalette, QColor
+
         palette = table.palette()
         # Set highlight text color to match normal text (prevents color change)
         palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#d1d5db"))
@@ -359,6 +367,7 @@ class MaxMinDriftsWidget(QWidget):
 
         # Set size policy to expand based on content
         from PyQt6.QtWidgets import QSizePolicy
+
         table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         table.setSizeAdjustPolicy(QTableWidget.SizeAdjustPolicy.AdjustToContents)
 
@@ -381,7 +390,9 @@ class MaxMinDriftsWidget(QWidget):
         """Load and display Max/Min data for any result type."""
         df_excel_order = dataset.data
         self.current_display_name = dataset.meta.display_name
-        base_result_type = dataset.source_type or self._infer_base_result_type(dataset.meta.result_type)
+        base_result_type = dataset.source_type or self._infer_base_result_type(
+            dataset.meta.result_type
+        )
         self.current_base_type = base_result_type
         column_axials = base_result_type == "ColumnAxials"
 
@@ -396,12 +407,16 @@ class MaxMinDriftsWidget(QWidget):
         df = df_excel_order.iloc[::-1].reset_index(drop=True)
         self.current_data = df
 
-        story_names_excel = df_excel_order['Story'].tolist() if 'Story' in df_excel_order.columns else []
+        story_names_excel = (
+            df_excel_order["Story"].tolist() if "Story" in df_excel_order.columns else []
+        )
         story_names = list(reversed(story_names_excel))  # Reverse for plotting
         available_directions = tuple(dataset.directions or ("X", "Y"))
 
         # Check if this is directionless data (e.g., QuadRotations, ColumnAxials)
-        is_directionless = column_axials or (len(available_directions) == 1 and available_directions[0] == "")
+        is_directionless = column_axials or (
+            len(available_directions) == 1 and available_directions[0] == ""
+        )
 
         if is_directionless:
             # For directionless data, show single plot in X position, completely hide Y
@@ -432,7 +447,9 @@ class MaxMinDriftsWidget(QWidget):
                 data_direction = direction_map.get(display_direction, display_direction)
 
                 if data_direction in available_directions:
-                    has_data = self._load_direction_data(df, data_direction, story_names, base_result_type, display_direction)
+                    has_data = self._load_direction_data(
+                        df, data_direction, story_names, base_result_type, display_direction
+                    )
                 else:
                     self._clear_direction(display_direction)
                     has_data = False
@@ -450,7 +467,14 @@ class MaxMinDriftsWidget(QWidget):
             if self.y_tables_label:
                 self.y_tables_label.setText("")
 
-    def _load_direction_data(self, df: pd.DataFrame, direction: str, story_names: list, base_result_type: str, display_direction: str = None) -> bool:
+    def _load_direction_data(
+        self,
+        df: pd.DataFrame,
+        direction: str,
+        story_names: list,
+        base_result_type: str,
+        display_direction: str = None,
+    ) -> bool:
         """Load data for a specific direction.
 
         Args:
@@ -473,20 +497,74 @@ class MaxMinDriftsWidget(QWidget):
         config = get_config(config_key)
 
         # Plot and populate tables using display_direction for widget selection
-        if display_direction == 'X':
-            self._plot_maxmin_data(self.x_plot, self.x_legend_layout, df, max_cols, min_cols, story_names, direction, base_result_type, config, display_direction)
+        if display_direction == "X":
+            self._plot_maxmin_data(
+                self.x_plot,
+                self.x_legend_layout,
+                df,
+                max_cols,
+                min_cols,
+                story_names,
+                direction,
+                base_result_type,
+                config,
+                display_direction,
+            )
             self._show_table_widget(self.x_min_table, "Min")
             self._show_table_widget(self.x_max_table, "Max")
-            self._populate_min_max_tables(self.x_min_table, self.x_max_table, df, max_cols, min_cols, story_names, direction, base_result_type, config)
+            self._populate_min_max_tables(
+                self.x_min_table,
+                self.x_max_table,
+                df,
+                max_cols,
+                min_cols,
+                story_names,
+                direction,
+                base_result_type,
+                config,
+            )
         else:
-            self._plot_maxmin_data(self.y_plot, self.y_legend_layout, df, max_cols, min_cols, story_names, direction, base_result_type, config, display_direction)
+            self._plot_maxmin_data(
+                self.y_plot,
+                self.y_legend_layout,
+                df,
+                max_cols,
+                min_cols,
+                story_names,
+                direction,
+                base_result_type,
+                config,
+                display_direction,
+            )
             self._show_table_widget(self.y_min_table, "Min")
             self._show_table_widget(self.y_max_table, "Max")
-            self._populate_min_max_tables(self.y_min_table, self.y_max_table, df, max_cols, min_cols, story_names, direction, base_result_type, config)
+            self._populate_min_max_tables(
+                self.y_min_table,
+                self.y_max_table,
+                df,
+                max_cols,
+                min_cols,
+                story_names,
+                direction,
+                base_result_type,
+                config,
+            )
 
         return True
 
-    def _plot_maxmin_data(self, plot_widget, legend_layout, df, max_cols, min_cols, story_names, direction, base_result_type: str, config, display_direction: str = None):
+    def _plot_maxmin_data(
+        self,
+        plot_widget,
+        legend_layout,
+        df,
+        max_cols,
+        min_cols,
+        story_names,
+        direction,
+        base_result_type: str,
+        config,
+        display_direction: str = None,
+    ):
         """Plot Max/Min drift data - horizontal orientation (drift on X, story on Y) - matches normal drift page."""
         if display_direction is None:
             display_direction = direction
@@ -509,7 +587,18 @@ class MaxMinDriftsWidget(QWidget):
             on_leave=lambda: self.clear_hover(display_direction),
         )
 
-    def _populate_min_max_tables(self, min_table, max_table, df, max_cols, min_cols, story_names, direction, base_result_type, config):
+    def _populate_min_max_tables(
+        self,
+        min_table,
+        max_table,
+        df,
+        max_cols,
+        min_cols,
+        story_names,
+        direction,
+        base_result_type,
+        config,
+    ):
         """Populate separate Min and Max tables with color gradients."""
         self._table_builder.populate_min_max_tables(
             min_table,
@@ -523,7 +612,9 @@ class MaxMinDriftsWidget(QWidget):
             config.color_scheme,
         )
 
-    def _populate_axial_combined_table(self, table, df, max_cols, min_cols, story_names, base_result_type, color_scheme: str):
+    def _populate_axial_combined_table(
+        self, table, df, max_cols, min_cols, story_names, base_result_type, color_scheme: str
+    ):
         """Populate a single table with both Max and Min axial values (no X/Y split)."""
         self._table_builder.populate_axial_combined_table(
             table,
@@ -543,7 +634,17 @@ class MaxMinDriftsWidget(QWidget):
         """Show a table and restore its container sizing."""
         self._table_builder.show_table_widget(table, label_text)
 
-    def _populate_single_table(self, table, df, cols, story_names, direction, base_result_type: str, color_scheme: str, is_max):
+    def _populate_single_table(
+        self,
+        table,
+        df,
+        cols,
+        story_names,
+        direction,
+        base_result_type: str,
+        color_scheme: str,
+        is_max,
+    ):
         """Populate a single table (Min or Max) with color gradients on text."""
         self._table_builder.populate_single_table(
             table,
@@ -583,7 +684,9 @@ class MaxMinDriftsWidget(QWidget):
             on_leave=lambda: self.clear_hover(direction),
         )
 
-    def _add_static_legend_item(self, legend_layout, color: str, label: str, pen_style: Qt.PenStyle):
+    def _add_static_legend_item(
+        self, legend_layout, color: str, label: str, pen_style: Qt.PenStyle
+    ):
         """Add a non-interactive legend item (for aggregate lines like averages)."""
         self._plot_builder.add_static_legend_item(legend_layout, color, label, pen_style)
 
@@ -626,7 +729,7 @@ class MaxMinDriftsWidget(QWidget):
 
             if item:
                 new_row = item.row()
-                old_row = getattr(table, '_hovered_row', -1)
+                old_row = getattr(table, "_hovered_row", -1)
 
                 if new_row != old_row:
                     # Clear old hover
@@ -638,14 +741,14 @@ class MaxMinDriftsWidget(QWidget):
                     self._apply_table_row_hover(table, new_row, True)
             else:
                 # Clear hover when not over any item
-                old_row = getattr(table, '_hovered_row', -1)
+                old_row = getattr(table, "_hovered_row", -1)
                 if old_row >= 0:
                     self._apply_table_row_hover(table, old_row, False)
                     table._hovered_row = -1
 
         elif event.type() == QEvent.Type.Leave:
             # Clear hover when mouse leaves table
-            old_row = getattr(table, '_hovered_row', -1)
+            old_row = getattr(table, "_hovered_row", -1)
             if old_row >= 0:
                 self._apply_table_row_hover(table, old_row, False)
                 table._hovered_row = -1
@@ -656,12 +759,12 @@ class MaxMinDriftsWidget(QWidget):
         """Apply style to a row based on hover and selection state."""
         from PyQt6.QtGui import QColor, QBrush
 
-        is_hovered = (row == getattr(table, '_hovered_row', -1))
+        is_hovered = row == getattr(table, "_hovered_row", -1)
         is_selected = self._state.is_row_selected(id(table), row)
 
         for col in range(table.columnCount()):
             item = table.item(row, col)
-            if item and hasattr(item, '_original_color'):
+            if item and hasattr(item, "_original_color"):
                 # Always restore original foreground color
                 item.setForeground(item._original_color)
 
@@ -678,10 +781,10 @@ class MaxMinDriftsWidget(QWidget):
 
     def clear_data(self):
         """Clear all data from plots and tables."""
-        self._clear_direction('X')
-        self._clear_direction('Y')
-        self._set_direction_visibility('X', True)
-        self._set_direction_visibility('Y', True)
+        self._clear_direction("X")
+        self._clear_direction("Y")
+        self._set_direction_visibility("X", True)
+        self._set_direction_visibility("Y", True)
 
         self.current_data = None
         self.current_base_type = "Drifts"
@@ -692,16 +795,16 @@ class MaxMinDriftsWidget(QWidget):
 
     def _clear_direction(self, direction: str):
         """Clear plot, legend, and tables for a direction."""
-        if direction == 'X':
-            plot = getattr(self, 'x_plot', None)
-            legend = getattr(self, 'x_legend_layout', None)
-            min_table = getattr(self, 'x_min_table', None)
-            max_table = getattr(self, 'x_max_table', None)
+        if direction == "X":
+            plot = getattr(self, "x_plot", None)
+            legend = getattr(self, "x_legend_layout", None)
+            min_table = getattr(self, "x_min_table", None)
+            max_table = getattr(self, "x_max_table", None)
         else:
-            plot = getattr(self, 'y_plot', None)
-            legend = getattr(self, 'y_legend_layout', None)
-            min_table = getattr(self, 'y_min_table', None)
-            max_table = getattr(self, 'y_max_table', None)
+            plot = getattr(self, "y_plot", None)
+            legend = getattr(self, "y_legend_layout", None)
+            min_table = getattr(self, "y_min_table", None)
+            max_table = getattr(self, "y_max_table", None)
 
         if plot:
             plot.clear()
@@ -718,7 +821,7 @@ class MaxMinDriftsWidget(QWidget):
 
     def _set_direction_visibility(self, direction: str, visible: bool):
         """Show or hide the UI containers for a direction."""
-        if direction == 'X':
+        if direction == "X":
             plot_container = self.x_plot_container
             tables_container = self.x_tables_container
         else:
@@ -732,7 +835,9 @@ class MaxMinDriftsWidget(QWidget):
                 plot_container.setMaximumWidth(0)
                 plot_container.setMaximumHeight(0)
                 # Remove from parent layout to prevent space allocation
-                parent_layout = plot_container.parent().layout() if plot_container.parent() else None
+                parent_layout = (
+                    plot_container.parent().layout() if plot_container.parent() else None
+                )
                 if parent_layout:
                     parent_layout.removeWidget(plot_container)
             else:
@@ -748,7 +853,9 @@ class MaxMinDriftsWidget(QWidget):
                 tables_container.setMaximumWidth(0)
                 tables_container.setMaximumHeight(0)
                 # Remove from parent layout to prevent space allocation
-                parent_layout = tables_container.parent().layout() if tables_container.parent() else None
+                parent_layout = (
+                    tables_container.parent().layout() if tables_container.parent() else None
+                )
                 if parent_layout:
                     parent_layout.removeWidget(tables_container)
             else:
@@ -767,7 +874,7 @@ class MaxMinDriftsWidget(QWidget):
         if data_direction is None:
             data_direction = display_direction
 
-        label = self.x_tables_label if display_direction == 'X' else self.y_tables_label
+        label = self.x_tables_label if display_direction == "X" else self.y_tables_label
         if label:
             if self.current_base_type == "ColumnAxials":
                 # Column axials are directionless; omit X/Y titles

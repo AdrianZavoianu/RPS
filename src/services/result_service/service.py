@@ -283,9 +283,7 @@ class ResultDataService:
         """Return quad rotation points (all elements) for scatter visuals."""
         if not self.session or not self.element_repo:
             return None
-        return build_quad_rotations_dataset(
-            self.session, self.project_id, result_set_id, max_min
-        )
+        return build_quad_rotations_dataset(self.session, self.project_id, result_set_id, max_min)
 
     def get_all_column_rotations_dataset(
         self, result_set_id: int, max_min: str = "Max"
@@ -293,9 +291,7 @@ class ResultDataService:
         """Return column rotation points (all elements) for scatter visuals."""
         if not self.session or not self.element_repo:
             return None
-        return build_column_rotations_dataset(
-            self.session, self.project_id, result_set_id, max_min
-        )
+        return build_column_rotations_dataset(self.session, self.project_id, result_set_id, max_min)
 
     def get_all_beam_rotations_dataset(
         self, result_set_id: int, max_min: str = "Max"
@@ -303,9 +299,7 @@ class ResultDataService:
         """Return beam rotation points (all elements) for scatter visuals."""
         if not self.session or not self.element_repo:
             return None
-        return build_beam_rotations_dataset(
-            self.session, self.project_id, result_set_id, max_min
-        )
+        return build_beam_rotations_dataset(self.session, self.project_id, result_set_id, max_min)
 
     def get_beam_rotations_table_dataset(self, result_set_id: int) -> Optional[pd.DataFrame]:
         """Return beam rotation data in wide format for table display."""

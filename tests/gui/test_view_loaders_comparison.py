@@ -90,9 +90,7 @@ def test_load_comparison_joint_scatter_shows_view(monkeypatch):
 
     monkeypatch.setattr(comparison_builder, "build_all_joints_comparison", lambda **_: datasets)
 
-    view_loaders.load_comparison_joint_scatter(
-        window, comparison_set, "SoilPressures", area
-    )
+    view_loaders.load_comparison_joint_scatter(window, comparison_set, "SoilPressures", area)
 
     assert area.show_called
     assert area.comparison_joint_scatter_widget.loaded

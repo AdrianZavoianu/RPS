@@ -110,4 +110,3 @@ def rotations_df_min():
             "StoryIndex": [0, 0, 1],
         }
     )
-

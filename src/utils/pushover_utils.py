@@ -31,22 +31,22 @@ def detect_direction(case_name: str) -> str:
     """
     case_upper = str(case_name).upper()
 
-    has_x = 'X' in case_upper
-    has_y = 'Y' in case_upper
+    has_x = "X" in case_upper
+    has_y = "Y" in case_upper
 
     # Check for bi-directional first (both X and Y present)
     if has_x and has_y:
-        return 'XY'
+        return "XY"
 
     # Check for X direction
     if has_x:
-        return 'X'
+        return "X"
 
     # Check for Y direction
     if has_y:
-        return 'Y'
+        return "Y"
 
-    return 'Unknown'
+    return "Unknown"
 
 
 def preserve_order(df: pd.DataFrame, column: str) -> List:
@@ -78,7 +78,9 @@ def restore_categorical_order(df: pd.DataFrame, column: str, order: List) -> pd.
     return df.sort_values(column).reset_index(drop=True)
 
 
-def create_pushover_shorthand_mapping(load_case_names: list, direction: str = None) -> Dict[str, str]:
+def create_pushover_shorthand_mapping(
+    load_case_names: list, direction: str = None
+) -> Dict[str, str]:
     """
     Create shorthand mapping for pushover load case names.
 
@@ -95,9 +97,14 @@ def create_pushover_shorthand_mapping(load_case_names: list, direction: str = No
     Returns:
         Dictionary mapping full name to shorthand (e.g., "Push-Mod-X+Ecc+" -> "Px1")
     """
-    logger.debug("create_pushover_shorthand_mapping called with %s load cases", len(load_case_names))
+    logger.debug(
+        "create_pushover_shorthand_mapping called with %s load cases", len(load_case_names)
+    )
     logger.debug("Direction: %s", direction)
-    logger.debug("Sample load cases: %s", load_case_names[:3] if len(load_case_names) > 3 else load_case_names)
+    logger.debug(
+        "Sample load cases: %s",
+        load_case_names[:3] if len(load_case_names) > 3 else load_case_names,
+    )
 
     mapping = {}
 
@@ -111,8 +118,8 @@ def create_pushover_shorthand_mapping(load_case_names: list, direction: str = No
 
         for name in load_case_names:
             name_upper = str(name).upper()
-            has_x = 'X' in name_upper
-            has_y = 'Y' in name_upper
+            has_x = "X" in name_upper
+            has_y = "Y" in name_upper
 
             if has_x and has_y:
                 xy_cases.append(name)
@@ -121,7 +128,9 @@ def create_pushover_shorthand_mapping(load_case_names: list, direction: str = No
             elif has_y:
                 y_cases.append(name)
 
-        logger.debug("Found %s X cases, %s Y cases, %s XY cases", len(x_cases), len(y_cases), len(xy_cases))
+        logger.debug(
+            "Found %s X cases, %s Y cases, %s XY cases", len(x_cases), len(y_cases), len(xy_cases)
+        )
 
         # Map X direction cases
         for idx, name in enumerate(sorted(x_cases), start=1):

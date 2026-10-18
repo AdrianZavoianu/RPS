@@ -27,4 +27,8 @@ def require_sheets(
     require_all: bool = True,
 ) -> bool:
     """Validate required sheets exist, honoring require_all flag."""
-    return all_sheets_available(sheet_names, validator) if require_all else any_sheet_available(sheet_names, validator)
+    return (
+        all_sheets_available(sheet_names, validator)
+        if require_all
+        else any_sheet_available(sheet_names, validator)
+    )

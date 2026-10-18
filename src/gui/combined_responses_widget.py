@@ -28,11 +28,11 @@ class CombinedResponsesWidget(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._data_processor = MaxMinDataProcessor()
-        
+
         self.datasets = {}  # type_name -> MaxMinDataset
         self.story_names = []
         self.load_cases = []
-        
+
         self._setup_ui()
 
     def _setup_ui(self):
@@ -43,59 +43,61 @@ class CombinedResponsesWidget(QWidget):
         # Controls Header
         controls_layout = QHBoxLayout()
         controls_layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
-        
+
         self.loadcase_combo = QComboBox()
         self.loadcase_combo.currentIndexChanged.connect(self._on_combo_changed)
         controls_layout.addWidget(QLabel("Load Case:"))
         controls_layout.addWidget(self.loadcase_combo)
-        
+
         controls_layout.addSpacing(20)
-        
+
         self.envelope_combo = QComboBox()
         self.envelope_combo.addItems(["X Max", "X Min", "Y Max", "Y Min"])
         self.envelope_combo.currentIndexChanged.connect(self._on_combo_changed)
         controls_layout.addWidget(QLabel("Envelope:"))
         controls_layout.addWidget(self.envelope_combo)
-        
+
         layout.addLayout(controls_layout)
 
         # Plots Layout
         plots_layout = QHBoxLayout()
         plots_layout.setSpacing(10)
-        
+
         # Plot configurations
         self.plot_configs = [
             ("Displacements", "Displacements"),
             ("Drifts", "Drifts"),
             ("Accelerations", "Accelerations"),
-            ("Forces", "Story Forces")
+            ("Forces", "Story Forces"),
         ]
-        
+
         self.plots = {}
         for result_type, title in self.plot_configs:
-            plot_widget = create_building_profile_plot(x_label="", y_label="Story" if result_type == "Displacements" else "")
-            
+            plot_widget = create_building_profile_plot(
+                x_label="", y_label="Story" if result_type == "Displacements" else ""
+            )
+
             # Hide Y-axis for plots after the first one to save space and keep
             # the columns tight together.
             if result_type != "Displacements":
-                left_axis = plot_widget.getAxis('left')
+                left_axis = plot_widget.getAxis("left")
                 left_axis.setStyle(showValues=False)
                 left_axis.setWidth(0)
-                plot_widget.setLabel('left', '')
-                
+                plot_widget.setLabel("left", "")
+
             self.plots[result_type] = plot_widget
             plots_layout.addWidget(plot_widget)
 
         layout.addLayout(plots_layout)
 
-    def load_datasets(self, datasets: dict[str, 'MaxMinDataset']):
+    def load_datasets(self, datasets: dict[str, "MaxMinDataset"]):
         """Load datasets and initialize the view."""
         self.datasets = datasets
-        
+
         # Extract common information
         if not datasets:
             return
-            
+
         # Build master story list and Y-mapping. MaxMin datasets come in Excel
         # order (roof-first); reverse to ground-first so the building profile
         # matches the orientation of the individual response views.
@@ -110,7 +112,7 @@ class CombinedResponsesWidget(QWidget):
             self.master_story_labels = self._ground_first_stories(source_df)
 
         self.story_to_y = {str(name): idx for idx, name in enumerate(self.master_story_labels)}
-        
+
         # Extract load cases from Drifts (or any)
         self.load_cases = []
         if "Drifts" in datasets:
@@ -124,14 +126,14 @@ class CombinedResponsesWidget(QWidget):
                 if len(parts) >= 2:
                     cases.add(parts[1])
             self.load_cases = sorted(list(cases))
-        
+
         # Update combo box
         self.loadcase_combo.blockSignals(True)
         self.loadcase_combo.clear()
         self.loadcase_combo.addItem("Average")
         self.loadcase_combo.addItems(self.load_cases)
         self.loadcase_combo.blockSignals(False)
-        
+
         self._update_plots()
 
     @staticmethod
@@ -152,12 +154,12 @@ class CombinedResponsesWidget(QWidget):
     def _update_plots(self):
         if not self.datasets:
             return
-            
+
         selected_case = self.loadcase_combo.currentText()
         envelope_selection = self.envelope_combo.currentText()
         direction = envelope_selection.split()[0]  # "X" or "Y"
-        bound = envelope_selection.split()[1]      # "Max" or "Min"
-        
+        bound = envelope_selection.split()[1]  # "Max" or "Min"
+
         for plot_index, (result_type, title) in enumerate(self.plot_configs):
             if result_type not in self.datasets:
                 self.plots[result_type].clear()
@@ -175,29 +177,33 @@ class CombinedResponsesWidget(QWidget):
             config = get_config(f"{result_type}_{direction}")
             plot_widget = self.plots[result_type]
             plot_widget.clear()
-            
+
             # Add zero line
-            plot_widget.addLine(x=0, pen=pg.mkPen(ZERO_LINE_COLOR, width=1, style=Qt.PenStyle.DotLine))
-            
+            plot_widget.addLine(
+                x=0, pen=pg.mkPen(ZERO_LINE_COLOR, width=1, style=Qt.PenStyle.DotLine)
+            )
+
             # Determine values to plot
             plot_values = []
-            
+
             # Map Y positions
             row_y_positions = []
             for story in df["Story"]:
                 story_str = str(story)
                 row_y_positions.append(self.story_to_y.get(story_str, 0))
-            
+
             if selected_case == "Average":
                 max_cols, min_cols = self._data_processor.split_direction_columns(df, direction)
-                
+
                 if bound == "Max":
                     max_avg = self._data_processor.compute_average_series(df, max_cols)
                     if max_avg is not None:
                         plot_values = max_avg.tolist()
                 else:
                     signed_min = self._data_processor.has_signed_min_values(df, min_cols)
-                    min_avg = self._data_processor.compute_average_series(df, min_cols, absolute=not signed_min)
+                    min_avg = self._data_processor.compute_average_series(
+                        df, min_cols, absolute=not signed_min
+                    )
                     if min_avg is not None:
                         raw_min = min_avg.tolist()
                         plot_values = raw_min if signed_min else [-val for val in raw_min]
@@ -207,7 +213,7 @@ class CombinedResponsesWidget(QWidget):
                 style = Qt.PenStyle.SolidLine
             else:
                 col = f"{bound}_{selected_case}_{direction}"
-                
+
                 if col in df.columns:
                     if bound == "Min":
                         signed_min = self._data_processor.has_signed_min_values(df, [col])
@@ -225,24 +231,23 @@ class CombinedResponsesWidget(QWidget):
             y_positions = row_y_positions
 
             all_values = []
-                
+
             # Plot the selected line
             if plot_values and len(plot_values) == len(y_positions):
                 plot_widget.plot(
-                    plot_values, y_positions,
+                    plot_values,
+                    y_positions,
                     pen=pg.mkPen(color=color, width=width, style=style),
-                    antialias=True
+                    antialias=True,
                 )
                 all_values.extend(plot_values)
-                
+
             # Configure axes using PlotBuilder
             builder = PlotBuilder(plot_widget, config)
             builder.setup_axes(self.master_story_labels)
             # Match the bottom/top spacing of the normal drift page so the
             # bottom storey sits the same distance above the axis edge.
-            builder.set_story_range(
-                len(self.master_story_labels), padding=STORY_PADDING_STANDARD
-            )
+            builder.set_story_range(len(self.master_story_labels), padding=STORY_PADDING_STANDARD)
 
             # Keep the "Building Height" left-axis label only on the leftmost
             # plot; setup_axes re-applies it by default, so clear it elsewhere.
@@ -251,7 +256,7 @@ class CombinedResponsesWidget(QWidget):
             else:
                 plot_widget.setLabel("left", "")
                 plot_widget.getAxis("left").setStyle(showValues=False)
-            
+
             if all_values:
                 # Anchor the value axis at 0 so every response profile reads
                 # from the zero line. Pad only the data side, keeping the zero
@@ -271,7 +276,7 @@ class CombinedResponsesWidget(QWidget):
             self._configure_bottom_axis(plot_widget, result_type, config)
 
             # Add custom title above the plot visually
-            unit = f" [{config.unit}]" if getattr(config, 'unit', None) else ""
+            unit = f" [{config.unit}]" if getattr(config, "unit", None) else ""
             builder.set_title(f"{title}{unit}")
             plot_widget.getPlotItem().getViewBox().enableAutoRange(enable=False)
 

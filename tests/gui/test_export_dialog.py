@@ -47,8 +47,10 @@ class TestExportWorkers:
             analysis_context="NLTHA",
         )
 
-        with patch.object(ComprehensiveExportWorker, "_export_combined") as combined, \
-                patch.object(ComprehensiveExportWorker, "_export_per_file") as per_file:
+        with (
+            patch.object(ComprehensiveExportWorker, "_export_combined") as combined,
+            patch.object(ComprehensiveExportWorker, "_export_per_file") as per_file,
+        ):
             worker.run()
             combined.assert_called_once()
             per_file.assert_not_called()
@@ -75,7 +77,9 @@ class TestExportDialogs:
             self.available_types = {"global": ["Drifts"], "element": [], "joint": []}
 
         monkeypatch.setattr(ComprehensiveExportDialog, "_discover_result_sets", fake_discover_sets)
-        monkeypatch.setattr(ComprehensiveExportDialog, "_discover_result_types", fake_discover_types)
+        monkeypatch.setattr(
+            ComprehensiveExportDialog, "_discover_result_types", fake_discover_types
+        )
 
         context = SimpleNamespace(name="TestProject", session=MagicMock())
         dialog = ComprehensiveExportDialog(

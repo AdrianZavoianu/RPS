@@ -17,17 +17,17 @@ from .settings import DiagnosticsDialog
 
 __all__ = [
     # Import dialogs
-    'FolderImportDialog',
-    'ImportProjectDialog',
-    'PushoverImportDialog',
-    'PushoverGlobalImportDialog',
-    'TimeHistoryImportDialog',
+    "FolderImportDialog",
+    "ImportProjectDialog",
+    "PushoverImportDialog",
+    "PushoverGlobalImportDialog",
+    "TimeHistoryImportDialog",
     # Comparison dialogs
-    'ComparisonSetDialog',
+    "ComparisonSetDialog",
     # Load case dialogs
-    'LoadCaseSelectionDialog',
-    'LoadCaseConflictDialog',
-    'SheetConflictDialog',
+    "LoadCaseSelectionDialog",
+    "LoadCaseConflictDialog",
+    "SheetConflictDialog",
     # Settings dialogs
-    'DiagnosticsDialog',
+    "DiagnosticsDialog",
 ]

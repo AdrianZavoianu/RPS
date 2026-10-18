@@ -74,4 +74,3 @@ def test_all_rotations_widget_can_hide_average_markers(qt_app, rotations_df_max,
     scatter_items = [item for item in plot_item.items if isinstance(item, pg.ScatterPlotItem)]
 
     assert len(scatter_items) == 2
-

@@ -6,7 +6,15 @@ from typing import Dict
 
 from sqlalchemy.orm import Session
 
-from database.models import WallShear, QuadRotation, ColumnShear, ColumnAxial, BraceAxial, ColumnRotation, BeamRotation
+from database.models import (
+    WallShear,
+    QuadRotation,
+    ColumnShear,
+    ColumnAxial,
+    BraceAxial,
+    ColumnRotation,
+    BeamRotation,
+)
 from database.repositories import ElementRepository
 from .import_filtering import filter_cases_and_dataframe
 from .import_context import ResultImportHelper
@@ -117,16 +125,16 @@ class ElementImporter:
             }
             stats["piers"] = len(pier_elements)
 
-            processed = ResultProcessor.process_quad_rotations(
-                df, load_cases, stories, piers
-            )
+            processed = ResultProcessor.process_quad_rotations(df, load_cases, stories, piers)
 
             quad_rotation_objects = []
             for _, row in processed.iterrows():
                 story = helper.get_story(row["Story"])
                 load_case = helper.get_load_case(row["LoadCase"])
                 element = pier_elements[row["Pier"]]
-                story_order = getattr(story, "sort_order", None) or helper._story_order.get(row["Story"])
+                story_order = getattr(story, "sort_order", None) or helper._story_order.get(
+                    row["Story"]
+                )
 
                 quad_rotation_objects.append(
                     QuadRotation(
@@ -233,9 +241,7 @@ class ElementImporter:
                 for column_name in columns
             }
 
-            processed = ResultProcessor.process_column_axials(
-                df, load_cases, stories, columns
-            )
+            processed = ResultProcessor.process_column_axials(df, load_cases, stories, columns)
 
             column_axial_objects = []
             for _, row in processed.iterrows():
@@ -288,9 +294,7 @@ class ElementImporter:
             }
             stats["braces"] = len(brace_elements)
 
-            processed = ResultProcessor.process_brace_axials(
-                df, load_cases, stories, braces
-            )
+            processed = ResultProcessor.process_brace_axials(df, load_cases, stories, braces)
 
             brace_axial_objects = []
             for _, row in processed.iterrows():
@@ -400,9 +404,7 @@ class ElementImporter:
             }
             stats["beams"] = len(beam_elements)
 
-            processed = ResultProcessor.process_beam_rotations(
-                df, load_cases, stories, beams
-            )
+            processed = ResultProcessor.process_beam_rotations(df, load_cases, stories, beams)
 
             beam_rotation_objects = []
             for idx, row in processed.iterrows():

@@ -72,9 +72,7 @@ class BaseResultsCacheRepository(BaseRepository[ModelT]):
         if result_set_id is not None:
             query = query.filter(self.model.result_set_id == result_set_id)
 
-        records = query.order_by(
-            self.model.story_sort_order.desc(), Story.name.desc()
-        ).all()
+        records = query.order_by(self.model.story_sort_order.desc(), Story.name.desc()).all()
         return [cache for cache, _ in records]
 
 
@@ -95,7 +93,7 @@ class CacheRepository(BaseResultsCacheRepository[GlobalResultsCache]):
             .filter(
                 and_(
                     GlobalResultsCache.project_id == project_id,
-                    GlobalResultsCache.result_set_id == result_set_id
+                    GlobalResultsCache.result_set_id == result_set_id,
                 )
             )
             .first()
@@ -195,14 +193,14 @@ class AbsoluteMaxMinDriftRepository(BaseRepository[AbsoluteMaxMinDrift]):
         """
         # Clear existing records for this result set if any
         if drift_records:
-            result_set_id = drift_records[0].get('result_set_id')
-            project_id = drift_records[0].get('project_id')
+            result_set_id = drift_records[0].get("result_set_id")
+            project_id = drift_records[0].get("project_id")
 
             if result_set_id and project_id:
                 self.session.query(AbsoluteMaxMinDrift).filter(
                     and_(
                         AbsoluteMaxMinDrift.project_id == project_id,
-                        AbsoluteMaxMinDrift.result_set_id == result_set_id
+                        AbsoluteMaxMinDrift.result_set_id == result_set_id,
                     )
                 ).delete()
                 self.session.commit()  # Commit the deletion before inserting
@@ -214,9 +212,7 @@ class AbsoluteMaxMinDriftRepository(BaseRepository[AbsoluteMaxMinDrift]):
 
         return len(records)
 
-    def get_by_result_set(
-        self, project_id: int, result_set_id: int
-    ) -> List[AbsoluteMaxMinDrift]:
+    def get_by_result_set(self, project_id: int, result_set_id: int) -> List[AbsoluteMaxMinDrift]:
         """Get all absolute max/min drifts for a result set.
 
         Args:
@@ -231,7 +227,7 @@ class AbsoluteMaxMinDriftRepository(BaseRepository[AbsoluteMaxMinDrift]):
             .filter(
                 and_(
                     AbsoluteMaxMinDrift.project_id == project_id,
-                    AbsoluteMaxMinDrift.result_set_id == result_set_id
+                    AbsoluteMaxMinDrift.result_set_id == result_set_id,
                 )
             )
             .order_by(AbsoluteMaxMinDrift.story_id, AbsoluteMaxMinDrift.load_case_id)
@@ -257,7 +253,7 @@ class AbsoluteMaxMinDriftRepository(BaseRepository[AbsoluteMaxMinDrift]):
                 and_(
                     AbsoluteMaxMinDrift.project_id == project_id,
                     AbsoluteMaxMinDrift.result_set_id == result_set_id,
-                    AbsoluteMaxMinDrift.direction == direction
+                    AbsoluteMaxMinDrift.direction == direction,
                 )
             )
             .order_by(AbsoluteMaxMinDrift.story_id, AbsoluteMaxMinDrift.load_case_id)
@@ -279,7 +275,7 @@ class AbsoluteMaxMinDriftRepository(BaseRepository[AbsoluteMaxMinDrift]):
             .filter(
                 and_(
                     AbsoluteMaxMinDrift.project_id == project_id,
-                    AbsoluteMaxMinDrift.result_set_id == result_set_id
+                    AbsoluteMaxMinDrift.result_set_id == result_set_id,
                 )
             )
             .delete()

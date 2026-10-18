@@ -29,21 +29,13 @@ class PlotBuilder:
             y_label: Label for y-axis (defaults to 'Building Height')
         """
         # Configure y-axis (stories)
-        axis = self.plot.getAxis('left')
+        axis = self.plot.getAxis("left")
         story_indices = list(range(len(stories)))
         axis.setTicks([[(i, name) for i, name in enumerate(stories)]])
 
         # Set labels - slightly larger than axis tick values (typically 10pt)
-        self.plot.setLabel(
-            'left',
-            y_label or 'Building Height',
-            **{'font-size': '10.5pt'}
-        )
-        self.plot.setLabel(
-            'bottom',
-            x_label or self.config.y_label,
-            **{'font-size': '10.5pt'}
-        )
+        self.plot.setLabel("left", y_label or "Building Height", **{"font-size": "10.5pt"})
+        self.plot.setLabel("bottom", x_label or self.config.y_label, **{"font-size": "10.5pt"})
 
     def set_story_range(self, num_stories: int, padding: float = 0.08):
         """
@@ -67,8 +59,13 @@ class PlotBuilder:
         # padding=0 disables PyQtGraph's automatic margins
         self.plot.setYRange(lower, upper, padding=0)
 
-    def set_value_range(self, min_val: float, max_val: float,
-                       left_padding: float = 0.02, right_padding: float = 0.15):
+    def set_value_range(
+        self,
+        min_val: float,
+        max_val: float,
+        left_padding: float = 0.02,
+        right_padding: float = 0.15,
+    ):
         """
         Set x-axis range with asymmetric padding.
 
@@ -80,9 +77,7 @@ class PlotBuilder:
         """
         range_val = max_val - min_val
         self.plot.setXRange(
-            min_val - range_val * left_padding,
-            max_val + range_val * right_padding,
-            padding=0
+            min_val - range_val * left_padding, max_val + range_val * right_padding, padding=0
         )
 
     def set_title(self, title: str, bold: bool = True):
@@ -95,14 +90,19 @@ class PlotBuilder:
         """
         if bold:
             title = f"<b>{title}</b>"
-        self.plot.setTitle(title, color='#d1d5db', size='14pt')  # Match other titles
+        self.plot.setTitle(title, color="#d1d5db", size="14pt")  # Match other titles
 
         # Add spacing between title and plot area
         plot_item = self.plot.getPlotItem()
         plot_item.layout.setRowSpacing(0, 12)
 
-    def set_dynamic_tick_spacing(self, axis: str = 'bottom', min_val: float = None,
-                                  max_val: float = None, num_intervals: int = 6):
+    def set_dynamic_tick_spacing(
+        self,
+        axis: str = "bottom",
+        min_val: float = None,
+        max_val: float = None,
+        num_intervals: int = 6,
+    ):
         """
         Set dynamic tick spacing based on data range, rounded to nice numbers.
 
@@ -126,6 +126,7 @@ class PlotBuilder:
 
         # Get magnitude (power of 10)
         import math
+
         magnitude = 10 ** math.floor(math.log10(raw_interval))
 
         # Normalize to 1-10 range
@@ -149,4 +150,4 @@ class PlotBuilder:
 
         # Set tick spacing
         ax = self.plot.getAxis(axis)
-        ax.setTickSpacing(major=tick_interval, minor=tick_interval/2)
+        ax.setTickSpacing(major=tick_interval, minor=tick_interval / 2)

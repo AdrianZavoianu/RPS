@@ -4,11 +4,7 @@ from PyQt6.QtGui import QColor
 
 
 def interpolate_color(
-    value: float,
-    min_val: float,
-    max_val: float,
-    start_color: str,
-    end_color: str
+    value: float, min_val: float, max_val: float, start_color: str, end_color: str
 ) -> QColor:
     """
     Interpolate between two colors based on normalized value.
@@ -44,15 +40,20 @@ def interpolate_color(
 
 # Predefined color schemes for gradients
 COLOR_SCHEMES = {
-    'blue_orange': ('#3b82f6', '#fb923c'),  # Blue to Orange (default)
-    'orange_blue': ('#fb923c', '#3b82f6'),  # Orange to Blue (reversed - for lower values being more critical)
-    'green_red': ('#2ed573', '#e74c3c'),    # Green to Red
-    'cool_warm': ('#60a5fa', '#f87171'),    # Cool blue to Warm red
-    'teal_yellow': ('#14b8a6', '#fbbf24'),  # Teal to Yellow
+    "blue_orange": ("#3b82f6", "#fb923c"),  # Blue to Orange (default)
+    "orange_blue": (
+        "#fb923c",
+        "#3b82f6",
+    ),  # Orange to Blue (reversed - for lower values being more critical)
+    "green_red": ("#2ed573", "#e74c3c"),  # Green to Red
+    "cool_warm": ("#60a5fa", "#f87171"),  # Cool blue to Warm red
+    "teal_yellow": ("#14b8a6", "#fbbf24"),  # Teal to Yellow
 }
 
 
-def get_gradient_color(value: float, min_val: float, max_val: float, scheme: str = 'blue_orange') -> QColor:
+def get_gradient_color(
+    value: float, min_val: float, max_val: float, scheme: str = "blue_orange"
+) -> QColor:
     """
     Get gradient color using a named color scheme.
 
@@ -65,5 +66,5 @@ def get_gradient_color(value: float, min_val: float, max_val: float, scheme: str
     Returns:
         QColor from the specified gradient scheme
     """
-    start_color, end_color = COLOR_SCHEMES.get(scheme, COLOR_SCHEMES['blue_orange'])
+    start_color, end_color = COLOR_SCHEMES.get(scheme, COLOR_SCHEMES["blue_orange"])
     return interpolate_color(value, min_val, max_val, start_color, end_color)

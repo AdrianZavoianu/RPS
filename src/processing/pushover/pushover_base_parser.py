@@ -38,7 +38,7 @@ class BasePushoverParser(ABC):
     """
 
     # Valid directions for pushover analysis
-    VALID_DIRECTIONS = ('X', 'Y', 'XY')
+    VALID_DIRECTIONS = ("X", "Y", "XY")
 
     # Main sheet used for direction/output-case discovery; subclasses set this
     # (or override _get_primary_sheet for dynamic behaviour).
@@ -86,10 +86,7 @@ class BasePushoverParser(ABC):
         return df.copy()
 
     def _filter_by_direction(
-        self,
-        df: pd.DataFrame,
-        direction: str,
-        column: str = 'Output Case'
+        self, df: pd.DataFrame, direction: str, column: str = "Output Case"
     ) -> pd.DataFrame:
         """Filter DataFrame by pushover direction.
 
@@ -103,11 +100,9 @@ class BasePushoverParser(ABC):
         """
         direction = direction.upper()
 
-        if direction == 'XY':
+        if direction == "XY":
             # Bi-directional: both X and Y in name
-            mask = df[column].apply(
-                lambda x: 'X' in str(x).upper() and 'Y' in str(x).upper()
-            )
+            mask = df[column].apply(lambda x: "X" in str(x).upper() and "Y" in str(x).upper())
         else:
             # Uni-directional: X or Y in name
             mask = df[column].apply(lambda x: direction in str(x).upper())
@@ -115,10 +110,7 @@ class BasePushoverParser(ABC):
         return df[mask].copy()
 
     def _filter_by_direction_regex(
-        self,
-        df: pd.DataFrame,
-        direction: str,
-        column: str = 'Output Case'
+        self, df: pd.DataFrame, direction: str, column: str = "Output Case"
     ) -> pd.DataFrame:
         """Filter DataFrame by direction using regex pattern.
 
@@ -132,7 +124,7 @@ class BasePushoverParser(ABC):
         Returns:
             Filtered DataFrame
         """
-        pattern = f'{direction.upper()}[+-]?'
+        pattern = f"{direction.upper()}[+-]?"
         return df[df[column].str.contains(pattern, na=False, regex=True, case=False)].copy()
 
     def _preserve_order(self, df: pd.DataFrame, column: str) -> List[Any]:
@@ -147,12 +139,7 @@ class BasePushoverParser(ABC):
         """
         return preserve_order(df, column)
 
-    def _restore_order(
-        self,
-        df: pd.DataFrame,
-        column: str,
-        order: List[Any]
-    ) -> pd.DataFrame:
+    def _restore_order(self, df: pd.DataFrame, column: str, order: List[Any]) -> pd.DataFrame:
         """Restore original order using Pandas Categorical.
 
         Args:
@@ -166,10 +153,7 @@ class BasePushoverParser(ABC):
         return restore_categorical_order(df, column, order)
 
     def _aggregate_max_abs(
-        self,
-        df: pd.DataFrame,
-        group_cols: List[str],
-        value_col: str
+        self, df: pd.DataFrame, group_cols: List[str], value_col: str
     ) -> pd.DataFrame:
         """Aggregate by taking absolute maximum across step types.
 
@@ -183,9 +167,12 @@ class BasePushoverParser(ABC):
         Returns:
             Wide-format DataFrame with Output Case columns
         """
-        result = df.groupby(group_cols, sort=False)[value_col].apply(
-            lambda x: x.abs().max()
-        ).unstack().reset_index()
+        result = (
+            df.groupby(group_cols, sort=False)[value_col]
+            .apply(lambda x: x.abs().max())
+            .unstack()
+            .reset_index()
+        )
 
         # Clean up column index name
         result.columns.name = None
@@ -279,22 +266,22 @@ class BasePushoverParser(ABC):
 
         df = self._read_sheet(sheet_name)
 
-        if 'Output Case' not in df.columns:
+        if "Output Case" not in df.columns:
             return []
 
-        output_cases = df['Output Case'].dropna().unique()
+        output_cases = df["Output Case"].dropna().unique()
 
         directions = []
 
         # Check for bi-directional first
-        if any('X' in str(case).upper() and 'Y' in str(case).upper() for case in output_cases):
-            directions.append('XY')
+        if any("X" in str(case).upper() and "Y" in str(case).upper() for case in output_cases):
+            directions.append("XY")
 
         # Check for uni-directional
-        if any('X' in str(case).upper() for case in output_cases):
-            directions.append('X')
-        if any('Y' in str(case).upper() for case in output_cases):
-            directions.append('Y')
+        if any("X" in str(case).upper() for case in output_cases):
+            directions.append("X")
+        if any("Y" in str(case).upper() for case in output_cases):
+            directions.append("Y")
 
         return directions
 
@@ -313,17 +300,17 @@ class BasePushoverParser(ABC):
 
         df = self._read_sheet(sheet_name)
 
-        if 'Output Case' not in df.columns:
+        if "Output Case" not in df.columns:
             return []
 
         direction = direction.upper()
 
-        if direction == 'XY':
-            mask = df['Output Case'].apply(
-                lambda x: 'X' in str(x).upper() and 'Y' in str(x).upper()
+        if direction == "XY":
+            mask = df["Output Case"].apply(
+                lambda x: "X" in str(x).upper() and "Y" in str(x).upper()
             )
         else:
-            mask = df['Output Case'].apply(lambda x: direction in str(x).upper())
+            mask = df["Output Case"].apply(lambda x: direction in str(x).upper())
 
-        cases = df[mask]['Output Case'].unique()
+        cases = df[mask]["Output Case"].unique()
         return sorted(cases.tolist())

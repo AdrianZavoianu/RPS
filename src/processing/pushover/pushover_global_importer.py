@@ -33,10 +33,14 @@ def ensure_pushover_result_set(
     result_set_name: str,
 ) -> ResultSet:
     """Ensure a pushover result set exists for the project."""
-    result_set = session.query(ResultSet).filter(
-        ResultSet.project_id == project_id,
-        ResultSet.name == result_set_name,
-    ).first()
+    result_set = (
+        session.query(ResultSet)
+        .filter(
+            ResultSet.project_id == project_id,
+            ResultSet.name == result_set_name,
+        )
+        .first()
+    )
 
     if not result_set:
         result_set = ResultSet(
@@ -121,14 +125,14 @@ class PushoverGlobalImporter:
 
             # Import data for each direction
             stats = {
-                'files_processed': 0,
-                'x_drifts': 0,
-                'x_displacements': 0,
-                'x_forces': 0,
-                'y_drifts': 0,
-                'y_displacements': 0,
-                'y_forces': 0,
-                'errors': []
+                "files_processed": 0,
+                "x_drifts": 0,
+                "x_displacements": 0,
+                "x_forces": 0,
+                "y_drifts": 0,
+                "y_displacements": 0,
+                "y_forces": 0,
+                "errors": [],
             }
 
             total_tasks = len(self.valid_files) * 2  # X and Y for each file
@@ -144,29 +148,33 @@ class PushoverGlobalImporter:
                     # Import X direction
                     if self.selected_load_cases_x:
                         current_task += 1
-                        self._log_progress(f"Importing X from {file_path.name}...", current_task, total_tasks)
+                        self._log_progress(
+                            f"Importing X from {file_path.name}...", current_task, total_tasks
+                        )
 
-                        x_stats = self._import_direction(parser, 'X', self.selected_load_cases_x)
-                        stats['x_drifts'] += x_stats['drifts']
-                        stats['x_displacements'] += x_stats['displacements']
-                        stats['x_forces'] += x_stats['forces']
+                        x_stats = self._import_direction(parser, "X", self.selected_load_cases_x)
+                        stats["x_drifts"] += x_stats["drifts"]
+                        stats["x_displacements"] += x_stats["displacements"]
+                        stats["x_forces"] += x_stats["forces"]
 
                     # Import Y direction
                     if self.selected_load_cases_y:
                         current_task += 1
-                        self._log_progress(f"Importing Y from {file_path.name}...", current_task, total_tasks)
+                        self._log_progress(
+                            f"Importing Y from {file_path.name}...", current_task, total_tasks
+                        )
 
-                        y_stats = self._import_direction(parser, 'Y', self.selected_load_cases_y)
-                        stats['y_drifts'] += y_stats['drifts']
-                        stats['y_displacements'] += y_stats['displacements']
-                        stats['y_forces'] += y_stats['forces']
+                        y_stats = self._import_direction(parser, "Y", self.selected_load_cases_y)
+                        stats["y_drifts"] += y_stats["drifts"]
+                        stats["y_displacements"] += y_stats["displacements"]
+                        stats["y_forces"] += y_stats["forces"]
 
-                    stats['files_processed'] += 1
+                    stats["files_processed"] += 1
 
                 except Exception as e:
                     error_msg = f"Failed to import {file_path.name}: {str(e)}"
                     logger.exception(error_msg)
-                    stats['errors'].append(error_msg)
+                    stats["errors"].append(error_msg)
 
             # Flush all pending records before building cache
             self._log_progress("Flushing data...", 90, 100)
@@ -187,7 +195,9 @@ class PushoverGlobalImporter:
             logger.exception("Pushover global import failed")
             raise
 
-    def _import_direction(self, parser: PushoverGlobalParser, direction: str, selected_load_cases: Set[str]) -> Dict:
+    def _import_direction(
+        self, parser: PushoverGlobalParser, direction: str, selected_load_cases: Set[str]
+    ) -> Dict:
         """Import data for one direction.
 
         Args:
@@ -198,26 +208,30 @@ class PushoverGlobalImporter:
         Returns:
             Dict with counts of imported records
         """
-        stats = {'drifts': 0, 'displacements': 0, 'forces': 0}
+        stats = {"drifts": 0, "displacements": 0, "forces": 0}
 
         # Parse all result types
         results = parser.parse(direction)
 
         # Import drifts
         if results.drifts is not None:
-            stats['drifts'] += self._import_drifts(results.drifts, direction, selected_load_cases)
+            stats["drifts"] += self._import_drifts(results.drifts, direction, selected_load_cases)
 
         # Import displacements
         if results.displacements is not None:
-            stats['displacements'] += self._import_displacements(results.displacements, direction, selected_load_cases)
+            stats["displacements"] += self._import_displacements(
+                results.displacements, direction, selected_load_cases
+            )
 
         # Import forces
         if results.forces is not None:
-            stats['forces'] += self._import_forces(results.forces, direction, selected_load_cases)
+            stats["forces"] += self._import_forces(results.forces, direction, selected_load_cases)
 
         return stats
 
-    def _import_drifts(self, df: pd.DataFrame, direction: str, selected_load_cases: Set[str]) -> int:
+    def _import_drifts(
+        self, df: pd.DataFrame, direction: str, selected_load_cases: Set[str]
+    ) -> int:
         """Import story drifts from DataFrame."""
         count = 0
 
@@ -258,7 +272,9 @@ class PushoverGlobalImporter:
 
         return count
 
-    def _import_displacements(self, df: pd.DataFrame, direction: str, selected_load_cases: Set[str]) -> int:
+    def _import_displacements(
+        self, df: pd.DataFrame, direction: str, selected_load_cases: Set[str]
+    ) -> int:
         """Import story displacements from DataFrame."""
         count = 0
 
@@ -295,7 +311,9 @@ class PushoverGlobalImporter:
 
         return count
 
-    def _import_forces(self, df: pd.DataFrame, direction: str, selected_load_cases: Set[str]) -> int:
+    def _import_forces(
+        self, df: pd.DataFrame, direction: str, selected_load_cases: Set[str]
+    ) -> int:
         """Import story forces (shears) from DataFrame."""
         count = 0
 
@@ -334,17 +352,18 @@ class PushoverGlobalImporter:
 
     def _get_or_create_result_set(self) -> ResultSet:
         """Get existing or create new result set."""
-        result_set = self.session.query(ResultSet).filter(
-            ResultSet.project_id == self.project_id,
-            ResultSet.name == self.result_set_name
-        ).first()
+        result_set = (
+            self.session.query(ResultSet)
+            .filter(ResultSet.project_id == self.project_id, ResultSet.name == self.result_set_name)
+            .first()
+        )
 
         if not result_set:
             result_set = ResultSet(
                 project_id=self.project_id,
                 name=self.result_set_name,
                 description=f"Pushover global results",
-                analysis_type="Pushover"
+                analysis_type="Pushover",
             )
             self.session.add(result_set)
             self.session.flush()
@@ -362,9 +381,9 @@ class PushoverGlobalImporter:
 
         # Get stories from drifts (all result types should have same stories)
         if self.selected_load_cases_x:
-            results = parser.parse('X')
+            results = parser.parse("X")
         elif self.selected_load_cases_y:
-            results = parser.parse('Y')
+            results = parser.parse("Y")
         else:
             return
 
@@ -377,16 +396,15 @@ class PushoverGlobalImporter:
         for idx, story_name in enumerate(story_names):
             story_name_str = str(story_name)
 
-            story = self.session.query(Story).filter(
-                Story.project_id == self.project_id,
-                Story.name == story_name_str
-            ).first()
+            story = (
+                self.session.query(Story)
+                .filter(Story.project_id == self.project_id, Story.name == story_name_str)
+                .first()
+            )
 
             if not story:
                 story = Story(
-                    project_id=self.project_id,
-                    name=story_name_str,
-                    sort_order=idx  # Global order
+                    project_id=self.project_id, name=story_name_str, sort_order=idx  # Global order
                 )
                 self.session.add(story)
                 self.session.flush()
@@ -400,16 +418,15 @@ class PushoverGlobalImporter:
         if load_case_name in self.load_cases_cache:
             return self.load_cases_cache[load_case_name]
 
-        load_case = self.session.query(LoadCase).filter(
-            LoadCase.project_id == self.project_id,
-            LoadCase.name == load_case_name
-        ).first()
+        load_case = (
+            self.session.query(LoadCase)
+            .filter(LoadCase.project_id == self.project_id, LoadCase.name == load_case_name)
+            .first()
+        )
 
         if not load_case:
             load_case = LoadCase(
-                project_id=self.project_id,
-                name=load_case_name,
-                case_type="Pushover"
+                project_id=self.project_id, name=load_case_name, case_type="Pushover"
             )
             self.session.add(load_case)
             self.session.flush()
@@ -430,27 +447,27 @@ class PushoverGlobalImporter:
         ).delete()
 
         # Cache each result type (merging X and Y data)
-        self._cache_result_type('Drifts')
-        self._cache_result_type('Displacements')
-        self._cache_result_type('Forces')
+        self._cache_result_type("Drifts")
+        self._cache_result_type("Displacements")
+        self._cache_result_type("Forces")
 
     def _cache_result_type(self, result_type: str):
         """Build cache for one result type (both X and Y directions combined)."""
         # Map result type to model and direction suffix
         direction_suffix_map = {
-            'X': {'Drifts': '_X', 'Forces': '_VX', 'Displacements': '_UX'},
-            'Y': {'Drifts': '_Y', 'Forces': '_VY', 'Displacements': '_UY'}
+            "X": {"Drifts": "_X", "Forces": "_VX", "Displacements": "_UX"},
+            "Y": {"Drifts": "_Y", "Forces": "_VY", "Displacements": "_UY"},
         }
 
-        if result_type == 'Drifts':
+        if result_type == "Drifts":
             model = StoryDrift
-            value_col = 'drift'
-        elif result_type == 'Displacements':
+            value_col = "drift"
+        elif result_type == "Displacements":
             model = StoryDisplacement
-            value_col = 'displacement'
-        elif result_type == 'Forces':
+            value_col = "displacement"
+        elif result_type == "Forces":
             model = StoryForce
-            value_col = 'force'
+            value_col = "force"
         else:
             return
 
@@ -466,13 +483,15 @@ class PushoverGlobalImporter:
         # Query data for imported load cases only (both X and Y directions)
         from database.models import LoadCase, Story
 
-        records = self.session.query(model, LoadCase.name, Story.name, model.story_sort_order, model.direction).join(
-            LoadCase, model.load_case_id == LoadCase.id
-        ).join(
-            Story, model.story_id == Story.id
-        ).filter(
-            model.load_case_id.in_(load_case_ids)
-        ).all()
+        records = (
+            self.session.query(
+                model, LoadCase.name, Story.name, model.story_sort_order, model.direction
+            )
+            .join(LoadCase, model.load_case_id == LoadCase.id)
+            .join(Story, model.story_id == Story.id)
+            .filter(model.load_case_id.in_(load_case_ids))
+            .all()
+        )
 
         logger.info(f"Query returned {len(records)} records for {result_type}")
 
@@ -495,8 +514,8 @@ class PushoverGlobalImporter:
 
             if story_id not in story_data:
                 story_data[story_id] = {
-                    'results_matrix': {},
-                    'story_sort_order': story_sort_order,  # From result record (Excel sheet order)
+                    "results_matrix": {},
+                    "story_sort_order": story_sort_order,  # From result record (Excel sheet order)
                 }
 
             # Add load case value to results matrix with direction suffix (matching NLTHA pattern)
@@ -506,16 +525,16 @@ class PushoverGlobalImporter:
             suffix = direction_suffix_map[direction][result_type]
 
             # Replace underscores with hyphens in load case name to prevent split issues
-            safe_load_case_name = load_case_name.replace('_', '-')
+            safe_load_case_name = load_case_name.replace("_", "-")
             load_case_key = f"{safe_load_case_name}{suffix}"
             value = getattr(record, value_col)
-            story_data[story_id]['results_matrix'][load_case_key] = value
+            story_data[story_id]["results_matrix"][load_case_key] = value
 
         # Create cache entries (one per story per result type)
         logger.info(f"Creating {len(story_data)} cache entries for {result_type}")
         for story_id, data in story_data.items():
             story_name = self.session.query(Story).get(story_id).name
-            load_case_count = len(data['results_matrix'])
+            load_case_count = len(data["results_matrix"])
             logger.debug(f"  {story_name}: {load_case_count} load cases")
 
             cache_entry = GlobalResultsCache(
@@ -523,8 +542,8 @@ class PushoverGlobalImporter:
                 result_set_id=self.result_set.id,
                 result_type=result_type,  # Just "Drifts", "Forces", "Displacements"
                 story_id=story_id,
-                results_matrix=data['results_matrix'],
-                story_sort_order=data['story_sort_order'],
+                results_matrix=data["results_matrix"],
+                story_sort_order=data["story_sort_order"],
             )
             self.session.add(cache_entry)
 

@@ -10,9 +10,9 @@ from typing import Optional
 class ReportSection:
     """Data container for a report section."""
 
-    title: str              # "Story Drifts - X Direction"
-    result_type: str        # "Drifts"
-    direction: str          # "X"
+    title: str  # "Story Drifts - X Direction"
+    result_type: str  # "Drifts"
+    direction: str  # "X"
     result_set_id: int
     category: str = "Global"  # "Global", "Element", "Joint"
     element_id: Optional[int] = None

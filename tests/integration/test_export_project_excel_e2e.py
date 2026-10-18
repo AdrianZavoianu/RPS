@@ -32,7 +32,9 @@ def _fake_metadata():
         created_at=datetime(2024, 1, 1, 12, 0, 0),
     )
     summary = SimpleNamespace(result_sets=1, load_cases=1, stories=1)
-    result_set = SimpleNamespace(id=1, name="DES", description="", created_at=datetime(2024, 1, 2, 8, 0, 0))
+    result_set = SimpleNamespace(
+        id=1, name="DES", description="", created_at=datetime(2024, 1, 2, 8, 0, 0)
+    )
     load_case = SimpleNamespace(name="LC1", description="")
     story = SimpleNamespace(name="S1", sort_order=1, elevation=0.0)
     element = SimpleNamespace(name="E1", unique_name="E1", element_type="Wall")
@@ -59,12 +61,19 @@ def test_export_project_excel_writes_basic_sheets(monkeypatch, tmp_path):
         df.to_excel(writer, sheet_name="Drifts_X", index=False)
         return {"global": ["Drifts_X"], "element": []}
 
-    monkeypatch.setattr("services.export.discovery.ExportDiscovery.discover_and_write", _fake_discover_and_write)
+    monkeypatch.setattr(
+        "services.export.discovery.ExportDiscovery.discover_and_write", _fake_discover_and_write
+    )
 
     def _fake_import_data_sheet(self, writer, metadata, result_sheets):
-        pd.DataFrame([{"import_metadata": "{}"}]).to_excel(writer, sheet_name="IMPORT_DATA", index=False)
+        pd.DataFrame([{"import_metadata": "{}"}]).to_excel(
+            writer, sheet_name="IMPORT_DATA", index=False
+        )
 
-    monkeypatch.setattr("services.export.import_data.ImportDataBuilder.write_import_data_sheet", _fake_import_data_sheet)
+    monkeypatch.setattr(
+        "services.export.import_data.ImportDataBuilder.write_import_data_sheet",
+        _fake_import_data_sheet,
+    )
 
     ctx = _ContextStub()
     result_service = _ResultServiceStub()
@@ -78,4 +87,6 @@ def test_export_project_excel_writes_basic_sheets(monkeypatch, tmp_path):
 
     xls = pd.ExcelFile(output)
     sheets = set(xls.sheet_names)
-    assert {"README", "Result Sets", "Load Cases", "Stories", "Elements", "Drifts_X"}.issubset(sheets)
+    assert {"README", "Result Sets", "Load Cases", "Stories", "Elements", "Drifts_X"}.issubset(
+        sheets
+    )

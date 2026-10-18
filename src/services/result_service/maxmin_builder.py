@@ -34,9 +34,7 @@ def build_drift_maxmin_dataset(
     # stories (e.g. MRM/PEN created from other sheets). Borrow the canonical
     # per-result ordering from the Drifts cache so the Max/Min plot matches the
     # normal drift page exactly. See gui/results_plot_widget (standard page).
-    canonical_sort_orders = _drift_cache_sort_orders(
-        cache_repo, project_id, result_set_id
-    )
+    canonical_sort_orders = _drift_cache_sort_orders(cache_repo, project_id, result_set_id)
 
     data_by_story: Dict[int, Dict[str, object]] = {}
     story_sort_orders: Dict[int, int] = {}
@@ -204,9 +202,7 @@ def build_generic_maxmin_dataset(
     )
 
 
-def _drift_cache_sort_orders(
-    cache_repo, project_id: int, result_set_id: int
-) -> Dict[int, int]:
+def _drift_cache_sort_orders(cache_repo, project_id: int, result_set_id: int) -> Dict[int, int]:
     """Return {story_id: story_sort_order} from the Drifts cache.
 
     This is the same canonical, per-result ordering used by the normal drift

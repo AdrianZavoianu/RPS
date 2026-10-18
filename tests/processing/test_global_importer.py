@@ -20,8 +20,24 @@ class StubParser:
     def get_story_accelerations(self):
         df = pd.DataFrame(
             [
-                {"Output Case": "LC1", "Story": "S1", "Step Type": "Max", "Max UX": 9810.0, "Max UY": 4905.0, "Min UX": 0.0, "Min UY": 0.0},
-                {"Output Case": "LC1", "Story": "S1", "Step Type": "Min", "Max UX": 0.0, "Max UY": 0.0, "Min UX": -9810.0, "Min UY": -4905.0},
+                {
+                    "Output Case": "LC1",
+                    "Story": "S1",
+                    "Step Type": "Max",
+                    "Max UX": 9810.0,
+                    "Max UY": 4905.0,
+                    "Min UX": 0.0,
+                    "Min UY": 0.0,
+                },
+                {
+                    "Output Case": "LC1",
+                    "Story": "S1",
+                    "Step Type": "Min",
+                    "Max UX": 0.0,
+                    "Max UY": 0.0,
+                    "Min UX": -9810.0,
+                    "Min UY": -4905.0,
+                },
             ]
         )
         return df, ["LC1"], ["S1"]
@@ -29,7 +45,13 @@ class StubParser:
     def get_story_forces(self):
         df = pd.DataFrame(
             [
-                {"Output Case": "LC1", "Story": "S1", "Location": "Bottom", "VX": 100.0, "VY": 150.0},
+                {
+                    "Output Case": "LC1",
+                    "Story": "S1",
+                    "Location": "Bottom",
+                    "VX": 100.0,
+                    "VY": 150.0,
+                },
             ]
         )
         return df, ["LC1"], ["S1"]

@@ -80,7 +80,10 @@ def test_element_dataset_provider_handles_missing_repo(monkeypatch):
         element_cache_repo=None,
         story_provider=story_provider,
     )
-    assert provider.get(element_id=10, result_type="WallShears", direction="V2", result_set_id=5) is None
+    assert (
+        provider.get(element_id=10, result_type="WallShears", direction="V2", result_set_id=5)
+        is None
+    )
 
 
 def test_element_dataset_provider_uses_full_result_type(monkeypatch):

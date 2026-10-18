@@ -184,9 +184,7 @@ class TestCacheRepository:
         )
         assert count == 1
 
-        entries = repo.get_cache_for_display(
-            data["project_id"], "Drifts_X", data["result_set_id"]
-        )
+        entries = repo.get_cache_for_display(data["project_id"], "Drifts_X", data["result_set_id"])
         assert len(entries) == 1
         assert entries[0].result_type == "Drifts_X"
         assert entries[0].results_matrix == {"TH01": 0.1, "TH02": 0.15}
@@ -209,9 +207,7 @@ class TestCacheRepository:
             entries=[self._entry(data, "Drifts_X", {"TH01": 0.2, "TH02": 0.25})],
         )
 
-        entries = repo.get_cache_for_display(
-            data["project_id"], "Drifts_X", data["result_set_id"]
-        )
+        entries = repo.get_cache_for_display(data["project_id"], "Drifts_X", data["result_set_id"])
         assert len(entries) == 1
         assert entries[0].results_matrix == {"TH01": 0.2, "TH02": 0.25}
 
@@ -233,9 +229,7 @@ class TestCacheRepository:
             entries=[],
         )
 
-        entries = repo.get_cache_for_display(
-            data["project_id"], "Forces_X", data["result_set_id"]
-        )
+        entries = repo.get_cache_for_display(data["project_id"], "Forces_X", data["result_set_id"])
         assert len(entries) == 1
 
     def test_get_distinct_load_cases(self, test_session, setup_project_and_story):
@@ -250,9 +244,7 @@ class TestCacheRepository:
             entries=[self._entry(data, "Drifts_X", {"TH01": 0.1, "TH02": 0.15, "TH03": 0.2})],
         )
 
-        load_cases = repo.get_distinct_load_cases(
-            data["project_id"], data["result_set_id"]
-        )
+        load_cases = repo.get_distinct_load_cases(data["project_id"], data["result_set_id"])
 
         assert set(load_cases) == {"TH01", "TH02", "TH03"}
 

@@ -26,7 +26,9 @@ class PushoverVertDisplacementImporter(BasePushoverJointImporter):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.vert_displacement_data: Dict[tuple, Dict] = {}  # (story, label, unique_name) → {load_case: value}
+        self.vert_displacement_data: Dict[tuple, Dict] = (
+            {}
+        )  # (story, label, unique_name) → {load_case: value}
 
     def _create_parser(self) -> PushoverVertDisplacementParser:
         """Create vertical displacement parser."""
@@ -34,38 +36,36 @@ class PushoverVertDisplacementImporter(BasePushoverJointImporter):
 
     def _get_result_types(self) -> List[str]:
         """Return result types for vertical displacements."""
-        return ['VerticalDisplacements_Min']
+        return ["VerticalDisplacements_Min"]
 
     def _get_stats_template(self) -> Dict:
         """Return initial stats dictionary."""
-        return {
-            'x_vert_displacements': 0,
-            'y_vert_displacements': 0,
-            'errors': []
-        }
+        return {"x_vert_displacements": 0, "y_vert_displacements": 0, "errors": []}
 
     def _validate_required_sheets(self) -> bool:
         """Check if required sheets exist."""
         parser = self._create_parser()
 
-        if not require_sheets(['Joint Displacements'], parser.validate_sheet_exists):
+        if not require_sheets(["Joint Displacements"], parser.validate_sheet_exists):
             logger.warning("Joint Displacements sheet not found, skipping")
             return False
 
-        if not require_sheets(['Fou'], parser.validate_sheet_exists):
+        if not require_sheets(["Fou"], parser.validate_sheet_exists):
             logger.warning("Fou sheet not found, skipping")
             return False
 
         return True
 
-    def _import_direction(self, parser: PushoverVertDisplacementParser, direction: str, selected_load_cases: Set[str]) -> Dict:
+    def _import_direction(
+        self, parser: PushoverVertDisplacementParser, direction: str, selected_load_cases: Set[str]
+    ) -> Dict:
         """Import data for one direction."""
-        stats = {'vert_displacements': 0}
+        stats = {"vert_displacements": 0}
 
         results = parser.parse(direction)
 
         if results.vert_displacements is not None:
-            stats['vert_displacements'] += self._import_vert_displacements(
+            stats["vert_displacements"] += self._import_vert_displacements(
                 results.vert_displacements, selected_load_cases
             )
 
@@ -118,7 +118,7 @@ class PushoverVertDisplacementImporter(BasePushoverJointImporter):
                 shell_object=shell_object,
                 unique_name=unique_name,
                 result_type=result_type,
-                results_matrix=displacement_data
+                results_matrix=displacement_data,
             )
             self.session.add(cache_entry)
             count += 1

@@ -18,9 +18,11 @@ def apply_headers(table: QTableWidget, column_names: Sequence[str]) -> None:
 
 
 def populate_beam_rotations_table(table: QTableWidget, df: pd.DataFrame, color_scheme: str) -> None:
-    fixed_cols = ['Story', 'Frame/Wall', 'Unique Name', 'Hinge', 'Generated Hinge', 'Rel Dist']
-    summary_cols = ['Avg', 'Max', 'Min']
-    load_case_cols = [col for col in df.columns if col not in fixed_cols and col not in summary_cols]
+    fixed_cols = ["Story", "Frame/Wall", "Unique Name", "Hinge", "Generated Hinge", "Rel Dist"]
+    summary_cols = ["Avg", "Max", "Min"]
+    load_case_cols = [
+        col for col in df.columns if col not in fixed_cols and col not in summary_cols
+    ]
 
     numeric_cols = load_case_cols + summary_cols
     all_numeric_values = []
@@ -39,7 +41,7 @@ def populate_beam_rotations_table(table: QTableWidget, df: pd.DataFrame, color_s
             value = row[col_name]
 
             if col_name in fixed_cols:
-                if col_name == 'Rel Dist':
+                if col_name == "Rel Dist":
                     item_text = f"{value:.2f}" if value is not None else ""
                 else:
                     item_text = str(value) if value is not None else ""

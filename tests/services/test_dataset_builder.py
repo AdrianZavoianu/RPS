@@ -30,9 +30,7 @@ THREE_STORIES = ((1, "Base", 0), (2, "L1", 1), (3, "Roof", 2))
 
 
 def _entry(story_id, sort_order, matrix):
-    return SimpleNamespace(
-        story_id=story_id, story_sort_order=sort_order, results_matrix=matrix
-    )
+    return SimpleNamespace(story_id=story_id, story_sort_order=sort_order, results_matrix=matrix)
 
 
 def test_standard_dataset_orders_stories_top_down():
@@ -67,9 +65,7 @@ def test_pushover_standard_dataset_uses_single_max_summary():
     provider = FakeStoryProvider(THREE_STORIES)
     entries = [_entry(1, 0, {"Push1_X": 0.01, "Push2_X": 0.02})]
 
-    dataset = build_standard_dataset(
-        1, "Drifts", "X", 7, entries, provider, is_pushover=True
-    )
+    dataset = build_standard_dataset(1, "Drifts", "X", 7, entries, provider, is_pushover=True)
 
     assert dataset.summary_columns == ["Max"]
     assert dataset.data.loc[0, "Max"] == pytest.approx(2.0)
@@ -99,9 +95,7 @@ def test_element_dataset_summaries_only_for_nltha():
     provider = FakeStoryProvider(THREE_STORIES)
     matrix = {"TH1": 0.01, "TH2": 0.03}
 
-    nltha = build_element_dataset(
-        1, 11, "Drifts", "X", 7, [_entry(1, 0, matrix)], provider
-    )
+    nltha = build_element_dataset(1, 11, "Drifts", "X", 7, [_entry(1, 0, matrix)], provider)
     pushover = build_element_dataset(
         1, 11, "Drifts", "X", 7, [_entry(1, 0, matrix)], provider, is_pushover=True
     )

@@ -18,8 +18,18 @@ class ComprehensiveExportWorker(QThread):
     progress = pyqtSignal(str, int, int)
     finished = pyqtSignal(bool, str, str)  # success, message, output_path
 
-    def __init__(self, context, result_service, result_set_ids, result_types,
-                 format_type, is_combined, output_file, output_folder, analysis_context='NLTHA'):
+    def __init__(
+        self,
+        context,
+        result_service,
+        result_set_ids,
+        result_types,
+        format_type,
+        is_combined,
+        output_file,
+        output_folder,
+        analysis_context="NLTHA",
+    ):
         super().__init__()
         self.context = context
         self.result_service = result_service
@@ -63,7 +73,7 @@ class ComprehensiveExportWorker(QThread):
         # Generate single timestamp for this export
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
-        with pd.ExcelWriter(self.output_file, engine='openpyxl') as writer:
+        with pd.ExcelWriter(self.output_file, engine="openpyxl") as writer:
             for result_set_id in self.result_set_ids:
                 result_set_name = result_set_names.get(result_set_id, f"RS{result_set_id}")
 
@@ -72,7 +82,7 @@ class ComprehensiveExportWorker(QThread):
                     self.progress.emit(
                         f"Exporting {result_set_name} - {result_type}...",
                         current_operation,
-                        total_operations
+                        total_operations,
                     )
 
                     try:
@@ -89,9 +99,9 @@ class ComprehensiveExportWorker(QThread):
 
                                 # Build DataFrame for this curve
                                 data = {
-                                    'Step Number': [pt.step_number for pt in curve_points],
-                                    'Base Shear (kN)': [pt.base_shear for pt in curve_points],
-                                    'Displacement (mm)': [pt.displacement for pt in curve_points]
+                                    "Step Number": [pt.step_number for pt in curve_points],
+                                    "Base Shear (kN)": [pt.base_shear for pt in curve_points],
+                                    "Displacement (mm)": [pt.displacement for pt in curve_points],
                                 }
                                 df = pd.DataFrame(data)
 
@@ -103,16 +113,26 @@ class ComprehensiveExportWorker(QThread):
                             continue  # Move to next result type
 
                         # Determine if this is a global, element, or joint result
-                        is_element = any(x in result_type for x in ['Wall', 'Quad', 'Column', 'Beam', 'Brace'])
-                        is_joint = any(x in result_type for x in ['SoilPressures', 'VerticalDisplacements', 'JointDisplacements', 'JointReactions'])
-                        is_pushover = self.analysis_context == 'Pushover'
+                        is_element = any(
+                            x in result_type for x in ["Wall", "Quad", "Column", "Beam", "Brace"]
+                        )
+                        is_joint = any(
+                            x in result_type
+                            for x in [
+                                "SoilPressures",
+                                "VerticalDisplacements",
+                                "JointDisplacements",
+                                "JointReactions",
+                            ]
+                        )
+                        is_pushover = self.analysis_context == "Pushover"
 
                         if is_element:
                             # Get combined element data
                             df = export_service.get_element_export_dataframe(
                                 result_type=result_type,
                                 result_set_id=result_set_id,
-                                is_pushover=is_pushover
+                                is_pushover=is_pushover,
                             )
 
                             if df is None or df.empty:
@@ -130,7 +150,7 @@ class ComprehensiveExportWorker(QThread):
                             dataset = self.result_service.get_joint_dataset(
                                 result_type=result_type,
                                 result_set_id=result_set_id,
-                                is_pushover=is_pushover
+                                is_pushover=is_pushover,
                             )
 
                             if dataset is None or dataset.data is None or dataset.data.empty:
@@ -139,7 +159,11 @@ class ComprehensiveExportWorker(QThread):
 
                             # Remove _Min for cleaner names, but keep _Max/_Min for
                             # Joint Reactions so Compression/Tension stay distinct.
-                            display_type = result_type if 'JointReactions' in result_type else result_type.replace('_Min', '')
+                            display_type = (
+                                result_type
+                                if "JointReactions" in result_type
+                                else result_type.replace("_Min", "")
+                            )
                             sheet_name = f"{result_set_name}_{display_type}"[:31]
                             dataset.data.to_excel(writer, sheet_name=sheet_name, index=False)
                             exported_count += 1
@@ -154,7 +178,7 @@ class ComprehensiveExportWorker(QThread):
                                 result_type=base_type,
                                 direction=direction,
                                 result_set_id=result_set_id,
-                                is_pushover=is_pushover
+                                is_pushover=is_pushover,
                             )
 
                             if dataset is None or dataset.data is None or dataset.data.empty:
@@ -163,7 +187,9 @@ class ComprehensiveExportWorker(QThread):
 
                             # Write to sheet with result set name prefix
                             sheet_name = f"{result_set_name}_{result_type}"[:31]
-                            export_df = export_service.prepare_dataset_for_export(dataset, result_type)
+                            export_df = export_service.prepare_dataset_for_export(
+                                dataset, result_type
+                            )
                             (export_df if export_df is not None else dataset.data).to_excel(
                                 writer, sheet_name=sheet_name, index=False
                             )
@@ -235,9 +261,7 @@ class ComprehensiveExportWorker(QThread):
             result_set_name = result_set_names.get(result_set_id, f"RS{result_set_id}")
 
             self.progress.emit(
-                f"Exporting {result_set_name}...",
-                current_operation,
-                total_operations
+                f"Exporting {result_set_name}...", current_operation, total_operations
             )
 
             # Build output path for this result set
@@ -247,7 +271,7 @@ class ComprehensiveExportWorker(QThread):
             sheets_written = 0
 
             try:
-                with pd.ExcelWriter(output_path, engine='openpyxl') as writer:
+                with pd.ExcelWriter(output_path, engine="openpyxl") as writer:
                     for result_type in self.result_types:
                         try:
                             # Special handling for pushover curves
@@ -262,9 +286,11 @@ class ComprehensiveExportWorker(QThread):
 
                                     # Build DataFrame for this curve
                                     data = {
-                                        'Step Number': [pt.step_number for pt in curve_points],
-                                        'Base Shear (kN)': [pt.base_shear for pt in curve_points],
-                                        'Displacement (mm)': [pt.displacement for pt in curve_points]
+                                        "Step Number": [pt.step_number for pt in curve_points],
+                                        "Base Shear (kN)": [pt.base_shear for pt in curve_points],
+                                        "Displacement (mm)": [
+                                            pt.displacement for pt in curve_points
+                                        ],
                                     }
                                     df = pd.DataFrame(data)
 
@@ -276,16 +302,27 @@ class ComprehensiveExportWorker(QThread):
                                 continue  # Move to next result type
 
                             # Determine if this is a global, element, or joint result
-                            is_element = any(x in result_type for x in ['Wall', 'Quad', 'Column', 'Beam', 'Brace'])
-                            is_joint = any(x in result_type for x in ['SoilPressures', 'VerticalDisplacements', 'JointDisplacements', 'JointReactions'])
-                            is_pushover = self.analysis_context == 'Pushover'
+                            is_element = any(
+                                x in result_type
+                                for x in ["Wall", "Quad", "Column", "Beam", "Brace"]
+                            )
+                            is_joint = any(
+                                x in result_type
+                                for x in [
+                                    "SoilPressures",
+                                    "VerticalDisplacements",
+                                    "JointDisplacements",
+                                    "JointReactions",
+                                ]
+                            )
+                            is_pushover = self.analysis_context == "Pushover"
 
                             if is_element:
                                 # Get combined element data
                                 df = export_service.get_element_export_dataframe(
                                     result_type=result_type,
                                     result_set_id=result_set_id,
-                                    is_pushover=is_pushover
+                                    is_pushover=is_pushover,
                                 )
 
                                 if df is None or df.empty:
@@ -301,7 +338,7 @@ class ComprehensiveExportWorker(QThread):
                                 dataset = self.result_service.get_joint_dataset(
                                     result_type=result_type,
                                     result_set_id=result_set_id,
-                                    is_pushover=is_pushover
+                                    is_pushover=is_pushover,
                                 )
 
                                 if dataset is None or dataset.data is None or dataset.data.empty:
@@ -309,7 +346,11 @@ class ComprehensiveExportWorker(QThread):
 
                                 # Clean type without _Min, but keep _Max/_Min for Joint
                                 # Reactions so Compression/Tension stay distinct.
-                                display_type = result_type if 'JointReactions' in result_type else result_type.replace('_Min', '')
+                                display_type = (
+                                    result_type
+                                    if "JointReactions" in result_type
+                                    else result_type.replace("_Min", "")
+                                )
                                 sheet_name = display_type[:31]
                                 dataset.data.to_excel(writer, sheet_name=sheet_name, index=False)
                                 sheets_written += 1
@@ -324,7 +365,7 @@ class ComprehensiveExportWorker(QThread):
                                     result_type=base_type,
                                     direction=direction,
                                     result_set_id=result_set_id,
-                                    is_pushover=is_pushover
+                                    is_pushover=is_pushover,
                                 )
 
                                 if dataset is None or dataset.data is None or dataset.data.empty:
@@ -332,7 +373,9 @@ class ComprehensiveExportWorker(QThread):
 
                                 # Sheet name: result type (truncate to 31 chars)
                                 sheet_name = result_type[:31]
-                                export_df = export_service.prepare_dataset_for_export(dataset, result_type)
+                                export_df = export_service.prepare_dataset_for_export(
+                                    dataset, result_type
+                                )
                                 (export_df if export_df is not None else dataset.data).to_excel(
                                     writer, sheet_name=sheet_name, index=False
                                 )
@@ -357,7 +400,9 @@ class ComprehensiveExportWorker(QThread):
         # Build success message
         message = f"Successfully exported {exported_count} Excel file(s) with {len(self.result_types)} result type(s) each!"
         if skipped:
-            message += f"\n\nSkipped {len(skipped)} result set(s) (no data): {', '.join(skipped[:5])}"
+            message += (
+                f"\n\nSkipped {len(skipped)} result set(s) (no data): {', '.join(skipped[:5])}"
+            )
             if len(skipped) > 5:
                 message += f" and {len(skipped) - 5} more..."
 
@@ -386,7 +431,7 @@ class ComprehensiveExportWorker(QThread):
                 self.progress.emit(
                     f"Exporting {result_set_name} - {result_type}...",
                     current_operation,
-                    total_operations
+                    total_operations,
                 )
 
                 try:
@@ -396,22 +441,33 @@ class ComprehensiveExportWorker(QThread):
                         continue
 
                     # Determine if this is a global, element, or joint result
-                    is_element = any(x in result_type for x in ['Wall', 'Quad', 'Column', 'Beam', 'Brace'])
-                    is_joint = any(x in result_type for x in ['SoilPressures', 'VerticalDisplacements', 'JointDisplacements', 'JointReactions'])
+                    is_element = any(
+                        x in result_type for x in ["Wall", "Quad", "Column", "Beam", "Brace"]
+                    )
+                    is_joint = any(
+                        x in result_type
+                        for x in [
+                            "SoilPressures",
+                            "VerticalDisplacements",
+                            "JointDisplacements",
+                            "JointReactions",
+                        ]
+                    )
 
                     # Build output path with single timestamp (keep _Max/_Min for
                     # Joint Reactions so Compression/Tension produce separate files).
-                    if is_joint and 'JointReactions' not in result_type:
-                        display_type = result_type.replace('_Min', '')
+                    if is_joint and "JointReactions" not in result_type:
+                        display_type = result_type.replace("_Min", "")
                     else:
                         display_type = result_type
-                    filename = f"{result_set_name}_{self.analysis_context}_{display_type}_{timestamp}.csv"
+                    filename = (
+                        f"{result_set_name}_{self.analysis_context}_{display_type}_{timestamp}.csv"
+                    )
                     output_path = self.output_folder / filename
 
                     if is_element:
                         df = export_service.get_element_export_dataframe(
-                            result_type=result_type,
-                            result_set_id=result_set_id
+                            result_type=result_type, result_set_id=result_set_id
                         )
 
                         if df is None or df.empty:
@@ -423,8 +479,7 @@ class ComprehensiveExportWorker(QThread):
 
                     elif is_joint:
                         dataset = self.result_service.get_joint_dataset(
-                            result_type=result_type,
-                            result_set_id=result_set_id
+                            result_type=result_type, result_set_id=result_set_id
                         )
 
                         if dataset is None or dataset.data is None or dataset.data.empty:
@@ -440,7 +495,7 @@ class ComprehensiveExportWorker(QThread):
                             result_set_id=result_set_id,
                             result_type=result_type,
                             output_path=output_path,
-                            format="csv"
+                            format="csv",
                         )
 
                         export_service.export_result_type(options)
@@ -459,5 +514,3 @@ class ComprehensiveExportWorker(QThread):
                 message += f" and {len(skipped) - 5} more..."
 
         self.finished.emit(True, message, str(self.output_folder))
-
-

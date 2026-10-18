@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 
 class MockResultSet:
     """Mock ResultSet for testing."""
+
     def __init__(self, id: int, name: str, analysis_type: str = "NLTHA"):
         self.id = id
         self.name = name
@@ -18,6 +19,7 @@ class MockResultSet:
 
 class MockElement:
     """Mock Element for testing."""
+
     def __init__(self, id: int, name: str, element_type: str):
         self.id = id
         self.name = name
@@ -26,6 +28,7 @@ class MockElement:
 
 class MockComparisonSet:
     """Mock ComparisonSet for testing."""
+
     def __init__(self, id: int, name: str, result_set_ids: list, result_types: list):
         self.id = id
         self.name = name
@@ -35,6 +38,7 @@ class MockComparisonSet:
 
 class MockPushoverCase:
     """Mock PushoverCase for testing."""
+
     def __init__(self, id: int, case_name: str, direction: str):
         self.id = id
         self.case_name = case_name
@@ -137,10 +141,7 @@ class TestComparisonBuilders:
 
         parent = QTreeWidgetItem()
         comparison_set = MockComparisonSet(
-            id=1,
-            name="COM1",
-            result_set_ids=[1, 2],
-            result_types=["Drifts", "Forces"]
+            id=1, name="COM1", result_set_ids=[1, 2], result_types=["Drifts", "Forces"]
         )
         elements = []
 
@@ -163,7 +164,7 @@ class TestComparisonBuilders:
             id=1,
             name="COM2",
             result_set_ids=[1, 2],
-            result_types=["SoilPressures", "VerticalDisplacements"]
+            result_types=["SoilPressures", "VerticalDisplacements"],
         )
         elements = []
 
@@ -201,14 +202,18 @@ class TestClickHandlers:
 
         # Create tree item with result_type data
         item = QTreeWidgetItem()
-        item.setData(0, Qt.ItemDataRole.UserRole, {
-            "type": "result_type",
-            "result_set_id": 1,
-            "category": "Envelopes",
-            "result_type": "Drifts",
-            "direction": "X",
-            "element_id": 0
-        })
+        item.setData(
+            0,
+            Qt.ItemDataRole.UserRole,
+            {
+                "type": "result_type",
+                "result_set_id": 1,
+                "category": "Envelopes",
+                "result_type": "Drifts",
+                "direction": "X",
+                "element_id": 0,
+            },
+        )
 
         click_handlers.on_item_clicked(browser, item, 0)
 
@@ -228,12 +233,16 @@ class TestClickHandlers:
         browser.comparison_selected.emit = MagicMock()
 
         item = QTreeWidgetItem()
-        item.setData(0, Qt.ItemDataRole.UserRole, {
-            "type": "comparison_result_type",
-            "comparison_set_id": 1,
-            "result_type": "Drifts",
-            "direction": "X"
-        })
+        item.setData(
+            0,
+            Qt.ItemDataRole.UserRole,
+            {
+                "type": "comparison_result_type",
+                "comparison_set_id": 1,
+                "result_type": "Drifts",
+                "direction": "X",
+            },
+        )
 
         click_handlers.on_item_clicked(browser, item, 0)
 
@@ -261,6 +270,7 @@ class TestBrowserIntegration:
         """Test that browser can be imported from new package."""
         # Import from new package
         from gui.tree_browser import ResultsTreeBrowser
+
         assert ResultsTreeBrowser is not None
         # Backward-compat wrapper tests removed - wrapper files deleted in v2.23
 
@@ -303,9 +313,7 @@ class TestBrowserIntegration:
         result_sets = [MockResultSet(1, "Push_DES", "Pushover")]
         stories = []
         elements = []
-        pushover_cases = {
-            1: [MockPushoverCase(1, "Push_X+", "X")]
-        }
+        pushover_cases = {1: [MockPushoverCase(1, "Push_X+", "X")]}
 
         browser.populate_tree(result_sets, stories, elements, pushover_cases=pushover_cases)
 

@@ -1,4 +1,3 @@
-
 """Helpers for managing project catalog and per-project databases."""
 
 from __future__ import annotations
@@ -140,13 +139,15 @@ def list_project_contexts() -> List[ProjectContext]:
             # Auto-migrate old database naming if needed
             _migrate_old_database_if_needed(canonical_db_path)
 
-            contexts.append(ProjectContext(
-                name=record.name,
-                slug=record.slug,
-                db_path=canonical_db_path,
-                description=record.description,
-                created_at=record.created_at,
-            ))
+            contexts.append(
+                ProjectContext(
+                    name=record.name,
+                    slug=record.slug,
+                    db_path=canonical_db_path,
+                    description=record.description,
+                    created_at=record.created_at,
+                )
+            )
         return contexts
     finally:
         session.close()

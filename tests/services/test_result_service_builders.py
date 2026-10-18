@@ -16,6 +16,7 @@ from config.result_config import ResultTypeConfig
 
 class MockResultSet:
     """Mock ResultSet for testing."""
+
     def __init__(self, id: int, name: str):
         self.id = id
         self.name = name
@@ -27,10 +28,7 @@ class TestResultDatasetMeta:
     def test_creation(self):
         """Test creating ResultDatasetMeta."""
         meta = ResultDatasetMeta(
-            result_type="Drifts",
-            direction="X",
-            result_set_id=1,
-            display_name="Drifts X (DES)"
+            result_type="Drifts", direction="X", result_set_id=1, display_name="Drifts X (DES)"
         )
 
         assert meta.result_type == "Drifts"
@@ -41,10 +39,7 @@ class TestResultDatasetMeta:
     def test_is_frozen(self):
         """Test that meta is immutable (frozen)."""
         meta = ResultDatasetMeta(
-            result_type="Drifts",
-            direction="X",
-            result_set_id=1,
-            display_name="Drifts X"
+            result_type="Drifts", direction="X", result_set_id=1, display_name="Drifts X"
         )
 
         # Should raise error when trying to modify
@@ -57,7 +52,7 @@ class TestResultDatasetMeta:
             result_type="QuadRotations",
             direction=None,
             result_set_id=1,
-            display_name="Quad Rotations"
+            display_name="Quad Rotations",
         )
 
         assert meta.direction is None
@@ -69,49 +64,40 @@ class TestResultDataset:
     def test_creation_with_data(self):
         """Test creating ResultDataset with DataFrame."""
         meta = ResultDatasetMeta(
-            result_type="Drifts",
-            direction="X",
-            result_set_id=1,
-            display_name="Drifts X"
+            result_type="Drifts", direction="X", result_set_id=1, display_name="Drifts X"
         )
-        data = pd.DataFrame({
-            'Story': ['L3', 'L2', 'L1'],
-            'TH01': [0.1, 0.15, 0.12],
-            'TH02': [0.11, 0.16, 0.13],
-            'Avg': [0.105, 0.155, 0.125],
-        })
+        data = pd.DataFrame(
+            {
+                "Story": ["L3", "L2", "L1"],
+                "TH01": [0.1, 0.15, 0.12],
+                "TH02": [0.11, 0.16, 0.13],
+                "Avg": [0.105, 0.155, 0.125],
+            }
+        )
         config = MagicMock(spec=ResultTypeConfig)
 
         dataset = ResultDataset(
             meta=meta,
             data=data,
             config=config,
-            load_case_columns=['TH01', 'TH02'],
-            summary_columns=['Avg']
+            load_case_columns=["TH01", "TH02"],
+            summary_columns=["Avg"],
         )
 
         assert dataset.meta == meta
         assert len(dataset.data) == 3
-        assert dataset.load_case_columns == ['TH01', 'TH02']
-        assert dataset.summary_columns == ['Avg']
+        assert dataset.load_case_columns == ["TH01", "TH02"]
+        assert dataset.summary_columns == ["Avg"]
 
     def test_default_summary_columns(self):
         """Test that summary_columns defaults to empty list."""
         meta = ResultDatasetMeta(
-            result_type="Drifts",
-            direction="X",
-            result_set_id=1,
-            display_name="Drifts X"
+            result_type="Drifts", direction="X", result_set_id=1, display_name="Drifts X"
         )
-        data = pd.DataFrame({'Story': ['L1'], 'TH01': [0.1]})
+        data = pd.DataFrame({"Story": ["L1"], "TH01": [0.1]})
         config = MagicMock(spec=ResultTypeConfig)
 
-        dataset = ResultDataset(
-            meta=meta,
-            data=data,
-            config=config,
-            load_case_columns=['TH01']
-        )
+        dataset = ResultDataset(meta=meta, data=data, config=config, load_case_columns=["TH01"])
 
         assert dataset.summary_columns == []
 
@@ -125,7 +111,7 @@ class TestComparisonSeries:
             result_set_id=1,
             result_set_name="DES",
             values={"L3": 0.1, "L2": 0.15, "L1": 0.12},
-            has_data=True
+            has_data=True,
         )
 
         assert series.result_set_id == 1
@@ -141,7 +127,7 @@ class TestComparisonSeries:
             result_set_name="MCE",
             values={},
             has_data=False,
-            warning="No data for Drifts_X"
+            warning="No data for Drifts_X",
         )
 
         assert series.has_data is False
@@ -154,28 +140,21 @@ class TestComparisonDataset:
     def test_creation(self):
         """Test creating ComparisonDataset."""
         series1 = ComparisonSeries(
-            result_set_id=1,
-            result_set_name="DES",
-            values={"L3": 0.1, "L2": 0.15},
-            has_data=True
+            result_set_id=1, result_set_name="DES", values={"L3": 0.1, "L2": 0.15}, has_data=True
         )
         series2 = ComparisonSeries(
-            result_set_id=2,
-            result_set_name="MCE",
-            values={"L3": 0.18, "L2": 0.25},
-            has_data=True
+            result_set_id=2, result_set_name="MCE", values={"L3": 0.18, "L2": 0.25}, has_data=True
         )
-        data = pd.DataFrame({
-            'Story': ['L3', 'L2'],
-            'DES_Avg': [0.1, 0.15],
-            'MCE_Avg': [0.18, 0.25],
-            'MCE/DES': [1.8, 1.67],
-        })
+        data = pd.DataFrame(
+            {
+                "Story": ["L3", "L2"],
+                "DES_Avg": [0.1, 0.15],
+                "MCE_Avg": [0.18, 0.25],
+                "MCE/DES": [1.8, 1.67],
+            }
+        )
         meta = ResultDatasetMeta(
-            result_type="Drifts",
-            direction="X",
-            result_set_id=1,
-            display_name="Drifts X"
+            result_type="Drifts", direction="X", result_set_id=1, display_name="Drifts X"
         )
         config = MagicMock(spec=ResultTypeConfig)
 
@@ -187,7 +166,7 @@ class TestComparisonDataset:
             series=[series1, series2],
             data=data,
             meta=meta,
-            warnings=[]
+            warnings=[],
         )
 
         assert comparison.result_type == "Drifts"
@@ -199,18 +178,10 @@ class TestComparisonDataset:
 
     def test_warnings_default_to_empty_list(self):
         """Test that warnings defaults to empty list."""
-        series = ComparisonSeries(
-            result_set_id=1,
-            result_set_name="DES",
-            values={},
-            has_data=True
-        )
+        series = ComparisonSeries(result_set_id=1, result_set_name="DES", values={}, has_data=True)
         data = pd.DataFrame()
         meta = ResultDatasetMeta(
-            result_type="Drifts",
-            direction="X",
-            result_set_id=1,
-            display_name="Drifts X"
+            result_type="Drifts", direction="X", result_set_id=1, display_name="Drifts X"
         )
         config = MagicMock(spec=ResultTypeConfig)
 
@@ -221,7 +192,7 @@ class TestComparisonDataset:
             config=config,
             series=[series],
             data=data,
-            meta=meta
+            meta=meta,
         )
 
         assert comparison.warnings == []
@@ -236,20 +207,17 @@ class TestMaxMinDataset:
             result_type="MaxMinDrifts",
             direction=None,
             result_set_id=1,
-            display_name="Max/Min Drifts"
+            display_name="Max/Min Drifts",
         )
-        data = pd.DataFrame({
-            'Story': ['L3', 'L2', 'L1'],
-            'Max_X': [0.1, 0.15, 0.12],
-            'Max_Y': [0.08, 0.12, 0.09],
-        })
+        data = pd.DataFrame(
+            {
+                "Story": ["L3", "L2", "L1"],
+                "Max_X": [0.1, 0.15, 0.12],
+                "Max_Y": [0.08, 0.12, 0.09],
+            }
+        )
 
-        dataset = MaxMinDataset(
-            meta=meta,
-            data=data,
-            directions=("X", "Y"),
-            source_type="Drifts"
-        )
+        dataset = MaxMinDataset(meta=meta, data=data, directions=("X", "Y"), source_type="Drifts")
 
         assert dataset.meta == meta
         assert len(dataset.data) == 3
@@ -259,10 +227,7 @@ class TestMaxMinDataset:
     def test_default_values(self):
         """Test MaxMinDataset default values."""
         meta = ResultDatasetMeta(
-            result_type="MaxMinDrifts",
-            direction=None,
-            result_set_id=1,
-            display_name="Max/Min"
+            result_type="MaxMinDrifts", direction=None, result_set_id=1, display_name="Max/Min"
         )
         data = pd.DataFrame()
 
@@ -278,6 +243,7 @@ class TestComparisonBuilder:
     def test_build_global_comparison_imports(self):
         """Test that comparison builder can be imported."""
         from services.result_service.comparison_builder import build_global_comparison
+
         assert build_global_comparison is not None
 
     def test_build_global_comparison_with_mocks(self):
@@ -291,23 +257,22 @@ class TestComparisonBuilder:
         mock_config.decimal_places = 2
 
         # Create mock dataset
-        mock_data = pd.DataFrame({
-            'Story': ['L3', 'L2', 'L1'],
-            'TH01': [0.1, 0.15, 0.12],
-            'Avg': [0.1, 0.15, 0.12],
-        })
+        mock_data = pd.DataFrame(
+            {
+                "Story": ["L3", "L2", "L1"],
+                "TH01": [0.1, 0.15, 0.12],
+                "Avg": [0.1, 0.15, 0.12],
+            }
+        )
         mock_meta = ResultDatasetMeta(
-            result_type="Drifts",
-            direction="X",
-            result_set_id=1,
-            display_name="Drifts X"
+            result_type="Drifts", direction="X", result_set_id=1, display_name="Drifts X"
         )
         mock_dataset = ResultDataset(
             meta=mock_meta,
             data=mock_data,
             config=mock_config,
-            load_case_columns=['TH01'],
-            summary_columns=['Avg']
+            load_case_columns=["TH01"],
+            summary_columns=["Avg"],
         )
 
         # Create mock result set repository
@@ -325,7 +290,7 @@ class TestComparisonBuilder:
             metric="Avg",
             config=mock_config,
             get_dataset_func=mock_get_dataset,
-            result_set_repo=mock_result_set_repo
+            result_set_repo=mock_result_set_repo,
         )
 
         assert isinstance(result, ComparisonDataset)
@@ -355,7 +320,7 @@ class TestComparisonBuilder:
             metric="Avg",
             config=mock_config,
             get_dataset_func=mock_get_dataset,
-            result_set_repo=mock_result_set_repo
+            result_set_repo=mock_result_set_repo,
         )
 
         assert len(result.warnings) > 0
@@ -368,6 +333,7 @@ class TestMetadataBuilder:
     def test_metadata_module_imports(self):
         """Test that metadata module can be imported."""
         from services.result_service.metadata import build_display_label
+
         assert build_display_label is not None
 
     def test_build_display_label_with_direction(self):
@@ -401,6 +367,7 @@ class TestStoryProvider:
     def test_story_provider_imports(self):
         """Test that StoryProvider can be imported."""
         from services.result_service.story_loader import StoryProvider
+
         assert StoryProvider is not None
 
     def test_story_provider_initialization(self):

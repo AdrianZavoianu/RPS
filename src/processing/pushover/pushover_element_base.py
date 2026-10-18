@@ -38,6 +38,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class ResultTypeConfig:
     """Configuration for one result type within an importer."""
+
     name: str  # e.g., 'R2', 'R3', 'V2', 'V3'
     attr_name: str  # Attribute name on parse result, e.g., 'rotations_r2'
     cache_suffix: str  # Suffix for ElementResultsCache.result_type, e.g., '_R2'
@@ -154,10 +155,10 @@ class PushoverElementBaseImporter(BasePushoverImporter):
 
     def _create_stats_dict(self) -> Dict[str, Any]:
         """Create statistics dictionary based on result types."""
-        stats = {'errors': [], 'result_set_id': self.result_set_id}
+        stats = {"errors": [], "result_set_id": self.result_set_id}
         for config in self._get_result_types():
-            stats[f'x_{config.name.lower()}'] = 0
-            stats[f'y_{config.name.lower()}'] = 0
+            stats[f"x_{config.name.lower()}"] = 0
+            stats[f"y_{config.name.lower()}"] = 0
         return stats
 
     def _ensure_entities(self):
@@ -166,9 +167,9 @@ class PushoverElementBaseImporter(BasePushoverImporter):
 
         # Get data from first available direction
         if self.selected_load_cases_x:
-            results = parser.parse('X')
+            results = parser.parse("X")
         elif self.selected_load_cases_y:
-            results = parser.parse('Y')
+            results = parser.parse("Y")
         else:
             return
 
@@ -197,8 +198,8 @@ class PushoverElementBaseImporter(BasePushoverImporter):
         if sheet_name:
             raw_df = parser._read_sheet(sheet_name)
             for _, row in raw_df.iterrows():
-                unique_name = str(int(float(row['Unique Name'])))
-                story_name = str(row['Story'])
+                unique_name = str(int(float(row["Unique Name"])))
+                story_name = str(row["Story"])
                 self.unique_name_story_map[unique_name] = story_name
 
             # Create stories
@@ -207,7 +208,7 @@ class PushoverElementBaseImporter(BasePushoverImporter):
 
     def _import_direction(self, direction: str, selected_load_cases: Set[str]) -> Dict:
         """Import data for one direction."""
-        stats = {'errors': []}
+        stats = {"errors": []}
         parser = self._get_parser()
         results = parser.parse(direction)
 
@@ -220,10 +221,7 @@ class PushoverElementBaseImporter(BasePushoverImporter):
         return stats
 
     def _import_result_type(
-        self,
-        df: pd.DataFrame,
-        config: ResultTypeConfig,
-        selected_load_cases: Set[str]
+        self, df: pd.DataFrame, config: ResultTypeConfig, selected_load_cases: Set[str]
     ) -> int:
         """Import one result type from DataFrame.
 
@@ -288,7 +286,7 @@ class PushoverElementBaseImporter(BasePushoverImporter):
 
         self.session.query(ElementResultsCache).filter(
             ElementResultsCache.result_set_id == self.result_set_id,
-            ElementResultsCache.result_type.in_(result_type_names)
+            ElementResultsCache.result_type.in_(result_type_names),
         ).delete(synchronize_session=False)
 
         # Build cache for each result type
@@ -320,18 +318,21 @@ class PushoverElementBaseImporter(BasePushoverImporter):
 
         # Query all records for this result type
         model_class = config.model_class
-        records = self.session.query(
-            model_class,
-            LoadCase.name,
-            model_class.element_id,
-            model_class.story_id,
-            model_class.story_sort_order
-        ).join(
-            LoadCase, model_class.load_case_id == LoadCase.id
-        ).filter(
-            model_class.load_case_id.in_(load_case_ids),
-            *self._get_cache_query_filters(config, model_class)
-        ).all()
+        records = (
+            self.session.query(
+                model_class,
+                LoadCase.name,
+                model_class.element_id,
+                model_class.story_id,
+                model_class.story_sort_order,
+            )
+            .join(LoadCase, model_class.load_case_id == LoadCase.id)
+            .filter(
+                model_class.load_case_id.in_(load_case_ids),
+                *self._get_cache_query_filters(config, model_class),
+            )
+            .all()
+        )
 
         logger.info(f"Query returned {len(records)} records for {config.name}")
 
@@ -344,12 +345,12 @@ class PushoverElementBaseImporter(BasePushoverImporter):
             key = (element_id, story_id)
             if key not in element_story_data:
                 element_story_data[key] = {
-                    'results_matrix': {},
-                    'story_sort_order': story_sort_order
+                    "results_matrix": {},
+                    "story_sort_order": story_sort_order,
                 }
             # Get value from record using model_field
             value = getattr(record, config.model_field)
-            element_story_data[key]['results_matrix'][load_case_name] = value
+            element_story_data[key]["results_matrix"][load_case_name] = value
 
         # Create cache entries
         result_type = f"{self._get_cache_base_name()}{config.cache_suffix}"
@@ -360,8 +361,8 @@ class PushoverElementBaseImporter(BasePushoverImporter):
                 element_id=element_id,
                 story_id=story_id,
                 result_type=result_type,
-                story_sort_order=data['story_sort_order'],
-                results_matrix=data['results_matrix']
+                story_sort_order=data["story_sort_order"],
+                results_matrix=data["results_matrix"],
             )
             self.session.add(cache_entry)
 

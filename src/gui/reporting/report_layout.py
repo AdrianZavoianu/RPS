@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 # A4 dimensions in mm at 2.5 scale = pixels
-A4_WIDTH_PX = 525   # 210mm * 2.5
+A4_WIDTH_PX = 525  # 210mm * 2.5
 A4_HEIGHT_PX = 743  # 297mm * 2.5
 
 # Page layout in pixels (direct values for precision)

@@ -24,14 +24,20 @@ class ReportWindow(QDialog):
     - Print and Export buttons
     """
 
-    def __init__(self, runtime: ProjectRuntime, result_set_id: int, parent=None, analysis_context: str = 'NLTHA'):
+    def __init__(
+        self,
+        runtime: ProjectRuntime,
+        result_set_id: int,
+        parent=None,
+        analysis_context: str = "NLTHA",
+    ):
         super().__init__(parent)
         self.runtime = runtime
         self.result_set_id = result_set_id
         self.analysis_context = analysis_context
 
         # Set window title based on context
-        context_label = "Pushover Report" if analysis_context == 'Pushover' else "Report"
+        context_label = "Pushover Report" if analysis_context == "Pushover" else "Report"
         self.setWindowTitle(f"{context_label} - {runtime.project.name}")
         self.setMinimumSize(1200, 800)
         self.setModal(True)
@@ -54,8 +60,12 @@ class ReportWindow(QDialog):
         layout.setSpacing(0)
 
         # Report view takes up the entire dialog
-        logger.info(f"ReportWindow: Creating ReportView for result_set_id={self.result_set_id} (context={self.analysis_context})")
-        self.report_view = ReportView(self.runtime, parent=self, analysis_context=self.analysis_context)
+        logger.info(
+            f"ReportWindow: Creating ReportView for result_set_id={self.result_set_id} (context={self.analysis_context})"
+        )
+        self.report_view = ReportView(
+            self.runtime, parent=self, analysis_context=self.analysis_context
+        )
         logger.info(f"ReportWindow: ReportView created, size={self.report_view.size()}")
         self.report_view.set_result_set(self.result_set_id)
         layout.addWidget(self.report_view)
@@ -68,7 +78,4 @@ class ReportWindow(QDialog):
         screen = self.screen().availableGeometry()
         self.resize(int(screen.width() * 0.85), int(screen.height() * 0.85))
         # Center the dialog
-        self.move(
-            (screen.width() - self.width()) // 2,
-            (screen.height() - self.height()) // 2
-        )
+        self.move((screen.width() - self.width()) // 2, (screen.height() - self.height()) // 2)

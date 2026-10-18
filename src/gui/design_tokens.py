@@ -394,7 +394,7 @@ class FormStyles:
     @staticmethod
     def header_label(size: str = "header") -> str:
         """Style for header labels.
-        
+
         Args:
             size: Typography size key ("header", "subheader", etc.)
         """

@@ -81,9 +81,7 @@ def test_unselected_load_cases_skipped(db_session, sample_project, sample_result
     assert entry.results_matrix == {"Push_X+": 80.0}
 
 
-def test_load_cases_reused_or_created_as_pushover(
-    db_session, sample_project, sample_result_set
-):
+def test_load_cases_reused_or_created_as_pushover(db_session, sample_project, sample_result_set):
     existing = LoadCase(project_id=sample_project.id, name="Push_X+", case_type="Pushover")
     db_session.add(existing)
     db_session.commit()
@@ -107,9 +105,7 @@ def test_load_cases_reused_or_created_as_pushover(
     assert created.case_type == "Pushover"
 
 
-def test_reimport_replaces_existing_cache_entries(
-    db_session, sample_project, sample_result_set
-):
+def test_reimport_replaces_existing_cache_entries(db_session, sample_project, sample_result_set):
     results = PushoverJointReactionsResults(
         max_reactions=_wide_df([("Base", "1", "1001", 80.0)], ["Push_X+"]),
         min_reactions=_wide_df([("Base", "1", "1001", -30.0)], ["Push_X+"]),
@@ -129,9 +125,7 @@ def test_reimport_replaces_existing_cache_entries(
     assert db_session.query(JointResultsCache).count() == 2
 
 
-def test_stats_merged_with_direction_prefixes(
-    db_session, sample_project, sample_result_set
-):
+def test_stats_merged_with_direction_prefixes(db_session, sample_project, sample_result_set):
     x_results = PushoverJointReactionsResults(
         max_reactions=_wide_df([("Base", "1", "1001", 80.0)], ["Push_X+"]),
         min_reactions=_wide_df([("Base", "1", "1001", -30.0)], ["Push_X+"]),

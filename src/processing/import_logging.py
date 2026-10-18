@@ -82,7 +82,10 @@ def log_import_complete(
             "project": project_name,
             "result_set": result_set_name,
             "file": file_name,
-            "records": {k: stats.get(k) for k in ("drifts", "accelerations", "forces", "displacements", "soil_pressures")},
+            "records": {
+                k: stats.get(k)
+                for k in ("drifts", "accelerations", "forces", "displacements", "soil_pressures")
+            },
             "load_cases": stats.get("load_cases"),
             "stories": stats.get("stories"),
             "errors": len(stats.get("errors", [])) if isinstance(stats.get("errors"), list) else 0,

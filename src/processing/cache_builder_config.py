@@ -33,51 +33,53 @@ from typing import Dict, List, Optional, Type
 
 class CacheType(Enum):
     """Type of cache table to use."""
-    GLOBAL = "global"      # Uses results_cache table
-    ELEMENT = "element"    # Uses element_results_cache table
-    JOINT = "joint"        # Uses joint_results_cache table
+
+    GLOBAL = "global"  # Uses results_cache table
+    ELEMENT = "element"  # Uses element_results_cache table
+    JOINT = "joint"  # Uses joint_results_cache table
 
 
 class GroupingStrategy(Enum):
     """How to group records into cache entries."""
-    BY_STORY = "by_story"                     # One entry per story (global results)
-    BY_ELEMENT_STORY = "by_element_story"     # One entry per element-story pair
+
+    BY_STORY = "by_story"  # One entry per story (global results)
+    BY_ELEMENT_STORY = "by_element_story"  # One entry per element-story pair
     BY_ELEMENT_DIRECTION_STORY = "by_element_direction_story"  # element, direction, story
-    BY_UNIQUE_NAME = "by_unique_name"         # One entry per unique_name (joints)
+    BY_UNIQUE_NAME = "by_unique_name"  # One entry per unique_name (joints)
 
 
 @dataclass
 class CacheConfig:
     """Configuration for a cache type."""
-    
+
     # Identity
     name: str
     description: str
-    
+
     # Cache destination
     cache_type: CacheType
     result_type: str  # e.g., "Drifts", "WallShears_V2"
-    
+
     # Source configuration
     model_module: str  # e.g., "database.models"
-    model_class: str   # e.g., "StoryDrift"
-    
+    model_class: str  # e.g., "StoryDrift"
+
     # Value field to extract
-    value_field: str   # e.g., "drift", "force", "rotation"
-    
+    value_field: str  # e.g., "drift", "force", "rotation"
+
     # For envelope data (NLTHA), use max_value_field if present
     max_value_field: Optional[str] = None  # e.g., "max_drift"
-    
+
     # Grouping strategy
     grouping: GroupingStrategy = GroupingStrategy.BY_STORY
-    
+
     # For direction-based results (V2/V3, R2/R3)
     direction_field: Optional[str] = None  # Field name for direction
     directions: List[str] = field(default_factory=list)  # Valid directions
-    
+
     # For element-based caches
     element_type: Optional[str] = None  # "Wall", "Column", "Beam", "Quad"
-    
+
     # Additional filters
     requires_result_category: bool = True
     requires_result_set: bool = False  # Some join on result_set_id
@@ -88,7 +90,6 @@ class CacheConfig:
 # =============================================================================
 
 GLOBAL_CACHE_CONFIGS: Dict[str, CacheConfig] = {
-    
     "drifts": CacheConfig(
         name="drifts",
         description="Story drift results",
@@ -100,7 +101,6 @@ GLOBAL_CACHE_CONFIGS: Dict[str, CacheConfig] = {
         direction_field="direction",
         grouping=GroupingStrategy.BY_STORY,
     ),
-    
     "accelerations": CacheConfig(
         name="accelerations",
         description="Story acceleration results",
@@ -112,7 +112,6 @@ GLOBAL_CACHE_CONFIGS: Dict[str, CacheConfig] = {
         direction_field="direction",
         grouping=GroupingStrategy.BY_STORY,
     ),
-    
     "forces": CacheConfig(
         name="forces",
         description="Story force (base shear) results",
@@ -124,7 +123,6 @@ GLOBAL_CACHE_CONFIGS: Dict[str, CacheConfig] = {
         direction_field="direction",
         grouping=GroupingStrategy.BY_STORY,
     ),
-    
     "displacements": CacheConfig(
         name="displacements",
         description="Story displacement results",
@@ -144,7 +142,6 @@ GLOBAL_CACHE_CONFIGS: Dict[str, CacheConfig] = {
 # =============================================================================
 
 ELEMENT_CACHE_CONFIGS: Dict[str, CacheConfig] = {
-    
     # Wall shears
     "wall_shears_v2": CacheConfig(
         name="wall_shears_v2",
@@ -159,7 +156,6 @@ ELEMENT_CACHE_CONFIGS: Dict[str, CacheConfig] = {
         element_type="Wall",
         grouping=GroupingStrategy.BY_ELEMENT_DIRECTION_STORY,
     ),
-    
     "wall_shears_v3": CacheConfig(
         name="wall_shears_v3",
         description="Wall (pier) V3 shear forces",
@@ -173,7 +169,6 @@ ELEMENT_CACHE_CONFIGS: Dict[str, CacheConfig] = {
         element_type="Wall",
         grouping=GroupingStrategy.BY_ELEMENT_DIRECTION_STORY,
     ),
-    
     # Column shears
     "column_shears_v2": CacheConfig(
         name="column_shears_v2",
@@ -188,7 +183,6 @@ ELEMENT_CACHE_CONFIGS: Dict[str, CacheConfig] = {
         element_type="Column",
         grouping=GroupingStrategy.BY_ELEMENT_DIRECTION_STORY,
     ),
-    
     "column_shears_v3": CacheConfig(
         name="column_shears_v3",
         description="Column V3 shear forces",
@@ -202,7 +196,6 @@ ELEMENT_CACHE_CONFIGS: Dict[str, CacheConfig] = {
         element_type="Column",
         grouping=GroupingStrategy.BY_ELEMENT_DIRECTION_STORY,
     ),
-    
     # Column rotations
     "column_rotations_r2": CacheConfig(
         name="column_rotations_r2",
@@ -218,7 +211,6 @@ ELEMENT_CACHE_CONFIGS: Dict[str, CacheConfig] = {
         element_type="Column",
         grouping=GroupingStrategy.BY_ELEMENT_DIRECTION_STORY,
     ),
-    
     "column_rotations_r3": CacheConfig(
         name="column_rotations_r3",
         description="Column R3 plastic rotations",
@@ -233,7 +225,6 @@ ELEMENT_CACHE_CONFIGS: Dict[str, CacheConfig] = {
         element_type="Column",
         grouping=GroupingStrategy.BY_ELEMENT_DIRECTION_STORY,
     ),
-    
     # Beam rotations
     "beam_rotations": CacheConfig(
         name="beam_rotations",
@@ -247,7 +238,6 @@ ELEMENT_CACHE_CONFIGS: Dict[str, CacheConfig] = {
         element_type="Beam",
         grouping=GroupingStrategy.BY_ELEMENT_STORY,
     ),
-    
     # Quad rotations
     "quad_rotations": CacheConfig(
         name="quad_rotations",
@@ -269,7 +259,6 @@ ELEMENT_CACHE_CONFIGS: Dict[str, CacheConfig] = {
 # =============================================================================
 
 JOINT_CACHE_CONFIGS: Dict[str, CacheConfig] = {
-    
     "soil_pressures": CacheConfig(
         name="soil_pressures",
         description="Foundation soil pressures (minimum envelope)",
@@ -281,7 +270,6 @@ JOINT_CACHE_CONFIGS: Dict[str, CacheConfig] = {
         grouping=GroupingStrategy.BY_UNIQUE_NAME,
         requires_result_set=True,
     ),
-    
     "vertical_displacements": CacheConfig(
         name="vertical_displacements",
         description="Vertical displacements (minimum envelope)",
@@ -311,22 +299,22 @@ ALL_CACHE_CONFIGS: Dict[str, CacheConfig] = {
 # Helper Functions
 # =============================================================================
 
+
 def get_cache_config(config_name: str) -> CacheConfig:
     """Get configuration for a cache type.
-    
+
     Args:
         config_name: Name of the cache config (e.g., "drifts", "wall_shears_v2")
-        
+
     Returns:
         CacheConfig for the type
-        
+
     Raises:
         KeyError: If config_name not found
     """
     if config_name not in ALL_CACHE_CONFIGS:
         raise KeyError(
-            f"Unknown cache config: {config_name}. "
-            f"Available: {list(ALL_CACHE_CONFIGS.keys())}"
+            f"Unknown cache config: {config_name}. " f"Available: {list(ALL_CACHE_CONFIGS.keys())}"
         )
     return ALL_CACHE_CONFIGS[config_name]
 
@@ -334,7 +322,8 @@ def get_cache_config(config_name: str) -> CacheConfig:
 def get_configs_by_cache_type(cache_type: CacheType) -> Dict[str, CacheConfig]:
     """Get all configs for a specific cache type."""
     return {
-        name: config for name, config in ALL_CACHE_CONFIGS.items()
+        name: config
+        for name, config in ALL_CACHE_CONFIGS.items()
         if config.cache_type == cache_type
     }
 
@@ -342,6 +331,7 @@ def get_configs_by_cache_type(cache_type: CacheType) -> Dict[str, CacheConfig]:
 def get_configs_by_element_type(element_type: str) -> Dict[str, CacheConfig]:
     """Get all configs for a specific element type."""
     return {
-        name: config for name, config in ALL_CACHE_CONFIGS.items()
+        name: config
+        for name, config in ALL_CACHE_CONFIGS.items()
         if config.element_type == element_type
     }

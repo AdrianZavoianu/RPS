@@ -10,7 +10,6 @@ from database.repositories import ProjectRepository, ResultSetRepository
 from .pushover_curve_parser import PushoverParser
 from .pushover_transformer import PushoverTransformer
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -29,7 +28,7 @@ class PushoverImporter:
         result_set_name: str,
         base_story: str,
         direction: str = None,
-        overwrite: bool = False
+        overwrite: bool = False,
     ) -> dict:
         """
         Import pushover curve data from Excel file for a specific direction.
@@ -52,9 +51,7 @@ class PushoverImporter:
             raise FileNotFoundError(f"File not found: {file_path}")
 
         # Get or create result set
-        result_set = self._get_or_create_result_set(
-            project_id, result_set_name, overwrite
-        )
+        result_set = self._get_or_create_result_set(project_id, result_set_name, overwrite)
 
         # Parse Excel file
         logger.info("Parsing pushover curves...")
@@ -63,8 +60,9 @@ class PushoverImporter:
 
         # Filter curves by direction if specified
         if direction:
-            curves = {name: curve for name, curve in all_curves.items()
-                     if curve.direction == direction}
+            curves = {
+                name: curve for name, curve in all_curves.items() if curve.direction == direction
+            }
             logger.info(f"Filtered to {len(curves)} curves for direction {direction}")
         else:
             curves = all_curves
@@ -80,30 +78,25 @@ class PushoverImporter:
         if overwrite:
             transformer.delete_existing_cases(project_id, result_set.id)
 
-        pushover_cases = transformer.transform_curves(
-            curves, project_id, result_set.id, base_story
-        )
+        pushover_cases = transformer.transform_curves(curves, project_id, result_set.id, base_story)
 
         # Save to database
         logger.info("Saving to database...")
         transformer.save_pushover_cases(pushover_cases)
 
         stats = {
-            'result_set_id': result_set.id,
-            'result_set_name': result_set.name,
-            'direction': direction,
-            'curves_imported': len(curves),
-            'total_points': sum(len(case.curve_points) for case in pushover_cases)
+            "result_set_id": result_set.id,
+            "result_set_name": result_set.name,
+            "direction": direction,
+            "curves_imported": len(curves),
+            "total_points": sum(len(case.curve_points) for case in pushover_cases),
         }
 
         logger.info(f"Pushover import completed: {stats}")
         return stats
 
     def _get_or_create_result_set(
-        self,
-        project_id: int,
-        result_set_name: str,
-        overwrite: bool
+        self, project_id: int, result_set_name: str, overwrite: bool
     ) -> ResultSet:
         """Get existing or create new result set for pushover data."""
         # Check if result set exists
@@ -111,8 +104,7 @@ class PushoverImporter:
 
         if exists and not overwrite:
             raise ValueError(
-                f"Result set '{result_set_name}' already exists. "
-                f"Use overwrite=True to replace."
+                f"Result set '{result_set_name}' already exists. " f"Use overwrite=True to replace."
             )
 
         if exists:
@@ -122,7 +114,7 @@ class PushoverImporter:
         result_set = self.result_set_repo.get_or_create(project_id, result_set_name)
 
         # Update analysis_type to Pushover
-        result_set.analysis_type = 'Pushover'
+        result_set.analysis_type = "Pushover"
         result_set.description = "Pushover analysis results"
         self.session.commit()
 

@@ -43,7 +43,9 @@ def test_result_view_controller_only_maps_headers_in_pushover_context():
     fake_repo = _FakeCacheRepo(["Push-Mod-X+Ecc+_UX"])
     controller = ProjectDetailController(project_id=1, cache_repo=fake_repo)
     controller._pushover_mappings[5] = {"Push-Mod-X+Ecc+": "Px1"}
-    view_controller = ResultViewController(project_id=1, cache_repo=fake_repo, controller=controller)
+    view_controller = ResultViewController(
+        project_id=1, cache_repo=fake_repo, controller=controller
+    )
 
     headers = ["Story", "Push-Mod-X+Ecc+"]
 
@@ -176,8 +178,8 @@ def test_selection_state_transitions_preserve_unset_fields():
     # Other fields should be preserved
     assert controller.selection.result_type == "Forces"
     assert controller.selection.result_set_id == 1  # Preserved
-    assert controller.selection.direction == "X"    # Preserved
-    assert controller.selection.element_id == 0     # Preserved
+    assert controller.selection.direction == "X"  # Preserved
+    assert controller.selection.element_id == 0  # Preserved
 
 
 def test_selection_state_transitions_from_global_to_element():
@@ -224,7 +226,7 @@ def test_selection_state_transitions_between_result_sets():
 
     assert controller.selection.result_set_id == 2
     assert controller.selection.result_type == "Drifts"  # Preserved
-    assert controller.selection.direction == "X"         # Preserved
+    assert controller.selection.direction == "X"  # Preserved
 
 
 def test_context_switch_preserves_selection():
@@ -277,7 +279,9 @@ def test_view_controller_mapping_returns_original_when_not_pushover():
     """Test that ResultViewController returns original headers in NLTHA context."""
     fake_repo = _FakeCacheRepo(["Push-Mod-X+Ecc+_UX"])
     controller = ProjectDetailController(project_id=1, cache_repo=fake_repo)
-    view_controller = ResultViewController(project_id=1, cache_repo=fake_repo, controller=controller)
+    view_controller = ResultViewController(
+        project_id=1, cache_repo=fake_repo, controller=controller
+    )
 
     # Set up mapping
     controller._pushover_mappings[1] = {"Push-Mod-X+Ecc+": "Px1"}
@@ -294,7 +298,9 @@ def test_view_controller_mapping_handles_missing_keys():
     """Test that ResultViewController handles headers not in mapping."""
     fake_repo = _FakeCacheRepo(["Push-Mod-X+Ecc+_UX"])
     controller = ProjectDetailController(project_id=1, cache_repo=fake_repo)
-    view_controller = ResultViewController(project_id=1, cache_repo=fake_repo, controller=controller)
+    view_controller = ResultViewController(
+        project_id=1, cache_repo=fake_repo, controller=controller
+    )
 
     # Set up partial mapping
     controller._pushover_mappings[1] = {"Push-Mod-X+Ecc+": "Px1"}

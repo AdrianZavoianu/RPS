@@ -47,9 +47,7 @@ def rotation_env(db_session, sample_project, sample_result_set):
     )
 
 
-def test_quad_rotations_convert_to_percent_and_sort_by_story_order(
-    db_session, rotation_env
-):
+def test_quad_rotations_convert_to_percent_and_sort_by_story_order(db_session, rotation_env):
     env = rotation_env
     db_session.add_all(
         [
@@ -75,9 +73,7 @@ def test_quad_rotations_convert_to_percent_and_sort_by_story_order(
     )
     db_session.commit()
 
-    df = build_quad_rotations_dataset(
-        db_session, env.project.id, env.result_set.id, "Max"
-    )
+    df = build_quad_rotations_dataset(db_session, env.project.id, env.result_set.id, "Max")
 
     assert list(df["StoryOrder"]) == [0, 5]
     assert list(df["Story"]) == ["Base", "Roof"]
@@ -100,9 +96,7 @@ def test_quad_rotations_fall_back_to_element_results_cache(db_session, rotation_
     )
     db_session.commit()
 
-    df = build_quad_rotations_dataset(
-        db_session, env.project.id, env.result_set.id, "Max"
-    )
+    df = build_quad_rotations_dataset(db_session, env.project.id, env.result_set.id, "Max")
 
     assert len(df) == 1
     assert df.loc[0, "Rotation"] == pytest.approx(0.2)
@@ -110,9 +104,7 @@ def test_quad_rotations_fall_back_to_element_results_cache(db_session, rotation_
     assert df.loc[0, "LoadCase"] == "Push_X+"
 
 
-def test_column_rotations_envelope_direction_and_pushover_rows(
-    db_session, rotation_env
-):
+def test_column_rotations_envelope_direction_and_pushover_rows(db_session, rotation_env):
     env = rotation_env
     db_session.add_all(
         [
@@ -138,12 +130,8 @@ def test_column_rotations_envelope_direction_and_pushover_rows(
     )
     db_session.commit()
 
-    max_df = build_column_rotations_dataset(
-        db_session, env.project.id, env.result_set.id, "Max"
-    )
-    min_df = build_column_rotations_dataset(
-        db_session, env.project.id, env.result_set.id, "Min"
-    )
+    max_df = build_column_rotations_dataset(db_session, env.project.id, env.result_set.id, "Max")
+    min_df = build_column_rotations_dataset(db_session, env.project.id, env.result_set.id, "Min")
 
     max_by_dir = dict(zip(max_df["Direction"], max_df["Rotation"]))
     assert max_by_dir["R2"] == pytest.approx(0.3)
@@ -175,12 +163,8 @@ def test_beam_rotations_honour_step_type(db_session, rotation_env):
     )
     db_session.commit()
 
-    max_df = build_beam_rotations_dataset(
-        db_session, env.project.id, env.result_set.id, "Max"
-    )
-    min_df = build_beam_rotations_dataset(
-        db_session, env.project.id, env.result_set.id, "Min"
-    )
+    max_df = build_beam_rotations_dataset(db_session, env.project.id, env.result_set.id, "Max")
+    min_df = build_beam_rotations_dataset(db_session, env.project.id, env.result_set.id, "Min")
 
     assert max_df["Rotation"].tolist() == pytest.approx([0.4])
     assert min_df["Rotation"].tolist() == pytest.approx([-0.3])

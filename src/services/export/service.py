@@ -2,6 +2,7 @@
 
 Provides export functionality for result data in Excel and CSV formats.
 """
+
 import logging
 from typing import Optional, Callable
 from pathlib import Path
@@ -50,6 +51,7 @@ class ExportOptions:
 @dataclass
 class ProjectExportExcelOptions:
     """Options for Excel project export."""
+
     output_path: Path
     include_all_results: bool = True
     result_set_ids: Optional[list[int]] = None  # None = all sets
@@ -101,7 +103,7 @@ class ExportService:
     def export_result_type(
         self,
         options: ExportOptions,
-        progress_callback: Optional[Callable[[str, int, int], None]] = None
+        progress_callback: Optional[Callable[[str, int, int], None]] = None,
     ) -> None:
         """Export single result type to file.
 
@@ -130,9 +132,7 @@ class ExportService:
         # Step 3: Get dataset using correct ResultDataService API (no element_id parameter!)
         with timer.measure("load_dataset"):
             dataset = self.result_service.get_standard_dataset(
-                result_type=base_type,
-                direction=direction,
-                result_set_id=options.result_set_id
+                result_type=base_type, direction=direction, result_set_id=options.result_set_id
             )
 
         with timer.measure("write_output"):
@@ -165,9 +165,12 @@ class ExportService:
         # Use context.session() to create session (correct pattern)
         with self.context.session() as session:
             # Query GlobalResultsCache for available types
-            global_types = session.query(GlobalResultsCache.result_type).filter(
-                GlobalResultsCache.result_set_id == result_set_id
-            ).distinct().all()
+            global_types = (
+                session.query(GlobalResultsCache.result_type)
+                .filter(GlobalResultsCache.result_set_id == result_set_id)
+                .distinct()
+                .all()
+            )
 
             available.extend([rt[0] for rt in global_types])
 
@@ -181,7 +184,9 @@ class ExportService:
         """Get result config for a result type."""
         return get_result_config(result_type)
 
-    def get_element_export_dataframe(self, result_type: str, result_set_id: int, is_pushover: bool = False):
+    def get_element_export_dataframe(
+        self, result_type: str, result_set_id: int, is_pushover: bool = False
+    ):
         """Get combined DataFrame for all elements of a result type.
 
         Args:
@@ -206,18 +211,17 @@ class ExportService:
 
             # Query all cache entries for this result type
             # Order by cache entry id to preserve source Excel order
-            entries = session.query(
-                ElementResultsCache, Element, Story
-            ).join(
-                Element, ElementResultsCache.element_id == Element.id
-            ).join(
-                Story, ElementResultsCache.story_id == Story.id
-            ).filter(
-                ElementResultsCache.result_set_id == result_set_id,
-                ElementResultsCache.result_type == result_type
-            ).order_by(
-                ElementResultsCache.id
-            ).all()
+            entries = (
+                session.query(ElementResultsCache, Element, Story)
+                .join(Element, ElementResultsCache.element_id == Element.id)
+                .join(Story, ElementResultsCache.story_id == Story.id)
+                .filter(
+                    ElementResultsCache.result_set_id == result_set_id,
+                    ElementResultsCache.result_type == result_type,
+                )
+                .order_by(ElementResultsCache.id)
+                .all()
+            )
 
             if not entries:
                 return None
@@ -264,20 +268,14 @@ class ExportService:
                 has_step_type = False
 
             # Query all beam rotations for this result set, ordered by BeamRotation.id to preserve source order
-            query = session.query(
-                BeamRotation, Element, Story, LoadCase
-            ).join(
-                Element, BeamRotation.element_id == Element.id
-            ).join(
-                Story, BeamRotation.story_id == Story.id
-            ).join(
-                LoadCase, BeamRotation.load_case_id == LoadCase.id
-            ).join(
-                ResultCategory, BeamRotation.result_category_id == ResultCategory.id
-            ).filter(
-                ResultCategory.result_set_id == result_set_id
-            ).order_by(
-                BeamRotation.id  # Use record ID to preserve insertion order
+            query = (
+                session.query(BeamRotation, Element, Story, LoadCase)
+                .join(Element, BeamRotation.element_id == Element.id)
+                .join(Story, BeamRotation.story_id == Story.id)
+                .join(LoadCase, BeamRotation.load_case_id == LoadCase.id)
+                .join(ResultCategory, BeamRotation.result_category_id == ResultCategory.id)
+                .filter(ResultCategory.result_set_id == result_set_id)
+                .order_by(BeamRotation.id)  # Use record ID to preserve insertion order
             )
 
             results = query.all()
@@ -310,7 +308,7 @@ class ExportService:
                     br.hinge or "",
                     br.generated_hinge or "",
                     br.rel_dist if br.rel_dist is not None else 0.0,
-                    step_type_val
+                    step_type_val,
                 )
 
                 if row_key not in row_data:
@@ -338,7 +336,15 @@ class ExportService:
             df = pd.DataFrame(rows)
 
             # Reorder columns: metadata first, then load cases, then summary
-            meta_cols = ["Story", "Frame/Wall", "Unique Name", "Step Type", "Hinge", "Hinge ID", "Rel Dist"]
+            meta_cols = [
+                "Story",
+                "Frame/Wall",
+                "Unique Name",
+                "Step Type",
+                "Hinge",
+                "Hinge ID",
+                "Rel Dist",
+            ]
             lc_cols = [c for c in load_cases if c in df.columns]
             df = df[[c for c in meta_cols if c in df.columns] + lc_cols]
 
@@ -356,7 +362,7 @@ class ExportService:
     def export_project_excel(
         self,
         options: ProjectExportExcelOptions,
-        progress_callback: Optional[Callable[[str, int, int], None]] = None
+        progress_callback: Optional[Callable[[str, int, int], None]] = None,
     ) -> None:
         """Export complete project to Excel workbook with metadata."""
         exporter = ProjectExcelExporter(self.context, self.result_service, self.APP_VERSION)
@@ -385,61 +391,72 @@ class ExportService:
         # Query project database
         with self.context.session() as session:
             # Result sets
-            result_sets = session.query(ResultSet).filter(
-                ResultSet.project_id == self.result_service.project_id
-            ).all()
+            result_sets = (
+                session.query(ResultSet)
+                .filter(ResultSet.project_id == self.result_service.project_id)
+                .all()
+            )
 
             # Result categories (no project_id, linked via result_set_id)
             result_set_ids = [rs.id for rs in result_sets]
-            result_categories = session.query(ResultCategory).filter(
-                ResultCategory.result_set_id.in_(result_set_ids)
-            ).all() if result_set_ids else []
+            result_categories = (
+                session.query(ResultCategory)
+                .filter(ResultCategory.result_set_id.in_(result_set_ids))
+                .all()
+                if result_set_ids
+                else []
+            )
 
             # Load cases
-            load_cases = session.query(LoadCase).filter(
-                LoadCase.project_id == self.result_service.project_id
-            ).all()
+            load_cases = (
+                session.query(LoadCase)
+                .filter(LoadCase.project_id == self.result_service.project_id)
+                .all()
+            )
 
             # Stories
-            stories = session.query(Story).filter(
-                Story.project_id == self.result_service.project_id
-            ).order_by(Story.sort_order).all()
+            stories = (
+                session.query(Story)
+                .filter(Story.project_id == self.result_service.project_id)
+                .order_by(Story.sort_order)
+                .all()
+            )
 
             # Elements
-            elements = session.query(Element).filter(
-                Element.project_id == self.result_service.project_id
-            ).order_by(Element.element_type, Element.name).all()
+            elements = (
+                session.query(Element)
+                .filter(Element.project_id == self.result_service.project_id)
+                .order_by(Element.element_type, Element.name)
+                .all()
+            )
 
             return {
-                'catalog_project': catalog_project,
-                'summary': summary,
-                'result_sets': result_sets,
-                'result_categories': result_categories,
-                'load_cases': load_cases,
-                'stories': stories,
-                'elements': elements,
+                "catalog_project": catalog_project,
+                "summary": summary,
+                "result_sets": result_sets,
+                "result_categories": result_categories,
+                "load_cases": load_cases,
+                "stories": stories,
+                "elements": elements,
             }
 
-    def _get_normalized_drift_dataframe(self, session, result_set_id: int, direction: str) -> pd.DataFrame:
+    def _get_normalized_drift_dataframe(
+        self, session, result_set_id: int, direction: str
+    ) -> pd.DataFrame:
         """Get drift data from story_drifts table."""
         from database.models import StoryDrift, Story, LoadCase, ResultCategory
 
-        query = session.query(
-            Story.name.label('Story'),
-            LoadCase.name.label('LoadCase'),
-            StoryDrift.drift
-        ).join(
-            Story, StoryDrift.story_id == Story.id
-        ).join(
-            LoadCase, StoryDrift.load_case_id == LoadCase.id
-        ).join(
-            ResultCategory, StoryDrift.result_category_id == ResultCategory.id
-        ).filter(
-            StoryDrift.direction == direction,
-            ResultCategory.result_set_id == result_set_id
-        ).order_by(
-            StoryDrift.story_sort_order,
-            LoadCase.name
+        query = (
+            session.query(
+                Story.name.label("Story"), LoadCase.name.label("LoadCase"), StoryDrift.drift
+            )
+            .join(Story, StoryDrift.story_id == Story.id)
+            .join(LoadCase, StoryDrift.load_case_id == LoadCase.id)
+            .join(ResultCategory, StoryDrift.result_category_id == ResultCategory.id)
+            .filter(
+                StoryDrift.direction == direction, ResultCategory.result_set_id == result_set_id
+            )
+            .order_by(StoryDrift.story_sort_order, LoadCase.name)
         )
 
         results = query.all()
@@ -450,31 +467,31 @@ class ExportService:
         data = {}
         for story, load_case, value in results:
             if story not in data:
-                data[story] = {'Story': story}
+                data[story] = {"Story": story}
             data[story][load_case] = value
 
         return pd.DataFrame(list(data.values()))
 
-    def _get_normalized_acceleration_dataframe(self, session, result_set_id: int, direction: str) -> pd.DataFrame:
+    def _get_normalized_acceleration_dataframe(
+        self, session, result_set_id: int, direction: str
+    ) -> pd.DataFrame:
         """Get acceleration data from story_accelerations table."""
         from database.models import StoryAcceleration, Story, LoadCase, ResultCategory
 
-        query = session.query(
-            Story.name.label('Story'),
-            LoadCase.name.label('LoadCase'),
-            StoryAcceleration.acceleration
-        ).join(
-            Story, StoryAcceleration.story_id == Story.id
-        ).join(
-            LoadCase, StoryAcceleration.load_case_id == LoadCase.id
-        ).join(
-            ResultCategory, StoryAcceleration.result_category_id == ResultCategory.id
-        ).filter(
-            StoryAcceleration.direction == direction,
-            ResultCategory.result_set_id == result_set_id
-        ).order_by(
-            StoryAcceleration.story_sort_order,
-            LoadCase.name
+        query = (
+            session.query(
+                Story.name.label("Story"),
+                LoadCase.name.label("LoadCase"),
+                StoryAcceleration.acceleration,
+            )
+            .join(Story, StoryAcceleration.story_id == Story.id)
+            .join(LoadCase, StoryAcceleration.load_case_id == LoadCase.id)
+            .join(ResultCategory, StoryAcceleration.result_category_id == ResultCategory.id)
+            .filter(
+                StoryAcceleration.direction == direction,
+                ResultCategory.result_set_id == result_set_id,
+            )
+            .order_by(StoryAcceleration.story_sort_order, LoadCase.name)
         )
 
         results = query.all()
@@ -485,31 +502,28 @@ class ExportService:
         data = {}
         for story, load_case, value in results:
             if story not in data:
-                data[story] = {'Story': story}
+                data[story] = {"Story": story}
             data[story][load_case] = value
 
         return pd.DataFrame(list(data.values()))
 
-    def _get_normalized_force_dataframe(self, session, result_set_id: int, direction: str) -> pd.DataFrame:
+    def _get_normalized_force_dataframe(
+        self, session, result_set_id: int, direction: str
+    ) -> pd.DataFrame:
         """Get force data from story_forces table."""
         from database.models import StoryForce, Story, LoadCase, ResultCategory
 
-        query = session.query(
-            Story.name.label('Story'),
-            LoadCase.name.label('LoadCase'),
-            StoryForce.force
-        ).join(
-            Story, StoryForce.story_id == Story.id
-        ).join(
-            LoadCase, StoryForce.load_case_id == LoadCase.id
-        ).join(
-            ResultCategory, StoryForce.result_category_id == ResultCategory.id
-        ).filter(
-            StoryForce.direction == direction,
-            ResultCategory.result_set_id == result_set_id
-        ).order_by(
-            StoryForce.story_sort_order,
-            LoadCase.name
+        query = (
+            session.query(
+                Story.name.label("Story"), LoadCase.name.label("LoadCase"), StoryForce.force
+            )
+            .join(Story, StoryForce.story_id == Story.id)
+            .join(LoadCase, StoryForce.load_case_id == LoadCase.id)
+            .join(ResultCategory, StoryForce.result_category_id == ResultCategory.id)
+            .filter(
+                StoryForce.direction == direction, ResultCategory.result_set_id == result_set_id
+            )
+            .order_by(StoryForce.story_sort_order, LoadCase.name)
         )
 
         results = query.all()
@@ -520,31 +534,31 @@ class ExportService:
         data = {}
         for story, load_case, value in results:
             if story not in data:
-                data[story] = {'Story': story}
+                data[story] = {"Story": story}
             data[story][load_case] = value
 
         return pd.DataFrame(list(data.values()))
 
-    def _get_normalized_displacement_dataframe(self, session, result_set_id: int, direction: str) -> pd.DataFrame:
+    def _get_normalized_displacement_dataframe(
+        self, session, result_set_id: int, direction: str
+    ) -> pd.DataFrame:
         """Get displacement data from story_displacements table."""
         from database.models import StoryDisplacement, Story, LoadCase, ResultCategory
 
-        query = session.query(
-            Story.name.label('Story'),
-            LoadCase.name.label('LoadCase'),
-            StoryDisplacement.displacement
-        ).join(
-            Story, StoryDisplacement.story_id == Story.id
-        ).join(
-            LoadCase, StoryDisplacement.load_case_id == LoadCase.id
-        ).join(
-            ResultCategory, StoryDisplacement.result_category_id == ResultCategory.id
-        ).filter(
-            StoryDisplacement.direction == direction,
-            ResultCategory.result_set_id == result_set_id
-        ).order_by(
-            StoryDisplacement.story_sort_order,
-            LoadCase.name
+        query = (
+            session.query(
+                Story.name.label("Story"),
+                LoadCase.name.label("LoadCase"),
+                StoryDisplacement.displacement,
+            )
+            .join(Story, StoryDisplacement.story_id == Story.id)
+            .join(LoadCase, StoryDisplacement.load_case_id == LoadCase.id)
+            .join(ResultCategory, StoryDisplacement.result_category_id == ResultCategory.id)
+            .filter(
+                StoryDisplacement.direction == direction,
+                ResultCategory.result_set_id == result_set_id,
+            )
+            .order_by(StoryDisplacement.story_sort_order, LoadCase.name)
         )
 
         results = query.all()
@@ -555,11 +569,10 @@ class ExportService:
         data = {}
         for story, load_case, value in results:
             if story not in data:
-                data[story] = {'Story': story}
+                data[story] = {"Story": story}
             data[story][load_case] = value
 
         return pd.DataFrame(list(data.values()))
-
 
     def _serialize_story_drifts(self, session) -> list:
         """Serialize all story_drifts table data."""
@@ -603,7 +616,9 @@ class ExportService:
         self,
         result_set_id: int,
         output_path: Path,
-        progress_callback: Optional[Callable[[str, int, int], None]] = None
+        progress_callback: Optional[Callable[[str, int, int], None]] = None,
     ) -> None:
         """Export all pushover curves for a result set to Excel."""
-        CurveExporter(self.context).export_pushover_curves(result_set_id, output_path, progress_callback)
+        CurveExporter(self.context).export_pushover_curves(
+            result_set_id, output_path, progress_callback
+        )

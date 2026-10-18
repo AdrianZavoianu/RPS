@@ -64,7 +64,9 @@ def test_run_import_tasks_skips_when_sheet_missing():
 def test_run_import_tasks_updates_stats_when_handler_runs():
     harness = ImporterHarness()
     harness._import_tasks = (
-        ImportTask(label="Fake", handler="_import_fake", phase="fake", sheets=(), require_all_sheets=False),
+        ImportTask(
+            label="Fake", handler="_import_fake", phase="fake", sheets=(), require_all_sheets=False
+        ),
     )
     harness.available = {"anything"}
     stats = {"drifts": 0, "errors": []}

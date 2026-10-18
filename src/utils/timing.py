@@ -33,6 +33,7 @@ def timed(func: F) -> F:
     Only active when RPS_PERF_DEBUG=1 environment variable is set.
     Logs timing at DEBUG level to avoid noise in production.
     """
+
     @wraps(func)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         if not PERF_DEBUG:

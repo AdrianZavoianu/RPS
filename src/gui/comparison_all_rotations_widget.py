@@ -69,6 +69,7 @@ class ComparisonAllRotationsWidget(QWidget):
 
         # Create plot widget using factory
         from gui.components.plot_factory import create_plot_widget
+
         self.plot_widget = create_plot_widget(show_border=False, grid_alpha=0.35)
 
         h_layout.addWidget(self.plot_widget, 1)  # Plot takes available space
@@ -90,17 +91,17 @@ class ComparisonAllRotationsWidget(QWidget):
         self.legend_items = []
 
         # ── Crosshair: cyan vertical line with built-in bottom label ──
-        _CYAN = '#06b6d4'
+        _CYAN = "#06b6d4"
         self._vline = pg.InfiniteLine(
             angle=90,
             movable=False,
             pen=pg.mkPen(QColor(_CYAN), width=1, style=Qt.PenStyle.DashLine),
-            label='{value:.4f} %',
+            label="{value:.4f} %",
             labelOpts={
-                'position': 0.04,           # 0 = bottom of line, 1 = top
-                'color': QColor(_CYAN),
-                'fill': pg.mkBrush(QColor(15, 23, 42, 200)),  # dark semi-transparent bg
-                'movable': False,
+                "position": 0.04,  # 0 = bottom of line, 1 = top
+                "color": QColor(_CYAN),
+                "fill": pg.mkBrush(QColor(15, 23, 42, 200)),  # dark semi-transparent bg
+                "movable": False,
             },
         )
         self._vline.setVisible(False)
@@ -151,7 +152,7 @@ class ComparisonAllRotationsWidget(QWidget):
         Args:
             label: New X-axis label text
         """
-        self.plot_widget.setLabel('bottom', label)
+        self.plot_widget.setLabel("bottom", label)
 
     def load_comparison_datasets(self, datasets: list):
         """Load and display all rotation data points for multiple result sets.
@@ -188,8 +189,8 @@ class ComparisonAllRotationsWidget(QWidget):
             return
 
         # Get unique stories in order
-        stories_df = df_ref[['Story', 'StoryOrder']].drop_duplicates().sort_values('StoryOrder')
-        story_names_excel_order = stories_df['Story'].tolist()
+        stories_df = df_ref[["Story", "StoryOrder"]].drop_duplicates().sort_values("StoryOrder")
+        story_names_excel_order = stories_df["Story"].tolist()
 
         # REVERSE story order for plotting: bottom floors at bottom (y=0), top floors at top (y=max)
         story_names = list(reversed(story_names_excel_order))
@@ -202,12 +203,12 @@ class ComparisonAllRotationsWidget(QWidget):
 
         # Define colors for each result set (orange for first, blue for second)
         colors = [
-            '#f97316',  # Orange
-            '#3b82f6',  # Blue
-            '#10b981',  # Green
-            '#ef4444',  # Red
-            '#8b5cf6',  # Purple
-            '#ec4899',  # Pink
+            "#f97316",  # Orange
+            "#3b82f6",  # Blue
+            "#10b981",  # Green
+            "#ef4444",  # Red
+            "#8b5cf6",  # Purple
+            "#ec4899",  # Pink
         ]
 
         # Plot data for each result set
@@ -219,9 +220,7 @@ class ComparisonAllRotationsWidget(QWidget):
             color = colors[idx % len(colors)]
 
             # Prepare scatter data with jitter
-            x_values, y_values = self._prepare_scatter_data(
-                df_data, story_to_index, idx
-            )
+            x_values, y_values = self._prepare_scatter_data(df_data, story_to_index, idx)
 
             if x_values:
                 scatter_item = pg.ScatterPlotItem(
@@ -230,7 +229,7 @@ class ComparisonAllRotationsWidget(QWidget):
                     size=6,
                     pen=pg.mkPen(None),
                     brush=pg.mkBrush(QColor(color)),
-                    symbol='o',
+                    symbol="o",
                 )
                 self.plot_widget.addItem(scatter_item)
                 all_x_values.extend(x_values)
@@ -239,11 +238,15 @@ class ComparisonAllRotationsWidget(QWidget):
                 self._add_legend_item(color, result_set_name)
 
         # Add vertical line at x=0 to show center
-        zero_line = pg.InfiniteLine(pos=0, angle=90, pen=pg.mkPen(PALETTE['accent_primary'], width=1, style=Qt.PenStyle.DashLine))
+        zero_line = pg.InfiniteLine(
+            pos=0,
+            angle=90,
+            pen=pg.mkPen(PALETTE["accent_primary"], width=1, style=Qt.PenStyle.DashLine),
+        )
         self.plot_widget.addItem(zero_line)
 
         # Configure Y-axis with story labels
-        y_axis = self.plot_widget.getAxis('left')
+        y_axis = self.plot_widget.getAxis("left")
         y_ticks = [(idx, name) for idx, name in enumerate(story_names)]
         y_axis.setTicks([y_ticks])
 
@@ -251,8 +254,8 @@ class ComparisonAllRotationsWidget(QWidget):
         self.plot_widget.setYRange(-0.5, num_stories - 0.5, padding=0)
 
         # Set X-axis label
-        self.plot_widget.setLabel('bottom', 'Rotation (%)')
-        self.plot_widget.setLabel('left', 'Story')
+        self.plot_widget.setLabel("bottom", "Rotation (%)")
+        self.plot_widget.setLabel("left", "Story")
 
         # Set X-axis range centered at 0 for symmetry
         if all_x_values:
@@ -267,7 +270,6 @@ class ComparisonAllRotationsWidget(QWidget):
 
             # Set symmetric range around 0
             self.plot_widget.setXRange(-(max_abs + padding_x), max_abs + padding_x, padding=0)
-
 
     def _prepare_scatter_data(self, df: pd.DataFrame, story_to_index: dict, seed_offset: int):
         """Prepare scatter data with jitter for a dataset.
@@ -284,7 +286,7 @@ class ComparisonAllRotationsWidget(QWidget):
         y_values = []
 
         # Get unique stories in the dataframe
-        story_names = df['Story'].unique()
+        story_names = df["Story"].unique()
 
         # Use consistent random seed for reproducible jitter
         np.random.seed(42 + seed_offset)
@@ -293,11 +295,11 @@ class ComparisonAllRotationsWidget(QWidget):
             if story_name not in story_to_index:
                 continue
 
-            story_data = df[df['Story'] == story_name]
+            story_data = df[df["Story"] == story_name]
             story_idx = story_to_index[story_name]
 
             # Get rotation values for this story
-            rotations = story_data['Rotation'].values
+            rotations = story_data["Rotation"].values
 
             # Apply vertical jitter within ±0.3 of story index
             jitter_range = 0.3

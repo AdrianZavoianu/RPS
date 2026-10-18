@@ -179,7 +179,9 @@ class ComparisonSetDialog(QDialog):
             global_column = QVBoxLayout()
             global_column.setSpacing(0)
             global_label = QLabel("Global Results:")
-            global_label.setStyleSheet(f"color: {COLORS['accent']}; font-size: 13px; font-weight: 600; padding: 4px 0px;")
+            global_label.setStyleSheet(
+                f"color: {COLORS['accent']}; font-size: 13px; font-weight: 600; padding: 4px 0px;"
+            )
             global_column.addWidget(global_label)
 
             for result_type in self.global_result_types:
@@ -198,7 +200,9 @@ class ComparisonSetDialog(QDialog):
             element_column = QVBoxLayout()
             element_column.setSpacing(0)
             element_label = QLabel("Element Results:")
-            element_label.setStyleSheet(f"color: {COLORS['accent']}; font-size: 13px; font-weight: 600; padding: 4px 0px;")
+            element_label.setStyleSheet(
+                f"color: {COLORS['accent']}; font-size: 13px; font-weight: 600; padding: 4px 0px;"
+            )
             element_column.addWidget(element_label)
 
             for result_type in self.element_result_types:
@@ -217,7 +221,9 @@ class ComparisonSetDialog(QDialog):
             joint_column = QVBoxLayout()
             joint_column.setSpacing(0)
             joint_label = QLabel("Joint Results:")
-            joint_label.setStyleSheet(f"color: {COLORS['accent']}; font-size: 13px; font-weight: 600; padding: 4px 0px;")
+            joint_label.setStyleSheet(
+                f"color: {COLORS['accent']}; font-size: 13px; font-weight: 600; padding: 4px 0px;"
+            )
             joint_column.addWidget(joint_label)
 
             for result_type in self.joint_result_types:
@@ -307,10 +313,10 @@ class ComparisonSetDialog(QDialog):
 
         # Map cache names to display names and maintain order
         type_map = {
-            'Drifts': 'Drifts',
-            'Accelerations': 'Accelerations',
-            'Forces': 'Forces',
-            'Displacements': 'Displacements',
+            "Drifts": "Drifts",
+            "Accelerations": "Accelerations",
+            "Forces": "Forces",
+            "Displacements": "Displacements",
         }
 
         return [display for cache, display in type_map.items() if cache in types]
@@ -323,18 +329,18 @@ class ComparisonSetDialog(QDialog):
         base_types = set()
         for t in types:
             # Split on underscore and take first part (e.g., 'WallShears_V22' -> 'WallShears')
-            base = t.split('_')[0]
+            base = t.split("_")[0]
             base_types.add(base)
 
         # Map cache names to display names and maintain order
         type_map = {
-            'WallShears': 'WallShears',
-            'QuadRotations': 'QuadRotations',
-            'ColumnShears': 'ColumnShears',
-            'ColumnAxials': 'ColumnAxials',
-            'BraceAxials': 'BraceAxials',
-            'ColumnRotations': 'ColumnRotations',
-            'BeamRotations': 'BeamRotations',
+            "WallShears": "WallShears",
+            "QuadRotations": "QuadRotations",
+            "ColumnShears": "ColumnShears",
+            "ColumnAxials": "ColumnAxials",
+            "BraceAxials": "BraceAxials",
+            "ColumnRotations": "ColumnRotations",
+            "BeamRotations": "BeamRotations",
         }
 
         return [display for cache, display in type_map.items() if cache in base_types]
@@ -347,13 +353,13 @@ class ComparisonSetDialog(QDialog):
         base_types = set()
         for t in types:
             # Split on underscore and take first part (e.g., 'SoilPressures_Min' -> 'SoilPressures')
-            base = t.split('_')[0]
+            base = t.split("_")[0]
             base_types.add(base)
 
         # Map cache names to display names and maintain order
         type_map = {
-            'SoilPressures': 'SoilPressures',
-            'VerticalDisplacements': 'VerticalDisplacements',
+            "SoilPressures": "SoilPressures",
+            "VerticalDisplacements": "VerticalDisplacements",
         }
 
         return [display for cache, display in type_map.items() if cache in base_types]
@@ -362,14 +368,12 @@ class ComparisonSetDialog(QDialog):
         """Update selected result sets and result types."""
         # Update selected result set IDs
         self.selected_result_set_ids = [
-            rs_id for rs_id, checkbox in self.result_set_checkboxes.items()
-            if checkbox.isChecked()
+            rs_id for rs_id, checkbox in self.result_set_checkboxes.items() if checkbox.isChecked()
         ]
 
         # Update selected result types
         self.selected_result_types = [
-            rt for rt, checkbox in self.result_type_checkboxes.items()
-            if checkbox.isChecked()
+            rt for rt, checkbox in self.result_type_checkboxes.items() if checkbox.isChecked()
         ]
 
     def _validate_and_accept(self):
@@ -378,25 +382,19 @@ class ComparisonSetDialog(QDialog):
 
         if not name:
             QMessageBox.warning(
-                self,
-                "Invalid Input",
-                "Please enter a name for the comparison set."
+                self, "Invalid Input", "Please enter a name for the comparison set."
             )
             return
 
         if len(self.selected_result_set_ids) < 2:
             QMessageBox.warning(
-                self,
-                "Invalid Selection",
-                "Please select at least 2 result sets to compare."
+                self, "Invalid Selection", "Please select at least 2 result sets to compare."
             )
             return
 
         if len(self.selected_result_types) == 0:
             QMessageBox.warning(
-                self,
-                "Invalid Selection",
-                "Please select at least one result type to include."
+                self, "Invalid Selection", "Please select at least one result type to include."
             )
             return
 
@@ -405,8 +403,8 @@ class ComparisonSetDialog(QDialog):
     def get_comparison_data(self):
         """Get the comparison set configuration."""
         return {
-            'name': self.name_input.text().strip(),
-            'description': self.desc_input.text().strip() or None,
-            'result_set_ids': self.selected_result_set_ids,
-            'result_types': self.selected_result_types,
+            "name": self.name_input.text().strip(),
+            "description": self.desc_input.text().strip() or None,
+            "result_set_ids": self.selected_result_set_ids,
+            "result_types": self.selected_result_types,
         }

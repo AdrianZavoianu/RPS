@@ -54,8 +54,7 @@ class TestExportContextFiltering:
         mock_push_rs.analysis_type = "Pushover"
 
         # Filter for Pushover context
-        push_sets = [rs for rs in [mock_nltha_rs, mock_push_rs]
-                     if rs.analysis_type == "Pushover"]
+        push_sets = [rs for rs in [mock_nltha_rs, mock_push_rs] if rs.analysis_type == "Pushover"]
 
         assert len(push_sets) == 1
         assert push_sets[0].name == "Push_X"
@@ -67,9 +66,7 @@ class TestExportResultTypeDiscovery:
     def test_discovers_global_result_types(self):
         """Discovers global result types from cache."""
         # Simulate what cache query returns
-        cache_results = [
-            ("Drifts_X",), ("Drifts_Y",), ("Forces_VX",), ("Forces_VY",)
-        ]
+        cache_results = [("Drifts_X",), ("Drifts_Y",), ("Forces_VX",), ("Forces_VY",)]
 
         # Extract result types (simulating discovery logic)
         result_types = [r[0] for r in cache_results]
@@ -84,10 +81,15 @@ class TestExportResultTypeDiscovery:
 
         # Mock ElementResultsCache query
         mock_session.query.return_value.filter.return_value.distinct.return_value.all.return_value = [
-            ("WallShears_V2",), ("WallShears_V3",), ("QuadRotations",)
+            ("WallShears_V2",),
+            ("WallShears_V3",),
+            ("QuadRotations",),
         ]
 
-        result_types = [r[0] for r in mock_session.query.return_value.filter.return_value.distinct.return_value.all.return_value]
+        result_types = [
+            r[0]
+            for r in mock_session.query.return_value.filter.return_value.distinct.return_value.all.return_value
+        ]
 
         assert "WallShears_V2" in result_types
         assert "QuadRotations" in result_types
@@ -98,30 +100,29 @@ class TestExportFormatting:
 
     def test_format_dataframe_for_export(self):
         """DataFrame is properly formatted for export."""
-        df = pd.DataFrame({
-            'Story': ['Level 1', 'Level 2'],
-            'Value': [0.00251234, 0.00312345]
-        })
+        df = pd.DataFrame({"Story": ["Level 1", "Level 2"], "Value": [0.00251234, 0.00312345]})
 
         # Round numeric columns (simulating export formatting)
         formatted = df.copy()
-        formatted['Value'] = formatted['Value'].round(4)
+        formatted["Value"] = formatted["Value"].round(4)
 
         # Values should be rounded
-        assert formatted['Value'].iloc[0] == pytest.approx(0.0025, rel=1e-3)
+        assert formatted["Value"].iloc[0] == pytest.approx(0.0025, rel=1e-3)
 
     def test_export_includes_all_columns(self):
         """Export includes all required columns."""
-        df = pd.DataFrame({
-            'Story': ['Level 1', 'Level 2', 'Level 3'],
-            'Case1': [0.001, 0.002, 0.003],
-            'Case2': [0.0015, 0.0025, 0.0035]
-        })
+        df = pd.DataFrame(
+            {
+                "Story": ["Level 1", "Level 2", "Level 3"],
+                "Case1": [0.001, 0.002, 0.003],
+                "Case2": [0.0015, 0.0025, 0.0035],
+            }
+        )
 
         # Check columns
-        assert 'Story' in df.columns
-        assert 'Case1' in df.columns
-        assert 'Case2' in df.columns
+        assert "Story" in df.columns
+        assert "Case1" in df.columns
+        assert "Case2" in df.columns
         assert len(df.columns) == 3
 
 
@@ -132,28 +133,22 @@ class TestExportFileGeneration:
         """Generates valid Excel file."""
         output_path = tmp_path / "test_export.xlsx"
 
-        df = pd.DataFrame({
-            'Story': ['Level 1', 'Level 2'],
-            'Value': [100, 200]
-        })
+        df = pd.DataFrame({"Story": ["Level 1", "Level 2"], "Value": [100, 200]})
 
-        df.to_excel(output_path, index=False, engine='openpyxl')
+        df.to_excel(output_path, index=False, engine="openpyxl")
 
         assert output_path.exists()
 
         # Verify readable
         read_df = pd.read_excel(output_path)
         assert len(read_df) == 2
-        assert list(read_df.columns) == ['Story', 'Value']
+        assert list(read_df.columns) == ["Story", "Value"]
 
     def test_generates_csv_file(self, tmp_path):
         """Generates valid CSV file."""
         output_path = tmp_path / "test_export.csv"
 
-        df = pd.DataFrame({
-            'Story': ['Level 1', 'Level 2'],
-            'Value': [100, 200]
-        })
+        df = pd.DataFrame({"Story": ["Level 1", "Level 2"], "Value": [100, 200]})
 
         df.to_csv(output_path, index=False)
 
@@ -184,21 +179,21 @@ class TestGoldenFixtureValidation:
 
         excel = pd.ExcelFile(nltha_fixture)
 
-        assert 'Story Drifts' in excel.sheet_names
-        assert 'Story Forces' in excel.sheet_names
-        assert 'Pier Forces' in excel.sheet_names
+        assert "Story Drifts" in excel.sheet_names
+        assert "Story Forces" in excel.sheet_names
+        assert "Pier Forces" in excel.sheet_names
 
     def test_nltha_fixture_story_drifts_structure(self, nltha_fixture):
         """NLTHA Story Drifts has correct structure."""
         if not nltha_fixture.exists():
             pytest.skip("NLTHA fixture not created yet")
 
-        df = pd.read_excel(nltha_fixture, sheet_name='Story Drifts', header=0)
+        df = pd.read_excel(nltha_fixture, sheet_name="Story Drifts", header=0)
 
         # Check required columns
-        assert 'Story' in df.columns
-        assert 'Output Case' in df.columns
-        assert 'Drift' in df.columns
+        assert "Story" in df.columns
+        assert "Output Case" in df.columns
+        assert "Drift" in df.columns
 
     def test_nltha_fixture_matches_expected(self, nltha_fixture):
         """NLTHA fixture matches expected output."""
@@ -212,12 +207,12 @@ class TestGoldenFixtureValidation:
         with open(expected_path) as f:
             expected = json.load(f)
 
-        df = pd.read_excel(nltha_fixture, sheet_name='Story Drifts', header=0)
+        df = pd.read_excel(nltha_fixture, sheet_name="Story Drifts", header=0)
         # Drop units row
         df = df.iloc[1:]
 
         assert len(df) == expected["row_count"]
-        assert set(df['Story'].unique()) == set(expected["stories"])
+        assert set(df["Story"].unique()) == set(expected["stories"])
 
     def test_pushover_fixture_has_required_sheets(self, pushover_fixture):
         """Pushover fixture has required sheets."""
@@ -226,23 +221,23 @@ class TestGoldenFixtureValidation:
 
         excel = pd.ExcelFile(pushover_fixture)
 
-        assert 'Pier Forces' in excel.sheet_names
-        assert 'Joint Displacements' in excel.sheet_names
-        assert 'Story Forces' in excel.sheet_names
+        assert "Pier Forces" in excel.sheet_names
+        assert "Joint Displacements" in excel.sheet_names
+        assert "Story Forces" in excel.sheet_names
 
     def test_pushover_fixture_pier_forces_structure(self, pushover_fixture):
         """Pushover Pier Forces has correct structure."""
         if not pushover_fixture.exists():
             pytest.skip("Pushover fixture not created yet")
 
-        df = pd.read_excel(pushover_fixture, sheet_name='Pier Forces', header=0)
+        df = pd.read_excel(pushover_fixture, sheet_name="Pier Forces", header=0)
 
         # Check required columns
-        assert 'Story' in df.columns
-        assert 'Pier' in df.columns
-        assert 'Output Case' in df.columns
-        assert 'V2' in df.columns
-        assert 'V3' in df.columns
+        assert "Story" in df.columns
+        assert "Pier" in df.columns
+        assert "Output Case" in df.columns
+        assert "V2" in df.columns
+        assert "V3" in df.columns
 
     def test_pushover_fixture_matches_expected(self, pushover_fixture):
         """Pushover fixture matches expected output."""
@@ -256,12 +251,12 @@ class TestGoldenFixtureValidation:
         with open(expected_path) as f:
             expected = json.load(f)
 
-        df = pd.read_excel(pushover_fixture, sheet_name='Pier Forces', header=0)
+        df = pd.read_excel(pushover_fixture, sheet_name="Pier Forces", header=0)
         # Drop units row
         df = df.iloc[1:]
 
         assert len(df) == expected["row_count"]
-        assert set(df['Pier'].unique()) == set(expected["piers"])
+        assert set(df["Pier"].unique()) == set(expected["piers"])
 
 
 class TestExportServiceIntegration:
@@ -278,6 +273,7 @@ class TestExportServiceIntegration:
 
     def test_extract_base_type_logic(self):
         """Test base type extraction logic used by export service."""
+
         # Simulate the extraction logic from ExportService
         def extract_base_type(result_type: str) -> str:
             if "_" in result_type:

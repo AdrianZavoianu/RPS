@@ -39,6 +39,7 @@ class ComparisonJointScatterWidget(QWidget):
 
         # Create plot widget using factory
         from gui.components.plot_factory import create_plot_widget
+
         self.plot_widget = create_plot_widget()
 
         h_layout.addWidget(self.plot_widget, 1)  # Plot takes available space
@@ -66,8 +67,8 @@ class ComparisonJointScatterWidget(QWidget):
             x_label: X-axis label text
             y_label: Y-axis label text
         """
-        self.plot_widget.setLabel('bottom', x_label)
-        self.plot_widget.setLabel('left', y_label)
+        self.plot_widget.setLabel("bottom", x_label)
+        self.plot_widget.setLabel("left", y_label)
         self.y_label = y_label
 
     def load_comparison_datasets(self, datasets: list, result_type: str):
@@ -85,12 +86,12 @@ class ComparisonJointScatterWidget(QWidget):
         self.current_datasets = datasets
 
         # Set appropriate labels
-        if result_type == 'SoilPressures':
-            self.set_labels('Load Case', 'Soil Pressure (kN/m²)')
-        elif result_type == 'VerticalDisplacements':
-            self.set_labels('Load Case', 'Vertical Displacement (mm)')
+        if result_type == "SoilPressures":
+            self.set_labels("Load Case", "Soil Pressure (kN/m²)")
+        elif result_type == "VerticalDisplacements":
+            self.set_labels("Load Case", "Vertical Displacement (mm)")
         else:
-            self.set_labels('Load Case', 'Value')
+            self.set_labels("Load Case", "Value")
 
         # Update plot
         self._plot_comparison_scatter(datasets)
@@ -118,12 +119,12 @@ class ComparisonJointScatterWidget(QWidget):
 
         # Define colors for each result set
         colors = [
-            '#f97316',  # Orange
-            '#3b82f6',  # Blue
-            '#10b981',  # Green
-            '#ef4444',  # Red
-            '#8b5cf6',  # Purple
-            '#ec4899',  # Pink
+            "#f97316",  # Orange
+            "#3b82f6",  # Blue
+            "#10b981",  # Green
+            "#ef4444",  # Red
+            "#8b5cf6",  # Purple
+            "#ec4899",  # Pink
         ]
 
         # Plot data for each result set
@@ -146,7 +147,7 @@ class ComparisonJointScatterWidget(QWidget):
                     size=6,
                     pen=pg.mkPen(None),
                     brush=pg.mkBrush(QColor(color)),
-                    symbol='o',
+                    symbol="o",
                 )
                 self.plot_widget.addItem(scatter_item)
                 all_y_values.extend(y_values)
@@ -155,7 +156,7 @@ class ComparisonJointScatterWidget(QWidget):
                 self._add_legend_item(color, result_set_name)
 
         # Configure X-axis with load case labels
-        x_axis = self.plot_widget.getAxis('bottom')
+        x_axis = self.plot_widget.getAxis("bottom")
         x_ticks = [(idx, lc) for idx, lc in enumerate(unique_load_cases)]
         x_axis.setTicks([x_ticks])
 
@@ -178,8 +179,9 @@ class ComparisonJointScatterWidget(QWidget):
 
             self.plot_widget.setYRange(min_y - padding_y, max_y + padding_y, padding=0)
 
-    def _prepare_scatter_data(self, df: pd.DataFrame, load_cases: list,
-                             load_case_to_index: dict, seed_offset: int):
+    def _prepare_scatter_data(
+        self, df: pd.DataFrame, load_cases: list, load_case_to_index: dict, seed_offset: int
+    ):
         """Prepare scatter data with jitter for a dataset.
 
         Args:

@@ -28,17 +28,19 @@ def export_nltha_results(window):
             window.controller.update_selection(result_set_id=result_set_id)
         else:
             from PyQt6.QtWidgets import QMessageBox
+
             QMessageBox.warning(window, "No Data", "No result sets available in this project")
             return
 
     from gui.ui_helpers import show_dialog_with_blur
+
     dialog = ComprehensiveExportDialog(
         context=window.context,
         result_service=window.result_service,
         current_result_set_id=result_set_id,
         project_name=window.project_name,
-        analysis_context='NLTHA',
-        parent=window
+        analysis_context="NLTHA",
+        parent=window,
     )
 
     show_dialog_with_blur(dialog, window)
@@ -55,15 +57,16 @@ def open_reporting(window):
 
         data_service = window.data_service or DataAccessService(window.context.session)
         result_sets = data_service.get_result_sets(window.project_id)
-        nltha_sets = [rs for rs in result_sets if getattr(rs, 'analysis_type', None) != 'Pushover']
+        nltha_sets = [rs for rs in result_sets if getattr(rs, "analysis_type", None) != "Pushover"]
         if nltha_sets:
             result_set_id = nltha_sets[0].id
         else:
             from PyQt6.QtWidgets import QMessageBox
+
             QMessageBox.warning(window, "No Data", "No NLTHA result sets available in this project")
             return
 
-    dialog = ReportWindow(window.runtime, result_set_id, parent=window, analysis_context='NLTHA')
+    dialog = ReportWindow(window.runtime, result_set_id, parent=window, analysis_context="NLTHA")
     show_dialog_with_blur(dialog, window)
 
 
@@ -78,15 +81,20 @@ def open_pushover_reporting(window):
 
         data_service = window.data_service or DataAccessService(window.context.session)
         result_sets = data_service.get_result_sets(window.project_id)
-        pushover_sets = [rs for rs in result_sets if getattr(rs, 'analysis_type', None) == 'Pushover']
+        pushover_sets = [
+            rs for rs in result_sets if getattr(rs, "analysis_type", None) == "Pushover"
+        ]
         if pushover_sets:
             result_set_id = pushover_sets[0].id
         else:
             from PyQt6.QtWidgets import QMessageBox
-            QMessageBox.warning(window, "No Data", "No Pushover result sets available in this project")
+
+            QMessageBox.warning(
+                window, "No Data", "No Pushover result sets available in this project"
+            )
             return
 
-    dialog = ReportWindow(window.runtime, result_set_id, parent=window, analysis_context='Pushover')
+    dialog = ReportWindow(window.runtime, result_set_id, parent=window, analysis_context="Pushover")
     show_dialog_with_blur(dialog, window)
 
 
@@ -101,7 +109,9 @@ def export_pushover_results(window):
 
         data_service = window.data_service or DataAccessService(window.context.session)
         result_sets = data_service.get_result_sets(window.project_id)
-        pushover_sets = [rs for rs in result_sets if getattr(rs, 'analysis_type', None) == 'Pushover']
+        pushover_sets = [
+            rs for rs in result_sets if getattr(rs, "analysis_type", None) == "Pushover"
+        ]
         if pushover_sets:
             result_set_id = pushover_sets[0].id
             window.controller.update_selection(result_set_id=result_set_id)
@@ -110,18 +120,19 @@ def export_pushover_results(window):
                 window,
                 "No Pushover Data",
                 "No pushover result sets found in this project.\n\n"
-                "Please import pushover curves or global results first."
+                "Please import pushover curves or global results first.",
             )
             return
 
     from gui.ui_helpers import show_dialog_with_blur
+
     dialog = ComprehensiveExportDialog(
         context=window.context,
         result_service=window.result_service,
         current_result_set_id=result_set_id,
         project_name=window.project_name,
-        analysis_context='Pushover',
-        parent=window
+        analysis_context="Pushover",
+        parent=window,
     )
 
     show_dialog_with_blur(dialog, window)
@@ -135,7 +146,7 @@ def export_project_excel(window):
         context=window.context,
         result_service=window.result_service,
         project_name=window.project_name,
-        parent=window
+        parent=window,
     )
 
     dialog.exec()

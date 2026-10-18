@@ -7,24 +7,24 @@ from gui.design_tokens import PALETTE
 
 # Legacy color mapping for existing widgets
 COLORS = {
-    'background': PALETTE['bg_primary'],
-    'card': PALETTE['bg_secondary'],
-    'border': PALETTE['border_default'],
-    'text': PALETTE['text_primary'],
-    'text_primary': PALETTE['text_primary'],
-    'text_secondary': PALETTE['text_secondary'],
-    'muted': PALETTE['text_muted'],
-    'accent': PALETTE['accent_primary'],
-    'accent_hover': PALETTE['accent_hover'],
-    'hover': PALETTE['bg_hover'],
-    'selected': PALETTE['accent_selected'],
-    'danger': PALETTE['error'],
-    'danger_hover': PALETTE['error_hover'],
-    'success': PALETTE['success'],
-    'warning': PALETTE['warning'],
-    'warning_bg': PALETTE['warning_bg'],
-    'red_600': PALETTE['error'],
-    'red_700': PALETTE['error_hover'],
+    "background": PALETTE["bg_primary"],
+    "card": PALETTE["bg_secondary"],
+    "border": PALETTE["border_default"],
+    "text": PALETTE["text_primary"],
+    "text_primary": PALETTE["text_primary"],
+    "text_secondary": PALETTE["text_secondary"],
+    "muted": PALETTE["text_muted"],
+    "accent": PALETTE["accent_primary"],
+    "accent_hover": PALETTE["accent_hover"],
+    "hover": PALETTE["bg_hover"],
+    "selected": PALETTE["accent_selected"],
+    "danger": PALETTE["error"],
+    "danger_hover": PALETTE["error_hover"],
+    "success": PALETTE["success"],
+    "warning": PALETTE["warning"],
+    "warning_bg": PALETTE["warning_bg"],
+    "red_600": PALETTE["error"],
+    "red_700": PALETTE["error_hover"],
 }
 
 DARK_THEME_STYLESHEET = f"""
@@ -738,7 +738,7 @@ QProgressBar::chunk {{
 }}
 """
 
+
 def get_stylesheet():
     """Return the complete dark theme stylesheet."""
     return DARK_THEME_STYLESHEET
-

@@ -89,14 +89,14 @@ class BasePushoverJointImporter(ABC):
             # Import X direction
             if self.selected_load_cases_x:
                 self._log_progress("Importing X direction...", 30, 100)
-                x_stats = self._import_direction(parser, 'X', self.selected_load_cases_x)
-                self._merge_stats(stats, x_stats, 'x')
+                x_stats = self._import_direction(parser, "X", self.selected_load_cases_x)
+                self._merge_stats(stats, x_stats, "x")
 
             # Import Y direction
             if self.selected_load_cases_y:
                 self._log_progress("Importing Y direction...", 60, 100)
-                y_stats = self._import_direction(parser, 'Y', self.selected_load_cases_y)
-                self._merge_stats(stats, y_stats, 'y')
+                y_stats = self._import_direction(parser, "Y", self.selected_load_cases_y)
+                self._merge_stats(stats, y_stats, "y")
 
             # Build cache
             self._log_progress("Building cache...", 90, 100)
@@ -170,16 +170,15 @@ class BasePushoverJointImporter(ABC):
         if load_case_name in self.load_cases_cache:
             return self.load_cases_cache[load_case_name]
 
-        load_case = self.session.query(LoadCase).filter(
-            LoadCase.project_id == self.project_id,
-            LoadCase.name == load_case_name
-        ).first()
+        load_case = (
+            self.session.query(LoadCase)
+            .filter(LoadCase.project_id == self.project_id, LoadCase.name == load_case_name)
+            .first()
+        )
 
         if not load_case:
             load_case = LoadCase(
-                project_id=self.project_id,
-                name=load_case_name,
-                case_type="Pushover"
+                project_id=self.project_id, name=load_case_name, case_type="Pushover"
             )
             self.session.add(load_case)
             self.session.flush()
@@ -191,15 +190,11 @@ class BasePushoverJointImporter(ABC):
         """Delete existing cache entries for specified result types."""
         self.session.query(JointResultsCache).filter(
             JointResultsCache.result_set_id == self.result_set_id,
-            JointResultsCache.result_type.in_(result_types)
+            JointResultsCache.result_type.in_(result_types),
         ).delete(synchronize_session=False)
 
     def _create_cache_entry(
-        self,
-        shell_object: str,
-        unique_name: str,
-        result_type: str,
-        results_matrix: Dict
+        self, shell_object: str, unique_name: str, result_type: str, results_matrix: Dict
     ) -> JointResultsCache:
         """Create a JointResultsCache entry."""
         return JointResultsCache(
@@ -208,7 +203,7 @@ class BasePushoverJointImporter(ABC):
             shell_object=shell_object,
             unique_name=unique_name,
             result_type=result_type,
-            results_matrix=results_matrix
+            results_matrix=results_matrix,
         )
 
     def _log_progress(self, message: str, current: int, total: int) -> None:

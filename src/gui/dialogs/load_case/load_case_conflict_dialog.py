@@ -26,11 +26,7 @@ class LoadCaseConflictDialog(QDialog):
     Displays conflicts organized by result type (sheet) with clean modern design.
     """
 
-    def __init__(
-        self,
-        conflicts: Dict[str, Dict[str, List[str]]],
-        parent=None
-    ):
+    def __init__(self, conflicts: Dict[str, Dict[str, List[str]]], parent=None):
         """
         Initialize conflict resolution dialog.
 
@@ -216,7 +212,9 @@ class LoadCaseConflictDialog(QDialog):
 
         # Add title
         title = QLabel(f"{sheet}")
-        title.setStyleSheet(f"color: {COLORS['text']}; font-size: 14px; font-weight: 600; padding-bottom: 8px;")
+        title.setStyleSheet(
+            f"color: {COLORS['text']}; font-size: 14px; font-weight: 600; padding-bottom: 8px;"
+        )
         self.conflicts_layout.addWidget(title)
 
         # Add scrollable area for conflicts
@@ -247,12 +245,7 @@ class LoadCaseConflictDialog(QDialog):
         scroll.setWidget(container)
         self.conflicts_layout.addWidget(scroll)
 
-    def _create_conflict_widget(
-        self,
-        load_case: str,
-        files: List[str],
-        sheet: str
-    ) -> QWidget:
+    def _create_conflict_widget(self, load_case: str, files: List[str], sheet: str) -> QWidget:
         """Create widget for one conflicting load case - minimal design."""
         widget = QWidget()
         widget.setStyleSheet("""
@@ -284,8 +277,9 @@ class LoadCaseConflictDialog(QDialog):
                 radio.setChecked(True)
 
             radio.toggled.connect(
-                lambda checked, s=sheet, lc=load_case, f=file_name:
-                self._on_selection(s, lc, f) if checked else None
+                lambda checked, s=sheet, lc=load_case, f=file_name: (
+                    self._on_selection(s, lc, f) if checked else None
+                )
             )
 
         # Option to skip this load case - subtle styling
@@ -323,8 +317,9 @@ class LoadCaseConflictDialog(QDialog):
             skip_radio.setChecked(True)
 
         skip_radio.toggled.connect(
-            lambda checked, s=sheet, lc=load_case:
-            self._on_selection(s, lc, None) if checked else None
+            lambda checked, s=sheet, lc=load_case: (
+                self._on_selection(s, lc, None) if checked else None
+            )
         )
 
         return widget

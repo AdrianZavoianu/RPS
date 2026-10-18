@@ -3,5 +3,5 @@
 from .comparison_set_dialog import ComparisonSetDialog
 
 __all__ = [
-    'ComparisonSetDialog',
+    "ComparisonSetDialog",
 ]

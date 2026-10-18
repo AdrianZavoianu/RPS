@@ -84,29 +84,41 @@ class CacheBuilder:
 
         # Element caches: declarative dispatch into the two generic builders.
         self._cache_element_results(
-            WallShear, "Wall", "WallShears_{direction}",
-            lambda r: r.force, directions=("V2", "V3"),
+            WallShear,
+            "Wall",
+            "WallShears_{direction}",
+            lambda r: r.force,
+            directions=("V2", "V3"),
         )
         self._cache_element_results(
-            ColumnShear, "Column", "ColumnShears_{direction}",
-            lambda r: r.force, directions=("V2", "V3"),
+            ColumnShear,
+            "Column",
+            "ColumnShears_{direction}",
+            lambda r: r.force,
+            directions=("V2", "V3"),
         )
         self._cache_element_minmax(ColumnAxial, "Column", "ColumnAxials")
         self._cache_element_minmax(BraceAxial, "Brace", "BraceAxials")
         # Rotations use the NLTHA envelope value, falling back to the raw
         # value for pushover/single-case data (consistent with All Rotations view).
         self._cache_element_results(
-            ColumnRotation, "Column", "ColumnRotations_{direction}",
+            ColumnRotation,
+            "Column",
+            "ColumnRotations_{direction}",
             lambda r: r.max_rotation if r.max_rotation is not None else r.rotation,
             directions=("R2", "R3"),
         )
         self._cache_element_results(
-            BeamRotation, "Beam", "BeamRotations_R3Plastic",
+            BeamRotation,
+            "Beam",
+            "BeamRotations_R3Plastic",
             lambda r: r.max_r3_plastic if r.max_r3_plastic is not None else r.r3_plastic,
             preserve_source_order=True,
         )
         self._cache_element_results(
-            QuadRotation, "Quad", "QuadRotations_Pier",
+            QuadRotation,
+            "Quad",
+            "QuadRotations_Pier",
             lambda r: r.max_rotation if r.max_rotation is not None else r.rotation,
         )
 
@@ -167,7 +179,7 @@ class CacheBuilder:
     # ------------------------------------------------------------------
     # Generic Config-Driven Caching
     # ------------------------------------------------------------------
-    
+
     def _cache_global_result_type(
         self,
         model_class: Type,
@@ -176,16 +188,16 @@ class CacheBuilder:
         has_direction: bool = True,
     ) -> None:
         """Generic method for caching story-level global results.
-        
+
         This method can replace individual _cache_* methods for global results
         (drifts, accelerations, forces, displacements) by using configuration.
-        
+
         Args:
             model_class: SQLAlchemy model class (e.g., StoryDrift)
             result_type: Cache result type name (e.g., "Drifts")
             value_field: Name of the value field on the model (e.g., "drift")
             has_direction: Whether the model has a direction field
-            
+
         Example:
             # Instead of _cache_drifts():
             self._cache_global_result_type(
@@ -202,50 +214,50 @@ class CacheBuilder:
             .join(Story, model_class.story_id == Story.id)
             .filter(Story.project_id == self.project_id)
         )
-        
+
         # Add result_category filter if model has it
-        if hasattr(model_class, 'result_category_id'):
+        if hasattr(model_class, "result_category_id"):
             query = query.filter(model_class.result_category_id == self.result_category_id)
-        
+
         records = query.all()
-        
+
         # Group by story
         story_matrices: Dict[int, Dict[str, Any]] = {}
         story_sort_orders: Dict[int, int] = {}
-        
+
         for record, load_case_name in records:
             story_id = record.story_id
-            
+
             if story_id not in story_matrices:
                 story_matrices[story_id] = {}
-                story_sort_orders[story_id] = getattr(record, 'story_sort_order', 0)
-            
+                story_sort_orders[story_id] = getattr(record, "story_sort_order", 0)
+
             # Build key with optional direction
-            if has_direction and hasattr(record, 'direction'):
+            if has_direction and hasattr(record, "direction"):
                 key = f"{load_case_name}_{record.direction}"
             else:
                 key = load_case_name
-            
+
             # Get value from the specified field
             value = getattr(record, value_field)
             story_matrices[story_id][key] = value
-        
+
         self._replace_global_cache_entries(result_type, story_matrices, story_sort_orders)
         logger.debug(f"Cached {len(story_matrices)} stories for {result_type}")
 
     def cache_from_config(self, config_name: str) -> None:
         """Cache a result type using configuration from cache_builder_config.py.
-        
+
         This is the preferred method for adding new cache types. Define the
         configuration in cache_builder_config.py and call this method.
-        
+
         Args:
             config_name: Name of the cache config (e.g., "drifts", "accelerations")
-            
+
         Example:
             # Cache drifts using config
             builder.cache_from_config("drifts")
-            
+
             # Or cache multiple types
             for config_name in ["drifts", "accelerations", "forces"]:
                 builder.cache_from_config(config_name)
@@ -255,14 +267,15 @@ class CacheBuilder:
             CacheType,
             GroupingStrategy,
         )
-        
+
         config = get_cache_config(config_name)
-        
+
         # Get the model class dynamically
         import importlib
+
         model_module = importlib.import_module(config.model_module)
         model_class = getattr(model_module, config.model_class)
-        
+
         if config.cache_type == CacheType.GLOBAL:
             self._cache_global_result_type(
                 model_class=model_class,

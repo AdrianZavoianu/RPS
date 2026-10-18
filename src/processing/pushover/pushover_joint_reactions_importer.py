@@ -35,18 +35,14 @@ class PushoverJointReactionsImporter(BasePushoverJointImporter):
         return PushoverJointReactionsParser(self.file_path)
 
     def _get_result_types(self) -> List[str]:
-        return ['JointReactions_Max', 'JointReactions_Min']
+        return ["JointReactions_Max", "JointReactions_Min"]
 
     def _get_stats_template(self) -> Dict:
-        return {
-            'x_joint_reactions': 0,
-            'y_joint_reactions': 0,
-            'errors': []
-        }
+        return {"x_joint_reactions": 0, "y_joint_reactions": 0, "errors": []}
 
     def _validate_required_sheets(self) -> bool:
         parser = self._create_parser()
-        if not parser.validate_sheet_exists('Joint Reactions'):
+        if not parser.validate_sheet_exists("Joint Reactions"):
             logger.warning("Joint Reactions sheet not found, skipping")
             return False
         if not parser._find_fou_sheet():
@@ -54,35 +50,39 @@ class PushoverJointReactionsImporter(BasePushoverJointImporter):
             return False
         return True
 
-    def _import_direction(self, parser: PushoverJointReactionsParser, direction: str, selected_load_cases: Set[str]) -> Dict:
-        stats = {'joint_reactions': 0}
+    def _import_direction(
+        self, parser: PushoverJointReactionsParser, direction: str, selected_load_cases: Set[str]
+    ) -> Dict:
+        stats = {"joint_reactions": 0}
 
         results = parser.parse(direction)
 
         if results.max_reactions is not None and not results.max_reactions.empty:
-            stats['joint_reactions'] += self._import_reactions(
+            stats["joint_reactions"] += self._import_reactions(
                 results.max_reactions, selected_load_cases, self.max_data
             )
 
         if results.min_reactions is not None and not results.min_reactions.empty:
-            stats['joint_reactions'] += self._import_reactions(
+            stats["joint_reactions"] += self._import_reactions(
                 results.min_reactions, selected_load_cases, self.min_data
             )
 
         return stats
 
-    def _import_reactions(self, df: pd.DataFrame, selected_load_cases: Set[str], target: Dict[tuple, Dict]) -> int:
+    def _import_reactions(
+        self, df: pd.DataFrame, selected_load_cases: Set[str], target: Dict[tuple, Dict]
+    ) -> int:
         """Accumulate reaction values from a wide-format DataFrame into target dict."""
         count = 0
 
-        story_col = df.columns[0]       # 'Story'
-        label_col = df.columns[1]       # 'Label'
+        story_col = df.columns[0]  # 'Story'
+        label_col = df.columns[1]  # 'Label'
         unique_name_col = df.columns[2]  # 'Unique Name'
 
         for _, row in df.iterrows():
             story_name = str(row[story_col])
-            label = str(row[label_col]).split('.')[0]
-            unique_name = str(row[unique_name_col]).split('.')[0]
+            label = str(row[label_col]).split(".")[0]
+            unique_name = str(row[unique_name_col]).split(".")[0]
 
             joint_key = (story_name, label, unique_name)
             if joint_key not in target:

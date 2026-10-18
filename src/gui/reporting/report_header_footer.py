@@ -57,7 +57,9 @@ class ReportHeaderFooter:
         painter.setPen(QColor(PRINT_COLORS["text"]))
         painter.setFont(QFont("Segoe UI", 9))
         text_rect = QRectF(x + logo_w + 10, y, width - logo_w - 10, logo_h)
-        painter.drawText(text_rect, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, project_name)
+        painter.drawText(
+            text_rect, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, project_name
+        )
 
         # Separator - small gap below logo
         painter.setPen(QPen(QColor(PRINT_COLORS["grid"]), 1))

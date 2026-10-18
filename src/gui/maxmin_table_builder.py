@@ -34,10 +34,24 @@ class MaxMinTableBuilder:
     ) -> None:
         """Populate separate Min and Max tables with color gradients."""
         self.populate_single_table(
-            max_table, df, max_cols, story_names, direction, base_result_type, color_scheme, is_max=True
+            max_table,
+            df,
+            max_cols,
+            story_names,
+            direction,
+            base_result_type,
+            color_scheme,
+            is_max=True,
         )
         self.populate_single_table(
-            min_table, df, min_cols, story_names, direction, base_result_type, color_scheme, is_max=False
+            min_table,
+            df,
+            min_cols,
+            story_names,
+            direction,
+            base_result_type,
+            color_scheme,
+            is_max=False,
         )
 
     def populate_axial_combined_table(
@@ -142,7 +156,9 @@ class MaxMinTableBuilder:
 
         table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         for i in range(1, table.columnCount()):
-            table.horizontalHeader().setSectionResizeMode(i, QHeaderView.ResizeMode.ResizeToContents)
+            table.horizontalHeader().setSectionResizeMode(
+                i, QHeaderView.ResizeMode.ResizeToContents
+            )
 
         self.resize_table_to_content(table)
 

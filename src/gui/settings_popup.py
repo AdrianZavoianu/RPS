@@ -84,14 +84,18 @@ class SettingsPopup(QWidget):
 
         # Shading checkbox
         self.shading_checkbox = QCheckBox("Enable envelope shading")
-        self.shading_checkbox.setToolTip("Show shaded area between min and max values across all load cases")
+        self.shading_checkbox.setToolTip(
+            "Show shaded area between min and max values across all load cases"
+        )
         self.shading_checkbox.setChecked(settings.plot_shading_enabled)
         self.shading_checkbox.toggled.connect(self._on_shading_toggled)
         layout.addWidget(self.shading_checkbox)
 
         # Layout section
         layout_section = QLabel("Layout Options")
-        layout_section.setStyleSheet(f"color: {COLORS['muted']}; font-size: 11px; font-weight: 500;")
+        layout_section.setStyleSheet(
+            f"color: {COLORS['muted']}; font-size: 11px; font-weight: 500;"
+        )
         layout.addWidget(layout_section)
 
         # Layout borders checkbox

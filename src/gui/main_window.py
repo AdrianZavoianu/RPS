@@ -105,7 +105,9 @@ class MainWindow(QMainWindow):
         header_layout.setSpacing(16)
 
         # Branded logo on the left (colorized mask)
-        logo_path = Path(__file__).resolve().parent.parent.parent / "resources" / "icons" / "RPS_Logo.png"
+        logo_path = (
+            Path(__file__).resolve().parent.parent.parent / "resources" / "icons" / "RPS_Logo.png"
+        )
         logo_label = QLabel()
         logo_label.setObjectName("headerLogo")
         logo_label.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
@@ -114,6 +116,7 @@ class MainWindow(QMainWindow):
 
         # Load and colorize the logo mask
         from PyQt6.QtGui import QImage, QColor
+
         image = QImage(str(logo_path))
         if not image.isNull():
             # Colorize the mask with lighter blue color
@@ -154,7 +157,9 @@ class MainWindow(QMainWindow):
         else:
             logo_label.setText("RPS")
             logo_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            logo_label.setStyleSheet(f"font-size: 24px; font-weight: bold; color: {COLORS['accent']};")
+            logo_label.setStyleSheet(
+                f"font-size: 24px; font-weight: bold; color: {COLORS['accent']};"
+            )
         header_layout.addWidget(logo_label)
 
         header_layout.addStretch()
@@ -368,9 +373,7 @@ class MainWindow(QMainWindow):
         context = self.project_controller.get_context(project_name)
         if not context:
             QMessageBox.warning(
-                self,
-                "Project Not Found",
-                f"Could not find project: {project_name}"
+                self, "Project Not Found", f"Could not find project: {project_name}"
             )
             return
 
@@ -413,7 +416,7 @@ class MainWindow(QMainWindow):
             f"• Result sets and caches\n\n"
             f"This action cannot be undone.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No
+            QMessageBox.StandardButton.No,
         )
 
         if reply != QMessageBox.StandardButton.Yes:
@@ -433,21 +436,19 @@ class MainWindow(QMainWindow):
                 QMessageBox.information(
                     self,
                     "Project Deleted",
-                    f"Project '{project_name}' has been successfully deleted."
+                    f"Project '{project_name}' has been successfully deleted.",
                 )
                 self.statusBar().showMessage(f"Deleted project: {project_name}", 5000)
                 self._refresh_projects()
             else:
                 QMessageBox.warning(
-                    self,
-                    "Project Not Found",
-                    f"Could not find project: {project_name}"
+                    self, "Project Not Found", f"Could not find project: {project_name}"
                 )
         except Exception as e:
             QMessageBox.critical(
                 self,
                 "Error Deleting Project",
-                f"An error occurred while deleting the project:\n\n{str(e)}"
+                f"An error occurred while deleting the project:\n\n{str(e)}",
             )
 
     @staticmethod
@@ -527,8 +528,8 @@ class MainWindow(QMainWindow):
                         f"Displacements: {stats['displacements']}"
                     )
 
-                    if stats['errors']:
-                        message += f"\n\nWarnings:\n" + "\n".join(stats['errors'])
+                    if stats["errors"]:
+                        message += f"\n\nWarnings:\n" + "\n".join(stats["errors"])
 
                     QMessageBox.information(self, "Import Complete", message)
 
@@ -545,9 +546,7 @@ class MainWindow(QMainWindow):
 
                 except Exception as e:
                     QMessageBox.critical(
-                        self,
-                        "Import Error",
-                        f"Failed to import data:\n\n{str(e)}"
+                        self, "Import Error", f"Failed to import data:\n\n{str(e)}"
                     )
                     self.statusBar().showMessage("Import failed", 5000)
 
@@ -594,10 +593,7 @@ class MainWindow(QMainWindow):
 
         # Open file dialog to select Excel file
         file_path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Select Project Excel File",
-            str(Path.home()),
-            "Excel Files (*.xlsx)"
+            self, "Select Project Excel File", str(Path.home()), "Excel Files (*.xlsx)"
         )
 
         if not file_path:
@@ -623,10 +619,7 @@ class MainWindow(QMainWindow):
 
         catalog_path, projects_dir = get_database_paths()
 
-        message = (
-            f"Catalog: {catalog_path} | "
-            f"Projects root: {projects_dir}"
-        )
+        message = f"Catalog: {catalog_path} | " f"Projects root: {projects_dir}"
         self.statusBar().showMessage(message, 7000)
 
     def _on_about(self):

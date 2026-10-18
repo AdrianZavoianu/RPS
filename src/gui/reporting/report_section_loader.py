@@ -12,7 +12,9 @@ from .report_models import ReportSection
 class ReportSectionLoader:
     """Fetch and cache datasets for report sections."""
 
-    def __init__(self, result_service, reporting_service, project_id: int, analysis_context: str) -> None:
+    def __init__(
+        self, result_service, reporting_service, project_id: int, analysis_context: str
+    ) -> None:
         self.result_service = result_service
         self.reporting_service = reporting_service
         self.project_id = project_id

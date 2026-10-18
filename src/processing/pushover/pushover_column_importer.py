@@ -32,28 +32,28 @@ class PushoverColumnImporter(PushoverElementBaseImporter):
     """
 
     def _get_element_type(self) -> str:
-        return 'Column'
+        return "Column"
 
     def _create_parser(self):
         return PushoverColumnParser(self.file_path)
 
     def _get_story_mapping_sheet(self) -> str:
-        return 'Fiber Hinge States'
+        return "Fiber Hinge States"
 
     def _get_result_types(self) -> List[ResultTypeConfig]:
         return [
             ResultTypeConfig(
-                name='R2',
-                attr_name='rotations_r2',
-                cache_suffix='_R2',
-                model_field='rotation',
+                name="R2",
+                attr_name="rotations_r2",
+                cache_suffix="_R2",
+                model_field="rotation",
                 model_class=ColumnRotation,
             ),
             ResultTypeConfig(
-                name='R3',
-                attr_name='rotations_r3',
-                cache_suffix='_R3',
-                model_field='rotation',
+                name="R3",
+                attr_name="rotations_r3",
+                cache_suffix="_R3",
+                model_field="rotation",
                 model_class=ColumnRotation,
             ),
         ]
@@ -77,7 +77,7 @@ class PushoverColumnImporter(PushoverElementBaseImporter):
         )
 
     def _get_cache_base_name(self) -> str:
-        return 'ColumnRotations'
+        return "ColumnRotations"
 
     def _get_cache_query_filters(self, config: ResultTypeConfig, model_class) -> list:
         """Filter by direction for column rotations."""

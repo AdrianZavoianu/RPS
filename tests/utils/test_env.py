@@ -14,6 +14,7 @@ class TestIsDevMode:
 
         # Reload module to clear lru_cache
         import utils.env
+
         importlib.reload(utils.env)
 
         assert utils.env.is_dev_mode() is False
@@ -25,6 +26,7 @@ class TestIsDevMode:
         monkeypatch.delenv("RPS_DEV_MODE", raising=False)
 
         import utils.env
+
         importlib.reload(utils.env)
 
         assert utils.env.is_dev_mode() is True
@@ -36,6 +38,7 @@ class TestIsDevMode:
         monkeypatch.setenv("RPS_DEV_MODE", value)
 
         import utils.env
+
         importlib.reload(utils.env)
 
         assert utils.env.is_dev_mode() is True
@@ -47,6 +50,7 @@ class TestIsDevMode:
         monkeypatch.delenv("RPS_DEV_MODE", raising=False)
 
         import utils.env
+
         importlib.reload(utils.env)
 
         assert utils.env.is_dev_mode() is True
@@ -58,6 +62,7 @@ class TestIsDevMode:
         monkeypatch.delenv("RPS_DEV_MODE", raising=False)
 
         import utils.env
+
         importlib.reload(utils.env)
 
         assert utils.env.is_dev_mode() is False
@@ -68,6 +73,7 @@ class TestIsDevMode:
         monkeypatch.setenv("RPS_DEV_MODE", "false")  # Would return False if checked
 
         import utils.env
+
         importlib.reload(utils.env)
 
         # RPS_ENV is "dev" so should return True
@@ -79,6 +85,7 @@ class TestIsDevMode:
         monkeypatch.delenv("RPS_DEV_MODE", raising=False)
 
         import utils.env
+
         importlib.reload(utils.env)
 
         assert utils.env.is_dev_mode() is True
@@ -89,6 +96,7 @@ class TestIsDevMode:
         monkeypatch.delenv("RPS_DEV_MODE", raising=False)
 
         import utils.env
+
         importlib.reload(utils.env)
 
         assert utils.env.is_dev_mode() is False

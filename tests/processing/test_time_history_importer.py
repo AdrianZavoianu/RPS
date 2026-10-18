@@ -78,7 +78,9 @@ class TestEnsureStories:
         stories = db_session.query(Story).filter_by(project_id=sample_project.id).all()
         assert len(stories) == 3
 
-    def test_reuses_existing_stories(self, db_session, sample_project, sample_result_set, sample_stories):
+    def test_reuses_existing_stories(
+        self, db_session, sample_project, sample_result_set, sample_stories
+    ):
         """Should reuse stories that already exist."""
         importer = TimeHistoryImporter(
             session=db_session,
@@ -93,7 +95,9 @@ class TestEnsureStories:
         assert importer._story_lookup["Ground"] == sample_stories[0].id
         assert importer._story_lookup["Level 1"] == sample_stories[1].id
 
-    def test_creates_only_missing_stories(self, db_session, sample_project, sample_result_set, sample_stories):
+    def test_creates_only_missing_stories(
+        self, db_session, sample_project, sample_result_set, sample_stories
+    ):
         """Should only create stories that don't exist."""
         importer = TimeHistoryImporter(
             session=db_session,
@@ -252,9 +256,7 @@ class TestImportFile:
         # Should import 8 series (4 result types × 2 directions)
         assert count == 8
 
-    def test_skips_unselected_load_cases(
-        self, db_session, sample_project, sample_result_set
-    ):
+    def test_skips_unselected_load_cases(self, db_session, sample_project, sample_result_set):
         """Should skip load cases not in selected_load_cases."""
         importer = TimeHistoryImporter(
             session=db_session,
@@ -276,9 +278,7 @@ class TestImportFile:
 
         assert count == 0
 
-    def test_calls_progress_callback(
-        self, db_session, sample_project, sample_result_set
-    ):
+    def test_calls_progress_callback(self, db_session, sample_project, sample_result_set):
         """Should call progress callback during import."""
         callback = MagicMock()
         importer = TimeHistoryImporter(
@@ -305,9 +305,7 @@ class TestImportFile:
 class TestReportProgress:
     """Tests for _report_progress method."""
 
-    def test_calls_callback_when_present(
-        self, db_session, sample_project, sample_result_set
-    ):
+    def test_calls_callback_when_present(self, db_session, sample_project, sample_result_set):
         """Should call callback when it's set."""
         callback = MagicMock()
         importer = TimeHistoryImporter(
@@ -321,9 +319,7 @@ class TestReportProgress:
 
         callback.assert_called_once_with(50, "Halfway done")
 
-    def test_does_not_fail_without_callback(
-        self, db_session, sample_project, sample_result_set
-    ):
+    def test_does_not_fail_without_callback(self, db_session, sample_project, sample_result_set):
         """Should not fail when callback is None."""
         importer = TimeHistoryImporter(
             session=db_session,
@@ -344,9 +340,7 @@ class TestTimeSeriesRepository:
         """Should return distinct load case names."""
         repo = TimeSeriesRepository(db_session)
 
-        load_cases = repo.get_available_load_cases(
-            sample_project.id, sample_result_set.id
-        )
+        load_cases = repo.get_available_load_cases(sample_project.id, sample_result_set.id)
 
         assert load_cases == ["TH01"]
 
@@ -356,9 +350,7 @@ class TestTimeSeriesRepository:
         """Should return empty list when no time series data."""
         repo = TimeSeriesRepository(db_session)
 
-        load_cases = repo.get_available_load_cases(
-            sample_project.id, sample_result_set.id
-        )
+        load_cases = repo.get_available_load_cases(sample_project.id, sample_result_set.id)
 
         assert load_cases == []
 
@@ -432,7 +424,9 @@ class TestTimeSeriesRepository:
         assert count == 5  # 5 entries deleted
 
         # Verify deletion
-        remaining = db_session.query(TimeSeriesGlobalCache).filter_by(
-            result_set_id=sample_result_set.id
-        ).count()
+        remaining = (
+            db_session.query(TimeSeriesGlobalCache)
+            .filter_by(result_set_id=sample_result_set.id)
+            .count()
+        )
         assert remaining == 0

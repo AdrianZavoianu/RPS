@@ -79,7 +79,9 @@ class TimeHistoryParser:
             result.displacements_x, result.displacements_y, _ = self._parse_joint_displacements()
 
         if self.DIAPHRAGM_ACCELERATIONS_SHEET in self._xl.sheet_names:
-            result.accelerations_x, result.accelerations_y, _ = self._parse_diaphragm_accelerations()
+            result.accelerations_x, result.accelerations_y, _ = (
+                self._parse_diaphragm_accelerations()
+            )
 
         self._xl.close()
         return result
@@ -89,10 +91,16 @@ class TimeHistoryParser:
         if self.STORY_DRIFTS_SHEET not in self._xl.sheet_names:
             return "Unknown"
 
-        df = pd.read_excel(self._xl, sheet_name=self.STORY_DRIFTS_SHEET, header=0, skiprows=[1], nrows=5)
+        df = pd.read_excel(
+            self._xl, sheet_name=self.STORY_DRIFTS_SHEET, header=0, skiprows=[1], nrows=5
+        )
         # Column 1 is "Output Case"
         output_case_col = df.columns[1]
-        first_case = df[output_case_col].dropna().iloc[0] if not df[output_case_col].dropna().empty else "Unknown"
+        first_case = (
+            df[output_case_col].dropna().iloc[0]
+            if not df[output_case_col].dropna().empty
+            else "Unknown"
+        )
         return str(first_case)
 
     def _parse_story_drifts(self) -> Tuple[List[TimeSeriesData], List[TimeSeriesData], List[str]]:
@@ -169,7 +177,9 @@ class TimeHistoryParser:
 
         return forces_x, forces_y, story_order
 
-    def _parse_joint_displacements(self) -> Tuple[List[TimeSeriesData], List[TimeSeriesData], List[str]]:
+    def _parse_joint_displacements(
+        self,
+    ) -> Tuple[List[TimeSeriesData], List[TimeSeriesData], List[str]]:
         """Parse Joint Displacements sheet for Ux and Uy.
 
         Uses Label=1 joint (typically center of mass or reference joint).
@@ -177,7 +187,9 @@ class TimeHistoryParser:
         Returns:
             Tuple of (displacements_x, displacements_y, story_order)
         """
-        df = pd.read_excel(self._xl, sheet_name=self.JOINT_DISPLACEMENTS_SHEET, header=0, skiprows=[1])
+        df = pd.read_excel(
+            self._xl, sheet_name=self.JOINT_DISPLACEMENTS_SHEET, header=0, skiprows=[1]
+        )
 
         # Columns: Story, Label, Unique Name, Output Case, Case Type, Step Type, Step Number, Ux, Uy, Uz, ...
         col_mapping = {
@@ -210,13 +222,17 @@ class TimeHistoryParser:
 
         return displacements_x, displacements_y, story_order
 
-    def _parse_diaphragm_accelerations(self) -> Tuple[List[TimeSeriesData], List[TimeSeriesData], List[str]]:
+    def _parse_diaphragm_accelerations(
+        self,
+    ) -> Tuple[List[TimeSeriesData], List[TimeSeriesData], List[str]]:
         """Parse Diaphragm Accelerations sheet for UX and UY.
 
         Returns:
             Tuple of (accelerations_x, accelerations_y, story_order)
         """
-        df = pd.read_excel(self._xl, sheet_name=self.DIAPHRAGM_ACCELERATIONS_SHEET, header=0, skiprows=[1])
+        df = pd.read_excel(
+            self._xl, sheet_name=self.DIAPHRAGM_ACCELERATIONS_SHEET, header=0, skiprows=[1]
+        )
 
         # Columns: Story, Diaphragm, Output Case, Case Type, Step Type, Step Number, Max UX, Max UY, ...
         col_mapping = {
@@ -263,13 +279,15 @@ class TimeHistoryParser:
             time_steps = story_df["Step_Num"].tolist()
             values = story_df[value_col].tolist()
 
-            result.append(TimeSeriesData(
-                story=story,
-                direction=direction,
-                time_steps=time_steps,
-                values=values,
-                story_sort_order=idx,
-            ))
+            result.append(
+                TimeSeriesData(
+                    story=story,
+                    direction=direction,
+                    time_steps=time_steps,
+                    values=values,
+                    story_sort_order=idx,
+                )
+            )
 
         return result
 
@@ -296,13 +314,15 @@ class TimeHistoryParser:
             time_steps = story_df["Step_Num"].tolist()
             values = story_df[value_col].tolist()
 
-            result.append(TimeSeriesData(
-                story=story,
-                direction=direction,
-                time_steps=time_steps,
-                values=values,
-                story_sort_order=idx,
-            ))
+            result.append(
+                TimeSeriesData(
+                    story=story,
+                    direction=direction,
+                    time_steps=time_steps,
+                    values=values,
+                    story_sort_order=idx,
+                )
+            )
 
         return result
 

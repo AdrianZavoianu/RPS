@@ -370,7 +370,7 @@ RESULT_CONFIGS = _build_configs(RESULT_TYPE_SPECS)
 
 def get_config(result_type: str) -> ResultTypeConfig:
     """Get configuration for a result type."""
-    return RESULT_CONFIGS.get(result_type, RESULT_CONFIGS['Drifts'])
+    return RESULT_CONFIGS.get(result_type, RESULT_CONFIGS["Drifts"])
 
 
 def format_result_type_with_unit(result_type: str, direction: str = None) -> str:
@@ -385,25 +385,25 @@ def format_result_type_with_unit(result_type: str, direction: str = None) -> str
     """
     # Map base result types to display names
     display_names = {
-        'Drifts': 'Story Drifts',
-        'Accelerations': 'Story Accelerations',
-        'Forces': 'Story Forces',
-        'Displacements': 'Floor Displacements',
-        'WallShears': 'Wall Shears',
-        'QuadRotations': 'Quad Rotations',
-        'ColumnShears': 'Column Shears',
-        'ColumnAxials': 'Column Axials',
-        'ColumnAxials_Min': 'Min Axial Force',
-        'ColumnAxials_Max': 'Max Axial Force',
-        'BraceAxials': 'Brace Axials',
-        'BraceAxials_Min': 'Min Brace Axial Force',
-        'BraceAxials_Max': 'Max Brace Axial Force',
-        'ColumnRotations': 'Column Rotations',
-        'BeamRotations': 'Beam Rotations',
-        'SoilPressures_Min': 'Min Soil Pressures',
-        'VerticalDisplacements_Min': 'Min Vertical Displacements',
-        'JointReactions_Max': 'Joint Reactions - Compression (Max FZ)',
-        'JointReactions_Min': 'Joint Reactions - Tension (Min FZ)',
+        "Drifts": "Story Drifts",
+        "Accelerations": "Story Accelerations",
+        "Forces": "Story Forces",
+        "Displacements": "Floor Displacements",
+        "WallShears": "Wall Shears",
+        "QuadRotations": "Quad Rotations",
+        "ColumnShears": "Column Shears",
+        "ColumnAxials": "Column Axials",
+        "ColumnAxials_Min": "Min Axial Force",
+        "ColumnAxials_Max": "Max Axial Force",
+        "BraceAxials": "Brace Axials",
+        "BraceAxials_Min": "Min Brace Axial Force",
+        "BraceAxials_Max": "Max Brace Axial Force",
+        "ColumnRotations": "Column Rotations",
+        "BeamRotations": "Beam Rotations",
+        "SoilPressures_Min": "Min Soil Pressures",
+        "VerticalDisplacements_Min": "Min Vertical Displacements",
+        "JointReactions_Max": "Joint Reactions - Compression (Max FZ)",
+        "JointReactions_Min": "Joint Reactions - Tension (Min FZ)",
     }
 
     # Get display name

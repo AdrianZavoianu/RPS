@@ -26,7 +26,9 @@ class StoryDrift(Base):
     drift = Column(Float, nullable=False)
     max_drift = Column(Float, nullable=True)  # Maximum across all points
     min_drift = Column(Float, nullable=True)  # Minimum across all points
-    story_sort_order = Column(Integer, nullable=True)  # Story order from source sheet (Story Drifts)
+    story_sort_order = Column(
+        Integer, nullable=True
+    )  # Story order from source sheet (Story Drifts)
 
     # Relationships
     story = relationship("Story", back_populates="drifts")
@@ -56,7 +58,9 @@ class StoryAcceleration(Base):
     acceleration = Column(Float, nullable=False)  # In g units
     max_acceleration = Column(Float, nullable=True)
     min_acceleration = Column(Float, nullable=True)
-    story_sort_order = Column(Integer, nullable=True)  # Story order from source sheet (Story Accelerations)
+    story_sort_order = Column(
+        Integer, nullable=True
+    )  # Story order from source sheet (Story Accelerations)
 
     # Relationships
     story = relationship("Story", back_populates="accelerations")
@@ -87,7 +91,9 @@ class StoryForce(Base):
     force = Column(Float, nullable=False)
     max_force = Column(Float, nullable=True)
     min_force = Column(Float, nullable=True)
-    story_sort_order = Column(Integer, nullable=True)  # Story order from source sheet (Story Forces)
+    story_sort_order = Column(
+        Integer, nullable=True
+    )  # Story order from source sheet (Story Forces)
 
     # Relationships
     story = relationship("Story", back_populates="forces")
@@ -101,7 +107,9 @@ class StoryForce(Base):
     )
 
     def __repr__(self):
-        return f"<StoryForce(story_id={self.story_id}, case={self.load_case_id}, force={self.force})>"
+        return (
+            f"<StoryForce(story_id={self.story_id}, case={self.load_case_id}, force={self.force})>"
+        )
 
 
 class StoryDisplacement(Base):
@@ -117,7 +125,9 @@ class StoryDisplacement(Base):
     displacement = Column(Float, nullable=False)
     max_displacement = Column(Float, nullable=True)
     min_displacement = Column(Float, nullable=True)
-    story_sort_order = Column(Integer, nullable=True)  # Story order from source sheet (Joint DisplacementsG)
+    story_sort_order = Column(
+        Integer, nullable=True
+    )  # Story order from source sheet (Joint DisplacementsG)
 
     # Relationships
     story = relationship("Story", back_populates="displacements")

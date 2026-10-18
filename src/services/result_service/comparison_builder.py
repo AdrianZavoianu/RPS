@@ -56,32 +56,42 @@ def build_global_comparison(
             dataset = get_dataset_func(result_type, direction, result_set_id)
 
             if not dataset:
-                series_list.append(ComparisonSeries(
-                    result_set_id=result_set_id,
-                    result_set_name=result_set_name,
-                    values={},
-                    has_data=False,
-                    warning=f"No data for {result_type}" + (f"_{direction}" if direction else "")
-                ))
-                warnings.append(f"{result_set_name} has no data for {result_type}" + (f" {direction}" if direction else ""))
+                series_list.append(
+                    ComparisonSeries(
+                        result_set_id=result_set_id,
+                        result_set_name=result_set_name,
+                        values={},
+                        has_data=False,
+                        warning=f"No data for {result_type}"
+                        + (f"_{direction}" if direction else ""),
+                    )
+                )
+                warnings.append(
+                    f"{result_set_name} has no data for {result_type}"
+                    + (f" {direction}" if direction else "")
+                )
                 continue
 
             # Check if metric exists in dataset
             if metric not in dataset.summary_columns:
-                series_list.append(ComparisonSeries(
-                    result_set_id=result_set_id,
-                    result_set_name=result_set_name,
-                    values={},
-                    has_data=False,
-                    warning=f"Metric '{metric}' not available"
-                ))
-                warnings.append(f"{result_set_name}: Metric '{metric}' not available for {result_type}")
+                series_list.append(
+                    ComparisonSeries(
+                        result_set_id=result_set_id,
+                        result_set_name=result_set_name,
+                        values={},
+                        has_data=False,
+                        warning=f"Metric '{metric}' not available",
+                    )
+                )
+                warnings.append(
+                    f"{result_set_name}: Metric '{metric}' not available for {result_type}"
+                )
                 continue
 
             # Extract metric column
             values = {}
             for idx, row in dataset.data.iterrows():
-                story = row['Story']
+                story = row["Story"]
                 value = row.get(metric)
                 if pd.notna(value):
                     values[story] = float(value)
@@ -91,22 +101,26 @@ def build_global_comparison(
                             all_stories.append(story)
                     story_values[story][result_set_name] = float(value)
 
-            series_list.append(ComparisonSeries(
-                result_set_id=result_set_id,
-                result_set_name=result_set_name,
-                values=values,
-                has_data=True,
-                warning=None
-            ))
+            series_list.append(
+                ComparisonSeries(
+                    result_set_id=result_set_id,
+                    result_set_name=result_set_name,
+                    values=values,
+                    has_data=True,
+                    warning=None,
+                )
+            )
 
         except Exception as e:
-            series_list.append(ComparisonSeries(
-                result_set_id=result_set_id,
-                result_set_name=result_set_name,
-                values={},
-                has_data=False,
-                warning=f"Error loading data: {str(e)}"
-            ))
+            series_list.append(
+                ComparisonSeries(
+                    result_set_id=result_set_id,
+                    result_set_name=result_set_name,
+                    values={},
+                    has_data=False,
+                    warning=f"Error loading data: {str(e)}",
+                )
+            )
             warnings.append(f"{result_set_name}: Error loading data - {str(e)}")
 
     # Build merged DataFrame
@@ -145,7 +159,7 @@ def build_global_comparison(
         result_type=result_type,
         direction=direction,
         result_set_id=result_set_ids[0] if result_set_ids else 0,  # Use first for meta
-        display_name=f"Comparison: {format_result_type_with_unit(result_type, direction)}"
+        display_name=f"Comparison: {format_result_type_with_unit(result_type, direction)}",
     )
 
     return ComparisonDataset(
@@ -156,7 +170,7 @@ def build_global_comparison(
         series=series_list,
         data=df,
         meta=meta,
-        warnings=warnings
+        warnings=warnings,
     )
 
 
@@ -206,32 +220,36 @@ def build_element_comparison(
             dataset = get_dataset_func(element_id, result_type, direction, result_set_id)
 
             if not dataset:
-                series_list.append(ComparisonSeries(
-                    result_set_id=result_set_id,
-                    result_set_name=result_set_name,
-                    values={},
-                    has_data=False,
-                    warning=f"No data for element"
-                ))
+                series_list.append(
+                    ComparisonSeries(
+                        result_set_id=result_set_id,
+                        result_set_name=result_set_name,
+                        values={},
+                        has_data=False,
+                        warning=f"No data for element",
+                    )
+                )
                 warnings.append(f"{result_set_name} has no data for this element")
                 continue
 
             # Check if metric exists
             if metric not in dataset.summary_columns:
-                series_list.append(ComparisonSeries(
-                    result_set_id=result_set_id,
-                    result_set_name=result_set_name,
-                    values={},
-                    has_data=False,
-                    warning=f"Metric '{metric}' not available"
-                ))
+                series_list.append(
+                    ComparisonSeries(
+                        result_set_id=result_set_id,
+                        result_set_name=result_set_name,
+                        values={},
+                        has_data=False,
+                        warning=f"Metric '{metric}' not available",
+                    )
+                )
                 warnings.append(f"{result_set_name}: Metric '{metric}' not available")
                 continue
 
             # Extract metric column
             values = {}
             for idx, row in dataset.data.iterrows():
-                story = row['Story']
+                story = row["Story"]
                 value = row.get(metric)
                 if pd.notna(value):
                     values[story] = float(value)
@@ -241,22 +259,26 @@ def build_element_comparison(
                             all_stories.append(story)
                     story_values[story][result_set_name] = float(value)
 
-            series_list.append(ComparisonSeries(
-                result_set_id=result_set_id,
-                result_set_name=result_set_name,
-                values=values,
-                has_data=True,
-                warning=None
-            ))
+            series_list.append(
+                ComparisonSeries(
+                    result_set_id=result_set_id,
+                    result_set_name=result_set_name,
+                    values=values,
+                    has_data=True,
+                    warning=None,
+                )
+            )
 
         except Exception as e:
-            series_list.append(ComparisonSeries(
-                result_set_id=result_set_id,
-                result_set_name=result_set_name,
-                values={},
-                has_data=False,
-                warning=f"Error loading data: {str(e)}"
-            ))
+            series_list.append(
+                ComparisonSeries(
+                    result_set_id=result_set_id,
+                    result_set_name=result_set_name,
+                    values={},
+                    has_data=False,
+                    warning=f"Error loading data: {str(e)}",
+                )
+            )
             warnings.append(f"{result_set_name}: Error loading data - {str(e)}")
 
     # Build merged DataFrame (same logic as global)
@@ -294,7 +316,7 @@ def build_element_comparison(
         result_type=result_type,
         direction=direction,
         result_set_id=result_set_ids[0] if result_set_ids else 0,
-        display_name=f"Comparison: {format_result_type_with_unit(result_type, direction)} (Element {element_id})"
+        display_name=f"Comparison: {format_result_type_with_unit(result_type, direction)} (Element {element_id})",
     )
 
     return ComparisonDataset(
@@ -305,7 +327,7 @@ def build_element_comparison(
         series=series_list,
         data=df,
         meta=meta,
-        warnings=warnings
+        warnings=warnings,
     )
 
 
@@ -350,27 +372,31 @@ def build_joint_comparison(
             dataset = get_dataset_func(result_type, result_set_id)
 
             if not dataset or dataset.data.empty:
-                series_list.append(ComparisonSeries(
-                    result_set_id=result_set_id,
-                    result_set_name=result_set_name,
-                    values={},
-                    has_data=False,
-                    warning=f"No data for {result_type}"
-                ))
+                series_list.append(
+                    ComparisonSeries(
+                        result_set_id=result_set_id,
+                        result_set_name=result_set_name,
+                        values={},
+                        has_data=False,
+                        warning=f"No data for {result_type}",
+                    )
+                )
                 warnings.append(f"{result_set_name} has no data for {result_type}")
                 continue
 
             # Find the row with matching unique name
-            matching_rows = dataset.data[dataset.data['Unique Name'] == unique_name]
+            matching_rows = dataset.data[dataset.data["Unique Name"] == unique_name]
 
             if matching_rows.empty:
-                series_list.append(ComparisonSeries(
-                    result_set_id=result_set_id,
-                    result_set_name=result_set_name,
-                    values={},
-                    has_data=False,
-                    warning=f"No data for {unique_name}"
-                ))
+                series_list.append(
+                    ComparisonSeries(
+                        result_set_id=result_set_id,
+                        result_set_name=result_set_name,
+                        values={},
+                        has_data=False,
+                        warning=f"No data for {unique_name}",
+                    )
+                )
                 warnings.append(f"{result_set_name} has no data for {unique_name}")
                 continue
 
@@ -388,22 +414,26 @@ def build_joint_comparison(
                             all_load_cases.append(load_case)
                     load_case_values[load_case][result_set_name] = float(value)
 
-            series_list.append(ComparisonSeries(
-                result_set_id=result_set_id,
-                result_set_name=result_set_name,
-                values=values,
-                has_data=True,
-                warning=None
-            ))
+            series_list.append(
+                ComparisonSeries(
+                    result_set_id=result_set_id,
+                    result_set_name=result_set_name,
+                    values=values,
+                    has_data=True,
+                    warning=None,
+                )
+            )
 
         except Exception as e:
-            series_list.append(ComparisonSeries(
-                result_set_id=result_set_id,
-                result_set_name=result_set_name,
-                values={},
-                has_data=False,
-                warning=f"Error loading data: {str(e)}"
-            ))
+            series_list.append(
+                ComparisonSeries(
+                    result_set_id=result_set_id,
+                    result_set_name=result_set_name,
+                    values={},
+                    has_data=False,
+                    warning=f"Error loading data: {str(e)}",
+                )
+            )
             warnings.append(f"{result_set_name}: Error loading data - {str(e)}")
 
     # Build merged DataFrame
@@ -442,7 +472,7 @@ def build_joint_comparison(
         result_type=result_type,
         direction="",
         result_set_id=result_set_ids[0] if result_set_ids else 0,
-        display_name=f"Comparison: {format_result_type_with_unit(result_type, '')} - {unique_name}"
+        display_name=f"Comparison: {format_result_type_with_unit(result_type, '')} - {unique_name}",
     )
 
     return ComparisonDataset(
@@ -453,7 +483,7 @@ def build_joint_comparison(
         series=series_list,
         data=df,
         meta=meta,
-        warnings=warnings
+        warnings=warnings,
     )
 
 

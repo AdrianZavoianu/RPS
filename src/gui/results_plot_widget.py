@@ -95,15 +95,13 @@ class ResultsPlotWidget(QWidget):
 
         # Create legend as a separate widget below the plot - minimalistic, no border/fill
         legend_widget = QFrame()
-        legend_widget.setStyleSheet(
-            """
+        legend_widget.setStyleSheet("""
             QFrame {
                 background-color: transparent;
                 border: none;
                 border-radius: 0px;
             }
-        """
-        )
+        """)
         legend_widget.setSizePolicy(
             QSizePolicy.Policy.Expanding,
             QSizePolicy.Policy.Maximum,  # Fit content height, don't expand
@@ -446,9 +444,7 @@ class ResultsPlotWidget(QWidget):
         # doesn't already include a real "Base" story - otherwise the synthetic
         # anchor duplicates it (two "Base" entries).
         has_existing_base = any(str(s).strip().lower() == "base" for s in stories)
-        include_base_anchor = (
-            dataset.meta.result_type == "Displacements" and not has_existing_base
-        )
+        include_base_anchor = dataset.meta.result_type == "Displacements" and not has_existing_base
         if include_base_anchor:
             story_labels = ["Base"] + stories
             base_index = 0

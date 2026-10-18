@@ -20,6 +20,7 @@ from .serialization import (
     serialize_wall_shears,
 )
 
+
 class ImportDataBuilder:
     """Builds the IMPORT_DATA sheet with normalized and cache data dumps."""
 
@@ -51,7 +52,11 @@ class ImportDataBuilder:
                     {
                         "category_name": rc.category_name,
                         "result_set_name": next(
-                            (rs.name for rs in metadata["result_sets"] if rs.id == rc.result_set_id),
+                            (
+                                rs.name
+                                for rs in metadata["result_sets"]
+                                if rs.id == rc.result_set_id
+                            ),
                             None,
                         ),
                         "category_type": rc.category_type,
@@ -67,7 +72,11 @@ class ImportDataBuilder:
                     for s in metadata["stories"]
                 ],
                 "elements": [
-                    {"name": e.name, "unique_name": e.unique_name or "", "element_type": e.element_type}
+                    {
+                        "name": e.name,
+                        "unique_name": e.unique_name or "",
+                        "element_type": e.element_type,
+                    }
                     for e in metadata["elements"]
                 ],
                 "result_sheet_mapping": result_sheets,

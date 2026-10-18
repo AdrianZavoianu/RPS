@@ -5,7 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QTableWidget, QHeaderView, QStackedWidget
+from PyQt6.QtWidgets import (
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QTableWidget,
+    QHeaderView,
+    QStackedWidget,
+)
 from PyQt6.QtCore import Qt
 
 from gui.styles import COLORS
@@ -160,8 +167,7 @@ def build_content_area() -> ContentArea:
     layout.addWidget(soil_pressure_plot_widget)
 
     beam_rotations_table = ClickableTableWidget()
-    beam_rotations_table.setStyleSheet(
-        f"""
+    beam_rotations_table.setStyleSheet(f"""
             QTableWidget {{
                 background-color: {COLORS['background']};
                 border: none;
@@ -192,8 +198,7 @@ def build_content_area() -> ContentArea:
                 background-color: #1f2937;
                 color: #67e8f9;
             }}
-        """
-    )
+        """)
     beam_rotations_table.verticalHeader().setVisible(False)
     beam_rotations_table.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignCenter)
     beam_rotations_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)

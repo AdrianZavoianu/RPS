@@ -77,15 +77,13 @@ class ReportPreviewWidget(QScrollArea):
         self.setWidgetResizable(True)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self.setStyleSheet(
-            f"""
+        self.setStyleSheet(f"""
             QScrollArea {{
                 background-color: {COLORS['card']};
                 border: 1px solid {COLORS['border']};
                 border-radius: 8px;
             }}
-        """
-        )
+        """)
 
         self._container = QWidget()
         self._container.setStyleSheet(f"background-color: {COLORS['card']};")

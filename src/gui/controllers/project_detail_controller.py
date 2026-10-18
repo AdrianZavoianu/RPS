@@ -66,7 +66,9 @@ class ProjectDetailController:
         if result_set_id in self._pushover_mappings:
             return dict(self._pushover_mappings[result_set_id])
 
-        load_cases_with_suffix = self.cache_repo.get_distinct_load_cases(self.project_id, result_set_id)
+        load_cases_with_suffix = self.cache_repo.get_distinct_load_cases(
+            self.project_id, result_set_id
+        )
         if not load_cases_with_suffix:
             self._pushover_mappings[result_set_id] = {}
             return {}

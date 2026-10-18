@@ -27,17 +27,19 @@ class ResultTransformer(ABC):
         cleaned_columns = []
         for col in df.columns:
             # Remove direction suffix
-            col_without_suffix = col.replace(self.config.direction_suffix, '')
+            col_without_suffix = col.replace(self.config.direction_suffix, "")
             # Get the last part after splitting by underscore (load case name)
-            parts = col_without_suffix.split('_')
+            parts = col_without_suffix.split("_")
             load_case_name = parts[-1] if parts else col_without_suffix
             cleaned_columns.append(load_case_name)
 
         # Check for duplicates and log warning
         from collections import Counter
+
         duplicates = [col for col, count in Counter(cleaned_columns).items() if count > 1]
         if duplicates:
             import logging
+
             logger = logging.getLogger(__name__)
             logger.warning(f"Duplicate column names after cleaning: {duplicates}")
             logger.warning(f"Original columns: {list(df.columns)}")
@@ -52,10 +54,10 @@ class ResultTransformer(ABC):
 
         Default implementation calculates across all numeric columns.
         """
-        numeric_data = df.apply(pd.to_numeric, errors='coerce')
-        df['Avg'] = numeric_data.mean(axis=1)
-        df['Max'] = numeric_data.max(axis=1)
-        df['Min'] = numeric_data.min(axis=1)
+        numeric_data = df.apply(pd.to_numeric, errors="coerce")
+        df["Avg"] = numeric_data.mean(axis=1)
+        df["Max"] = numeric_data.max(axis=1)
+        df["Min"] = numeric_data.min(axis=1)
         return df
 
     def transform(self, df: pd.DataFrame, skip_summary: bool = False) -> pd.DataFrame:
@@ -91,8 +93,9 @@ class GenericResultTransformer(ResultTransformer):
 
 class QuadRotationTransformer(GenericResultTransformer):
     """Transformer for quad rotation results (already converted to percentage in cache)."""
+
     def __init__(self):
-        super().__init__('QuadRotations')
+        super().__init__("QuadRotations")
 
     def filter_columns(self, df: pd.DataFrame) -> pd.DataFrame:
         """Keep all columns (no direction filtering needed for rotations)."""
@@ -101,8 +104,9 @@ class QuadRotationTransformer(GenericResultTransformer):
 
 class MinAxialTransformer(GenericResultTransformer):
     """Transformer for minimum axial force results."""
+
     def __init__(self):
-        super().__init__('MinAxial')
+        super().__init__("MinAxial")
 
     def filter_columns(self, df: pd.DataFrame) -> pd.DataFrame:
         """Keep all columns (no direction filtering needed for axial forces)."""
@@ -111,8 +115,9 @@ class MinAxialTransformer(GenericResultTransformer):
 
 class BeamRotationTransformer(GenericResultTransformer):
     """Transformer for beam R3 plastic rotation results."""
+
     def __init__(self):
-        result_type = 'BeamRotations_R3Plastic'
+        result_type = "BeamRotations_R3Plastic"
         super().__init__(result_type)
 
     def filter_columns(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -122,8 +127,9 @@ class BeamRotationTransformer(GenericResultTransformer):
 
 class SoilPressureTransformer(GenericResultTransformer):
     """Transformer for minimum soil pressure results."""
+
     def __init__(self):
-        result_type = 'SoilPressures_Min'
+        result_type = "SoilPressures_Min"
         super().__init__(result_type)
 
     def filter_columns(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -134,15 +140,14 @@ class SoilPressureTransformer(GenericResultTransformer):
 # Transformer registry
 def _build_transformer_registry():
     transformers = {
-        result_type: GenericResultTransformer(result_type)
-        for result_type in RESULT_CONFIGS
+        result_type: GenericResultTransformer(result_type) for result_type in RESULT_CONFIGS
     }
     transformers.update(
         {
-            'QuadRotations': QuadRotationTransformer(),
-            'MinAxial': MinAxialTransformer(),
-            'BeamRotations_R3Plastic': BeamRotationTransformer(),
-            'SoilPressures_Min': SoilPressureTransformer(),
+            "QuadRotations": QuadRotationTransformer(),
+            "MinAxial": MinAxialTransformer(),
+            "BeamRotations_R3Plastic": BeamRotationTransformer(),
+            "SoilPressures_Min": SoilPressureTransformer(),
         }
     )
     return transformers
@@ -153,4 +158,4 @@ TRANSFORMERS = _build_transformer_registry()
 
 def get_transformer(result_type: str) -> ResultTransformer:
     """Get transformer for a result type."""
-    return TRANSFORMERS.get(result_type, TRANSFORMERS['Drifts'])
+    return TRANSFORMERS.get(result_type, TRANSFORMERS["Drifts"])

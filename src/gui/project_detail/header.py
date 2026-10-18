@@ -35,16 +35,14 @@ class ProjectHeader(QWidget):
         super().__init__()
         self.setObjectName("projectHeader")
         self.setFixedHeight(36)
-        self.setStyleSheet(
-            f"""
+        self.setStyleSheet(f"""
             QWidget#projectHeader {{
                 background-color: {COLORS['background']};
                 border: none;
                 min-height: 36px;
                 max-height: 36px;
             }}
-        """
-        )
+        """)
 
         self._on_switch_context = on_switch_context
         self._on_settings = on_settings
@@ -120,7 +118,9 @@ class ProjectHeader(QWidget):
         self.pushover_buttons.append(load_pushover_btn)
 
         load_results_btn = self._create_text_link_button("Load Results")
-        load_results_btn.setToolTip("Import pushover global results (drifts, displacements, forces)")
+        load_results_btn.setToolTip(
+            "Import pushover global results (drifts, displacements, forces)"
+        )
         load_results_btn.clicked.connect(on_load_pushover_results)
         layout.addWidget(load_results_btn)
         load_results_btn.hide()
@@ -192,8 +192,7 @@ class ProjectHeader(QWidget):
         btn.setIcon(create_settings_icon(18, COLORS["muted"]))
         btn.setFixedSize(28, 28)
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn.setStyleSheet(
-            f"""
+        btn.setStyleSheet(f"""
             QPushButton {{
                 background-color: transparent;
                 border: none;
@@ -203,8 +202,7 @@ class ProjectHeader(QWidget):
             QPushButton:hover {{
                 background-color: {COLORS['hover']};
             }}
-        """
-        )
+        """)
         btn.clicked.connect(callback)
         return btn
 
@@ -219,8 +217,7 @@ class ProjectHeader(QWidget):
         from gui.ui_helpers import create_text_link_button
 
         btn = create_text_link_button(text)
-        btn.setStyleSheet(
-            f"""
+        btn.setStyleSheet(f"""
             QPushButton {{
                 background-color: transparent;
                 color: {COLORS['text']};
@@ -238,8 +235,7 @@ class ProjectHeader(QWidget):
                 color: {COLORS['accent']};
                 background-color: transparent;
             }}
-        """
-        )
+        """)
         return btn
 
     def _update_context_buttons(self) -> None:
@@ -259,8 +255,7 @@ class ProjectHeader(QWidget):
         """Restyle tabs to reflect the active context."""
         for tab_btn in [self.nltha_tab, self.pushover_tab]:
             is_active = tab_btn.isChecked()
-            tab_btn.setStyleSheet(
-                f"""
+            tab_btn.setStyleSheet(f"""
                 QPushButton {{
                     background-color: transparent;
                     color: {COLORS['muted'] if not is_active else COLORS['accent']};
@@ -282,5 +277,4 @@ class ProjectHeader(QWidget):
                     border-radius: 0px;
                     font-weight: 500;
                 }}
-            """
-            )
+            """)

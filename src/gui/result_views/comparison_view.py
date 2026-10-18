@@ -40,8 +40,8 @@ class ComparisonPlotWidget(QWidget):
 
         # Configure PyQtGraph
         pg.setConfigOptions(antialias=True)
-        pg.setConfigOption('background', '#0a0c10')
-        pg.setConfigOption('foreground', '#d1d5db')
+        pg.setConfigOption("background", "#0a0c10")
+        pg.setConfigOption("foreground", "#d1d5db")
 
         # Create single plot container
         self.plot_container = self._create_plot_widget()
@@ -56,6 +56,7 @@ class ComparisonPlotWidget(QWidget):
 
         # Create the plot using factory
         from gui.components.plot_factory import create_plot_widget
+
         plot_widget = create_plot_widget()
 
         main_layout.addWidget(plot_widget, 1)  # Plot takes available space
@@ -179,7 +180,7 @@ class ComparisonTableWidget(ResultsTableWidget):
                     # Missing data - centered
                     item.setText("—")
                     item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                    item.setForeground(QColor(COLORS['muted']))
+                    item.setForeground(QColor(COLORS["muted"]))
                 else:
                     # Numeric value - centered
                     is_ratio = "/" in col_name
@@ -200,10 +201,7 @@ class ComparisonTableWidget(ResultsTableWidget):
                         max_val = dataset.data[col_name].max()
                         if pd.notna(min_val) and pd.notna(max_val):
                             color = get_gradient_color(
-                                value,
-                                min_val,
-                                max_val,
-                                dataset.config.color_scheme
+                                value, min_val, max_val, dataset.config.color_scheme
                             )
                             item.setForeground(color)
                             item._original_color = QColor(color)
@@ -293,8 +291,7 @@ class ComparisonResultView(QWidget):
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.setChildrenCollapsible(False)
         splitter.setHandleWidth(16)
-        splitter.setStyleSheet(
-            """
+        splitter.setStyleSheet("""
             QSplitter {
                 padding: 0px;
                 margin: 0px;
@@ -303,8 +300,7 @@ class ComparisonResultView(QWidget):
                 background-color: transparent;
                 margin: 0px 8px;
             }
-            """
-        )
+            """)
 
         splitter.addWidget(self.table)
         splitter.addWidget(self.plot)
@@ -387,13 +383,10 @@ class ComparisonResultView(QWidget):
             return
 
         # Get stories
-        stories = dataset.data['Story'].tolist()
+        stories = dataset.data["Story"].tolist()
 
         # Get all result set columns (exclude Story and ratio columns)
-        result_set_cols = [
-            col for col in dataset.data.columns
-            if col != 'Story' and "/" not in col
-        ]
+        result_set_cols = [col for col in dataset.data.columns if col != "Story" and "/" not in col]
 
         # Create series for each result set with data
         series_list = []
@@ -402,18 +395,21 @@ class ComparisonResultView(QWidget):
 
             # Skip if all NaN
             import pandas as pd
+
             if all(pd.isna(v) for v in values):
                 continue
 
             # Extract result set name from column (e.g., "DES_Avg" → "DES")
-            result_set_name = col.rsplit('_', 1)[0]
+            result_set_name = col.rsplit("_", 1)[0]
 
-            series_list.append({
-                'name': result_set_name,
-                'x_values': values,
-                'y_values': list(range(len(stories))),
-                'stories': stories
-            })
+            series_list.append(
+                {
+                    "name": result_set_name,
+                    "x_values": values,
+                    "y_values": list(range(len(stories))),
+                    "stories": stories,
+                }
+            )
 
         # Load into plot widget
         if series_list:
@@ -434,18 +430,18 @@ class ComparisonResultView(QWidget):
         self.plot._reset_plot(self.plot.plot_container)
 
         # Story setup
-        stories = series_list[0]['stories']
+        stories = series_list[0]["stories"]
         story_labels = stories
         story_positions = list(range(len(stories)))
 
         # Define colors for each result set
         colors = [
-            '#3b82f6',  # Blue
-            '#ef4444',  # Red
-            '#10b981',  # Green
-            '#f59e0b',  # Orange
-            '#8b5cf6',  # Purple
-            '#ec4899',  # Pink
+            "#3b82f6",  # Blue
+            "#ef4444",  # Red
+            "#10b981",  # Green
+            "#f59e0b",  # Orange
+            "#8b5cf6",  # Purple
+            "#ec4899",  # Pink
         ]
 
         # Clear plot items
@@ -454,29 +450,22 @@ class ComparisonResultView(QWidget):
 
         # Plot each result set series
         for idx, series_data in enumerate(series_list):
-            values = series_data['x_values']
-            result_set_name = series_data['name']
+            values = series_data["x_values"]
+            result_set_name = series_data["name"]
 
             # Convert NaN to 0 for plotting
             import pandas as pd
+
             numeric_values = [0.0 if pd.isna(v) else v for v in values]
 
             # Use cycling colors
             color = colors[idx % len(colors)]
 
             # Plot the series
-            plot_item = plot.plot(
-                numeric_values,
-                story_positions,
-                pen=pg.mkPen(color, width=3)
-            )
+            plot_item = plot.plot(numeric_values, story_positions, pen=pg.mkPen(color, width=3))
 
             # Store plot item for potential interaction
-            self.plot._plot_items[result_set_name] = {
-                'item': plot_item,
-                'color': color,
-                'width': 3
-            }
+            self.plot._plot_items[result_set_name] = {"item": plot_item, "color": color, "width": 3}
 
             # Add to legend
             self.plot._add_legend_item(self.plot.plot_container, color, result_set_name)
@@ -491,13 +480,13 @@ class ComparisonResultView(QWidget):
         # Set x-axis range based on all series data
         all_values = []
         for series_data in series_list:
-            all_values.extend([v for v in series_data['x_values'] if pd.notna(v)])
+            all_values.extend([v for v in series_data["x_values"] if pd.notna(v)])
 
         if all_values:
             min_val = min(all_values)
             max_val = max(all_values)
             builder.set_value_range(min_val, max_val, left_padding=0.03, right_padding=0.05)
-            builder.set_dynamic_tick_spacing('bottom', min_val, max_val, num_intervals=6)
+            builder.set_dynamic_tick_spacing("bottom", min_val, max_val, num_intervals=6)
 
     def _connect_signals(self) -> None:
         """Connect table and plot signals (limited for comparison view)."""

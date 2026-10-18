@@ -49,10 +49,7 @@ class FoundationImporter:
 
             helper = ResultImportHelper(self.session, self.project_id, [])  # No stories needed
 
-            load_case_map = {
-                case_name: helper.get_load_case(case_name)
-                for case_name in load_cases
-            }
+            load_case_map = {case_name: helper.get_load_case(case_name) for case_name in load_cases}
 
             # Remove only rows for load cases being re-imported so multiple files can merge
             load_case_ids = [lc.id for lc in load_case_map.values()]
@@ -97,10 +94,7 @@ class FoundationImporter:
 
             helper = ResultImportHelper(self.session, self.project_id, [])  # No stories needed
 
-            load_case_map = {
-                case_name: helper.get_load_case(case_name)
-                for case_name in load_cases
-            }
+            load_case_map = {case_name: helper.get_load_case(case_name) for case_name in load_cases}
 
             load_case_ids = [lc.id for lc in load_case_map.values()]
             if load_case_ids:

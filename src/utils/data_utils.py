@@ -11,8 +11,8 @@ def parse_percentage_value(val) -> float:
     Returns:
         Float value as percentage (1.23 for "1.23%" or 0.0123)
     """
-    if isinstance(val, str) and '%' in val:
-        return float(val.replace('%', ''))
+    if isinstance(val, str) and "%" in val:
+        return float(val.replace("%", ""))
     try:
         return float(val) * 100  # Convert decimal to percentage
     except (ValueError, TypeError):
@@ -36,7 +36,7 @@ def parse_numeric_safe(val, default: float = 0.0) -> float:
         return default
 
 
-def format_value(value: float, decimal_places: int, unit: str = '') -> str:
+def format_value(value: float, decimal_places: int, unit: str = "") -> str:
     """
     Format a numeric value with specified precision and unit.
 

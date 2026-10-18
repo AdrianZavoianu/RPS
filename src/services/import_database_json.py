@@ -264,9 +264,7 @@ def import_database_from_json(
             progress_callback("Importing global cache...", 7, 9)
 
         global_cache_records = cache_data.get("global_results_cache", [])
-        logger.debug(
-            "Found %s global_results_cache records in JSON", len(global_cache_records)
-        )
+        logger.debug("Found %s global_results_cache records in JSON", len(global_cache_records))
         global_cache_count = 0
 
         for cache_data_row in global_cache_records:
@@ -290,9 +288,7 @@ def import_database_from_json(
             progress_callback("Importing element cache...", 8, 9)
 
         element_cache_records = cache_data.get("element_results_cache", [])
-        logger.debug(
-            "Found %s element_results_cache records in JSON", len(element_cache_records)
-        )
+        logger.debug("Found %s element_results_cache records in JSON", len(element_cache_records))
         element_cache_count = 0
 
         for cache_data_row in element_cache_records:

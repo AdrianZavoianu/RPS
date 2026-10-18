@@ -155,26 +155,56 @@ class PDFGenerator:
                 printer.newPage()
 
             self._draw_header(painter, 0, 0, page_width, header_height, mm_to_px)
-            self._draw_section(painter, 0, content_top, page_width, content_height, section, mm_to_px)
-            self._draw_footer(painter, 0, page_height - footer_height, page_width, footer_height, page_number, mm_to_px)
+            self._draw_section(
+                painter, 0, content_top, page_width, content_height, section, mm_to_px
+            )
+            self._draw_footer(
+                painter,
+                0,
+                page_height - footer_height,
+                page_width,
+                footer_height,
+                page_number,
+                mm_to_px,
+            )
 
-    def _render_page(self, painter: QPainter, page_width: int, page_height: int,
-                    header_height: int, footer_height: int, page_number: int,
-                    sections: list, mm_to_px: float) -> None:
+    def _render_page(
+        self,
+        painter: QPainter,
+        page_width: int,
+        page_height: int,
+        header_height: int,
+        footer_height: int,
+        page_number: int,
+        sections: list,
+        mm_to_px: float,
+    ) -> None:
         """Render a single page."""
         self._draw_header(painter, 0, 0, page_width, header_height, mm_to_px)
 
         for y_offset, section_height, section in sections:
             self._draw_section(painter, 0, y_offset, page_width, section_height, section, mm_to_px)
 
-        self._draw_footer(painter, 0, page_height - footer_height, page_width, footer_height, page_number, mm_to_px)
+        self._draw_footer(
+            painter,
+            0,
+            page_height - footer_height,
+            page_width,
+            footer_height,
+            page_number,
+            mm_to_px,
+        )
 
-    def _draw_header(self, painter: QPainter, x: int, y: int, width: int, height: int, mm_to_px: float) -> None:
+    def _draw_header(
+        self, painter: QPainter, x: int, y: int, width: int, height: int, mm_to_px: float
+    ) -> None:
         """Draw page header with logo and project name."""
         logo_h = int(8 * mm_to_px)
 
         if not self._logo_pixmap.isNull():
-            scaled_logo = self._logo_pixmap.scaledToHeight(logo_h, Qt.TransformationMode.SmoothTransformation)
+            scaled_logo = self._logo_pixmap.scaledToHeight(
+                logo_h, Qt.TransformationMode.SmoothTransformation
+            )
             painter.drawPixmap(x, y, scaled_logo)
             logo_w = scaled_logo.width()
         else:
@@ -184,15 +214,28 @@ class PDFGenerator:
         font = QFont("Segoe UI", 12)
         painter.setFont(font)
 
-        text_rect = QRectF(x + logo_w + int(3 * mm_to_px), y, width - logo_w - int(3 * mm_to_px), logo_h)
-        painter.drawText(text_rect, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                        self.project_name)
+        text_rect = QRectF(
+            x + logo_w + int(3 * mm_to_px), y, width - logo_w - int(3 * mm_to_px), logo_h
+        )
+        painter.drawText(
+            text_rect,
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+            self.project_name,
+        )
 
         painter.setPen(QPen(QColor(PRINT_COLORS["grid"]), 1))
         painter.drawLine(x, y + height, x + width, y + height)
 
-    def _draw_section(self, painter: QPainter, x: int, y: int, width: int, total_height: int,
-                     section, mm_to_px: float) -> None:
+    def _draw_section(
+        self,
+        painter: QPainter,
+        x: int,
+        y: int,
+        width: int,
+        total_height: int,
+        section,
+        mm_to_px: float,
+    ) -> None:
         """Draw a report section with table and plot."""
         # Title
         painter.setPen(QColor(PRINT_COLORS["text"]))
@@ -201,17 +244,26 @@ class PDFGenerator:
 
         title_h = int(5 * mm_to_px)
         title_gap = int(2 * mm_to_px)
-        painter.drawText(x, y, width, title_h,
-                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                        section.title)
+        painter.drawText(
+            x,
+            y,
+            width,
+            title_h,
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            section.title,
+        )
 
         current_y = y + title_h + title_gap
-        
+
         # Check if this is Pushover analysis
-        is_pushover = getattr(section, 'analysis_context', 'NLTHA') == 'Pushover'
+        is_pushover = getattr(section, "analysis_context", "NLTHA") == "Pushover"
 
         # Check if this is an element section (BeamRotations or ColumnRotations)
-        if section.category == "Element" and hasattr(section, 'element_data') and section.element_data is not None:
+        if (
+            section.category == "Element"
+            and hasattr(section, "element_data")
+            and section.element_data is not None
+        ):
             if section.result_type == "BeamRotations":
                 self._section_drawer._draw_beam_rotations_section(
                     painter,
@@ -235,7 +287,11 @@ class PDFGenerator:
             return
 
         # Check if this is a joint section (SoilPressures)
-        if section.category == "Joint" and hasattr(section, 'joint_data') and section.joint_data is not None:
+        if (
+            section.category == "Joint"
+            and hasattr(section, "joint_data")
+            and section.joint_data is not None
+        ):
             if section.result_type == "SoilPressures_Min":
                 self._section_drawer._draw_soil_pressures_section(
                     painter,
@@ -251,10 +307,16 @@ class PDFGenerator:
         # Standard global results section
         # Table
         table_h = 0
-        if hasattr(section, 'dataset') and section.dataset is not None and section.dataset.data is not None:
+        if (
+            hasattr(section, "dataset")
+            and section.dataset is not None
+            and section.dataset.data is not None
+        ):
             df = section.dataset.data
             if not df.empty:
-                table_h = self._draw_table(painter, x, current_y, width, section.dataset, mm_to_px, is_pushover)
+                table_h = self._draw_table(
+                    painter, x, current_y, width, section.dataset, mm_to_px, is_pushover
+                )
                 current_y += table_h + int(2 * mm_to_px)
 
         # Plot fills remaining space
@@ -262,12 +324,20 @@ class PDFGenerator:
         if remaining > int(20 * mm_to_px):
             self._draw_plot(painter, x, current_y, width, remaining, section, mm_to_px, is_pushover)
 
-    def _draw_table(self, painter: QPainter, x: int, y: int, width: int,
-                   dataset, mm_to_px: float, is_pushover: bool = False) -> int:
+    def _draw_table(
+        self,
+        painter: QPainter,
+        x: int,
+        y: int,
+        width: int,
+        dataset,
+        mm_to_px: float,
+        is_pushover: bool = False,
+    ) -> int:
         """Draw data table. Returns height used."""
         df = dataset.data
         config = dataset.config
-        decimals = getattr(config, 'decimal_places', 3)
+        decimals = getattr(config, "decimal_places", 3)
 
         row_h = int(4 * mm_to_px)
         header_h = int(5 * mm_to_px)
@@ -275,10 +345,14 @@ class PDFGenerator:
 
         # Exclude Avg for Pushover analysis
         if is_pushover:
-            summary = [c for c in df.columns if c in {'Max', 'Min'}]
+            summary = [c for c in df.columns if c in {"Max", "Min"}]
         else:
-            summary = [c for c in df.columns if c in {'Avg', 'Max', 'Min'}]
-        load_cases = [c for c in df.columns if c not in {'Story', 'Avg', 'Max', 'Min', 'Average', 'Maximum', 'Minimum'}]
+            summary = [c for c in df.columns if c in {"Avg", "Max", "Min"}]
+        load_cases = [
+            c
+            for c in df.columns
+            if c not in {"Story", "Avg", "Max", "Min", "Average", "Maximum", "Minimum"}
+        ]
         data_cols = load_cases[:11] + summary[:3]
 
         if not data_cols:
@@ -306,7 +380,11 @@ class PDFGenerator:
             if row_i % 2 == 1:
                 painter.fillRect(x, ry, width, row_h, QColor(PRINT_COLORS["row_alt"]))
 
-            story = str(df['Story'].iloc[row_i])[:8] if 'Story' in df.columns else str(df.index[row_i])[:8]
+            story = (
+                str(df["Story"].iloc[row_i])[:8]
+                if "Story" in df.columns
+                else str(df.index[row_i])[:8]
+            )
             painter.setPen(QColor(PRINT_COLORS["text"]))
             painter.drawText(x, ry, story_w, row_h, Qt.AlignmentFlag.AlignCenter, story)
 
@@ -335,10 +413,19 @@ class PDFGenerator:
 
         return total_h
 
-    def _draw_plot(self, painter: QPainter, x: int, y: int, width: int, height: int,
-                  section, mm_to_px: float, is_pushover: bool = False) -> None:
+    def _draw_plot(
+        self,
+        painter: QPainter,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        section,
+        mm_to_px: float,
+        is_pushover: bool = False,
+    ) -> None:
         """Draw building profile plot."""
-        if not hasattr(section, 'dataset') or section.dataset is None:
+        if not hasattr(section, "dataset") or section.dataset is None:
             self._draw_placeholder(painter, x, y, width, height, section.title)
             return
 
@@ -367,14 +454,18 @@ class PDFGenerator:
         painter.drawRect(plot_x, plot_y, plot_w, plot_h)
 
         # Data
-        stories = df['Story'].tolist() if 'Story' in df.columns else df.index.tolist()
-        load_cols = [c for c in df.columns if c not in {'Story', 'Avg', 'Max', 'Min', 'Average', 'Maximum', 'Minimum'}]
+        stories = df["Story"].tolist() if "Story" in df.columns else df.index.tolist()
+        load_cols = [
+            c
+            for c in df.columns
+            if c not in {"Story", "Avg", "Max", "Min", "Average", "Maximum", "Minimum"}
+        ]
 
         if not load_cols or not stories:
             self._draw_placeholder(painter, x, y, width, height, section.title)
             return
 
-        numeric_df = df[load_cols].apply(pd.to_numeric, errors='coerce')
+        numeric_df = df[load_cols].apply(pd.to_numeric, errors="coerce")
         values = numeric_df.values.flatten()
         values = values[~np.isnan(values)]
 
@@ -414,8 +505,12 @@ class PDFGenerator:
             color = QColor(PLOT_COLORS[idx % len(PLOT_COLORS)])
             painter.setPen(QPen(color, line_width))
             for i in range(len(vals) - 1):
-                painter.drawLine(int(to_px_x(vals[i])), int(to_px_y(i)),
-                               int(to_px_x(vals[i + 1])), int(to_px_y(i + 1)))
+                painter.drawLine(
+                    int(to_px_x(vals[i])),
+                    int(to_px_y(i)),
+                    int(to_px_x(vals[i + 1])),
+                    int(to_px_y(i + 1)),
+                )
 
         # Draw average line only for NLTHA (not Pushover)
         if not is_pushover:
@@ -423,11 +518,17 @@ class PDFGenerator:
             avg_width = max(3, int(1.0 * mm_to_px))  # Thicker for prominence
             painter.setPen(QPen(QColor(AVERAGE_COLOR), avg_width, Qt.PenStyle.DashLine))
             for i in range(len(avg) - 1):
-                painter.drawLine(int(to_px_x(avg[i])), int(to_px_y(i)),
-                               int(to_px_x(avg[i + 1])), int(to_px_y(i + 1)))
+                painter.drawLine(
+                    int(to_px_x(avg[i])),
+                    int(to_px_y(i)),
+                    int(to_px_x(avg[i + 1])),
+                    int(to_px_y(i + 1)),
+                )
 
         # Legend setup
-        legend_items = [(col[:6], PLOT_COLORS[i % len(PLOT_COLORS)]) for i, col in enumerate(drawn_cols)]
+        legend_items = [
+            (col[:6], PLOT_COLORS[i % len(PLOT_COLORS)]) for i, col in enumerate(drawn_cols)
+        ]
         # Add Avg to legend only for NLTHA (not Pushover)
         if not is_pushover:
             legend_items.append(("Avg", AVERAGE_COLOR))
@@ -448,8 +549,14 @@ class PDFGenerator:
         painter.setFont(QFont("Segoe UI", 8))
         for i, s in enumerate(stories):
             py = int(to_px_y(i))
-            painter.drawText(x + int(3 * mm_to_px), py - int(1.5 * mm_to_px), left_m - int(5 * mm_to_px), int(3 * mm_to_px),
-                           Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, str(s)[:8])
+            painter.drawText(
+                x + int(3 * mm_to_px),
+                py - int(1.5 * mm_to_px),
+                left_m - int(5 * mm_to_px),
+                int(3 * mm_to_px),
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                str(s)[:8],
+            )
 
         # Y axis label
         painter.save()
@@ -457,7 +564,14 @@ class PDFGenerator:
         painter.setPen(QColor(PRINT_COLORS["text"]))
         painter.translate(x + int(1 * mm_to_px), plot_y + plot_h // 2)
         painter.rotate(-90)
-        painter.drawText(int(-8 * mm_to_px), 0, int(16 * mm_to_px), int(3 * mm_to_px), Qt.AlignmentFlag.AlignCenter, "Story")
+        painter.drawText(
+            int(-8 * mm_to_px),
+            0,
+            int(16 * mm_to_px),
+            int(3 * mm_to_px),
+            Qt.AlignmentFlag.AlignCenter,
+            "Story",
+        )
         painter.restore()
 
         # X tick labels
@@ -470,17 +584,29 @@ class PDFGenerator:
                     label = f"{int(v)}"
                 else:
                     label = f"{v:.2f}"
-                painter.drawText(px - int(6 * mm_to_px), plot_y + plot_h + int(0.5 * mm_to_px), int(12 * mm_to_px), int(3 * mm_to_px),
-                               Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, label)
+                painter.drawText(
+                    px - int(6 * mm_to_px),
+                    plot_y + plot_h + int(0.5 * mm_to_px),
+                    int(12 * mm_to_px),
+                    int(3 * mm_to_px),
+                    Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
+                    label,
+                )
 
         # X axis label (use y_label from config which has units)
         painter.setFont(QFont("Segoe UI", 9, QFont.Weight.DemiBold))
-        x_label = getattr(section.dataset.config, 'y_label', None)
+        x_label = getattr(section.dataset.config, "y_label", None)
         if not x_label:
-            unit = getattr(section.dataset.config, 'unit', '')
+            unit = getattr(section.dataset.config, "unit", "")
             x_label = f"{section.result_type} ({unit})" if unit else section.result_type
-        painter.drawText(plot_x, plot_y + plot_h + int(3.5 * mm_to_px), plot_w, int(3 * mm_to_px),
-                        Qt.AlignmentFlag.AlignCenter, x_label)
+        painter.drawText(
+            plot_x,
+            plot_y + plot_h + int(3.5 * mm_to_px),
+            plot_w,
+            int(3 * mm_to_px),
+            Qt.AlignmentFlag.AlignCenter,
+            x_label,
+        )
 
         # Legend - below axis name
         legend_y_final = plot_y + plot_h + int(7 * mm_to_px)
@@ -492,11 +618,19 @@ class PDFGenerator:
             ly = legend_y_final + row * item_h
 
             painter.setPen(QPen(QColor(color), 2))
-            painter.drawLine(lx, ly + int(1 * mm_to_px), lx + int(3 * mm_to_px), ly + int(1 * mm_to_px))
+            painter.drawLine(
+                lx, ly + int(1 * mm_to_px), lx + int(3 * mm_to_px), ly + int(1 * mm_to_px)
+            )
 
             painter.setPen(QColor(PRINT_COLORS["text"]))
-            painter.drawText(lx + int(4 * mm_to_px), ly, item_w - int(4 * mm_to_px), item_h,
-                           Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, label)
+            painter.drawText(
+                lx + int(4 * mm_to_px),
+                ly,
+                item_w - int(4 * mm_to_px),
+                item_h,
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                label,
+            )
 
     def _nice_ticks(self, vmin: float, vmax: float, n_ticks: int = 5):
         """Generate nicely rounded tick values."""
@@ -504,7 +638,9 @@ class PDFGenerator:
 
         return nice_ticks_range(vmin, vmax, n_ticks)
 
-    def _draw_placeholder(self, painter: QPainter, x: int, y: int, w: int, h: int, title: str) -> None:
+    def _draw_placeholder(
+        self, painter: QPainter, x: int, y: int, w: int, h: int, title: str
+    ) -> None:
         """Draw placeholder for missing data."""
         painter.fillRect(x, y, w, h, QColor("#f8fafc"))
         painter.setPen(QPen(QColor(PRINT_COLORS["border"]), 1))
@@ -513,15 +649,28 @@ class PDFGenerator:
         painter.setFont(QFont("Segoe UI", 8))
         painter.drawText(x, y, w, h, Qt.AlignmentFlag.AlignCenter, f"No data\n{title}")
 
-    def _draw_footer(self, painter: QPainter, x: int, y: int, width: int,
-                    height: int, page_number: int, mm_to_px: float) -> None:
+    def _draw_footer(
+        self,
+        painter: QPainter,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        page_number: int,
+        mm_to_px: float,
+    ) -> None:
         """Draw page footer with page number aligned right."""
         painter.setPen(QColor(PRINT_COLORS["text_muted"]))
         font = QFont("Segoe UI", 9)
         painter.setFont(font)
-        painter.drawText(x, y, width, height,
-                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                        f"Page {page_number}")
+        painter.drawText(
+            x,
+            y,
+            width,
+            height,
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+            f"Page {page_number}",
+        )
 
     def _estimate_section_height(self, section, page_width: int, mm_to_px: float) -> int:
         """Estimate the height needed for a section."""
@@ -529,7 +678,11 @@ class PDFGenerator:
         title_gap = int(2 * mm_to_px)
 
         # Check for element results (beam/column rotations)
-        if section.category == "Element" and hasattr(section, 'element_data') and section.element_data is not None:
+        if (
+            section.category == "Element"
+            and hasattr(section, "element_data")
+            and section.element_data is not None
+        ):
             # Table: top 10 rows
             rows = min(len(section.element_data.get("top_10", [])), 10)
             row_h = int(4 * mm_to_px)
@@ -540,7 +693,11 @@ class PDFGenerator:
             return title_h + title_gap + table_h + int(3 * mm_to_px) + plot_h
 
         # Check for joint results (soil pressures)
-        if section.category == "Joint" and hasattr(section, 'joint_data') and section.joint_data is not None:
+        if (
+            section.category == "Joint"
+            and hasattr(section, "joint_data")
+            and section.joint_data is not None
+        ):
             # Table: top 10 rows
             rows = min(len(section.joint_data.get("top_10", [])), 10)
             row_h = int(4 * mm_to_px)
@@ -553,7 +710,7 @@ class PDFGenerator:
         # Standard global results
         # Table height
         table_h = 0
-        if hasattr(section, 'dataset') and section.dataset is not None:
+        if hasattr(section, "dataset") and section.dataset is not None:
             df = section.dataset.data
             if df is not None and not df.empty:
                 num_rows = min(len(df), 20)

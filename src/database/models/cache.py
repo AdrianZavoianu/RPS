@@ -86,7 +86,15 @@ class AbsoluteMaxMinDrift(Base):
 
     # Composite unique constraint
     __table_args__ = (
-        Index("ix_absmaxmin_lookup", "project_id", "result_set_id", "story_id", "load_case_id", "direction", unique=True),
+        Index(
+            "ix_absmaxmin_lookup",
+            "project_id",
+            "result_set_id",
+            "story_id",
+            "load_case_id",
+            "direction",
+            unique=True,
+        ),
         Index("ix_absmaxmin_resultset", "result_set_id"),
     )
 
@@ -167,7 +175,14 @@ class JointResultsCache(Base):
     __table_args__ = (
         Index("ix_joint_cache_lookup", "project_id", "result_set_id", "result_type"),
         Index("ix_joint_cache_project_type", "project_id", "result_type"),
-        Index("ix_joint_cache_unique", "project_id", "result_set_id", "result_type", "unique_name", unique=True),
+        Index(
+            "ix_joint_cache_unique",
+            "project_id",
+            "result_set_id",
+            "result_type",
+            "unique_name",
+            unique=True,
+        ),
     )
 
     def __repr__(self):
@@ -191,7 +206,9 @@ class TimeSeriesGlobalCache(Base):
     project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
     result_set_id = Column(Integer, ForeignKey("result_sets.id"), nullable=False)
     load_case_name = Column(String(100), nullable=False)  # e.g., 'TH02'
-    result_type = Column(String(50), nullable=False)  # 'Drifts', 'Displacements', 'Forces', 'Accelerations'
+    result_type = Column(
+        String(50), nullable=False
+    )  # 'Drifts', 'Displacements', 'Forces', 'Accelerations'
     direction = Column(String(10), nullable=False)  # 'X' or 'Y'
     story_id = Column(Integer, ForeignKey("stories.id"), nullable=False)
 
@@ -211,9 +228,25 @@ class TimeSeriesGlobalCache(Base):
 
     # Composite indexes for fast lookups
     __table_args__ = (
-        Index("ix_ts_global_lookup", "project_id", "result_set_id", "load_case_name", "result_type", "direction"),
+        Index(
+            "ix_ts_global_lookup",
+            "project_id",
+            "result_set_id",
+            "load_case_name",
+            "result_type",
+            "direction",
+        ),
         Index("ix_ts_global_story", "story_id"),
-        Index("ix_ts_global_unique", "project_id", "result_set_id", "load_case_name", "result_type", "direction", "story_id", unique=True),
+        Index(
+            "ix_ts_global_unique",
+            "project_id",
+            "result_set_id",
+            "load_case_name",
+            "result_type",
+            "direction",
+            "story_id",
+            unique=True,
+        ),
     )
 
     def __repr__(self):

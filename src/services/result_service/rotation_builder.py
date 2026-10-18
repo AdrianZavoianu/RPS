@@ -32,9 +32,7 @@ def _query_rotation_records(
         .join(Element, model.element_id == Element.id)
     )
     if require_category:
-        query = query.join(
-            ResultCategory, model.result_category_id == ResultCategory.id
-        ).filter(
+        query = query.join(ResultCategory, model.result_category_id == ResultCategory.id).filter(
             Story.project_id == project_id,
             ResultCategory.result_set_id == result_set_id,
         )
@@ -152,9 +150,7 @@ def build_column_rotations_dataset(
     records = _query_rotation_records(
         session, ColumnRotation, project_id, result_set_id, require_category=False
     )
-    data_rows = _build_rows(
-        records, extract, extra_columns=lambda r: {"Direction": r.direction}
-    )
+    data_rows = _build_rows(records, extract, extra_columns=lambda r: {"Direction": r.direction})
     return _rows_to_dataframe(data_rows)
 
 

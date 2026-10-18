@@ -11,7 +11,14 @@ class StubParser:
     def get_pier_forces(self):
         df = pd.DataFrame(
             [
-                {"Story": "S1", "Pier": "W1", "Output Case": "LC1", "Location": "Bottom", "V2": 10.0, "V3": 12.0},
+                {
+                    "Story": "S1",
+                    "Pier": "W1",
+                    "Output Case": "LC1",
+                    "Location": "Bottom",
+                    "V2": 10.0,
+                    "V3": 12.0,
+                },
             ]
         )
         return df, ["LC1"], ["S1"], ["W1"]
@@ -19,8 +26,22 @@ class StubParser:
     def get_quad_rotations(self):
         df = pd.DataFrame(
             [
-                {"Story": "S1", "PropertyName": "Q1", "Output Case": "LC1", "Name": "Q1", "StepType": "Max", "Rotation": 0.01},
-                {"Story": "S1", "PropertyName": "Q1", "Output Case": "LC1", "Name": "Q1", "StepType": "Min", "Rotation": -0.02},
+                {
+                    "Story": "S1",
+                    "PropertyName": "Q1",
+                    "Output Case": "LC1",
+                    "Name": "Q1",
+                    "StepType": "Max",
+                    "Rotation": 0.01,
+                },
+                {
+                    "Story": "S1",
+                    "PropertyName": "Q1",
+                    "Output Case": "LC1",
+                    "Name": "Q1",
+                    "StepType": "Min",
+                    "Rotation": -0.02,
+                },
             ]
         )
         return df, ["LC1"], ["S1"], ["Q1"]
@@ -28,7 +49,16 @@ class StubParser:
     def get_column_forces(self):
         df = pd.DataFrame(
             [
-                {"Story": "S1", "Column": "C1", "Output Case": "LC1", "Location": "Bottom", "V2": 5.0, "V3": 6.0, "P": -25.0, "Unique Name": "C1"},
+                {
+                    "Story": "S1",
+                    "Column": "C1",
+                    "Output Case": "LC1",
+                    "Location": "Bottom",
+                    "V2": 5.0,
+                    "V3": 6.0,
+                    "P": -25.0,
+                    "Unique Name": "C1",
+                },
             ]
         )
         return df, ["LC1"], ["S1"], ["C1"]
@@ -36,7 +66,14 @@ class StubParser:
     def get_fiber_hinge_states(self):
         df = pd.DataFrame(
             [
-                {"Story": "S1", "Frame/Wall": "C1", "Output Case": "LC1", "Unique Name": "C1", "R2": 0.02, "R3": 0.03},
+                {
+                    "Story": "S1",
+                    "Frame/Wall": "C1",
+                    "Output Case": "LC1",
+                    "Unique Name": "C1",
+                    "R2": 0.02,
+                    "R3": 0.03,
+                },
             ]
         )
         return df, ["LC1"], ["S1"], ["C1"]

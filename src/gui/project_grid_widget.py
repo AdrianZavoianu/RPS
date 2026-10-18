@@ -75,7 +75,9 @@ class ProjectGridWidget(QWidget):
 
         if not self._projects:
             if reuse_placeholder:
-                placeholder = QLabel("No projects imported yet. Use the Home page to import results.")
+                placeholder = QLabel(
+                    "No projects imported yet. Use the Home page to import results."
+                )
                 placeholder.setObjectName("pageBodyText")
                 placeholder.setWordWrap(True)
                 self._grid.addWidget(placeholder, 0, 0)

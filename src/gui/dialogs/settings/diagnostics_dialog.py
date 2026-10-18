@@ -74,7 +74,9 @@ class DiagnosticsDialog(QDialog):
 
         path = self._log_path
         if not path.exists():
-            self.log_view.setPlainText("Log file not found yet. Trigger an action to generate logs.")
+            self.log_view.setPlainText(
+                "Log file not found yet. Trigger an action to generate logs."
+            )
             self.status_label.setText(str(path))
             return
 

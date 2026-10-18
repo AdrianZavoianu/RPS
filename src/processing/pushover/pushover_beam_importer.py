@@ -32,21 +32,21 @@ class PushoverBeamImporter(PushoverElementBaseImporter):
     """
 
     def _get_element_type(self) -> str:
-        return 'Beam'
+        return "Beam"
 
     def _create_parser(self):
         return PushoverBeamParser(self.file_path)
 
     def _get_story_mapping_sheet(self) -> str:
-        return 'Hinge States'
+        return "Hinge States"
 
     def _get_result_types(self) -> List[ResultTypeConfig]:
         return [
             ResultTypeConfig(
-                name='rotations',
-                attr_name='rotations',
-                cache_suffix='',  # BeamRotations (no suffix)
-                model_field='r3_plastic',
+                name="rotations",
+                attr_name="rotations",
+                cache_suffix="",  # BeamRotations (no suffix)
+                model_field="r3_plastic",
                 model_class=BeamRotation,
             )
         ]
@@ -69,4 +69,4 @@ class PushoverBeamImporter(PushoverElementBaseImporter):
         )
 
     def _get_cache_base_name(self) -> str:
-        return 'BeamRotations'
+        return "BeamRotations"

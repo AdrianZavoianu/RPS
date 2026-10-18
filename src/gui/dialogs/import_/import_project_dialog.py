@@ -2,8 +2,15 @@
 
 from pathlib import Path
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel,
-    QPushButton, QProgressBar, QTextEdit, QMessageBox, QLineEdit
+    QDialog,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QProgressBar,
+    QTextEdit,
+    QMessageBox,
+    QLineEdit,
 )
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 
@@ -28,13 +35,13 @@ class ImportProjectWorker(QThread):
         """Execute import in background thread."""
         try:
             context = self.import_service.import_project_excel(
-                options=self.options,
-                progress_callback=self._on_progress
+                options=self.options, progress_callback=self._on_progress
             )
             self.finished.emit(True, f"Project '{context.name}' imported successfully!", "")
 
         except Exception as e:
             import traceback
+
             error_detail = traceback.format_exc()
             self.finished.emit(False, f"Import failed: {str(e)}", error_detail)
 
@@ -207,7 +214,9 @@ class ImportProjectDialog(QDialog):
 
         existing_project = get_project_context(name)
         if existing_project:
-            self.validation_label.setText(f"Project '{name}' already exists. Please choose a different name.")
+            self.validation_label.setText(
+                f"Project '{name}' already exists. Please choose a different name."
+            )
             self.validation_label.setVisible(True)
             self.import_btn.setEnabled(False)
         else:
@@ -218,8 +227,9 @@ class ImportProjectDialog(QDialog):
         """Start import process after user confirmation."""
         if not self.preview_data or not self.preview_data.can_import:
             QMessageBox.warning(
-                self, "Cannot Import",
-                "File validation failed. Please check the preview for errors."
+                self,
+                "Cannot Import",
+                "File validation failed. Please check the preview for errors.",
             )
             return
 
@@ -227,19 +237,17 @@ class ImportProjectDialog(QDialog):
         new_project_name = self.name_input.text().strip()
 
         if not new_project_name:
-            QMessageBox.warning(
-                self, "Invalid Name",
-                "Please enter a project name."
-            )
+            QMessageBox.warning(self, "Invalid Name", "Please enter a project name.")
             return
 
         # Confirm with user
         reply = QMessageBox.question(
-            self, "Confirm Import",
+            self,
+            "Confirm Import",
             f"Import project as '{new_project_name}'?\n\n"
             f"This will create a new project with all data from the Excel file.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No
+            QMessageBox.StandardButton.No,
         )
 
         if reply != QMessageBox.StandardButton.Yes:
@@ -254,9 +262,7 @@ class ImportProjectDialog(QDialog):
 
         # Create import options with user-provided name
         options = ImportProjectExcelOptions(
-            excel_path=self.excel_path,
-            new_project_name=new_project_name,
-            overwrite_existing=False
+            excel_path=self.excel_path, new_project_name=new_project_name, overwrite_existing=False
         )
 
         # Start worker

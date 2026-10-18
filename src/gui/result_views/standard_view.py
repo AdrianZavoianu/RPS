@@ -73,8 +73,7 @@ class StandardResultView(QWidget):
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.setChildrenCollapsible(False)
         splitter.setHandleWidth(12)  # Increased handle width for more spacing
-        splitter.setStyleSheet(
-            """
+        splitter.setStyleSheet("""
             QSplitter {
                 padding: 0px;
                 margin: 0px;
@@ -83,8 +82,7 @@ class StandardResultView(QWidget):
                 background-color: transparent;
                 margin: 0px 6px;  # Increased margin for more spacing between table and plot
             }
-            """
-        )
+            """)
 
         splitter.addWidget(self.table)
         splitter.addWidget(self.plot)

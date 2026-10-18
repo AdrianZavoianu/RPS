@@ -48,7 +48,12 @@ class ReportView(QWidget):
 
     section_selection_changed = pyqtSignal()
 
-    def __init__(self, runtime: ProjectRuntime, parent: Optional[QWidget] = None, analysis_context: str = 'NLTHA'):
+    def __init__(
+        self,
+        runtime: ProjectRuntime,
+        parent: Optional[QWidget] = None,
+        analysis_context: str = "NLTHA",
+    ):
         super().__init__(parent)
         self.runtime = runtime
         self.result_service = runtime.result_service
@@ -198,7 +203,9 @@ class ReportView(QWidget):
         container = QWidget()
         container.setObjectName("treeContainer")
         container.setMinimumWidth(200)
-        container.setStyleSheet(f"QWidget#treeContainer {{ background-color: {COLORS['background']}; }}")
+        container.setStyleSheet(
+            f"QWidget#treeContainer {{ background-color: {COLORS['background']}; }}"
+        )
 
         layout = QVBoxLayout(container)
         layout.setContentsMargins(8, 8, 8, 8)
@@ -210,6 +217,7 @@ class ReportView(QWidget):
 
         # Checkbox tree for section selection
         from .report_checkbox_tree import ReportCheckboxTree
+
         self.checkbox_tree = ReportCheckboxTree()
         self.checkbox_tree.selection_changed.connect(self._on_tree_selection_changed)
         layout.addWidget(self.checkbox_tree, stretch=1)
@@ -221,7 +229,9 @@ class ReportView(QWidget):
         container = QWidget()
         container.setObjectName("previewContainer")
         container.setMinimumWidth(400)
-        container.setStyleSheet(f"QWidget#previewContainer {{ background-color: {COLORS['background']}; }}")
+        container.setStyleSheet(
+            f"QWidget#previewContainer {{ background-color: {COLORS['background']}; }}"
+        )
 
         layout = QVBoxLayout(container)
         layout.setContentsMargins(16, 8, 16, 8)
@@ -230,20 +240,20 @@ class ReportView(QWidget):
         # Header
         header = create_styled_label("Report Preview", "section")
         layout.addWidget(header)
-        
+
         # Loading indicator - indeterminate progress bar with message
         self._loading_container = QWidget()
         loading_layout = QHBoxLayout(self._loading_container)
         loading_layout.setContentsMargins(0, 4, 0, 4)
         loading_layout.setSpacing(10)
-        
+
         self._progress_bar = QProgressBar()
         self._progress_bar.setRange(0, 0)  # Indeterminate mode
         self._progress_bar.setFixedHeight(16)
         self._progress_bar.setFixedWidth(120)
         self._progress_bar.setStyleSheet(FormStyles.progress_bar(height=16))
         loading_layout.addWidget(self._progress_bar)
-        
+
         loading_label = QLabel("Please wait, loading report data...")
         loading_label.setStyleSheet(f"""
             QLabel {{
@@ -253,12 +263,13 @@ class ReportView(QWidget):
         """)
         loading_layout.addWidget(loading_label)
         loading_layout.addStretch()
-        
+
         self._loading_container.hide()
         layout.addWidget(self._loading_container)
 
         # Preview widget
         from .report_preview_widget import ReportPreviewWidget
+
         self.preview_widget = ReportPreviewWidget(self.project_name)
         layout.addWidget(self.preview_widget, stretch=1)
 
@@ -267,15 +278,21 @@ class ReportView(QWidget):
     def _load_result_sets(self) -> None:
         """Load result sets into the dropdown based on analysis context."""
         result_sets = self.runtime.repos.result_set.get_by_project(self.project_id)
-        logger.info(f"Reporting: Found {len(result_sets)} result sets for project {self.project_id}")
+        logger.info(
+            f"Reporting: Found {len(result_sets)} result sets for project {self.project_id}"
+        )
 
         # Filter result sets based on analysis context
-        if self.analysis_context == 'Pushover':
-            filtered_sets = [rs for rs in result_sets if getattr(rs, 'analysis_type', None) == 'Pushover']
+        if self.analysis_context == "Pushover":
+            filtered_sets = [
+                rs for rs in result_sets if getattr(rs, "analysis_type", None) == "Pushover"
+            ]
             logger.info(f"Reporting: Filtered to {len(filtered_sets)} Pushover result sets")
         else:
             # NLTHA context - exclude Pushover result sets
-            filtered_sets = [rs for rs in result_sets if getattr(rs, 'analysis_type', None) != 'Pushover']
+            filtered_sets = [
+                rs for rs in result_sets if getattr(rs, "analysis_type", None) != "Pushover"
+            ]
             logger.info(f"Reporting: Filtered to {len(filtered_sets)} NLTHA result sets")
 
         self.result_set_combo.clear()
@@ -303,7 +320,7 @@ class ReportView(QWidget):
         # Pass session_factory to allow DataAccessService creation
         self.checkbox_tree.populate_from_result_set(
             self._selected_result_set_id,
-            self.runtime.context.session  # session_factory, not session instance
+            self.runtime.context.session,  # session_factory, not session instance
         )
         self._update_preview()
 
@@ -322,15 +339,17 @@ class ReportView(QWidget):
         if self._selected_result_set_id is None:
             return
 
-        sections = self.checkbox_tree.get_selected_sections(self._selected_result_set_id, self.analysis_context)
-        
+        sections = self.checkbox_tree.get_selected_sections(
+            self._selected_result_set_id, self.analysis_context
+        )
+
         if not sections:
             self.preview_widget.set_sections([])
             return
 
         # Check if any sections need fetching (not cached)
         needs_fetch = self.section_loader.needs_fetch(sections)
-        
+
         # Show loading indicator if fetching is needed
         if needs_fetch:
             self._loading_container.show()
@@ -362,10 +381,9 @@ class ReportView(QWidget):
         sections = self._get_sections_with_data()
         if not sections:
             from PyQt6.QtWidgets import QMessageBox
+
             QMessageBox.warning(
-                self,
-                "No Sections Selected",
-                "Please select at least one section to print."
+                self, "No Sections Selected", "Please select at least one section to print."
             )
             return
 
@@ -381,9 +399,7 @@ class ReportView(QWidget):
         sections = self._get_sections_with_data()
         if not sections:
             QMessageBox.warning(
-                self,
-                "No Sections Selected",
-                "Please select at least one section to export."
+                self, "No Sections Selected", "Please select at least one section to export."
             )
             return
 
@@ -392,38 +408,32 @@ class ReportView(QWidget):
         default_name = f"{self.project_name}_Report_{timestamp}.pdf"
 
         file_path, _ = QFileDialog.getSaveFileName(
-            self,
-            "Export Report to PDF",
-            default_name,
-            "PDF Files (*.pdf)"
+            self, "Export Report to PDF", default_name, "PDF Files (*.pdf)"
         )
 
         if not file_path:
             return
 
         from .pdf_generator import PDFGenerator
+
         generator = PDFGenerator(self.project_name)
 
         try:
             generator.generate(sections, file_path)
             QMessageBox.information(
-                self,
-                "Export Complete",
-                f"Report exported successfully to:\n{file_path}"
+                self, "Export Complete", f"Report exported successfully to:\n{file_path}"
             )
         except Exception as e:
-            QMessageBox.critical(
-                self,
-                "Export Failed",
-                f"Failed to export report:\n{str(e)}"
-            )
+            QMessageBox.critical(self, "Export Failed", f"Failed to export report:\n{str(e)}")
 
     def _get_sections_with_data(self) -> list[ReportSection]:
         """Get selected sections with their datasets loaded."""
         if self._selected_result_set_id is None:
             return []
 
-        sections = self.checkbox_tree.get_selected_sections(self._selected_result_set_id, self.analysis_context)
+        sections = self.checkbox_tree.get_selected_sections(
+            self._selected_result_set_id, self.analysis_context
+        )
         return self.section_loader.get_sections_with_data(sections)
 
     def set_result_set(self, result_set_id: int) -> None:

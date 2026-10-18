@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Tuple
 
-
 DEFAULT_SERIES_COLORS: Tuple[str, ...] = (
     "#ff4757",
     "#1e90ff",

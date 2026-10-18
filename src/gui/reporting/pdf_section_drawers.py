@@ -21,8 +21,16 @@ class PushoverSectionDrawer:
     def _draw_placeholder(self, painter, x: int, y: int, w: int, h: int, title: str) -> None:
         self._placeholder_drawer(painter, x, y, w, h, title)
 
-    def _draw_beam_rotations_section(self, painter: QPainter, x: int, y: int, width: int,
-                                     available_height: int, section, mm_to_px: float) -> None:
+    def _draw_beam_rotations_section(
+        self,
+        painter: QPainter,
+        x: int,
+        y: int,
+        width: int,
+        available_height: int,
+        section,
+        mm_to_px: float,
+    ) -> None:
         """Draw beam rotations section with top 10 table and scatter plot."""
         element_data = section.element_data
         top_10_df = element_data["top_10"]
@@ -32,16 +40,29 @@ class PushoverSectionDrawer:
         plot_data_min = element_data.get("plot_data_min", [])
 
         # Table for top 10 elements
-        table_h = self._draw_beam_rotations_table(painter, x, y, width, top_10_df, load_cases, mm_to_px)
+        table_h = self._draw_beam_rotations_table(
+            painter, x, y, width, top_10_df, load_cases, mm_to_px
+        )
         current_y = y + table_h + int(3 * mm_to_px)
 
         # Plot for all data (both Max and Min)
         remaining = available_height - table_h - int(5 * mm_to_px)
         if remaining > int(25 * mm_to_px):
-            self._draw_beam_rotations_plot(painter, x, current_y, width, remaining, plot_data_max, plot_data_min, mm_to_px, stories)
+            self._draw_beam_rotations_plot(
+                painter,
+                x,
+                current_y,
+                width,
+                remaining,
+                plot_data_max,
+                plot_data_min,
+                mm_to_px,
+                stories,
+            )
 
-    def _draw_beam_rotations_table(self, painter: QPainter, x: int, y: int, width: int,
-                                   df, load_cases: list, mm_to_px: float) -> int:
+    def _draw_beam_rotations_table(
+        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list, mm_to_px: float
+    ) -> int:
         """Draw beam rotations table showing top 10 elements. Returns height used."""
         import pandas as pd
 
@@ -69,7 +90,11 @@ class PushoverSectionDrawer:
         # Calculate load case column width - ensure everything fits
         fixed_cols_w = elem_w + story_w + hinge_w + (summary_w * num_summary)
         remaining_w = width - fixed_cols_w
-        lc_w = max(int(7 * mm_to_px), remaining_w // num_load_cases) if num_load_cases > 0 else int(8 * mm_to_px)
+        lc_w = (
+            max(int(7 * mm_to_px), remaining_w // num_load_cases)
+            if num_load_cases > 0
+            else int(8 * mm_to_px)
+        )
 
         # Recalculate actual table width used
         actual_table_w = fixed_cols_w + (lc_w * num_load_cases)
@@ -168,8 +193,18 @@ class PushoverSectionDrawer:
 
         return total_h
 
-    def _draw_beam_rotations_plot(self, painter: QPainter, x: int, y: int, width: int, height: int,
-                                  plot_data_max: list, plot_data_min: list, mm_to_px: float, stories: list = None) -> None:
+    def _draw_beam_rotations_plot(
+        self,
+        painter: QPainter,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        plot_data_max: list,
+        plot_data_min: list,
+        mm_to_px: float,
+        stories: list = None,
+    ) -> None:
         """Draw scatter plot showing all beam rotation values (both Max and Min).
 
         Plot orientation matches the app:
@@ -290,7 +325,9 @@ class PushoverSectionDrawer:
         for rot_val, story_y in scatter_points:
             px = int(to_px_x(rot_val))
             py = int(to_px_y(story_y))
-            painter.drawEllipse(px - point_radius, py - point_radius, point_radius * 2, point_radius * 2)
+            painter.drawEllipse(
+                px - point_radius, py - point_radius, point_radius * 2, point_radius * 2
+            )
 
         # Reset brush to prevent blue fill on subsequent draws
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -306,8 +343,14 @@ class PushoverSectionDrawer:
         for idx, story_name in enumerate(stories):
             py = int(to_px_y(idx))
             label = str(story_name)[:7]
-            painter.drawText(x + int(1 * mm_to_px), py - int(1.5 * mm_to_px), left_m - int(3 * mm_to_px), int(3 * mm_to_px),
-                           Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, label)
+            painter.drawText(
+                x + int(1 * mm_to_px),
+                py - int(1.5 * mm_to_px),
+                left_m - int(3 * mm_to_px),
+                int(3 * mm_to_px),
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                label,
+            )
 
         # Y-axis label
         painter.save()
@@ -315,7 +358,14 @@ class PushoverSectionDrawer:
         painter.setPen(QColor(PRINT_COLORS["text"]))
         painter.translate(x + int(0.5 * mm_to_px), plot_y + plot_h // 2)
         painter.rotate(-90)
-        painter.drawText(int(-6 * mm_to_px), 0, int(12 * mm_to_px), int(3 * mm_to_px), Qt.AlignmentFlag.AlignCenter, "Story")
+        painter.drawText(
+            int(-6 * mm_to_px),
+            0,
+            int(12 * mm_to_px),
+            int(3 * mm_to_px),
+            Qt.AlignmentFlag.AlignCenter,
+            "Story",
+        )
         painter.restore()
 
         # X-axis tick labels - use the calculated nice ticks
@@ -323,16 +373,36 @@ class PushoverSectionDrawer:
         for tick_val in grid_ticks:
             px = int(to_px_x(tick_val))
             label = f"{tick_val:.1f}" if abs(tick_val) < 10 else f"{tick_val:.0f}"
-            painter.drawText(px - int(5 * mm_to_px), plot_y + plot_h + int(0.5 * mm_to_px), int(10 * mm_to_px), int(3 * mm_to_px),
-                           Qt.AlignmentFlag.AlignCenter, label)
+            painter.drawText(
+                px - int(5 * mm_to_px),
+                plot_y + plot_h + int(0.5 * mm_to_px),
+                int(10 * mm_to_px),
+                int(3 * mm_to_px),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
 
         # X-axis label
         painter.setFont(QFont("Segoe UI", 8, QFont.Weight.DemiBold))
-        painter.drawText(plot_x, plot_y + plot_h + int(4 * mm_to_px), plot_w, int(4 * mm_to_px),
-                        Qt.AlignmentFlag.AlignCenter, "Beam Rotation [%]")
+        painter.drawText(
+            plot_x,
+            plot_y + plot_h + int(4 * mm_to_px),
+            plot_w,
+            int(4 * mm_to_px),
+            Qt.AlignmentFlag.AlignCenter,
+            "Beam Rotation [%]",
+        )
 
-    def _draw_column_rotations_section(self, painter: QPainter, x: int, y: int, width: int,
-                                       available_height: int, section, mm_to_px: float) -> None:
+    def _draw_column_rotations_section(
+        self,
+        painter: QPainter,
+        x: int,
+        y: int,
+        width: int,
+        available_height: int,
+        section,
+        mm_to_px: float,
+    ) -> None:
         """Draw column rotations section with top 10 table and scatter plot."""
         element_data = section.element_data
         top_10_df = element_data["top_10"]
@@ -342,16 +412,29 @@ class PushoverSectionDrawer:
         plot_data_min = element_data.get("plot_data_min", [])
 
         # Table for top 10 elements
-        table_h = self._draw_column_rotations_table(painter, x, y, width, top_10_df, load_cases, mm_to_px)
+        table_h = self._draw_column_rotations_table(
+            painter, x, y, width, top_10_df, load_cases, mm_to_px
+        )
         current_y = y + table_h + int(3 * mm_to_px)
 
         # Plot for all data (both Max and Min)
         remaining = available_height - table_h - int(5 * mm_to_px)
         if remaining > int(25 * mm_to_px):
-            self._draw_column_rotations_plot(painter, x, current_y, width, remaining, plot_data_max, plot_data_min, mm_to_px, stories)
+            self._draw_column_rotations_plot(
+                painter,
+                x,
+                current_y,
+                width,
+                remaining,
+                plot_data_max,
+                plot_data_min,
+                mm_to_px,
+                stories,
+            )
 
-    def _draw_column_rotations_table(self, painter: QPainter, x: int, y: int, width: int,
-                                     df, load_cases: list, mm_to_px: float) -> int:
+    def _draw_column_rotations_table(
+        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list, mm_to_px: float
+    ) -> int:
         """Draw column rotations table showing top 10 elements. Returns height used."""
         import pandas as pd
 
@@ -379,7 +462,11 @@ class PushoverSectionDrawer:
         # Calculate load case column width
         fixed_cols_w = col_w + story_w + dir_w + (summary_w * num_summary)
         remaining_w = width - fixed_cols_w
-        lc_w = max(int(7 * mm_to_px), remaining_w // num_load_cases) if num_load_cases > 0 else int(8 * mm_to_px)
+        lc_w = (
+            max(int(7 * mm_to_px), remaining_w // num_load_cases)
+            if num_load_cases > 0
+            else int(8 * mm_to_px)
+        )
 
         # Recalculate actual table width used
         actual_table_w = fixed_cols_w + (lc_w * num_load_cases)
@@ -477,8 +564,18 @@ class PushoverSectionDrawer:
 
         return total_h
 
-    def _draw_column_rotations_plot(self, painter: QPainter, x: int, y: int, width: int, height: int,
-                                    plot_data_max: list, plot_data_min: list, mm_to_px: float, stories: list = None) -> None:
+    def _draw_column_rotations_plot(
+        self,
+        painter: QPainter,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        plot_data_max: list,
+        plot_data_min: list,
+        mm_to_px: float,
+        stories: list = None,
+    ) -> None:
         """Draw scatter plot showing all column rotation values (both Max and Min).
 
         Plot orientation matches beam rotations:
@@ -599,7 +696,9 @@ class PushoverSectionDrawer:
         for rot_val, story_y in scatter_points:
             px = int(to_px_x(rot_val))
             py = int(to_px_y(story_y))
-            painter.drawEllipse(px - point_radius, py - point_radius, point_radius * 2, point_radius * 2)
+            painter.drawEllipse(
+                px - point_radius, py - point_radius, point_radius * 2, point_radius * 2
+            )
 
         # Reset brush to prevent blue fill on subsequent draws
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -615,8 +714,14 @@ class PushoverSectionDrawer:
         for idx, story_name in enumerate(stories):
             py = int(to_px_y(idx))
             label = str(story_name)[:7]
-            painter.drawText(x + int(1 * mm_to_px), py - int(1.5 * mm_to_px), left_m - int(3 * mm_to_px), int(3 * mm_to_px),
-                           Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, label)
+            painter.drawText(
+                x + int(1 * mm_to_px),
+                py - int(1.5 * mm_to_px),
+                left_m - int(3 * mm_to_px),
+                int(3 * mm_to_px),
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                label,
+            )
 
         # Y-axis label
         painter.save()
@@ -624,7 +729,14 @@ class PushoverSectionDrawer:
         painter.setPen(QColor(PRINT_COLORS["text"]))
         painter.translate(x + int(0.5 * mm_to_px), plot_y + plot_h // 2)
         painter.rotate(-90)
-        painter.drawText(int(-6 * mm_to_px), 0, int(12 * mm_to_px), int(3 * mm_to_px), Qt.AlignmentFlag.AlignCenter, "Story")
+        painter.drawText(
+            int(-6 * mm_to_px),
+            0,
+            int(12 * mm_to_px),
+            int(3 * mm_to_px),
+            Qt.AlignmentFlag.AlignCenter,
+            "Story",
+        )
         painter.restore()
 
         # X-axis tick labels
@@ -632,16 +744,36 @@ class PushoverSectionDrawer:
         for tick_val in grid_ticks:
             px = int(to_px_x(tick_val))
             label = f"{tick_val:.1f}" if abs(tick_val) < 10 else f"{tick_val:.0f}"
-            painter.drawText(px - int(5 * mm_to_px), plot_y + plot_h + int(0.5 * mm_to_px), int(10 * mm_to_px), int(3 * mm_to_px),
-                           Qt.AlignmentFlag.AlignCenter, label)
+            painter.drawText(
+                px - int(5 * mm_to_px),
+                plot_y + plot_h + int(0.5 * mm_to_px),
+                int(10 * mm_to_px),
+                int(3 * mm_to_px),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
 
         # X-axis label
         painter.setFont(QFont("Segoe UI", 8, QFont.Weight.DemiBold))
-        painter.drawText(plot_x, plot_y + plot_h + int(4 * mm_to_px), plot_w, int(4 * mm_to_px),
-                        Qt.AlignmentFlag.AlignCenter, "Column Rotation [%]")
+        painter.drawText(
+            plot_x,
+            plot_y + plot_h + int(4 * mm_to_px),
+            plot_w,
+            int(4 * mm_to_px),
+            Qt.AlignmentFlag.AlignCenter,
+            "Column Rotation [%]",
+        )
 
-    def _draw_soil_pressures_section(self, painter: QPainter, x: int, y: int, width: int,
-                                     available_height: int, section, mm_to_px: float) -> None:
+    def _draw_soil_pressures_section(
+        self,
+        painter: QPainter,
+        x: int,
+        y: int,
+        width: int,
+        available_height: int,
+        section,
+        mm_to_px: float,
+    ) -> None:
         """Draw soil pressures section with top 10 table and scatter plot."""
         joint_data = section.joint_data
         top_10_df = joint_data["top_10"]
@@ -649,16 +781,21 @@ class PushoverSectionDrawer:
         plot_data = joint_data.get("plot_data", [])
 
         # Table for top 10 elements
-        table_h = self._draw_soil_pressures_table(painter, x, y, width, top_10_df, load_cases, mm_to_px)
+        table_h = self._draw_soil_pressures_table(
+            painter, x, y, width, top_10_df, load_cases, mm_to_px
+        )
         current_y = y + table_h + int(3 * mm_to_px)
 
         # Plot for all data
         remaining = available_height - table_h - int(5 * mm_to_px)
         if remaining > int(25 * mm_to_px):
-            self._draw_soil_pressures_plot(painter, x, current_y, width, remaining, plot_data, load_cases, mm_to_px)
+            self._draw_soil_pressures_plot(
+                painter, x, current_y, width, remaining, plot_data, load_cases, mm_to_px
+            )
 
-    def _draw_soil_pressures_table(self, painter: QPainter, x: int, y: int, width: int,
-                                   df, load_cases: list, mm_to_px: float) -> int:
+    def _draw_soil_pressures_table(
+        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list, mm_to_px: float
+    ) -> int:
         """Draw soil pressures table showing top 10 elements. Returns height used."""
         import pandas as pd
 
@@ -684,7 +821,11 @@ class PushoverSectionDrawer:
         # Calculate load case column width
         fixed_cols_w = shell_w + name_w + (summary_w * num_summary)
         remaining_w = width - fixed_cols_w
-        lc_w = max(int(8 * mm_to_px), remaining_w // num_load_cases) if num_load_cases > 0 else int(8 * mm_to_px)
+        lc_w = (
+            max(int(8 * mm_to_px), remaining_w // num_load_cases)
+            if num_load_cases > 0
+            else int(8 * mm_to_px)
+        )
 
         actual_table_w = fixed_cols_w + (lc_w * num_load_cases)
 
@@ -719,12 +860,16 @@ class PushoverSectionDrawer:
             cx = x
 
             # Shell Object
-            shell_obj = str(df["Shell Object"].iloc[row_i])[:6] if "Shell Object" in df.columns else ""
+            shell_obj = (
+                str(df["Shell Object"].iloc[row_i])[:6] if "Shell Object" in df.columns else ""
+            )
             painter.drawText(cx, ry, shell_w, row_h, Qt.AlignmentFlag.AlignCenter, shell_obj)
             cx += shell_w
 
             # Unique Name
-            unique_name = str(df["Unique Name"].iloc[row_i])[:6] if "Unique Name" in df.columns else ""
+            unique_name = (
+                str(df["Unique Name"].iloc[row_i])[:6] if "Unique Name" in df.columns else ""
+            )
             painter.drawText(cx, ry, name_w, row_h, Qt.AlignmentFlag.AlignCenter, unique_name)
             cx += name_w
 
@@ -772,8 +917,17 @@ class PushoverSectionDrawer:
 
         return total_h
 
-    def _draw_soil_pressures_plot(self, painter: QPainter, x: int, y: int, width: int, height: int,
-                                  plot_data: list, load_cases: list, mm_to_px: float) -> None:
+    def _draw_soil_pressures_plot(
+        self,
+        painter: QPainter,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        plot_data: list,
+        load_cases: list,
+        mm_to_px: float,
+    ) -> None:
         """Draw scatter plot showing all soil pressure values by load case.
 
         Plot matches app window style but with blue theme:
@@ -851,7 +1005,9 @@ class PushoverSectionDrawer:
             jitter = np.random.uniform(-slot_w * 0.35, slot_w * 0.35)
             px = int(to_px_x(lc_idx) + jitter)
             py = int(to_px_y(pressure))
-            painter.drawEllipse(px - point_radius, py - point_radius, point_radius * 2, point_radius * 2)
+            painter.drawEllipse(
+                px - point_radius, py - point_radius, point_radius * 2, point_radius * 2
+            )
 
         # Reset brush to prevent blue fill on subsequent draws
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -867,8 +1023,14 @@ class PushoverSectionDrawer:
         for tick in y_ticks:
             py = int(to_px_y(tick))
             label = f"{tick:.0f}"
-            painter.drawText(x + int(2 * mm_to_px), py - int(1.5 * mm_to_px), left_m - int(4 * mm_to_px), int(3 * mm_to_px),
-                           Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, label)
+            painter.drawText(
+                x + int(2 * mm_to_px),
+                py - int(1.5 * mm_to_px),
+                left_m - int(4 * mm_to_px),
+                int(3 * mm_to_px),
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                label,
+            )
 
         # Y-axis label
         painter.save()
@@ -876,7 +1038,14 @@ class PushoverSectionDrawer:
         painter.setPen(QColor(PRINT_COLORS["text"]))
         painter.translate(x + int(0.5 * mm_to_px), plot_y + plot_h // 2)
         painter.rotate(-90)
-        painter.drawText(int(-15 * mm_to_px), 0, int(30 * mm_to_px), int(3 * mm_to_px), Qt.AlignmentFlag.AlignCenter, "Pressure (kN/m²)")
+        painter.drawText(
+            int(-15 * mm_to_px),
+            0,
+            int(30 * mm_to_px),
+            int(3 * mm_to_px),
+            Qt.AlignmentFlag.AlignCenter,
+            "Pressure (kN/m²)",
+        )
         painter.restore()
 
         # X-axis labels (load case names)
@@ -884,11 +1053,22 @@ class PushoverSectionDrawer:
         for i, lc in enumerate(load_cases):
             px = int(to_px_x(i))
             label = str(lc)[:4]
-            painter.drawText(px - int(5 * mm_to_px), plot_y + plot_h + int(0.5 * mm_to_px), int(10 * mm_to_px), int(3 * mm_to_px),
-                           Qt.AlignmentFlag.AlignCenter, label)
+            painter.drawText(
+                px - int(5 * mm_to_px),
+                plot_y + plot_h + int(0.5 * mm_to_px),
+                int(10 * mm_to_px),
+                int(3 * mm_to_px),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
 
         # X-axis label
         painter.setFont(QFont("Segoe UI", 8, QFont.Weight.DemiBold))
-        painter.drawText(plot_x, plot_y + plot_h + int(4 * mm_to_px), plot_w, int(4 * mm_to_px),
-                        Qt.AlignmentFlag.AlignCenter, "Load Case")
-
+        painter.drawText(
+            plot_x,
+            plot_y + plot_h + int(4 * mm_to_px),
+            plot_w,
+            int(4 * mm_to_px),
+            Qt.AlignmentFlag.AlignCenter,
+            "Load Case",
+        )

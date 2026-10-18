@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class PushoverVertDisplacementResults:
     """Container for pushover vertical displacement data."""
+
     vert_displacements: Optional[pd.DataFrame] = None  # Uz displacements
     direction: str = ""  # 'X' or 'Y'
 
@@ -36,8 +37,8 @@ class PushoverVertDisplacementParser(BasePushoverParser):
     - Takes minimum Uz per joint/case (from Min step type)
     """
 
-    PRIMARY_SHEET = 'Joint Displacements'
-    VALID_DIRECTIONS = ('X', 'Y')
+    PRIMARY_SHEET = "Joint Displacements"
+    VALID_DIRECTIONS = ("X", "Y")
 
     def __init__(self, file_path):
         super().__init__(file_path)
@@ -70,13 +71,13 @@ class PushoverVertDisplacementParser(BasePushoverParser):
             return pd.DataFrame()
 
         df = self._read_sheet(self.PRIMARY_SHEET)
-        df = df[['Story', 'Label', 'Unique Name', 'Output Case', 'Step Type', 'Uz']]
+        df = df[["Story", "Label", "Unique Name", "Output Case", "Step Type", "Uz"]]
 
         # Convert Unique Name to string for filtering (drop decimal part)
-        df['Unique Name'] = df['Unique Name'].astype(str).str.split('.').str[0]
+        df["Unique Name"] = df["Unique Name"].astype(str).str.split(".").str[0]
 
         # Filter to foundation joints only
-        df = df[df['Unique Name'].isin(foundation_joints)]
+        df = df[df["Unique Name"].isin(foundation_joints)]
 
         if df.empty:
             logger.warning(f"No foundation joint data found for direction {direction}")
@@ -85,34 +86,36 @@ class PushoverVertDisplacementParser(BasePushoverParser):
         df = self._filter_by_direction_regex(df, direction)
 
         # Numeric safety
-        df['Uz'] = pd.to_numeric(df['Uz'], errors='coerce')
+        df["Uz"] = pd.to_numeric(df["Uz"], errors="coerce")
 
         # Filter to only Min step type (get minimum vertical displacement)
-        df = df[df['Step Type'] == 'Min'].copy()
+        df = df[df["Step Type"] == "Min"].copy()
 
         # Preserve joint order from Excel
-        story_order = df['Story'].unique().tolist()
-        label_order = df['Label'].unique().tolist()
-        unique_name_order = df['Unique Name'].unique().tolist()
+        story_order = df["Story"].unique().tolist()
+        label_order = df["Label"].unique().tolist()
+        unique_name_order = df["Unique Name"].unique().tolist()
 
         # Min Uz per (Story, Label, Unique Name, Output Case)
-        min_displacements = df.groupby(
-            ['Story', 'Label', 'Unique Name', 'Output Case'],
-            sort=False
-        )['Uz'].min().unstack().reset_index()
+        min_displacements = (
+            df.groupby(["Story", "Label", "Unique Name", "Output Case"], sort=False)["Uz"]
+            .min()
+            .unstack()
+            .reset_index()
+        )
         min_displacements.columns.name = None
 
-        min_displacements['Story'] = pd.Categorical(
-            min_displacements['Story'], categories=story_order, ordered=True
+        min_displacements["Story"] = pd.Categorical(
+            min_displacements["Story"], categories=story_order, ordered=True
         )
-        min_displacements['Label'] = pd.Categorical(
-            min_displacements['Label'], categories=label_order, ordered=True
+        min_displacements["Label"] = pd.Categorical(
+            min_displacements["Label"], categories=label_order, ordered=True
         )
-        min_displacements['Unique Name'] = pd.Categorical(
-            min_displacements['Unique Name'], categories=unique_name_order, ordered=True
+        min_displacements["Unique Name"] = pd.Categorical(
+            min_displacements["Unique Name"], categories=unique_name_order, ordered=True
         )
         min_displacements = min_displacements.sort_values(
-            ['Story', 'Label', 'Unique Name']
+            ["Story", "Label", "Unique Name"]
         ).reset_index(drop=True)
 
         return min_displacements
@@ -126,18 +129,20 @@ class PushoverVertDisplacementParser(BasePushoverParser):
         if self._foundation_joints is not None:
             return self._foundation_joints
 
-        if not self.validate_sheet_exists('Fou'):
+        if not self.validate_sheet_exists("Fou"):
             logger.warning("Fou sheet not found in Excel file")
             return []
 
         try:
-            df = self._read_sheet('Fou', header=0, drop_units=False)
+            df = self._read_sheet("Fou", header=0, drop_units=False)
 
-            if 'Unique Name' in df.columns:
-                joints = df['Unique Name'].dropna().astype(str).str.split('.').str[0].unique().tolist()
+            if "Unique Name" in df.columns:
+                joints = (
+                    df["Unique Name"].dropna().astype(str).str.split(".").str[0].unique().tolist()
+                )
             else:
                 # Use first column if 'Unique Name' not found
-                joints = df.iloc[:, 0].dropna().astype(str).str.split('.').str[0].unique().tolist()
+                joints = df.iloc[:, 0].dropna().astype(str).str.split(".").str[0].unique().tolist()
 
             self._foundation_joints = joints
             return joints
@@ -150,16 +155,16 @@ class PushoverVertDisplacementParser(BasePushoverParser):
         """Detect available pushover directions from output cases."""
         df = self._read_sheet(self.PRIMARY_SHEET)
 
-        if 'Output Case' not in df.columns:
+        if "Output Case" not in df.columns:
             return []
 
-        output_cases = df['Output Case'].dropna().unique()
+        output_cases = df["Output Case"].dropna().unique()
 
         directions = []
-        if any('X' in str(case).upper() for case in output_cases):
-            directions.append('X')
-        if any('Y' in str(case).upper() for case in output_cases):
-            directions.append('Y')
+        if any("X" in str(case).upper() for case in output_cases):
+            directions.append("X")
+        if any("Y" in str(case).upper() for case in output_cases):
+            directions.append("Y")
 
         return directions
 
@@ -167,10 +172,10 @@ class PushoverVertDisplacementParser(BasePushoverParser):
         """Get list of output cases for a direction."""
         df = self._read_sheet(self.PRIMARY_SHEET)
 
-        if 'Output Case' not in df.columns:
+        if "Output Case" not in df.columns:
             return []
 
-        cases = self._filter_by_direction_regex(df, direction.upper())['Output Case'].unique()
+        cases = self._filter_by_direction_regex(df, direction.upper())["Output Case"].unique()
         return sorted(cases.tolist())
 
     def get_foundation_joints_with_data(self) -> List[str]:
@@ -182,10 +187,12 @@ class PushoverVertDisplacementParser(BasePushoverParser):
 
         df = self._read_sheet(self.PRIMARY_SHEET)
 
-        if 'Unique Name' not in df.columns:
+        if "Unique Name" not in df.columns:
             return []
 
-        df['Unique Name'] = df['Unique Name'].astype(str).str.split('.').str[0]
-        joints_with_data = df[df['Unique Name'].isin(foundation_joints)]['Unique Name'].unique().tolist()
+        df["Unique Name"] = df["Unique Name"].astype(str).str.split(".").str[0]
+        joints_with_data = (
+            df[df["Unique Name"].isin(foundation_joints)]["Unique Name"].unique().tolist()
+        )
 
         return sorted(joints_with_data)

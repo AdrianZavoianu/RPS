@@ -170,15 +170,13 @@ class PushoverGlobalImportDialog(QDialog):
         # Scroll area for checkboxes
         self.load_case_scroll_x = QScrollArea()
         self.load_case_scroll_x.setWidgetResizable(True)
-        self.load_case_scroll_x.setStyleSheet(
-            f"""
+        self.load_case_scroll_x.setStyleSheet(f"""
             QScrollArea {{
                 border: 1px solid {COLORS['border']};
                 border-radius: 4px;
                 background-color: {COLORS['background']};
             }}
-        """
-        )
+        """)
 
         self.load_case_container_x = QWidget()
         self.load_case_layout_x = QVBoxLayout(self.load_case_container_x)
@@ -220,15 +218,13 @@ class PushoverGlobalImportDialog(QDialog):
         # Scroll area for checkboxes
         self.load_case_scroll_y = QScrollArea()
         self.load_case_scroll_y.setWidgetResizable(True)
-        self.load_case_scroll_y.setStyleSheet(
-            f"""
+        self.load_case_scroll_y.setStyleSheet(f"""
             QScrollArea {{
                 border: 1px solid {COLORS['border']};
                 border-radius: 4px;
                 background-color: {COLORS['background']};
             }}
-        """
-        )
+        """)
 
         self.load_case_container_y = QWidget()
         self.load_case_layout_y = QVBoxLayout(self.load_case_container_y)
@@ -572,8 +568,7 @@ class PushoverGlobalImportDialog(QDialog):
             checkbox = QCheckBox(lc)
             checkbox.setChecked(True)  # All selected by default
 
-            checkbox.setStyleSheet(
-                f"""
+            checkbox.setStyleSheet(f"""
                 QCheckBox {{
                     color: {COLORS['text']};
                     font-size: 13px;
@@ -605,8 +600,7 @@ class PushoverGlobalImportDialog(QDialog):
                     background-color: rgba(255, 255, 255, 0.03);
                     border-radius: 4px;
                 }}
-            """
-            )
+            """)
 
             layout.addWidget(checkbox)
             checkboxes_dict[lc] = checkbox

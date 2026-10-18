@@ -26,19 +26,15 @@ def load_svg_icon(name: str, size: int = 24, color: str = None) -> QIcon:
         return QIcon()
 
     # Read SVG content
-    svg_content = svg_path.read_text(encoding='utf-8')
+    svg_content = svg_path.read_text(encoding="utf-8")
 
     # Replace stroke color if specified
     if color:
         # Replace stroke="currentColor" or any stroke color
-        svg_content = re.sub(
-            r'stroke="[^"]*"',
-            f'stroke="{color}"',
-            svg_content
-        )
+        svg_content = re.sub(r'stroke="[^"]*"', f'stroke="{color}"', svg_content)
 
     # Create renderer from modified SVG
-    svg_bytes = QByteArray(svg_content.encode('utf-8'))
+    svg_bytes = QByteArray(svg_content.encode("utf-8"))
     renderer = QSvgRenderer(svg_bytes)
 
     if not renderer.isValid():
@@ -121,17 +117,18 @@ def create_placeholder_icon(size: int = 64) -> QIcon:
     from PyQt6.QtCore import QRectF
 
     # Background
-    bg_color = QColor(COLORS['card'])
+    bg_color = QColor(COLORS["card"])
     painter.setBrush(QBrush(bg_color))
-    painter.setPen(QPen(QColor(COLORS['border']), 2))
-    painter.drawRoundedRect(QRectF(2, 2, size-4, size-4), 8, 8)
+    painter.setPen(QPen(QColor(COLORS["border"]), 2))
+    painter.drawRoundedRect(QRectF(2, 2, size - 4, size - 4), 8, 8)
 
     # Draw geometric "RPS" text
     from PyQt6.QtGui import QFont
+
     font = QFont("Inter", int(size * 0.3))
     font.setBold(True)
     painter.setFont(font)
-    painter.setPen(QColor(COLORS['accent']))
+    painter.setPen(QColor(COLORS["accent"]))
     painter.drawText(QRectF(0, 0, size, size), Qt.AlignmentFlag.AlignCenter, "RPS")
 
     painter.end()
@@ -167,7 +164,7 @@ def create_settings_icon(size: int = 18, color: str = None) -> QIcon:
     from .styles import COLORS
 
     if color is None:
-        color = COLORS['muted']
+        color = COLORS["muted"]
 
     pixmap = QPixmap(size, size)
     pixmap.fill(Qt.GlobalColor.transparent)
@@ -258,7 +255,7 @@ def create_trash_icon(size: int = 16, color: str = None) -> QIcon:
     from .styles import COLORS
 
     if color is None:
-        color = COLORS['muted']
+        color = COLORS["muted"]
 
     pixmap = QPixmap(size, size)
     pixmap.fill(Qt.GlobalColor.transparent)
@@ -289,7 +286,9 @@ def create_trash_icon(size: int = 16, color: str = None) -> QIcon:
     handle_top = m
     painter.drawLine(int(handle_x), int(lid_y), int(handle_x), int(handle_top))
     painter.drawLine(int(handle_x), int(handle_top), int(handle_x + handle_w), int(handle_top))
-    painter.drawLine(int(handle_x + handle_w), int(handle_top), int(handle_x + handle_w), int(lid_y))
+    painter.drawLine(
+        int(handle_x + handle_w), int(handle_top), int(handle_x + handle_w), int(lid_y)
+    )
 
     # Body (simple rounded rectangle below lid)
     body_top = lid_y + h * 0.08
@@ -329,7 +328,7 @@ def create_plot_icon(size: int = 16, color: str = None) -> QIcon:
     from .styles import COLORS
 
     if color is None:
-        color = COLORS['muted']
+        color = COLORS["muted"]
 
     pixmap = QPixmap(size, size)
     pixmap.fill(Qt.GlobalColor.transparent)
@@ -352,10 +351,10 @@ def create_plot_icon(size: int = 16, color: str = None) -> QIcon:
 
     # Line chart going up
     points = [
-        QPointF(m + (size - 2*m) * 0.1, size - m - (size - 2*m) * 0.2),
-        QPointF(m + (size - 2*m) * 0.35, size - m - (size - 2*m) * 0.5),
-        QPointF(m + (size - 2*m) * 0.6, size - m - (size - 2*m) * 0.35),
-        QPointF(m + (size - 2*m) * 0.9, size - m - (size - 2*m) * 0.8),
+        QPointF(m + (size - 2 * m) * 0.1, size - m - (size - 2 * m) * 0.2),
+        QPointF(m + (size - 2 * m) * 0.35, size - m - (size - 2 * m) * 0.5),
+        QPointF(m + (size - 2 * m) * 0.6, size - m - (size - 2 * m) * 0.35),
+        QPointF(m + (size - 2 * m) * 0.9, size - m - (size - 2 * m) * 0.8),
     ]
 
     for i in range(len(points) - 1):
@@ -381,7 +380,7 @@ def create_table_icon(size: int = 16, color: str = None) -> QIcon:
     from .styles import COLORS
 
     if color is None:
-        color = COLORS['muted']
+        color = COLORS["muted"]
 
     pixmap = QPixmap(size, size)
     pixmap.fill(Qt.GlobalColor.transparent)
@@ -458,9 +457,10 @@ def get_colored_icon_pixmap(icon_name: str, color: str, size: int = 24) -> QPixm
     pixmap = QPixmap.fromImage(image)
     if size > 0:
         pixmap = pixmap.scaled(
-            size, size,
+            size,
+            size,
             Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation
+            Qt.TransformationMode.SmoothTransformation,
         )
 
     return pixmap

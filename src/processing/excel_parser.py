@@ -34,7 +34,7 @@ class ExcelParser:
         return self._excel_file
 
     def close(self) -> None:
-        excel_file = getattr(self, '_excel_file', None)
+        excel_file = getattr(self, "_excel_file", None)
         if excel_file is not None:
             try:
                 excel_file.close()
@@ -86,9 +86,7 @@ class ExcelParser:
         except Exception as e:
             raise ValueError(f"Error reading sheet '{sheet_name}': {e}")
 
-    def get_unique_values(
-        self, df: pd.DataFrame, column_names: List[str]
-    ) -> Dict[str, List[Any]]:
+    def get_unique_values(self, df: pd.DataFrame, column_names: List[str]) -> Dict[str, List[Any]]:
         """Get unique values for specified columns.
 
         Args:
@@ -147,7 +145,15 @@ class ExcelParser:
         sheet = "Diaphragm Accelerations"
         # Columns: Story, Diaphragm, Output Case, Case Type, Step Type, Max UX, Max UY, ..., Min UX, Min UY
         # Indices:   0       1          2           3          4         5       6             11      12
-        columns = [0, 2, 4, 5, 6, 11, 12]  # Story, Output Case, Step Type, Max UX, Max UY, Min UX, Min UY
+        columns = [
+            0,
+            2,
+            4,
+            5,
+            6,
+            11,
+            12,
+        ]  # Story, Output Case, Step Type, Max UX, Max UY, Min UX, Min UY
 
         df = self.read_sheet(sheet, columns)
 
@@ -321,7 +327,16 @@ class ExcelParser:
         sheet = "Element Forces - Columns"
         # Columns: Story, Column, Unique Name, Output Case, CaseType, Step Type, Location, P, V2, V3, T, M2, M3
         # Indices:   0       1       2           3            4          5          6      7   8    9  10  11  12
-        columns = [0, 1, 2, 3, 6, 7, 8, 9]  # Story, Column, Unique Name, Output Case, Location, P, V2, V3
+        columns = [
+            0,
+            1,
+            2,
+            3,
+            6,
+            7,
+            8,
+            9,
+        ]  # Story, Column, Unique Name, Output Case, Location, P, V2, V3
 
         if self._column_forces_df is None:
             self._column_forces_df = self.read_sheet(sheet, columns)
@@ -377,7 +392,17 @@ class ExcelParser:
         """
         sheet = "Quad Strain Gauge - Rotation"
         # Columns: Story, Name, PropertyName, Output Case, CaseType, StepType, Direction, Rotation, MaxRotation, MinRotation
-        columns = [0, 1, 2, 3, 5, 6, 7, 8, 9]  # Story, Name, PropertyName, Output Case, StepType, Direction, Rotation, MaxRotation, MinRotation
+        columns = [
+            0,
+            1,
+            2,
+            3,
+            5,
+            6,
+            7,
+            8,
+            9,
+        ]  # Story, Name, PropertyName, Output Case, StepType, Direction, Rotation, MaxRotation, MinRotation
 
         df = self.read_sheet(sheet, columns)
 
@@ -405,7 +430,15 @@ class ExcelParser:
         sheet = "Fiber Hinge States"
         # Columns: Story, Frame/Wall, Unique Name, Output Case, Step Type, R2, R3
         # Actual indices: 0=Story, 1=Frame/Wall, 2=Unique Name, 3=Output Case, 5=Step Type, 20=R2, 21=R3
-        columns = [0, 1, 2, 3, 5, 20, 21]  # Story, Frame/Wall, Unique Name, Output Case, Step Type, R2, R3
+        columns = [
+            0,
+            1,
+            2,
+            3,
+            5,
+            20,
+            21,
+        ]  # Story, Frame/Wall, Unique Name, Output Case, Step Type, R2, R3
 
         df = self.read_sheet(sheet, columns)
 
@@ -437,7 +470,17 @@ class ExcelParser:
         sheet = "Hinge States"
         # Columns: Story, Frame/Wall, Unique Name, Output Case, Step Type, Hinge, Generated Hinge, Rel Dist, R3 Plastic
         # Actual indices: 0=Story, 1=Frame/Wall, 2=Unique Name, 3=Output Case, 5=Step Type, 6=Hinge, 7=Generated Hinge, 8=Rel Dist, 21=R3 Plastic
-        columns = [0, 1, 2, 3, 5, 6, 7, 8, 21]  # Story, Frame/Wall, Unique Name, Output Case, Step Type, Hinge, Generated Hinge, Rel Dist, R3 Plastic
+        columns = [
+            0,
+            1,
+            2,
+            3,
+            5,
+            6,
+            7,
+            8,
+            21,
+        ]  # Story, Frame/Wall, Unique Name, Output Case, Step Type, Hinge, Generated Hinge, Rel Dist, R3 Plastic
 
         df = self.read_sheet(sheet, columns)
 
@@ -473,24 +516,34 @@ class ExcelParser:
 
         # Ensure expected column labels
         df.columns = [
-            "Story", "Shell Object", "Unique Name", "Shell Element", "Joint",
-            "Output Case", "Case Type", "Step Type", "Soil Pressure",
-            "Global X", "Global Y", "Global Z",
+            "Story",
+            "Shell Object",
+            "Unique Name",
+            "Shell Element",
+            "Joint",
+            "Output Case",
+            "Case Type",
+            "Step Type",
+            "Soil Pressure",
+            "Global X",
+            "Global Y",
+            "Global Z",
         ]
 
         # Numeric safety
-        df['Soil Pressure'] = pd.to_numeric(df['Soil Pressure'], errors='coerce')
+        df["Soil Pressure"] = pd.to_numeric(df["Soil Pressure"], errors="coerce")
 
         # Filter to only Min step type (discard Max entries with value 1)
-        df = df[df['Step Type'] == 'Min'].copy()
+        df = df[df["Step Type"] == "Min"].copy()
 
         # Min soil pressure per (Shell Object, Unique Name, Output Case)
-        grp = (df.groupby(['Shell Object', 'Unique Name', 'Output Case'], as_index=False)['Soil Pressure']
-                 .min())
+        grp = df.groupby(["Shell Object", "Unique Name", "Output Case"], as_index=False)[
+            "Soil Pressure"
+        ].min()
 
         # Get unique values
-        load_cases = grp['Output Case'].unique().tolist()
-        unique_elements = grp['Unique Name'].unique().tolist()
+        load_cases = grp["Output Case"].unique().tolist()
+        unique_elements = grp["Unique Name"].unique().tolist()
 
         return grp, load_cases, unique_elements
 
@@ -509,15 +562,17 @@ class ExcelParser:
         df = self.read_sheet(sheet, columns=[0])
 
         # Column might be named "Unique Name" or just take first column
-        if 'Unique Name' in df.columns:
-            joint_names = df['Unique Name'].dropna().astype(str).unique().tolist()
+        if "Unique Name" in df.columns:
+            joint_names = df["Unique Name"].dropna().astype(str).unique().tolist()
         else:
             # Use first column regardless of name
             joint_names = df.iloc[:, 0].dropna().astype(str).unique().tolist()
 
         return joint_names
 
-    def get_vertical_displacements(self, foundation_joints: Optional[List[str]] = None) -> Tuple[pd.DataFrame, List[str], List[str]]:
+    def get_vertical_displacements(
+        self, foundation_joints: Optional[List[str]] = None
+    ) -> Tuple[pd.DataFrame, List[str], List[str]]:
         """Parse vertical displacement data from 'Joint Displacements' sheet.
 
         Filters to joints specified in foundation_joints parameter or from 'Fou' sheet.
@@ -545,34 +600,35 @@ class ExcelParser:
         df = self._load_joint_displacements_full()
 
         # Convert Unique Name to string and filter to foundation joints only
-        df['Unique Name'] = df['Unique Name'].astype(str)
-        df = df[df['Unique Name'].isin(foundation_joints)].copy()
+        df["Unique Name"] = df["Unique Name"].astype(str)
+        df = df[df["Unique Name"].isin(foundation_joints)].copy()
 
         if df.empty:
             return pd.DataFrame(), [], []
 
         # Numeric safety for Uz
-        df['Uz'] = pd.to_numeric(df['Uz'], errors='coerce')
+        df["Uz"] = pd.to_numeric(df["Uz"], errors="coerce")
 
         # Filter to only Min step type (get minimum vertical displacement)
-        df = df[df['Step Type'] == 'Min'].copy()
+        df = df[df["Step Type"] == "Min"].copy()
 
         # Min Uz per (Unique Name, Output Case) ONLY
         # The database unique constraint is on (project_id, result_set_id, unique_name, load_case_id)
         # so we must not include Story/Label in groupby to avoid duplicate key errors
         # Keep first Story and Label for reference (they should be consistent per joint)
-        grp = (df.groupby(['Unique Name', 'Output Case'], as_index=False)
-                 .agg({
-                     'Uz': 'min',
-                     'Story': 'first',  # Keep first Story for reference
-                     'Label': 'first',  # Keep first Label for reference
-                 }))
+        grp = df.groupby(["Unique Name", "Output Case"], as_index=False).agg(
+            {
+                "Uz": "min",
+                "Story": "first",  # Keep first Story for reference
+                "Label": "first",  # Keep first Label for reference
+            }
+        )
 
         # Rename Uz column to match expected format
-        grp = grp.rename(columns={'Uz': 'Min Uz'})
+        grp = grp.rename(columns={"Uz": "Min Uz"})
 
         # Get unique values
-        load_cases = grp['Output Case'].unique().tolist()
-        unique_joints = grp['Unique Name'].unique().tolist()
+        load_cases = grp["Output Case"].unique().tolist()
+        unique_joints = grp["Unique Name"].unique().tolist()
 
         return grp, load_cases, unique_joints

@@ -5,7 +5,7 @@ preventing direct repository access from GUI code.
 
 Architecture:
     GUI Layer → DataAccessService → Repositories → Database
-    
+
 Benefits:
     - Single point of data access for UI
     - Easier testing (mock the service, not 10+ repos)
@@ -15,7 +15,7 @@ Benefits:
 Usage:
     # In GUI code
     data_service = DataAccessService(context.session_factory)
-    
+
     # Instead of: comparison_repo = ComparisonSetRepository(session)
     comparison_sets = data_service.get_comparison_sets(project_id)
 """
@@ -48,32 +48,35 @@ logger = logging.getLogger(__name__)
 # Data Transfer Objects (DTOs)
 # =============================================================================
 
+
 @dataclass
 class ResultSetInfo:
     """Lightweight result set information for UI."""
+
     id: int
     name: str
     description: Optional[str] = None
     analysis_type: Optional[str] = None
-    
+
     @classmethod
     def from_model(cls, model: "ResultSet") -> "ResultSetInfo":
         return cls(
             id=model.id,
             name=model.name,
-            description=getattr(model, 'description', None),
-            analysis_type=getattr(model, 'analysis_type', None),
+            description=getattr(model, "description", None),
+            analysis_type=getattr(model, "analysis_type", None),
         )
 
 
 @dataclass
 class ComparisonSetInfo:
     """Lightweight comparison set information for UI."""
+
     id: int
     name: str
     result_set_ids: List[int]
     result_types: List[str]
-    
+
     @classmethod
     def from_model(cls, model: "ComparisonSet") -> "ComparisonSetInfo":
         result_set_ids = list(getattr(model, "result_set_ids", []) or [])
@@ -90,6 +93,7 @@ class ComparisonSetInfo:
 @dataclass
 class PushoverCaseInfo:
     """Lightweight pushover case information for UI."""
+
     id: int
     name: str
     direction: Optional[str] = None
@@ -100,14 +104,15 @@ class PushoverCaseInfo:
         return cls(
             id=model.id,
             name=model.name,
-            direction=getattr(model, 'direction', None),
-            result_set_id=getattr(model, 'result_set_id', None),
+            direction=getattr(model, "direction", None),
+            result_set_id=getattr(model, "result_set_id", None),
         )
 
 
 @dataclass
 class PushoverCurvePointInfo:
     """Lightweight pushover curve point for export/display."""
+
     step_number: int
     base_shear: float
     displacement: float
@@ -124,10 +129,11 @@ class PushoverCurvePointInfo:
 @dataclass
 class ElementInfo:
     """Lightweight element information for UI."""
+
     id: int
     name: str
     element_type: str
-    
+
     @classmethod
     def from_model(cls, model: "Element") -> "ElementInfo":
         return cls(
@@ -140,38 +146,41 @@ class ElementInfo:
 @dataclass
 class StoryInfo:
     """Lightweight story information for UI."""
+
     id: int
     name: str
     sort_order: int
-    
+
     @classmethod
     def from_model(cls, model: "Story") -> "StoryInfo":
         return cls(
             id=model.id,
             name=model.name,
-            sort_order=getattr(model, 'sort_order', 0),
+            sort_order=getattr(model, "sort_order", 0),
         )
 
 
 @dataclass
 class LoadCaseInfo:
     """Lightweight load case information for UI."""
+
     id: int
     name: str
     case_type: Optional[str] = None
-    
+
     @classmethod
     def from_model(cls, model: "LoadCase") -> "LoadCaseInfo":
         return cls(
             id=model.id,
             name=model.name,
-            case_type=getattr(model, 'case_type', None),
+            case_type=getattr(model, "case_type", None),
         )
 
 
 @dataclass
 class ProjectInfo:
     """Lightweight project information for UI."""
+
     id: int
     name: str
     description: Optional[str] = None
@@ -189,24 +198,25 @@ class ProjectInfo:
 # Data Access Service
 # =============================================================================
 
+
 class DataAccessService:
     """Facade for all data access operations used by GUI layer.
-    
+
     This service provides a clean interface to the data layer, preventing
     direct repository access from GUI code. All operations use short-lived
     sessions for thread safety.
-    
+
     Args:
         session_factory: Callable that returns a new SQLAlchemy session
     """
-    
+
     def __init__(self, session_factory: Callable[[], Session]):
         self._session_factory = session_factory
-    
+
     @contextmanager
     def _session_scope(self):
         """Provide a transactional scope around a series of operations.
-        
+
         Automatically closes the session when done.
         """
         session = self._session_factory()
@@ -214,54 +224,54 @@ class DataAccessService:
             yield session
         finally:
             session.close()
-    
+
     # =========================================================================
     # Result Sets
     # =========================================================================
-    
+
     def get_result_sets(self, project_id: int) -> List[ResultSetInfo]:
         """Get all result sets for a project.
-        
+
         Args:
             project_id: Project ID
-            
+
         Returns:
             List of ResultSetInfo DTOs
         """
         from database.repositories import ResultSetRepository
-        
+
         with self._session_scope() as session:
             repo = ResultSetRepository(session)
             result_sets = repo.get_by_project(project_id)
             return [ResultSetInfo.from_model(rs) for rs in result_sets]
-    
+
     def get_result_set_by_id(self, result_set_id: int) -> Optional[ResultSetInfo]:
         """Get a result set by ID.
-        
+
         Args:
             result_set_id: Result set ID
-            
+
         Returns:
             ResultSetInfo or None if not found
         """
         from database.repositories import ResultSetRepository
-        
+
         with self._session_scope() as session:
             repo = ResultSetRepository(session)
             rs = repo.get_by_id(result_set_id)
             return ResultSetInfo.from_model(rs) if rs else None
-    
+
     def get_result_set_names(self, result_set_ids: List[int]) -> Dict[int, str]:
         """Get names for multiple result sets.
-        
+
         Args:
             result_set_ids: List of result set IDs
-            
+
         Returns:
             Dict mapping ID to name
         """
         from database.repositories import ResultSetRepository
-        
+
         with self._session_scope() as session:
             repo = ResultSetRepository(session)
             names: Dict[int, str] = {}
@@ -288,55 +298,55 @@ class DataAccessService:
             repo = ProjectRepository(session)
             project = repo.get_by_name(name)
             return ProjectInfo.from_model(project) if project else None
-    
+
     # =========================================================================
     # Comparison Sets
     # =========================================================================
-    
+
     def get_comparison_sets(self, project_id: int) -> List[ComparisonSetInfo]:
         """Get all comparison sets for a project.
-        
+
         Args:
             project_id: Project ID
-            
+
         Returns:
             List of ComparisonSetInfo DTOs
         """
         from database.repositories import ComparisonSetRepository
-        
+
         with self._session_scope() as session:
             repo = ComparisonSetRepository(session)
             comparison_sets = repo.get_by_project(project_id)
             return [ComparisonSetInfo.from_model(cs) for cs in comparison_sets]
-    
+
     def get_comparison_set_by_id(self, comparison_set_id: int) -> Optional[ComparisonSetInfo]:
         """Get a comparison set by ID.
-        
+
         Args:
             comparison_set_id: Comparison set ID
-            
+
         Returns:
             ComparisonSetInfo or None if not found
         """
         from database.repositories import ComparisonSetRepository
-        
+
         with self._session_scope() as session:
             repo = ComparisonSetRepository(session)
             cs = repo.get_by_id(comparison_set_id)
             return ComparisonSetInfo.from_model(cs) if cs else None
-    
+
     def check_comparison_set_duplicate(self, project_id: int, name: str) -> bool:
         """Check if a comparison set name already exists.
-        
+
         Args:
             project_id: Project ID
             name: Comparison set name to check
-            
+
         Returns:
             True if duplicate exists
         """
         from database.repositories import ComparisonSetRepository
-        
+
         with self._session_scope() as session:
             repo = ComparisonSetRepository(session)
             return repo.check_duplicate(project_id, name)
@@ -363,27 +373,27 @@ class DataAccessService:
             )
             session.commit()
             return ComparisonSetInfo.from_model(comparison_set)
-    
+
     # =========================================================================
     # Pushover Cases
     # =========================================================================
-    
+
     def get_pushover_cases(self, result_set_id: int) -> List[PushoverCaseInfo]:
         """Get all pushover cases for a result set.
-        
+
         Args:
             result_set_id: Result set ID
-            
+
         Returns:
             List of PushoverCaseInfo DTOs
         """
         from database.repositories import PushoverCaseRepository
-        
+
         with self._session_scope() as session:
             repo = PushoverCaseRepository(session)
             cases = repo.get_by_result_set(result_set_id)
             return [PushoverCaseInfo.from_model(c) for c in cases]
-    
+
     def get_pushover_case_by_name(
         self,
         project_id: int,
@@ -406,21 +416,20 @@ class DataAccessService:
             repo = PushoverCaseRepository(session)
             case = repo.get_by_name(project_id, result_set_id, name)
             return PushoverCaseInfo.from_model(case) if case else None
-    
+
     def get_pushover_cases_by_result_sets(
-        self,
-        result_set_ids: List[int]
+        self, result_set_ids: List[int]
     ) -> Dict[int, List[PushoverCaseInfo]]:
         """Get pushover cases for multiple result sets.
-        
+
         Args:
             result_set_ids: List of result set IDs
-            
+
         Returns:
             Dict mapping result_set_id to list of PushoverCaseInfo
         """
         from database.repositories import PushoverCaseRepository
-        
+
         with self._session_scope() as session:
             repo = PushoverCaseRepository(session)
             result: Dict[int, List[PushoverCaseInfo]] = {rs_id: [] for rs_id in result_set_ids}
@@ -428,10 +437,7 @@ class DataAccessService:
                 result.setdefault(case.result_set_id, []).append(PushoverCaseInfo.from_model(case))
             return result
 
-    def get_pushover_curve_data(
-        self,
-        pushover_case_id: int
-    ) -> List["PushoverCurvePointInfo"]:
+    def get_pushover_curve_data(self, pushover_case_id: int) -> List["PushoverCurvePointInfo"]:
         """Get curve data points for a pushover case.
 
         Args:
@@ -450,39 +456,35 @@ class DataAccessService:
     # =========================================================================
     # Elements
     # =========================================================================
-    
+
     def get_element_by_id(self, element_id: int) -> Optional[ElementInfo]:
         """Get an element by ID.
-        
+
         Args:
             element_id: Element ID
-            
+
         Returns:
             ElementInfo or None if not found
         """
         from database.repositories import ElementRepository
-        
+
         with self._session_scope() as session:
             repo = ElementRepository(session)
             element = repo.get_by_id(element_id)
             return ElementInfo.from_model(element) if element else None
-    
-    def get_elements_by_type(
-        self,
-        project_id: int,
-        element_type: str
-    ) -> List[ElementInfo]:
+
+    def get_elements_by_type(self, project_id: int, element_type: str) -> List[ElementInfo]:
         """Get all elements of a specific type for a project.
-        
+
         Args:
             project_id: Project ID
             element_type: Element type ("Wall", "Column", "Beam", "Quad")
-            
+
         Returns:
             List of ElementInfo DTOs
         """
         from database.repositories import ElementRepository
-        
+
         with self._session_scope() as session:
             repo = ElementRepository(session)
             elements = repo.get_by_project_and_type(project_id, element_type)
@@ -496,67 +498,65 @@ class DataAccessService:
             repo = ElementRepository(session)
             elements = repo.get_by_project(project_id)
             return [ElementInfo.from_model(e) for e in elements]
-    
+
     # =========================================================================
     # Stories
     # =========================================================================
-    
+
     def get_stories(self, project_id: int) -> List[StoryInfo]:
         """Get all stories for a project.
-        
+
         Args:
             project_id: Project ID
-            
+
         Returns:
             List of StoryInfo DTOs ordered by sort_order
         """
         from database.repositories import StoryRepository
-        
+
         with self._session_scope() as session:
             repo = StoryRepository(session)
             stories = repo.get_by_project(project_id)
             return [StoryInfo.from_model(s) for s in stories]
-    
+
     # =========================================================================
     # Load Cases
     # =========================================================================
-    
+
     def get_load_cases(self, project_id: int) -> List[LoadCaseInfo]:
         """Get all load cases for a project.
-        
+
         Args:
             project_id: Project ID
-            
+
         Returns:
             List of LoadCaseInfo DTOs
         """
         from database.repositories import LoadCaseRepository
-        
+
         with self._session_scope() as session:
             repo = LoadCaseRepository(session)
             load_cases = repo.get_by_project(project_id)
             return [LoadCaseInfo.from_model(lc) for lc in load_cases]
-    
+
     # =========================================================================
     # Time Series
     # =========================================================================
-    
+
     def get_time_series_load_cases(
-        self,
-        project_id: int,
-        result_set_ids: List[int]
+        self, project_id: int, result_set_ids: List[int]
     ) -> Dict[int, List[str]]:
         """Get time series load case names for multiple result sets.
-        
+
         Args:
             project_id: Project ID
             result_set_ids: List of result set IDs
-            
+
         Returns:
             Dict mapping result_set_id to list of load case names
         """
         from processing.time_history_importer import TimeSeriesRepository
-        
+
         with self._session_scope() as session:
             repo = TimeSeriesRepository(session)
             return repo.get_available_load_cases_by_result_set(project_id, result_set_ids)
@@ -581,11 +581,11 @@ class DataAccessService:
                 result_type=result_type,
                 direction=direction,
             )
-    
+
     # =========================================================================
     # Projects (Catalog)
     # =========================================================================
-    
+
     def check_project_name_exists(self, name: str) -> bool:
         """Check if a project name already exists in the catalog.
 
@@ -700,19 +700,12 @@ class DataAccessService:
         with self._session_scope() as session:
             result_sets = (
                 session.query(ResultSet)
-                .filter(
-                    ResultSet.project_id == project_id,
-                    ResultSet.analysis_type == "Pushover"
-                )
+                .filter(ResultSet.project_id == project_id, ResultSet.analysis_type == "Pushover")
                 .all()
             )
             return [ResultSetInfo.from_model(rs) for rs in result_sets]
 
-    def get_result_set_by_name(
-        self,
-        project_id: int,
-        name: str
-    ) -> Optional[ResultSetInfo]:
+    def get_result_set_by_name(self, project_id: int, name: str) -> Optional[ResultSetInfo]:
         """Get a result set by name within a project.
 
         Args:
@@ -727,18 +720,12 @@ class DataAccessService:
         with self._session_scope() as session:
             rs = (
                 session.query(ResultSet)
-                .filter(
-                    ResultSet.project_id == project_id,
-                    ResultSet.name == name
-                )
+                .filter(ResultSet.project_id == project_id, ResultSet.name == name)
                 .first()
             )
             return ResultSetInfo.from_model(rs) if rs else None
 
-    def get_global_cache_with_matrix(
-        self,
-        result_set_id: int
-    ) -> List[tuple]:
+    def get_global_cache_with_matrix(self, result_set_id: int) -> List[tuple]:
         """Get global cache entries with result matrices for report building.
 
         Args:
@@ -751,19 +738,13 @@ class DataAccessService:
 
         with self._session_scope() as session:
             results = (
-                session.query(
-                    GlobalResultsCache.result_type,
-                    GlobalResultsCache.results_matrix
-                )
+                session.query(GlobalResultsCache.result_type, GlobalResultsCache.results_matrix)
                 .filter(GlobalResultsCache.result_set_id == result_set_id)
                 .all()
             )
             return list(results)
 
-    def get_available_element_types_for_result_set(
-        self,
-        result_set_id: int
-    ) -> List[str]:
+    def get_available_element_types_for_result_set(self, result_set_id: int) -> List[str]:
         """Get distinct element result types for a single result set.
 
         Args:
@@ -783,10 +764,7 @@ class DataAccessService:
             )
             return [t[0] for t in types]
 
-    def get_available_joint_types_for_result_set(
-        self,
-        result_set_id: int
-    ) -> List[str]:
+    def get_available_joint_types_for_result_set(self, result_set_id: int) -> List[str]:
         """Get distinct joint result types for a single result set.
 
         Args:

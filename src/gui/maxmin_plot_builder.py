@@ -7,7 +7,12 @@ import pyqtgraph as pg
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
 
-from config.visual_config import AVERAGE_SERIES_COLOR, ZERO_LINE_COLOR, STORY_PADDING_MAXMIN, series_color
+from config.visual_config import (
+    AVERAGE_SERIES_COLOR,
+    ZERO_LINE_COLOR,
+    STORY_PADDING_MAXMIN,
+    series_color,
+)
 from gui.components.legend import InteractiveLegendItem, create_static_legend_item
 from gui.components.plot_builder import PlotBuilder
 
@@ -152,9 +157,13 @@ class MaxMinPlotBuilder:
                 antialias=True,
             )
             all_values.extend(avg_values)
-            self.add_static_legend_item(legend_layout, AVERAGE_SERIES_COLOR, "Avg Max", Qt.PenStyle.SolidLine)
+            self.add_static_legend_item(
+                legend_layout, AVERAGE_SERIES_COLOR, "Avg Max", Qt.PenStyle.SolidLine
+            )
 
-        min_avg_series = self._data.compute_average_series(df, min_cols, absolute=not signed_min_values)
+        min_avg_series = self._data.compute_average_series(
+            df, min_cols, absolute=not signed_min_values
+        )
         if min_avg_series is not None:
             raw_avg_values = min_avg_series.tolist()
             avg_values = raw_avg_values if signed_min_values else [-val for val in raw_avg_values]
@@ -170,7 +179,9 @@ class MaxMinPlotBuilder:
                 antialias=True,
             )
             all_values.extend(avg_values)
-            self.add_static_legend_item(legend_layout, AVERAGE_SERIES_COLOR, "Avg Min", Qt.PenStyle.DashLine)
+            self.add_static_legend_item(
+                legend_layout, AVERAGE_SERIES_COLOR, "Avg Min", Qt.PenStyle.DashLine
+            )
 
         # Add zero drift line for symmetry (vertical line at x=0)
         plot_widget.addLine(x=0, pen=pg.mkPen(ZERO_LINE_COLOR, width=1, style=Qt.PenStyle.DotLine))
@@ -203,7 +214,9 @@ class MaxMinPlotBuilder:
         view_box.enableAutoRange(enable=False)
 
     @staticmethod
-    def add_legend_item(legend_layout, color: str, label: str, on_toggle, on_hover, on_leave) -> None:
+    def add_legend_item(
+        legend_layout, color: str, label: str, on_toggle, on_hover, on_leave
+    ) -> None:
         """Add an interactive legend item to the external legend."""
         item_widget = InteractiveLegendItem(
             label=label,
@@ -215,7 +228,9 @@ class MaxMinPlotBuilder:
         legend_layout.addWidget(item_widget)
 
     @staticmethod
-    def add_static_legend_item(legend_layout, color: str, label: str, pen_style: Qt.PenStyle) -> None:
+    def add_static_legend_item(
+        legend_layout, color: str, label: str, pen_style: Qt.PenStyle
+    ) -> None:
         """Add a non-interactive legend item (for aggregate lines like averages)."""
         legend_layout.addWidget(create_static_legend_item(color, label, pen_style))
 

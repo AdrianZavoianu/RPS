@@ -4,9 +4,13 @@ from __future__ import annotations
 
 from PyQt6.QtCore import Qt, QRect, pyqtSignal, QModelIndex
 from PyQt6.QtGui import QColor, QPainter, QPen, QPaintEvent
-from PyQt6.QtWidgets import QHeaderView, QTableWidget, QTableWidgetItem, QStyledItemDelegate, QStyleOptionViewItem
-
-
+from PyQt6.QtWidgets import (
+    QHeaderView,
+    QTableWidget,
+    QTableWidgetItem,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
+)
 
 
 class PerimeterBorderDelegate(QStyledItemDelegate):
@@ -52,7 +56,13 @@ class PerimeterBorderDelegate(QStyledItemDelegate):
             painter.save()
             painter.setPen(Qt.PenStyle.NoPen)
             width = rect.width()
-            painter.fillRect(rect.left(), rect.bottom(), min(width + 1, self.parent().viewport().width() - rect.left()), 1, self._border_color)
+            painter.fillRect(
+                rect.left(),
+                rect.bottom(),
+                min(width + 1, self.parent().viewport().width() - rect.left()),
+                1,
+                self._border_color,
+            )
             painter.restore()
 
 
@@ -127,7 +137,7 @@ class SelectableHeaderView(QHeaderView):
                 if item:
                     col_name = item.text()
                     non_selectable = getattr(
-                        table, "_non_selectable_columns", {'Story', 'Avg', 'Max', 'Min'}
+                        table, "_non_selectable_columns", {"Story", "Avg", "Max", "Min"}
                     )
                     if col_name not in non_selectable:
                         self.section_hovered.emit(col_name)

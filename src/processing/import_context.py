@@ -23,9 +23,7 @@ class ResultImportHelper:
         self.load_case_repo = LoadCaseRepository(self.session)
         self._story_cache: Dict[str, object] = {}
         self._load_case_cache: Dict[str, object] = {}
-        self._story_order = {
-            name: idx for idx, name in enumerate(self.stories or [])
-        }
+        self._story_order = {name: idx for idx, name in enumerate(self.stories or [])}
 
     def get_story(self, name: str):
         """Return (and cache) a story model, applying Excel sort order."""

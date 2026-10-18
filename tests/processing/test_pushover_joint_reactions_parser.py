@@ -22,9 +22,7 @@ def _parser_with_sheet(
     sheet_names=("Joint Reactions", "FOU"),
 ) -> PushoverJointReactionsParser:
     excel_stub = SimpleNamespace(sheet_names=list(sheet_names))
-    with patch(
-        "processing.pushover.pushover_base_parser.pd.ExcelFile", return_value=excel_stub
-    ):
+    with patch("processing.pushover.pushover_base_parser.pd.ExcelFile", return_value=excel_stub):
         parser = PushoverJointReactionsParser(Path("joint_reactions.xlsx"))
     parser._sheet_cache[("Joint Reactions", 1, True)] = df
     if foundation_joints is not None:
@@ -100,9 +98,7 @@ def test_unique_name_decimal_suffix_stripped():
 
 def test_missing_fou_sheet_yields_empty_dataframes():
     df = _sheet_df([("Base", "1", "1001", "Push_X+", "Max", 10.0)])
-    parser = _parser_with_sheet(
-        df, foundation_joints=None, sheet_names=("Joint Reactions",)
-    )
+    parser = _parser_with_sheet(df, foundation_joints=None, sheet_names=("Joint Reactions",))
 
     results = parser.parse("X")
 

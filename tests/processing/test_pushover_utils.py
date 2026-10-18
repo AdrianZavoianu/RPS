@@ -54,22 +54,18 @@ class TestPreserveOrder:
 
     def test_preserves_first_occurrence_order(self):
         """Test that order is preserved based on first occurrence."""
-        df = pd.DataFrame({
-            'Story': ['L3', 'L2', 'L1', 'L3', 'L2', 'L1'],
-            'Value': [1, 2, 3, 4, 5, 6]
-        })
-        result = preserve_order(df, 'Story')
-        assert result == ['L3', 'L2', 'L1']
+        df = pd.DataFrame(
+            {"Story": ["L3", "L2", "L1", "L3", "L2", "L1"], "Value": [1, 2, 3, 4, 5, 6]}
+        )
+        result = preserve_order(df, "Story")
+        assert result == ["L3", "L2", "L1"]
 
     def test_returns_unique_values(self):
         """Test that only unique values are returned."""
-        df = pd.DataFrame({
-            'Story': ['A', 'A', 'B', 'B', 'C', 'C'],
-            'Value': [1, 2, 3, 4, 5, 6]
-        })
-        result = preserve_order(df, 'Story')
+        df = pd.DataFrame({"Story": ["A", "A", "B", "B", "C", "C"], "Value": [1, 2, 3, 4, 5, 6]})
+        result = preserve_order(df, "Story")
         assert len(result) == 3
-        assert set(result) == {'A', 'B', 'C'}
+        assert set(result) == {"A", "B", "C"}
 
 
 class TestRestoreCategoricalOrder:
@@ -77,29 +73,22 @@ class TestRestoreCategoricalOrder:
 
     def test_sorts_by_categorical_order(self):
         """Test sorting by specified categorical order."""
-        df = pd.DataFrame({
-            'Story': ['L1', 'L3', 'L2'],
-            'Value': [1, 2, 3]
-        })
-        order = ['L3', 'L2', 'L1']
-        result = restore_categorical_order(df, 'Story', order)
+        df = pd.DataFrame({"Story": ["L1", "L3", "L2"], "Value": [1, 2, 3]})
+        order = ["L3", "L2", "L1"]
+        result = restore_categorical_order(df, "Story", order)
 
-        assert result['Story'].tolist() == ['L3', 'L2', 'L1']
-        assert result['Value'].tolist() == [2, 3, 1]
+        assert result["Story"].tolist() == ["L3", "L2", "L1"]
+        assert result["Value"].tolist() == [2, 3, 1]
 
     def test_preserves_other_columns(self):
         """Test that other columns are preserved."""
-        df = pd.DataFrame({
-            'Story': ['A', 'B', 'C'],
-            'X': [1, 2, 3],
-            'Y': ['a', 'b', 'c']
-        })
-        order = ['C', 'B', 'A']
-        result = restore_categorical_order(df, 'Story', order)
+        df = pd.DataFrame({"Story": ["A", "B", "C"], "X": [1, 2, 3], "Y": ["a", "b", "c"]})
+        order = ["C", "B", "A"]
+        result = restore_categorical_order(df, "Story", order)
 
-        assert 'X' in result.columns
-        assert 'Y' in result.columns
-        assert result['X'].tolist() == [3, 2, 1]
+        assert "X" in result.columns
+        assert "Y" in result.columns
+        assert result["X"].tolist() == [3, 2, 1]
 
 
 class TestCreatePushoverShorthandMapping:

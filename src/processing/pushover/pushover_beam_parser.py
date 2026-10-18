@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class PushoverBeamResults:
     """Container for pushover beam results data."""
+
     rotations: Optional[pd.DataFrame] = None  # R3 Plastic rotations
     direction: str = ""  # 'X' or 'Y'
 
@@ -33,7 +34,7 @@ class PushoverBeamParser(BasePushoverParser):
     - Extracts R3 Plastic values per hinge location
     """
 
-    PRIMARY_SHEET = 'Hinge States'
+    PRIMARY_SHEET = "Hinge States"
 
     def _parse_direction(self, direction: str) -> PushoverBeamResults:
         results = PushoverBeamResults(direction=direction)
@@ -56,29 +57,29 @@ class PushoverBeamParser(BasePushoverParser):
             DataFrame with columns: Frame/Wall, Unique Name, [Output Cases...]
         """
         df = self._read_sheet(self.PRIMARY_SHEET)
-        df = df[['Frame/Wall', 'Unique Name', 'Output Case', 'Step Type', 'R3 Plastic']]
+        df = df[["Frame/Wall", "Unique Name", "Output Case", "Step Type", "R3 Plastic"]]
         df = self._filter_by_direction(df, direction)
 
         # Preserve beam and hinge order from Excel
-        beam_order = df['Frame/Wall'].unique().tolist()
-        unique_name_order = df['Unique Name'].unique().tolist()
+        beam_order = df["Frame/Wall"].unique().tolist()
+        unique_name_order = df["Unique Name"].unique().tolist()
 
         # Absolute max across step types (Max/Min) per beam/hinge/case
         max_rotations = self._aggregate_max_abs(
-            df, ['Frame/Wall', 'Unique Name', 'Output Case'], 'R3 Plastic'
+            df, ["Frame/Wall", "Unique Name", "Output Case"], "R3 Plastic"
         )
 
-        max_rotations = self._restore_order(max_rotations, 'Frame/Wall', beam_order)
-        max_rotations['Unique Name'] = pd.Categorical(
-            max_rotations['Unique Name'], categories=unique_name_order, ordered=True
+        max_rotations = self._restore_order(max_rotations, "Frame/Wall", beam_order)
+        max_rotations["Unique Name"] = pd.Categorical(
+            max_rotations["Unique Name"], categories=unique_name_order, ordered=True
         )
-        max_rotations = max_rotations.sort_values(
-            ['Frame/Wall', 'Unique Name']
-        ).reset_index(drop=True)
+        max_rotations = max_rotations.sort_values(["Frame/Wall", "Unique Name"]).reset_index(
+            drop=True
+        )
 
         return max_rotations
 
     def get_beams(self) -> List[str]:
         """Get list of all beams in the file."""
         df = self._read_sheet(self.PRIMARY_SHEET)
-        return sorted(df['Frame/Wall'].unique().tolist())
+        return sorted(df["Frame/Wall"].unique().tolist())

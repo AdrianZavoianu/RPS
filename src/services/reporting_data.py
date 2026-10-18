@@ -43,8 +43,9 @@ class ReportingDataService:
 
             if analysis_context == "Pushover":
                 records = (
-                    base_query
-                    .outerjoin(ResultCategory, BeamRotation.result_category_id == ResultCategory.id)
+                    base_query.outerjoin(
+                        ResultCategory, BeamRotation.result_category_id == ResultCategory.id
+                    )
                     .filter(
                         Story.project_id == project_id,
                         or_(
@@ -57,8 +58,9 @@ class ReportingDataService:
                 )
             else:
                 records = (
-                    base_query
-                    .join(ResultCategory, BeamRotation.result_category_id == ResultCategory.id)
+                    base_query.join(
+                        ResultCategory, BeamRotation.result_category_id == ResultCategory.id
+                    )
                     .filter(
                         Story.project_id == project_id,
                         ResultCategory.result_set_id == result_set_id,
@@ -160,8 +162,9 @@ class ReportingDataService:
 
             if analysis_context == "Pushover":
                 records = (
-                    base_query
-                    .outerjoin(ResultCategory, ColumnRotation.result_category_id == ResultCategory.id)
+                    base_query.outerjoin(
+                        ResultCategory, ColumnRotation.result_category_id == ResultCategory.id
+                    )
                     .filter(
                         Story.project_id == project_id,
                         or_(
@@ -174,8 +177,9 @@ class ReportingDataService:
                 )
             else:
                 records = (
-                    base_query
-                    .join(ResultCategory, ColumnRotation.result_category_id == ResultCategory.id)
+                    base_query.join(
+                        ResultCategory, ColumnRotation.result_category_id == ResultCategory.id
+                    )
                     .filter(
                         Story.project_id == project_id,
                         ResultCategory.result_set_id == result_set_id,
@@ -295,8 +299,10 @@ class ReportingDataService:
 
             if analysis_context == "Pushover":
                 records = (
-                    base_query
-                    .outerjoin(ResultCategory, getattr(model_cls, "result_category_id") == ResultCategory.id)
+                    base_query.outerjoin(
+                        ResultCategory,
+                        getattr(model_cls, "result_category_id") == ResultCategory.id,
+                    )
                     .filter(
                         Story.project_id == project_id,
                         or_(
@@ -309,8 +315,10 @@ class ReportingDataService:
                 )
             else:
                 records = (
-                    base_query
-                    .join(ResultCategory, getattr(model_cls, "result_category_id") == ResultCategory.id)
+                    base_query.join(
+                        ResultCategory,
+                        getattr(model_cls, "result_category_id") == ResultCategory.id,
+                    )
                     .filter(
                         Story.project_id == project_id,
                         ResultCategory.result_set_id == result_set_id,
@@ -339,7 +347,7 @@ class ReportingDataService:
             if min_val is not None:
                 min_v = min_val * multiplier
                 plot_data_min.append((story.name, story.sort_order or 0, min_v))
-            
+
             if max_val is None and min_val is None and val is not None:
                 v = val * multiplier
                 plot_data_max.append((story.name, story.sort_order or 0, v))
@@ -360,7 +368,7 @@ class ReportingDataService:
 
             direction_val = getattr(record_obj, dir_field, "") if dir_field else ""
             key = (story.name, element.name, direction_val)
-            
+
             entry = data_dict.setdefault(
                 key,
                 {
@@ -406,25 +414,94 @@ class ReportingDataService:
             "plot_data_min": plot_data_min,
         }
 
-    def get_wall_shear_data(self, project_id: int, result_set_id: int, analysis_context: str) -> Optional[dict]:
+    def get_wall_shear_data(
+        self, project_id: int, result_set_id: int, analysis_context: str
+    ) -> Optional[dict]:
         from database.models import WallShear
-        return self._get_generic_element_data(project_id, result_set_id, analysis_context, WallShear, "force", "max_force", "min_force", "Wall", "direction", 1.0)
 
-    def get_quad_rotation_data(self, project_id: int, result_set_id: int, analysis_context: str) -> Optional[dict]:
+        return self._get_generic_element_data(
+            project_id,
+            result_set_id,
+            analysis_context,
+            WallShear,
+            "force",
+            "max_force",
+            "min_force",
+            "Wall",
+            "direction",
+            1.0,
+        )
+
+    def get_quad_rotation_data(
+        self, project_id: int, result_set_id: int, analysis_context: str
+    ) -> Optional[dict]:
         from database.models import QuadRotation
-        return self._get_generic_element_data(project_id, result_set_id, analysis_context, QuadRotation, "rotation", "max_rotation", "min_rotation", "Quad", "direction", 100.0)
 
-    def get_column_shear_data(self, project_id: int, result_set_id: int, analysis_context: str) -> Optional[dict]:
+        return self._get_generic_element_data(
+            project_id,
+            result_set_id,
+            analysis_context,
+            QuadRotation,
+            "rotation",
+            "max_rotation",
+            "min_rotation",
+            "Quad",
+            "direction",
+            100.0,
+        )
+
+    def get_column_shear_data(
+        self, project_id: int, result_set_id: int, analysis_context: str
+    ) -> Optional[dict]:
         from database.models import ColumnShear
-        return self._get_generic_element_data(project_id, result_set_id, analysis_context, ColumnShear, "force", "max_force", "min_force", "Column", "direction", 1.0)
 
-    def get_column_axial_data(self, project_id: int, result_set_id: int, analysis_context: str) -> Optional[dict]:
+        return self._get_generic_element_data(
+            project_id,
+            result_set_id,
+            analysis_context,
+            ColumnShear,
+            "force",
+            "max_force",
+            "min_force",
+            "Column",
+            "direction",
+            1.0,
+        )
+
+    def get_column_axial_data(
+        self, project_id: int, result_set_id: int, analysis_context: str
+    ) -> Optional[dict]:
         from database.models import ColumnAxial
+
         # ColumnAxial doesn't have direction, it has location but we can leave it empty or map it. There is no 'axial' field, just min/max.
         # It's better to just pass max_axial and min_axial. We can pass "min_axial" as the value field fallback.
-        return self._get_generic_element_data(project_id, result_set_id, analysis_context, ColumnAxial, "max_axial", "max_axial", "min_axial", "Column", None, 1.0)
+        return self._get_generic_element_data(
+            project_id,
+            result_set_id,
+            analysis_context,
+            ColumnAxial,
+            "max_axial",
+            "max_axial",
+            "min_axial",
+            "Column",
+            None,
+            1.0,
+        )
 
-    def get_brace_axial_data(self, project_id: int, result_set_id: int, analysis_context: str) -> Optional[dict]:
+    def get_brace_axial_data(
+        self, project_id: int, result_set_id: int, analysis_context: str
+    ) -> Optional[dict]:
         from database.models import BraceAxial
-        return self._get_generic_element_data(project_id, result_set_id, analysis_context, BraceAxial, "max_axial", "max_axial", "min_axial", "Brace", None, 1.0)
 
+        return self._get_generic_element_data(
+            project_id,
+            result_set_id,
+            analysis_context,
+            BraceAxial,
+            "max_axial",
+            "max_axial",
+            "min_axial",
+            "Brace",
+            None,
+            1.0,
+        )

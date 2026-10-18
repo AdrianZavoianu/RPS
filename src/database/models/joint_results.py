@@ -50,7 +50,14 @@ class SoilPressure(Base):
     __table_args__ = (
         Index("ix_soilpressure_project_resultset", "project_id", "result_set_id"),
         Index("ix_soilpressure_loadcase", "load_case_id"),
-        Index("ix_soilpressure_unique", "project_id", "result_set_id", "unique_name", "load_case_id", unique=True),
+        Index(
+            "ix_soilpressure_unique",
+            "project_id",
+            "result_set_id",
+            "unique_name",
+            "load_case_id",
+            unique=True,
+        ),
     )
 
     def __repr__(self):
@@ -93,7 +100,14 @@ class VerticalDisplacement(Base):
     __table_args__ = (
         Index("ix_vertdisp_project_resultset", "project_id", "result_set_id"),
         Index("ix_vertdisp_loadcase", "load_case_id"),
-        Index("ix_vertdisp_unique", "project_id", "result_set_id", "unique_name", "load_case_id", unique=True),
+        Index(
+            "ix_vertdisp_unique",
+            "project_id",
+            "result_set_id",
+            "unique_name",
+            "load_case_id",
+            unique=True,
+        ),
     )
 
     def __repr__(self):

@@ -11,9 +11,7 @@ from processing.pushover.pushover_brace_parser import PushoverBraceParser
 
 def _parser_with_sheet(df: pd.DataFrame) -> PushoverBraceParser:
     excel_stub = SimpleNamespace(sheet_names=["Element Forces - Braces"])
-    with patch(
-        "processing.pushover.pushover_base_parser.pd.ExcelFile", return_value=excel_stub
-    ):
+    with patch("processing.pushover.pushover_base_parser.pd.ExcelFile", return_value=excel_stub):
         parser = PushoverBraceParser(Path("brace_results.xlsx"))
     parser._sheet_cache[("Element Forces - Braces", 1, True)] = df
     return parser

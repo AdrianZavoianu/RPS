@@ -29,7 +29,7 @@ _project_engines: Dict[str, Engine] = {}
 def _normalize_db_path(db_path: Path) -> str:
     """Normalize database path for consistent key storage."""
     # Convert to absolute path and use forward slashes
-    normalized = str(db_path.resolve()).replace('\\', '/')
+    normalized = str(db_path.resolve()).replace("\\", "/")
     logger.debug(f"Normalized path: {normalized}")
     return normalized
 

@@ -29,9 +29,7 @@ def load_standard_dataset(
 
         if not dataset:
             area.standard_view.clear()
-            window.statusBar().showMessage(
-                f"No data available for {result_type} ({direction})"
-            )
+            window.statusBar().showMessage(f"No data available for {result_type} ({direction})")
             return
 
         area.content_title.setText(f"> {dataset.meta.display_name}")

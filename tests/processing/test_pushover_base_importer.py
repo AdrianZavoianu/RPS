@@ -22,13 +22,13 @@ class ConcretePushoverImporter(BasePushoverImporter):
 
     def _import_direction(self, direction: str, selected_load_cases: Set[str]) -> Dict:
         self.import_direction_calls.append((direction, selected_load_cases))
-        return {'records': len(selected_load_cases)}
+        return {"records": len(selected_load_cases)}
 
     def _build_cache(self):
         self.build_cache_called = True
 
     def _create_stats_dict(self) -> Dict:
-        return {'records': 0, 'errors': []}
+        return {"records": 0, "errors": []}
 
 
 @pytest.fixture
@@ -56,9 +56,9 @@ def importer(mock_session, tmp_path):
         session=mock_session,
         result_set_id=1,
         file_path=file_path,
-        selected_load_cases_x=['Push_X+', 'Push_X-'],
-        selected_load_cases_y=['Push_Y+'],
-        progress_callback=None
+        selected_load_cases_x=["Push_X+", "Push_X-"],
+        selected_load_cases_y=["Push_Y+"],
+        progress_callback=None,
     )
 
 
@@ -75,16 +75,16 @@ class TestBasePushoverImporterInit:
             session=mock_session,
             result_set_id=10,
             file_path=file_path,
-            selected_load_cases_x=['A', 'B'],
-            selected_load_cases_y=['C'],
+            selected_load_cases_x=["A", "B"],
+            selected_load_cases_y=["C"],
         )
 
         assert importer.project_id == 42
         assert importer.session == mock_session
         assert importer.result_set_id == 10
         assert importer.file_path == file_path
-        assert importer.selected_load_cases_x == {'A', 'B'}
-        assert importer.selected_load_cases_y == {'C'}
+        assert importer.selected_load_cases_x == {"A", "B"}
+        assert importer.selected_load_cases_y == {"C"}
 
     def test_init_creates_empty_caches(self, importer):
         """Importer initializes empty caches."""
@@ -107,17 +107,17 @@ class TestImportAll:
         """import_all imports X direction when cases selected."""
         importer.import_all()
 
-        x_calls = [c for c in importer.import_direction_calls if c[0] == 'X']
+        x_calls = [c for c in importer.import_direction_calls if c[0] == "X"]
         assert len(x_calls) == 1
-        assert x_calls[0][1] == {'Push_X+', 'Push_X-'}
+        assert x_calls[0][1] == {"Push_X+", "Push_X-"}
 
     def test_import_all_imports_y_direction(self, importer):
         """import_all imports Y direction when cases selected."""
         importer.import_all()
 
-        y_calls = [c for c in importer.import_direction_calls if c[0] == 'Y']
+        y_calls = [c for c in importer.import_direction_calls if c[0] == "Y"]
         assert len(y_calls) == 1
-        assert y_calls[0][1] == {'Push_Y+'}
+        assert y_calls[0][1] == {"Push_Y+"}
 
     def test_import_all_skips_empty_x_selection(self, mock_session, tmp_path):
         """import_all skips X direction when no cases selected."""
@@ -130,12 +130,12 @@ class TestImportAll:
             result_set_id=1,
             file_path=file_path,
             selected_load_cases_x=[],  # Empty
-            selected_load_cases_y=['Push_Y+'],
+            selected_load_cases_y=["Push_Y+"],
         )
 
         importer.import_all()
 
-        x_calls = [c for c in importer.import_direction_calls if c[0] == 'X']
+        x_calls = [c for c in importer.import_direction_calls if c[0] == "X"]
         assert len(x_calls) == 0
 
     def test_import_all_calls_flush(self, importer, mock_session):
@@ -177,7 +177,7 @@ class TestImportAll:
             session=mock_session,
             result_set_id=999,
             file_path=file_path,
-            selected_load_cases_x=['A'],
+            selected_load_cases_x=["A"],
             selected_load_cases_y=[],
         )
 
@@ -203,9 +203,9 @@ class TestProgressCallback:
             session=mock_session,
             result_set_id=1,
             file_path=file_path,
-            selected_load_cases_x=['A'],
-            selected_load_cases_y=['B'],
-            progress_callback=progress_callback
+            selected_load_cases_x=["A"],
+            selected_load_cases_y=["B"],
+            progress_callback=progress_callback,
         )
 
         importer.import_all()
@@ -303,31 +303,31 @@ class TestStatsMerging:
 
     def test_merge_stats_prefixes_keys(self, importer):
         """Merges stats with direction prefix."""
-        stats = {'errors': []}
-        direction_stats = {'records': 5, 'shears': 10}
+        stats = {"errors": []}
+        direction_stats = {"records": 5, "shears": 10}
 
-        importer._merge_stats(stats, direction_stats, 'x')
+        importer._merge_stats(stats, direction_stats, "x")
 
-        assert stats['x_records'] == 5
-        assert stats['x_shears'] == 10
+        assert stats["x_records"] == 5
+        assert stats["x_shears"] == 10
 
     def test_merge_stats_accumulates_errors(self, importer):
         """Merges errors into main list."""
-        stats = {'errors': ['Error 1']}
-        direction_stats = {'errors': ['Error 2', 'Error 3']}
+        stats = {"errors": ["Error 1"]}
+        direction_stats = {"errors": ["Error 2", "Error 3"]}
 
-        importer._merge_stats(stats, direction_stats, 'x')
+        importer._merge_stats(stats, direction_stats, "x")
 
-        assert stats['errors'] == ['Error 1', 'Error 2', 'Error 3']
+        assert stats["errors"] == ["Error 1", "Error 2", "Error 3"]
 
     def test_merge_stats_handles_single_error(self, importer):
         """Handles single error (not in list)."""
-        stats = {'errors': []}
-        direction_stats = {'errors': 'Single error'}
+        stats = {"errors": []}
+        direction_stats = {"errors": "Single error"}
 
-        importer._merge_stats(stats, direction_stats, 'x')
+        importer._merge_stats(stats, direction_stats, "x")
 
-        assert stats['errors'] == ['Single error']
+        assert stats["errors"] == ["Single error"]
 
 
 class TestGetLoadCaseIds:
@@ -340,10 +340,7 @@ class TestGetLoadCaseIds:
         mock_lc2 = MagicMock()
         mock_lc2.id = 2
 
-        importer.load_cases_cache = {
-            'Case1': mock_lc1,
-            'Case2': mock_lc2
-        }
+        importer.load_cases_cache = {"Case1": mock_lc1, "Case2": mock_lc2}
 
         ids = importer._get_load_case_ids()
 

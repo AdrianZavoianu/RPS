@@ -11,11 +11,13 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def load_combined_responses(window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea") -> None:
+def load_combined_responses(
+    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
+) -> None:
     """Load combined global responses (Displacements, Drifts, Accelerations, Forces)."""
     try:
         datasets: Dict[str, "MaxMinDataset"] = {}
-        
+
         # We need MaxMin data for each type to get the envelopes
         for result_type in ["Displacements", "Drifts", "Accelerations", "Forces"]:
             try:
@@ -29,13 +31,13 @@ def load_combined_responses(window: "ProjectDetailWindow", result_set_id: int, a
                     datasets[result_type] = dataset
             except Exception as e:
                 logger.debug(f"Failed to load {result_type} dataset for combined view: {e}")
-                
+
         if not datasets:
             logger.warning("No datasets found for combined responses view")
             return
 
         widget = area.show_combined_responses()
         widget.load_datasets(datasets)
-        
+
     except Exception as e:
         logger.error(f"Failed to load combined responses view: {e}", exc_info=True)

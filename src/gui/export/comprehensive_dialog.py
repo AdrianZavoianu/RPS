@@ -1,9 +1,17 @@
 """Comprehensive export dialog."""
 
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel,
-    QLineEdit, QRadioButton, QGroupBox, QCheckBox,
-    QFileDialog, QMessageBox, QProgressBar,
+    QDialog,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QRadioButton,
+    QGroupBox,
+    QCheckBox,
+    QFileDialog,
+    QMessageBox,
+    QProgressBar,
     QApplication,
 )
 from PyQt6.QtCore import QStandardPaths
@@ -37,8 +45,15 @@ class ComprehensiveExportDialog(QDialog):
         parent: Parent widget
     """
 
-    def __init__(self, context, result_service, current_result_set_id,
-                 project_name, analysis_context='NLTHA', parent=None):
+    def __init__(
+        self,
+        context,
+        result_service,
+        current_result_set_id,
+        project_name,
+        analysis_context="NLTHA",
+        parent=None,
+    ):
         super().__init__(parent)
 
         self.context = context
@@ -50,22 +65,26 @@ class ComprehensiveExportDialog(QDialog):
 
         # Discovered result types (populated on init)
         self.available_types: Dict[str, List[str]] = {
-            'global': [],  # ['Drifts_X', 'Drifts_Y', 'Accelerations_X', ...]
-            'element': [],  # ['WallShears_V2', 'QuadRotations', ...]
-            'joint': []  # ['SoilPressures', 'VerticalDisplacements']
+            "global": [],  # ['Drifts_X', 'Drifts_Y', 'Accelerations_X', ...]
+            "element": [],  # ['WallShears_V2', 'QuadRotations', ...]
+            "joint": [],  # ['SoilPressures', 'VerticalDisplacements']
         }
 
         # Available result sets (populated on init)
         self.available_result_sets = []  # List of (id, name) tuples
 
         # Set window title based on context
-        title = f"Export {self.analysis_context} Results" if self.analysis_context else "Export Results"
+        title = (
+            f"Export {self.analysis_context} Results" if self.analysis_context else "Export Results"
+        )
         self.setWindowTitle(title)
         self.setMinimumSize(750, 400)
         self.setStyleSheet(FormStyles.dialog())
 
         # Default output folder
-        self.output_folder = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation))
+        self.output_folder = Path(
+            QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation)
+        )
 
         # Discover available result sets and types from cache
         self._discover_result_sets()
@@ -74,12 +93,13 @@ class ComprehensiveExportDialog(QDialog):
         # Check if we have any result sets for this context
         if not self.available_result_sets:
             from PyQt6.QtWidgets import QMessageBox
+
             context_name = self.analysis_context if self.analysis_context else "analysis"
             QMessageBox.warning(
                 parent,
                 f"No {context_name} Data",
                 f"No {context_name} result sets found in this project.\n\n"
-                f"Please import {context_name} data first."
+                f"Please import {context_name} data first.",
             )
             # Set a flag to close immediately
             self._no_data = True
@@ -105,8 +125,7 @@ class ComprehensiveExportDialog(QDialog):
         - Pushover context: Only shows result sets where analysis_type == 'Pushover'
         """
         discovered_sets = self.discovery_service.discover_result_sets(
-            project_name=self.context.name,
-            analysis_context=self.analysis_context
+            project_name=self.context.name, analysis_context=self.analysis_context
         )
         self.available_result_sets = [(rs.id, rs.name) for rs in discovered_sets]
 
@@ -122,13 +141,12 @@ class ComprehensiveExportDialog(QDialog):
         """
         result_set_ids = [rs_id for rs_id, _ in self.available_result_sets]
         types = self.discovery_service.discover_result_types(
-            result_set_ids=result_set_ids,
-            analysis_context=self.analysis_context
+            result_set_ids=result_set_ids, analysis_context=self.analysis_context
         )
 
-        self.available_types['global'] = types.global_types
-        self.available_types['element'] = types.element_types
-        self.available_types['joint'] = types.joint_types
+        self.available_types["global"] = types.global_types
+        self.available_types["element"] = types.element_types
+        self.available_types["joint"] = types.joint_types
 
     def _setup_ui(self):
         """Build dialog UI with vertical layout."""
@@ -137,13 +155,21 @@ class ComprehensiveExportDialog(QDialog):
         layout.setContentsMargins(16, 16, 16, 16)
 
         # Header
-        header_text = f"Export {self.analysis_context} Results" if self.analysis_context else "Export Results"
+        header_text = (
+            f"Export {self.analysis_context} Results" if self.analysis_context else "Export Results"
+        )
         header = QLabel(header_text)
-        header.setStyleSheet(f"color: {COLORS['text']}; font-size: 24px; font-weight: 600; margin: 0px; padding: 0px; line-height: 1.0;")
+        header.setStyleSheet(
+            f"color: {COLORS['text']}; font-size: 24px; font-weight: 600; margin: 0px; padding: 0px; line-height: 1.0;"
+        )
         layout.addWidget(header)
 
         # Info label
-        total_types = len(self.available_types['global']) + len(self.available_types['element']) + len(self.available_types['joint'])
+        total_types = (
+            len(self.available_types["global"])
+            + len(self.available_types["element"])
+            + len(self.available_types["joint"])
+        )
         total_sets = len(self.available_result_sets)
 
         context_name = self.analysis_context if self.analysis_context else "analysis"
@@ -239,7 +265,9 @@ class ComprehensiveExportDialog(QDialog):
         # Combine mode (Excel only)
         self.combine_check = QCheckBox("Combine all into single Excel file")
         self.combine_check.setChecked(False)
-        self.combine_check.setToolTip("Create one .xlsx workbook with all result sets combined (Excel only)")
+        self.combine_check.setToolTip(
+            "Create one .xlsx workbook with all result sets combined (Excel only)"
+        )
         format_layout.addWidget(self.combine_check)
 
         # Info label about default behavior
@@ -348,7 +376,7 @@ class ComprehensiveExportDialog(QDialog):
                 continue
 
             # Check if this is a global result type that needs direction expansion
-            if base_type in self.available_types['global']:
+            if base_type in self.available_types["global"]:
                 # Find all directional variants in RESULT_CONFIGS
                 found_variant = False
                 for config_key in RESULT_CONFIGS.keys():
@@ -360,7 +388,7 @@ class ComprehensiveExportDialog(QDialog):
                 # If no directional variants found, use base type as-is
                 if not found_variant:
                     expanded_types.append(base_type)
-            elif base_type in self.available_types['element']:
+            elif base_type in self.available_types["element"]:
                 # Element type - need to expand with directions if applicable
                 # Use DataAccessService to get full type names
                 result_set_ids = [rs_id for rs_id, _ in self.available_result_sets]
@@ -371,7 +399,7 @@ class ComprehensiveExportDialog(QDialog):
                 for full_type in element_full_types:
                     if full_type.startswith(base_type):
                         expanded_types.append(full_type)
-            elif base_type in self.available_types['joint']:
+            elif base_type in self.available_types["joint"]:
                 # Joint type - need to expand with suffix (_Min, _Ux, _Uy, _Uz)
                 # Use DataAccessService to get full type names
                 result_set_ids = [rs_id for rs_id, _ in self.available_result_sets]
@@ -395,10 +423,7 @@ class ComprehensiveExportDialog(QDialog):
     def _browse_folder(self):
         """Open folder browser to select output location."""
         folder = QFileDialog.getExistingDirectory(
-            self,
-            "Select Output Folder",
-            str(self.output_folder),
-            QFileDialog.Option.ShowDirsOnly
+            self, "Select Output Folder", str(self.output_folder), QFileDialog.Option.ShowDirsOnly
         )
 
         if folder:
@@ -423,7 +448,9 @@ class ComprehensiveExportDialog(QDialog):
             )
         else:
             # CSV: One file per result type per result set
-            selected_count = len(self._get_selected_result_types()) * len(self._get_selected_result_set_ids())
+            selected_count = len(self._get_selected_result_types()) * len(
+                self._get_selected_result_set_ids()
+            )
             self.filename_preview.setText(
                 f"{selected_count} files: <ResultSet>_{self.analysis_context}_<ResultType>_<timestamp>.csv"
             )
@@ -439,9 +466,7 @@ class ComprehensiveExportDialog(QDialog):
 
         if not selected_types:
             QMessageBox.warning(
-                self,
-                "No Results Selected",
-                "Please select at least one result type to export."
+                self, "No Results Selected", "Please select at least one result type to export."
             )
             return
 
@@ -450,9 +475,7 @@ class ComprehensiveExportDialog(QDialog):
 
         if not selected_result_set_ids:
             QMessageBox.warning(
-                self,
-                "No Result Sets Selected",
-                "Please select at least one result set to export."
+                self, "No Result Sets Selected", "Please select at least one result set to export."
             )
             return
 
@@ -469,7 +492,10 @@ class ComprehensiveExportDialog(QDialog):
             output_file = self.output_folder / self._build_combined_filename()
             output_folder = None
         else:
-            output_folder = self.output_folder / f"{self.project_name}_{self.analysis_context}_Export_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+            output_folder = (
+                self.output_folder
+                / f"{self.project_name}_{self.analysis_context}_Export_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+            )
             output_file = None
 
         # Start worker with multiple result sets
@@ -482,7 +508,7 @@ class ComprehensiveExportDialog(QDialog):
             is_combined=is_combined,
             output_file=output_file,
             output_folder=output_folder,
-            analysis_context=self.analysis_context
+            analysis_context=self.analysis_context,
         )
 
         self.worker.progress.connect(self._on_progress)
@@ -502,17 +528,11 @@ class ComprehensiveExportDialog(QDialog):
 
         if success:
             QMessageBox.information(
-                self,
-                "Export Complete",
-                f"{message}\n\nSaved to:\n{output_path}"
+                self, "Export Complete", f"{message}\n\nSaved to:\n{output_path}"
             )
             self.accept()
         else:
-            QMessageBox.critical(
-                self,
-                "Export Failed",
-                message
-            )
+            QMessageBox.critical(self, "Export Failed", message)
 
     def _apply_styling(self):
         """Apply GMP design system styling matching folder import dialog."""
@@ -545,11 +565,9 @@ class ComprehensiveExportDialog(QDialog):
         """
         return base + extras
 
-
     @staticmethod
     def _checkbox_style() -> str:
         return FormStyles.checkbox(indent=False)
-
 
     def _auto_fit_height(self):
         """Set a reasonable default height for the scroll layouts."""
@@ -559,5 +577,3 @@ class ComprehensiveExportDialog(QDialog):
             max_height = int(screen.availableGeometry().height() * 0.85)
             default_height = min(default_height, max_height)
         self.resize(self.width(), default_height)
-
-

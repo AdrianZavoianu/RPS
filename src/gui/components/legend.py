@@ -27,14 +27,12 @@ class InteractiveLegendItem(QWidget):
         self._on_leave = on_leave
         self.is_selected = False
 
-        self.setStyleSheet(
-            f"""
+        self.setStyleSheet(f"""
             background-color: transparent;
             border-left: 3px solid {color};
             border-radius: 4px;
             padding-left: 4px;
-        """
-        )
+        """)
         self.setContentsMargins(0, 3, 0, 3)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
@@ -43,8 +41,7 @@ class InteractiveLegendItem(QWidget):
         layout.setSpacing(10)
 
         color_label = QLabel()
-        color_label.setStyleSheet(
-            f"""
+        color_label.setStyleSheet(f"""
             QLabel {{
                 background-color: {color};
                 border: none;
@@ -54,8 +51,7 @@ class InteractiveLegendItem(QWidget):
                 min-height: 3px;
                 max-height: 3px;
             }}
-        """
-        )
+        """)
 
         self.text_label = QLabel(label)
         self.text_label.setStyleSheet(
@@ -69,14 +65,12 @@ class InteractiveLegendItem(QWidget):
     def enterEvent(self, event):
         if self._on_hover:
             self._on_hover(self.label)
-        self.setStyleSheet(
-            f"""
+        self.setStyleSheet(f"""
             background-color: rgba(255, 255, 255, 0.08);
             border-left: 3px solid {self.color};
             border-radius: 4px;
             padding-left: 4px;
-        """
-        )
+        """)
         self.text_label.setStyleSheet(
             "QLabel { color: #ffffff; font-size: 10pt; font-weight: 600; }"
         )
@@ -96,32 +90,30 @@ class InteractiveLegendItem(QWidget):
     def set_selected(self, selected: bool):
         self.is_selected = selected
         if selected:
-            self.setStyleSheet(
-                f"""
+            self.setStyleSheet(f"""
                 background-color: rgba(103, 232, 249, 0.15);
                 border-left: 3px solid {self.color};
                 border-radius: 4px;
                 padding-left: 4px;
-            """
-            )
+            """)
             self.text_label.setStyleSheet(
                 "QLabel { color: #67e8f9; font-size: 10pt; font-weight: 600; }"
             )
         else:
-            self.setStyleSheet(
-                f"""
+            self.setStyleSheet(f"""
                 background-color: transparent;
                 border-left: 3px solid {self.color};
                 border-radius: 4px;
                 padding-left: 4px;
-            """
-            )
+            """)
             self.text_label.setStyleSheet(
                 "QLabel { color: #d1d5db; font-size: 10pt; font-weight: 600; }"
             )
 
 
-def create_static_legend_item(color: str, label: str, pen_style: Qt.PenStyle = Qt.PenStyle.SolidLine) -> QWidget:
+def create_static_legend_item(
+    color: str, label: str, pen_style: Qt.PenStyle = Qt.PenStyle.SolidLine
+) -> QWidget:
     """Return a non-interactive legend entry - minimalistic, no borders."""
     item_widget = QWidget()
     item_widget.setStyleSheet("""
@@ -135,8 +127,7 @@ def create_static_legend_item(color: str, label: str, pen_style: Qt.PenStyle = Q
     layout.setSpacing(10)
 
     indicator = QLabel()
-    indicator.setStyleSheet(
-        f"""
+    indicator.setStyleSheet(f"""
         QLabel {{
             min-width: 30px;
             max-width: 30px;
@@ -144,8 +135,7 @@ def create_static_legend_item(color: str, label: str, pen_style: Qt.PenStyle = Q
             max-height: 1px;
             border-bottom: 2px {'dashed' if pen_style == Qt.PenStyle.DashLine else 'solid'} {color};
         }}
-    """
-    )
+    """)
 
     text_label = QLabel(label)
     text_label.setStyleSheet("QLabel { color: #d1d5db; font-size: 10pt; font-weight: 600; }")

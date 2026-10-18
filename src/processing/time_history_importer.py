@@ -64,7 +64,9 @@ class TimeHistoryImporter:
 
         # Check if the load case should be imported
         if selected_load_cases and result.load_case_name not in selected_load_cases:
-            self._report_progress(100, f"Skipping load case '{result.load_case_name}' (not selected)")
+            self._report_progress(
+                100, f"Skipping load case '{result.load_case_name}' (not selected)"
+            )
             return 0
 
         self._report_progress(20, f"Creating stories for {result.load_case_name}...")
@@ -80,17 +82,27 @@ class TimeHistoryImporter:
         count += self._import_series(result.forces_y, result.load_case_name, "Forces", "Y")
 
         self._report_progress(70, "Importing displacements...")
-        count += self._import_series(result.displacements_x, result.load_case_name, "Displacements", "X")
-        count += self._import_series(result.displacements_y, result.load_case_name, "Displacements", "Y")
+        count += self._import_series(
+            result.displacements_x, result.load_case_name, "Displacements", "X"
+        )
+        count += self._import_series(
+            result.displacements_y, result.load_case_name, "Displacements", "Y"
+        )
 
         self._report_progress(85, "Importing accelerations...")
-        count += self._import_series(result.accelerations_x, result.load_case_name, "Accelerations", "X")
-        count += self._import_series(result.accelerations_y, result.load_case_name, "Accelerations", "Y")
+        count += self._import_series(
+            result.accelerations_x, result.load_case_name, "Accelerations", "X"
+        )
+        count += self._import_series(
+            result.accelerations_y, result.load_case_name, "Accelerations", "Y"
+        )
 
         self._report_progress(95, "Committing to database...")
         self.session.commit()
 
-        self._report_progress(100, f"Imported {count} time series records for {result.load_case_name}")
+        self._report_progress(
+            100, f"Imported {count} time series records for {result.load_case_name}"
+        )
         return count
 
     def _ensure_stories(self, story_names: List[str]) -> None:
@@ -139,14 +151,18 @@ class TimeHistoryImporter:
                 continue
 
             # Check if entry already exists
-            existing = self.session.query(TimeSeriesGlobalCache).filter_by(
-                project_id=self.project_id,
-                result_set_id=self.result_set_id,
-                load_case_name=load_case_name,
-                result_type=result_type,
-                direction=direction,
-                story_id=story_id,
-            ).first()
+            existing = (
+                self.session.query(TimeSeriesGlobalCache)
+                .filter_by(
+                    project_id=self.project_id,
+                    result_set_id=self.result_set_id,
+                    load_case_name=load_case_name,
+                    result_type=result_type,
+                    direction=direction,
+                    story_id=story_id,
+                )
+                .first()
+            )
 
             if existing:
                 # Update existing entry
@@ -191,10 +207,15 @@ class TimeSeriesRepository:
         result_set_id: int,
     ) -> List[str]:
         """Get all available load case names for a result set."""
-        result = self.session.query(TimeSeriesGlobalCache.load_case_name).filter_by(
-            project_id=project_id,
-            result_set_id=result_set_id,
-        ).distinct().all()
+        result = (
+            self.session.query(TimeSeriesGlobalCache.load_case_name)
+            .filter_by(
+                project_id=project_id,
+                result_set_id=result_set_id,
+            )
+            .distinct()
+            .all()
+        )
 
         return [r[0] for r in result]
 
@@ -232,11 +253,16 @@ class TimeSeriesRepository:
         load_case_name: str,
     ) -> List[str]:
         """Get all available result types for a load case."""
-        result = self.session.query(TimeSeriesGlobalCache.result_type).filter_by(
-            project_id=project_id,
-            result_set_id=result_set_id,
-            load_case_name=load_case_name,
-        ).distinct().all()
+        result = (
+            self.session.query(TimeSeriesGlobalCache.result_type)
+            .filter_by(
+                project_id=project_id,
+                result_set_id=result_set_id,
+                load_case_name=load_case_name,
+            )
+            .distinct()
+            .all()
+        )
 
         return [r[0] for r in result]
 
@@ -254,29 +280,43 @@ class TimeSeriesRepository:
         In ETABS exports, stories appear top-to-bottom, so sort_order=0 is Roof.
         Descending order gives us Ground (highest sort_order) first for plotting.
         """
-        return self.session.query(TimeSeriesGlobalCache).filter_by(
-            project_id=project_id,
-            result_set_id=result_set_id,
-            load_case_name=load_case_name,
-            result_type=result_type,
-            direction=direction,
-        ).order_by(TimeSeriesGlobalCache.story_sort_order.desc()).all()
+        return (
+            self.session.query(TimeSeriesGlobalCache)
+            .filter_by(
+                project_id=project_id,
+                result_set_id=result_set_id,
+                load_case_name=load_case_name,
+                result_type=result_type,
+                direction=direction,
+            )
+            .order_by(TimeSeriesGlobalCache.story_sort_order.desc())
+            .all()
+        )
 
     def has_time_series(self, project_id: int, result_set_id: int) -> bool:
         """Check if a result set has any time series data."""
-        return self.session.query(TimeSeriesGlobalCache).filter_by(
-            project_id=project_id,
-            result_set_id=result_set_id,
-        ).first() is not None
+        return (
+            self.session.query(TimeSeriesGlobalCache)
+            .filter_by(
+                project_id=project_id,
+                result_set_id=result_set_id,
+            )
+            .first()
+            is not None
+        )
 
     def delete_time_series(self, project_id: int, result_set_id: int) -> int:
         """Delete all time series data for a result set.
 
         Returns number of records deleted.
         """
-        count = self.session.query(TimeSeriesGlobalCache).filter_by(
-            project_id=project_id,
-            result_set_id=result_set_id,
-        ).delete()
+        count = (
+            self.session.query(TimeSeriesGlobalCache)
+            .filter_by(
+                project_id=project_id,
+                result_set_id=result_set_id,
+            )
+            .delete()
+        )
         self.session.commit()
         return count

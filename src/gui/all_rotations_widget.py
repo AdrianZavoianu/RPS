@@ -48,8 +48,7 @@ class AllRotationsWidget(QWidget):
         self._crosshair_cb.setToolTip(
             "Show a vertical crosshair with the exact rotation value when hovering over the scatter plot"
         )
-        self._crosshair_cb.setStyleSheet(
-            """
+        self._crosshair_cb.setStyleSheet("""
             QCheckBox {
                 color: #94a3b8;
                 font-size: 11px;
@@ -65,8 +64,7 @@ class AllRotationsWidget(QWidget):
                 background: #06b6d4;
                 border-color: #06b6d4;
             }
-        """
-        )
+        """)
         self._crosshair_cb.toggled.connect(self._on_crosshair_toggled)
         toolbar.addWidget(self._crosshair_cb)
         layout.addLayout(toolbar)

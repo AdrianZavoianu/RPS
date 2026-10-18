@@ -29,11 +29,7 @@ class BaseImporter:
         if not result_types:
             return None
 
-        normalized = {
-            label.strip().lower()
-            for label in result_types
-            if label and label.strip()
-        }
+        normalized = {label.strip().lower() for label in result_types if label and label.strip()}
         return normalized or None
 
     def _should_import(self, label: str) -> bool:

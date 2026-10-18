@@ -12,9 +12,9 @@ ButtonSize = Literal["sm", "md", "lg"]
 LabelStyle = Literal["header", "subheader", "muted", "small"]
 
 
-def apply_button_style(button: QPushButton,
-                      variant: ButtonVariant = "primary",
-                      size: ButtonSize = "md") -> None:
+def apply_button_style(
+    button: QPushButton, variant: ButtonVariant = "primary", size: ButtonSize = "md"
+) -> None:
     """
     Apply GMP-style button styling to a QPushButton.
 
@@ -49,9 +49,9 @@ def apply_label_style(label: QLabel, style: LabelStyle) -> None:
     label.style().polish(label)
 
 
-def create_styled_button(text: str,
-                        variant: ButtonVariant = "primary",
-                        size: ButtonSize = "md") -> QPushButton:
+def create_styled_button(
+    text: str, variant: ButtonVariant = "primary", size: ButtonSize = "md"
+) -> QPushButton:
     """
     Create a new QPushButton with GMP styling applied.
 

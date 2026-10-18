@@ -31,7 +31,7 @@ def load_project_data(window):
         pushover_cases = {}
         logger.debug("Checking %s result sets for pushover analysis type", len(result_sets))
         pushover_result_set_ids = [
-            rs.id for rs in result_sets if getattr(rs, 'analysis_type', None) == 'Pushover'
+            rs.id for rs in result_sets if getattr(rs, "analysis_type", None) == "Pushover"
         ]
         if pushover_result_set_ids:
             pushover_cases = data_service.get_pushover_cases_by_result_sets(pushover_result_set_ids)
@@ -53,13 +53,22 @@ def load_project_data(window):
         )
 
         window.browser.populate_tree(
-            result_sets, stories, elements, available_result_types,
-            comparison_sets, pushover_cases, time_series_load_cases
+            result_sets,
+            stories,
+            elements,
+            available_result_types,
+            comparison_sets,
+            pushover_cases,
+            time_series_load_cases,
         )
 
         logger.info(
             "Loaded project: %s (%d stories, %d result sets, %d comparisons, %d elements)",
-            window.project_name, len(stories), len(result_sets), len(comparison_sets), len(elements)
+            window.project_name,
+            len(stories),
+            len(result_sets),
+            len(comparison_sets),
+            len(elements),
         )
     except Exception as e:
         logger.error("Error loading project data: %s", str(e))

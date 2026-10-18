@@ -27,15 +27,10 @@ class ExportProjectExcelWorker(QThread):
 
             export_service = ExportService(self.context, self.result_service)
 
-            export_service.export_project_excel(
-                self.options,
-                progress_callback=self._emit_progress
-            )
+            export_service.export_project_excel(self.options, progress_callback=self._emit_progress)
 
             self.finished.emit(
-                True,
-                "Project exported successfully to Excel!",
-                str(self.options.output_path)
+                True, "Project exported successfully to Excel!", str(self.options.output_path)
             )
         except Exception as e:
             error_msg = handle_worker_error(e, "Export failed")

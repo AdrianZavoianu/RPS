@@ -22,10 +22,10 @@ from database.models import (
     TimeSeriesGlobalCache,
 )
 
-
 # ---------------------------------------------------------------------------
 # Database Fixtures
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def in_memory_engine():
@@ -105,6 +105,7 @@ def sample_load_cases(db_session: Session, sample_project: Project) -> list[Load
 # Time Series Fixtures
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def sample_time_series_data() -> dict:
     """Create sample time series data for testing."""
@@ -146,6 +147,7 @@ def sample_time_series_cache(
 # Mock Fixtures
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def mock_excel_file(tmp_path: Path) -> Path:
     """Create a mock Excel file path for testing."""
@@ -165,6 +167,7 @@ def mock_progress_callback() -> MagicMock:
 # DataFrame Fixtures for Parser Tests
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def sample_story_drifts_df():
     """Create sample Story Drifts DataFrame matching ETABS format."""
@@ -173,8 +176,22 @@ def sample_story_drifts_df():
     data = {
         "Story": ["Roof", "Roof", "Level 3", "Level 3", "Level 2", "Level 2"],
         "Output Case": ["TH01", "TH01", "TH01", "TH01", "TH01", "TH01"],
-        "Case Type": ["LinModHist", "LinModHist", "LinModHist", "LinModHist", "LinModHist", "LinModHist"],
-        "Step Type": ["Step By Step", "Step By Step", "Step By Step", "Step By Step", "Step By Step", "Step By Step"],
+        "Case Type": [
+            "LinModHist",
+            "LinModHist",
+            "LinModHist",
+            "LinModHist",
+            "LinModHist",
+            "LinModHist",
+        ],
+        "Step Type": [
+            "Step By Step",
+            "Step By Step",
+            "Step By Step",
+            "Step By Step",
+            "Step By Step",
+            "Step By Step",
+        ],
         "Step Num": [1, 2, 1, 2, 1, 2],
         "Direction": ["X", "X", "X", "X", "X", "X"],
         "Drift": [0.001, 0.002, 0.0015, 0.0025, 0.0012, 0.0022],

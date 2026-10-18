@@ -131,19 +131,27 @@ def on_browser_selection_changed(
             view_loaders.load_all_vertical_displacements(window, result_set_id, window.content_area)
         elif result_type == "VerticalDisplacementsTable":
             window.content_area.show_beam_table()
-            view_loaders.load_vertical_displacements_table(window, result_set_id, window.content_area)
+            view_loaders.load_vertical_displacements_table(
+                window, result_set_id, window.content_area
+            )
         elif result_type == "AllJointReactionsMax":
             window.content_area.show_soil_pressure()
-            view_loaders.load_joint_reactions_compression(window, result_set_id, window.content_area)
+            view_loaders.load_joint_reactions_compression(
+                window, result_set_id, window.content_area
+            )
         elif result_type == "JointReactionsMaxTable":
             window.content_area.show_beam_table()
-            view_loaders.load_joint_reactions_compression_table(window, result_set_id, window.content_area)
+            view_loaders.load_joint_reactions_compression_table(
+                window, result_set_id, window.content_area
+            )
         elif result_type == "AllJointReactionsMin":
             window.content_area.show_soil_pressure()
             view_loaders.load_joint_reactions_tension(window, result_set_id, window.content_area)
         elif result_type == "JointReactionsMinTable":
             window.content_area.show_beam_table()
-            view_loaders.load_joint_reactions_tension_table(window, result_set_id, window.content_area)
+            view_loaders.load_joint_reactions_tension_table(
+                window, result_set_id, window.content_area
+            )
         elif result_type == "CombinedResponses":
             window.content_area.show_combined_responses()
             view_loaders.load_combined_responses(window, result_set_id, window.content_area)
@@ -156,13 +164,19 @@ def on_browser_selection_changed(
                 actual_direction = direction
                 load_case_name = None
             window.controller.update_selection(load_case_name=load_case_name)
-            view_loaders.load_time_series_global(window, actual_direction, load_case_name, window.content_area)
+            view_loaders.load_time_series_global(
+                window, actual_direction, load_case_name, window.content_area
+            )
         elif element_id > 0:
             window.content_area.show_standard()
-            view_loaders.load_element_dataset(window, element_id, result_type, direction, result_set_id, window.content_area)
+            view_loaders.load_element_dataset(
+                window, element_id, result_type, direction, result_set_id, window.content_area
+            )
         else:
             window.content_area.show_standard()
-            view_loaders.load_standard_dataset(window, result_type, direction, result_set_id, window.content_area)
+            view_loaders.load_standard_dataset(
+                window, result_type, direction, result_set_id, window.content_area
+            )
     else:
         window.content_area.content_title.setText("Select a result type")
         window.content_area.show_standard()
@@ -205,17 +219,23 @@ def on_comparison_selected(
 
         # Check if this is "All Column Rotations" view
         if direction == "AllColumns" and result_type == "ColumnRotations":
-            view_loaders.load_comparison_all_column_rotations(window, comparison_set, window.content_area)
+            view_loaders.load_comparison_all_column_rotations(
+                window, comparison_set, window.content_area
+            )
             return
 
         # Check if this is "All Beam Rotations" view
         if direction == "AllBeams" and result_type == "BeamRotations":
-            view_loaders.load_comparison_all_beam_rotations(window, comparison_set, window.content_area)
+            view_loaders.load_comparison_all_beam_rotations(
+                window, comparison_set, window.content_area
+            )
             return
 
         # Check if this is "All Joints" view (soil pressures, vertical displacements)
         if direction == "AllJoints" and result_type in ["SoilPressures", "VerticalDisplacements"]:
-            view_loaders.load_comparison_joint_scatter(window, comparison_set, result_type, window.content_area)
+            view_loaders.load_comparison_joint_scatter(
+                window, comparison_set, result_type, window.content_area
+            )
             return
 
         # Load comparison dataset
@@ -243,7 +263,9 @@ def on_comparison_selected(
         result_type_with_unit = format_result_type_with_unit(result_type, direction)
 
         if len(result_set_names) >= 2:
-            comparison_title = f"{result_type_with_unit} - {' vs '.join(result_set_names)} Comparison"
+            comparison_title = (
+                f"{result_type_with_unit} - {' vs '.join(result_set_names)} Comparison"
+            )
         else:
             comparison_title = f"{result_type_with_unit} Comparison"
 

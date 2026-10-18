@@ -100,11 +100,13 @@ class TestDetectLoadCaseName:
         mock_xl.sheet_names = ["Story Drifts"]
 
         # Create DataFrame with Output Case in column 1
-        df = pd.DataFrame({
-            "Story": ["Roof", "Level 1"],
-            "Output Case": ["TH07", "TH07"],
-            "Case Type": ["LinModHist", "LinModHist"],
-        })
+        df = pd.DataFrame(
+            {
+                "Story": ["Roof", "Level 1"],
+                "Output Case": ["TH07", "TH07"],
+                "Case Type": ["LinModHist", "LinModHist"],
+            }
+        )
 
         with patch("pandas.read_excel", return_value=df):
             parser = TimeHistoryParser.__new__(TimeHistoryParser)
@@ -264,13 +266,15 @@ class TestExtractTimeSeriesByDirection:
 
     def test_extracts_single_direction(self):
         """Should extract time series for specified direction only."""
-        df = pd.DataFrame({
-            "Story": ["Roof", "Roof", "Roof", "Roof"],
-            "Step_Num": [1, 2, 1, 2],
-            "Direction": ["X", "X", "Y", "Y"],
-            "Drift": [0.001, 0.002, 0.0005, 0.001],
-            "Step_Type": ["Step By Step"] * 4,
-        })
+        df = pd.DataFrame(
+            {
+                "Story": ["Roof", "Roof", "Roof", "Roof"],
+                "Step_Num": [1, 2, 1, 2],
+                "Direction": ["X", "X", "Y", "Y"],
+                "Drift": [0.001, 0.002, 0.0005, 0.001],
+                "Step_Type": ["Step By Step"] * 4,
+            }
+        )
         story_order = ["Roof"]
 
         parser = TimeHistoryParser.__new__(TimeHistoryParser)
@@ -282,13 +286,15 @@ class TestExtractTimeSeriesByDirection:
 
     def test_assigns_sort_order_from_story_index(self):
         """Should assign story_sort_order based on story_order index."""
-        df = pd.DataFrame({
-            "Story": ["Roof", "Roof", "Level 1", "Level 1"],
-            "Step_Num": [1, 2, 1, 2],
-            "Direction": ["X", "X", "X", "X"],
-            "Drift": [0.001, 0.002, 0.0015, 0.0025],
-            "Step_Type": ["Step By Step"] * 4,
-        })
+        df = pd.DataFrame(
+            {
+                "Story": ["Roof", "Roof", "Level 1", "Level 1"],
+                "Step_Num": [1, 2, 1, 2],
+                "Direction": ["X", "X", "X", "X"],
+                "Drift": [0.001, 0.002, 0.0015, 0.0025],
+                "Step_Type": ["Step By Step"] * 4,
+            }
+        )
         story_order = ["Roof", "Level 1"]
 
         parser = TimeHistoryParser.__new__(TimeHistoryParser)
@@ -306,12 +312,14 @@ class TestExtractTimeSeriesDirect:
 
     def test_extracts_vx_as_x_direction(self):
         """Should map VX column to X direction."""
-        df = pd.DataFrame({
-            "Story": ["Roof", "Roof"],
-            "Step_Num": [1, 2],
-            "VX": [100, 150],
-            "Step_Type": ["Step By Step"] * 2,
-        })
+        df = pd.DataFrame(
+            {
+                "Story": ["Roof", "Roof"],
+                "Step_Num": [1, 2],
+                "VX": [100, 150],
+                "Step_Type": ["Step By Step"] * 2,
+            }
+        )
         story_order = ["Roof"]
 
         parser = TimeHistoryParser.__new__(TimeHistoryParser)
@@ -323,12 +331,14 @@ class TestExtractTimeSeriesDirect:
 
     def test_extracts_vy_as_y_direction(self):
         """Should map VY column to Y direction."""
-        df = pd.DataFrame({
-            "Story": ["Roof", "Roof"],
-            "Step_Num": [1, 2],
-            "VY": [50, 75],
-            "Step_Type": ["Step By Step"] * 2,
-        })
+        df = pd.DataFrame(
+            {
+                "Story": ["Roof", "Roof"],
+                "Step_Num": [1, 2],
+                "VY": [50, 75],
+                "Step_Type": ["Step By Step"] * 2,
+            }
+        )
         story_order = ["Roof"]
 
         parser = TimeHistoryParser.__new__(TimeHistoryParser)
@@ -343,13 +353,15 @@ class TestPrescanTimeHistoryFile:
 
     def test_returns_load_case_name(self):
         """Should return load case name from file."""
-        df = pd.DataFrame({
-            "Story": ["Roof"],
-            "Output Case": ["TH03"],
-            "Case Type": ["LinModHist"],
-            "Step Type": ["Step By Step"],
-            "Step Num": [1],
-        })
+        df = pd.DataFrame(
+            {
+                "Story": ["Roof"],
+                "Output Case": ["TH03"],
+                "Case Type": ["LinModHist"],
+                "Step Type": ["Step By Step"],
+                "Step Num": [1],
+            }
+        )
 
         mock_xl = MagicMock()
         mock_xl.sheet_names = ["Story Drifts"]
@@ -362,13 +374,15 @@ class TestPrescanTimeHistoryFile:
 
     def test_returns_story_count(self):
         """Should return number of unique stories."""
-        df = pd.DataFrame({
-            "Story": ["Roof", "Roof", "Level 1", "Level 1"],
-            "Output Case": ["TH03"] * 4,
-            "Case Type": ["LinModHist"] * 4,
-            "Step Type": ["Step By Step"] * 4,
-            "Step Num": [1, 2, 1, 2],
-        })
+        df = pd.DataFrame(
+            {
+                "Story": ["Roof", "Roof", "Level 1", "Level 1"],
+                "Output Case": ["TH03"] * 4,
+                "Case Type": ["LinModHist"] * 4,
+                "Step Type": ["Step By Step"] * 4,
+                "Step Num": [1, 2, 1, 2],
+            }
+        )
 
         mock_xl = MagicMock()
         mock_xl.sheet_names = ["Story Drifts"]
@@ -384,13 +398,15 @@ class TestPrescanTimeHistoryFile:
         mock_xl = MagicMock()
         mock_xl.sheet_names = ["Story Drifts", "Story Forces", "Other"]
 
-        df = pd.DataFrame({
-            "Story": ["Roof"],
-            "Output Case": ["TH01"],
-            "Case Type": ["LinModHist"],
-            "Step Type": ["Step By Step"],
-            "Step Num": [1],
-        })
+        df = pd.DataFrame(
+            {
+                "Story": ["Roof"],
+                "Output Case": ["TH01"],
+                "Case Type": ["LinModHist"],
+                "Step Type": ["Step By Step"],
+                "Step Num": [1],
+            }
+        )
 
         with patch("pandas.ExcelFile", return_value=mock_xl):
             with patch("pandas.read_excel", return_value=df):

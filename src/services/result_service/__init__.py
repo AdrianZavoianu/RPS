@@ -1,6 +1,12 @@
 """Result data service facade and supporting components."""
 
-from .models import ResultDataset, MaxMinDataset, ResultDatasetMeta, ComparisonDataset, ComparisonSeries
+from .models import (
+    ResultDataset,
+    MaxMinDataset,
+    ResultDatasetMeta,
+    ComparisonDataset,
+    ComparisonSeries,
+)
 from .service import ResultDataService
 
 __all__ = [

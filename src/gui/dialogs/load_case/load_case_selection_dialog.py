@@ -78,7 +78,7 @@ class LoadCaseItem(QWidget):
         layout.addWidget(name_label, stretch=2)
 
         # Files (comma-separated, left-aligned)
-        files_text = ', '.join(self.files)
+        files_text = ", ".join(self.files)
         self.files_label = QLabel(files_text)
         self.files_label.setStyleSheet(f"""
             font-size: 13px;
@@ -171,7 +171,7 @@ class LoadCaseSelectionDialog(QDialog):
         all_load_cases: Set[str],
         load_case_sources: Dict[str, List[Tuple[str, str]]],
         result_set_name: str,
-        parent=None
+        parent=None,
     ):
         """
         Initialize load case selection dialog.
@@ -273,7 +273,7 @@ class LoadCaseSelectionDialog(QDialog):
 
         subtitle = QLabel(
             f"Found {len(self.all_load_cases)} load case(s) across all files. "
-            f"Importing into result set \"{self.result_set_name}\""
+            f'Importing into result set "{self.result_set_name}"'
         )
         subtitle.setStyleSheet(f"font-size: 14px; color: {COLORS['muted']};")
         subtitle.setWordWrap(True)
