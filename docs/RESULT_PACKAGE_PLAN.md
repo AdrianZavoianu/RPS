@@ -1,6 +1,6 @@
 # Result package v0 (RPS side): the IMPORT_DATA document, versioned and checked
 
-Status: **R1-R4 implemented; R6 pending; R5 awaits the OPS fixture.**
+Status: **R1-R4 and R6 complete; this RPS lane ends here. R5 waits for the OPS fixture.**
 Originally written 2026-10-18 from `main` (last commit 2026-07-10,
 v2.23) with 113 modified and 36 untracked files, including four uncommitted alembic versions.
 This is work package **1.5**, later **R5**, of the SGL Vault's
@@ -53,6 +53,20 @@ step names.
 - Stop and ask only when a gate fails for a reason outside this plan, a frozen item would change, a
   step would delete data, or a Vault decision is not taken.
 
+## Delivery state (2026-10-19)
+
+| Phase | State / handoff |
+|---|---|
+| R1 | Accepted: `fa7f926`, schema and local contract helpers. |
+| R2 | Accepted: `14e2c4e`, sidecar-first follow-up `16b6649`. |
+| R3 | Accepted: `1065f1d`, validation before import writes and preview fields. |
+| R4 | Complete: `0ce284a` approved association recovery; `fa47051` strict round trip and committed workbook/JSON/source pair. |
+| R6 | Complete on `package/r6-docs`: contract home, architecture/import/export guidance, requirements and v2.25 documentation. |
+| R5 | Waiting for the OPS pilot workbook and receipt; run after OPS delivers them. |
+
+The R4 pair supplies the RPS fixture input for OPS lanes 2.1 and 2.2. The RPS lane
+ends after R6; no OPS fixture was read or copied. No branches were merged or pushed.
+
 ## 1. Verified starting point (2026-10-18)
 
 | Piece | State |
@@ -67,42 +81,13 @@ step names.
 
 ## 2. The contract: `rps.result-package.v0`
 
-The existing document plus the following top-level keys. Nothing existing changes.
-
-```json
-{
-  "schema_version": "rps.result-package.v0",
-  "producer": {"software": "RPS", "version": "2.24", "connector_id": "rps.export.excel", "exported_at": "2026-10-18T09:00:00Z"},
-  "units": {"length": "mm", "force": "kN", "acceleration": "g", "drift": "ratio"},
-  "conventions": {
-    "story_sort_order": "0 is the top story, increasing downward",
-    "directions": ["X", "Y"],
-    "envelope": "abs is the largest magnitude over the case's steps; max and min keep their sign",
-    "results_matrix_keys": "{case}_{X|Y}, values JSON-encoded strings"
-  },
-  "provenance": {"run_manifest": null, "fidelity": null, "notes": ""},
-  "rights": {"statement": "Results produced by the user's own analysis; no third-party data redistributed."},
-  "digest": "<sha256 of the canonical bytes of the document without the digest key>",
-  "version": "2.24", "export_timestamp": "...", "project": {}, "result_sets": [], "...": "every existing key as today"
-}
-```
-
-Rules, enforced on import and tested:
-
-R1.1 correction approved by the owner on 2026-10-19: acceleration storage is `g`,
-not the original example's `mm/s2`. The configuration's `g` display unit and
-`1.0` multiplier, unchanged-value importer and serializer, and model annotation
-agree. Use `g` in the contract and preserve all values; evidence is recorded in
-`docs/RESULT_PACKAGE.md`.
-
-| Rule | Detail |
-|---|---|
-| Legacy | A document without `schema_version` is a legacy export: it imports exactly as today and the preview carries the warning "Legacy package: no version or digest". Never refused. |
-| Version | `schema_version` present and not `rps.result-package.v0`: refuse "Unsupported result package version: <value>". |
-| Required fields | A v0 document missing `producer`, `units`, `conventions`, `rights` or `digest`: refuse "v0 package missing <field>". `provenance` may be null-valued but must be present. |
-| Units | `units` must equal the storage unit table of R1.1; refuse "Unit <value> for <quantity> is not the storage unit <expected>; convert before export". No conversion on import. |
-| Digest | Canonical bytes are `json.dumps(document_without_digest, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)` encoded UTF-8, after replacing every float with an integral value by the int. Refuse "Package digest mismatch" on a difference. This is the rule the Vault's shared vocabulary package carries (D-c); it is implemented locally and parity-tested later. |
-| Names | As today: stories, load cases, result sets and categories resolve by name; a row naming an unknown story or case is skipped with the existing warning, not refused (legacy behaviour kept). |
+The authoritative contract is [RESULT_PACKAGE.md](RESULT_PACKAGE.md): existing
+and additive fields, the verified storage-unit table, conventions, provenance
+and rights defaults, canonical bytes, exact refusal messages, legacy behavior,
+sidecar publication and workbook README rows. The full producer schema is
+[contracts/result_package_v0.schema.json](contracts/result_package_v0.schema.json).
+R1-R6 implement that contract without changing existing document keys, stored
+values, result-sheet formats, database models or dependencies.
 
 ## 3. Phases
 

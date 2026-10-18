@@ -29,6 +29,7 @@ pipenv run python dev_watch.py
 ✅ **Interactive Visualization** – PyQtGraph building profile plots with comparison sets, scatter plots, and max/min views
 ✅ **Modern UI** – GMP-inspired design system with dark theme, responsive layout, and hot reload tooling
 ✅ **Configuration-Driven Extensibility** – Result types, transformers, and import tasks are declared in config/processing modules
+✅ **Versioned Result Packages** – Full-project workbook and JSON exports share a checked v0 document, with legacy workbook imports retained
 
 ## Logs & Diagnostics
 
@@ -43,6 +44,7 @@ This project has comprehensive documentation organized into three main files:
 - **[PRD.md](PRD.md)** - Product requirements, features, workflows, and roadmap
 - **[ARCHITECTURE.md](ARCHITECTURE.md)** - Technical architecture, data model, and design patterns
 - **[CLAUDE.md](CLAUDE.md)** - Development guide for working with Claude Code
+- **[Result package v0](docs/RESULT_PACKAGE.md)** - Producer contract, storage units, digest rules and the Typical DES fixture pair
 
 ## Technology Stack
 

@@ -1,5 +1,11 @@
 # Result package v0
 
+This is the authoritative producer/consumer contract for
+`rps.result-package.v0`. The [execution plan](RESULT_PACKAGE_PLAN.md) tracks phase
+completion; the [schema](contracts/result_package_v0.schema.json) describes the
+complete document. The contract versions the existing `IMPORT_DATA` document;
+it does not introduce a separate payload or change existing keys or values.
+
 ## Storage units (R1.1)
 
 The contract describes stored values, before display formatting. These units were
@@ -21,6 +27,61 @@ calibrate source analysis results or introduce a conversion.
 `acceleration: "mm/s2"`. R1.1 found storage in `g`; the owner approved using `g`
 in the contract while preserving every stored and exported value. No model,
 result sheet, or existing document key changes to accommodate the declaration.
+
+## Document fields and defaults
+
+Keep all existing top-level fields: `version`, `export_timestamp`, `project`,
+`result_sets`, `result_categories`, `load_cases`, `stories`, `elements`,
+`result_sheet_mapping`, `normalized_data` and `cache_data`. The schema describes
+their existing structures. Never rename, remove or re-type these fields, their
+nested records or JSON-encoded matrix strings. The application version in
+`version` is distinct from the contract identifier in `schema_version`.
+
+Add the following seven fields. This example is an additive fragment; producer
+version, export time and digest must describe the actual complete document:
+
+```json
+{
+  "schema_version": "rps.result-package.v0",
+  "producer": {
+    "software": "RPS",
+    "version": "<producer version>",
+    "connector_id": "rps.export.excel",
+    "exported_at": "2026-10-19T00:00:00Z"
+  },
+  "units": {"length": "mm", "force": "kN", "acceleration": "g", "drift": "ratio"},
+  "conventions": {
+    "story_sort_order": "0 is the top story, increasing downward",
+    "directions": ["X", "Y"],
+    "envelope": "abs is the largest magnitude over the case's steps; max and min keep their sign",
+    "results_matrix_keys": "{case}_{X|Y}, values JSON-encoded strings"
+  },
+  "provenance": {"run_manifest": null, "fidelity": null, "notes": ""},
+  "rights": {"statement": "Results produced by the user's own analysis; no third-party data redistributed."},
+  "digest": "<sha256 of the complete document's canonical bytes>"
+}
+```
+
+Every added field is required for v0; `provenance` may itself be null. A producer
+can supply provenance and a rights statement; absent values use the defaults
+shown above. No run identity or fidelity value is inferred. The units declare
+stored values, not display multipliers. Conventions describe the existing story
+order, directions, signed envelopes and encoded matrix keys; no conversion or
+reinterpretation occurs. Embedded matrix strings remain byte-for-byte strings
+when computing the digest.
+
+## Import rules and exact messages
+
+| Check | Behavior / exact message |
+|---|---|
+| No `schema_version` | Legacy import is never refused by contract validation; warn `Legacy package: no version or digest`. |
+| Unsupported version | Refuse `Unsupported result package version: <value>`. |
+| Missing v0 field | Refuse `v0 package missing <field>` for `producer`, `units`, `conventions`, `provenance`, `rights` or `digest`. |
+| Storage unit mismatch | Refuse `Unit <value> for <quantity> is not the storage unit <expected>; convert before export`. No conversion on import. |
+| Digest mismatch | Refuse `Package digest mismatch`. |
+| Unknown story or case in a row | Retain the existing name-resolution skip behavior; this is not a new package refusal. |
+
+The following local helper rules define digest construction and validation order.
 
 ## Contract module and schema (R1)
 
@@ -55,22 +116,32 @@ import enforcement are implemented in R2/R3 of
   digest is checked even when another field fails, so a mutation can produce both
   a field refusal and `Package digest mismatch`.
 
-Runtime validation implements the plan's import refusal rules. The published
+Runtime validation implements the import refusal rules above. The published
 schema additionally describes producer and payload structure for producers;
 it is not loaded as a general-purpose runtime validator.
 
 ## Project workbook export (R2)
 
 Full-project Excel exports attach v0 fields after building the existing document.
-The producer is `RPS`, with the application version, connector ID
+The producer is `RPS`, with the export service's version, connector ID
 `rps.export.excel`, and a UTC ISO `exported_at` timestamp. The original `version`
 and local `export_timestamp` fields keep their existing meanings and types.
 Result sheets and serialized payload values are unchanged.
+The committed fixture records the existing export service identifier `2.7` in
+both `version` and `producer.version`. Those values are preserved independently
+of the repository's v2.25 release metadata and the v0 schema identifier.
 
 The hidden `IMPORT_DATA` sheet still stores compact JSON in 30,000-character
 chunks under `import_metadata`. Its builder returns the same document to the
-project exporter. The README remains the first worksheet and adds `Package:`
-(`rps.result-package.v0`) and `Digest:` (the first twelve digest characters).
+project exporter. The README remains the first worksheet and adds two rows:
+
+| Column A | Column B |
+|---|---|
+| `Package:` | `rps.result-package.v0` |
+| `Digest:` | First twelve characters of the document's full digest |
+
+For the committed Typical DES pair the digest prefix is `9e9cf24225b2`.
+The complete 64-character digest remains in the document and sidecar.
 
 After preparing and formatting the workbook in memory, the exporter first writes
 `<workbook stem>.result-package.json` beside it: the same complete document,

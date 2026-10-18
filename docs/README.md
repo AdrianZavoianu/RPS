@@ -19,10 +19,28 @@ Historical notes that may be out of date:
 - `archive/implementation/` - Feature implementation guides and summaries
 
 ### Other Documentation
+
+- [Result package v0](RESULT_PACKAGE.md) - Authoritative producer contract, storage
+  units, conventions, digest rule, workbook README rows and JSON sidecar behavior
+- [Result package plan](RESULT_PACKAGE_PLAN.md) - R1-R4/R6 complete; R5 waits for OPS
+- [Producer schema](contracts/result_package_v0.schema.json) - JSON Schema 2020-12
+- [Typical DES workbook](../tests/resources/result_package/typical-des-v0.xlsx),
+  [JSON](../tests/resources/result_package/typical-des-v0.json) and
+  [source receipt](../tests/resources/result_package/typical-des-v0.source) - OPS vendor inputs
 - `AGENTS.md` - Agent configuration and usage
 - `DEPLOYMENT.md` - Deployment instructions
 - `TESTING_GUIDE.md` - Testing guidelines
 - `WINDOW_ICONS.md` - Icon system documentation
+
+## v2.25 — Result package v0 (2026-10-19)
+
+Project exports publish the same versioned, unit-declared, digested document in
+Excel and JSON. Workbook imports validate before writes while accepting legacy
+documents with a warning. The Typical DES fixture pair is committed and its strict
+application round trip passes. This completes R1-R4 and R6 of work package 1.5;
+R5 remains waiting for the OPS pilot fixture and receipt. No database migration
+or dependency change is required. Package `schema_version` remains
+`rps.result-package.v0`, independent of the application release number.
 
 ## Scripts
 

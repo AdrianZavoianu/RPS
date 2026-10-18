@@ -2,8 +2,8 @@
 
 ## Document info
 - Status: production-ready
-- Current release: v2.24 (2026-08-20)
-- Last updated: 2026-08-21
+- Current release: v2.25 (2026-10-19)
+- Last updated: 2026-10-19
 - Owner: Structural engineering tools team (internal)
 
 ## Product summary
@@ -61,6 +61,11 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 - Import pushover curves (first) and pushover results (second) into existing result sets, including foundation joint reactions (FZ compression/tension envelopes).
 - Import time-series NLTHA data and associate with existing result sets.
 - Provide progress updates and structured log events for each import phase.
+- Validate versioned full-project result packages before creating a project or
+  writing rows. Show package version, producer and digest state in preview, and
+  display the exact contract refusal for unsupported versions, missing fields,
+  storage-unit mismatches or digest mismatches. Accept legacy documents without
+  `schema_version` with a warning. See [the contract](docs/RESULT_PACKAGE.md).
 
 ### Processing and data model
 - Normalize results into ORM tables and build cache tables for fast queries.
@@ -97,6 +102,10 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
   CSV, combined or per-result-set; CSV curve exports use one file per case.
 - Export every selected result set to a full-project Excel workbook for re-import,
   including global, element, and joint cache data.
+- Export `rps.result-package.v0` as additive fields on the existing `IMPORT_DATA`
+  document and as an identical JSON sidecar. Include Package/Digest README rows,
+  retain stored values and result-sheet contents, and complete or roll back the
+  workbook/sidecar pair on handled write failures.
 
 ### Diagnostics and logging
 - Write JSON logs to `data/logs/rps.log` with import lifecycle events.
@@ -148,6 +157,11 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 - Typical project folder import completes successfully with caches built.
 - Engineers can locate and visualize key results within minutes.
 - Exported Excel/PDF outputs are accepted for review/deliverables without rework.
+- A producer's document validates against the
+  [result-package schema file](docs/contracts/result_package_v0.schema.json).
+- The Typical DES application export/import/export round trip preserves document
+  bytes with only producer and timestamps masked, and reproduces the committed
+  workbook/JSON fixture pair. OPS fixture parity is pending R5.
 
 ## Roadmap (based on current state)
 

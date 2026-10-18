@@ -1,6 +1,6 @@
 # RPS Architecture
 
-**Version**: 2.24 | **Date**: 2026-08-21
+**Version**: 2.25 | **Date**: 2026-10-19
 
 > Full implementation details in code comments and docstrings. This doc covers key patterns only.
 
@@ -216,6 +216,30 @@ creates per-joint UX/UY results. Their handler names must remain distinct. Likew
 hinges, and brace-only `U1 Plastic` axial hinges; parser prefix filters (`B...`,
 `W...`, and `D...`) keep the three models separate.
 
+### Result package v0
+
+Full-project workbook import uses `ImportService`, separately from ETABS folder
+import. The authoritative document shape, storage units, canonical digest rule,
+refusal messages and producer guidance live in
+[Result package v0](docs/RESULT_PACKAGE.md). The contract is the existing
+`IMPORT_DATA` document with seven additive metadata/integrity keys, published as
+[JSON Schema 2020-12](docs/contracts/result_package_v0.schema.json).
+
+`import_preview.py` reassembles the chunked document and reports package version,
+producer and digest state. Contract refusals disable import in the dialog.
+`ImportService.import_project_excel` validates the file again before project or
+catalog creation and before metadata/results writes. A document without
+`schema_version` uses the legacy path with a warning; no v0 rule refuses it.
+Unsupported versions, missing required fields, wrong storage units and invalid
+digests raise the contract's exact `ValueError` message. Import performs no unit
+conversion and retains existing unknown-name skips.
+
+Metadata restores identities by name. Category mapping also includes category
+type, so Global and Joints categories with the same name remain distinct. Drift
+rows recover their omitted category association only from unambiguous existing
+max/min records; unresolved rows retain legacy behavior with a warning. This
+requires no model, migration or dependency change.
+
 ### Foundation Import
 - NLTHA and pushover vertical displacements use a populated case-insensitive
   `Fou` sheet first (plain list or ETABS layout). Otherwise, shared detection
@@ -268,6 +292,27 @@ every selected result set. Multiple-set sheets are prefixed with the result-set
 name, and all workbook exports use collision-safe 31-character worksheet names.
 `IMPORT_DATA.cache_data` serializes all three cache scopes so joint results survive
 an export/re-import round trip.
+
+### Result package workbook and sidecar
+
+`ImportDataBuilder` attaches v0 fields and computes the local SHA-256 digest after
+assembling the existing metadata, normalized rows, cache rows and result-sheet
+mapping. It writes compact JSON in 30,000-character `import_metadata` cells on the
+hidden `IMPORT_DATA` sheet. `ProjectExcelExporter` writes that same document to
+`<stem>.result-package.json`; desktop import still accepts the workbook.
+
+The README worksheet remains first and adds `Package:` (schema version) and
+`Digest:` (first twelve digest characters). Result-sheet contents and existing
+document keys retain their representation. The sidecar is written first, then a
+completed temporary workbook replaces the destination. Handled failures roll
+back the sidecar, preserving an existing pair, and success names both files.
+
+The [Typical DES fixture and round-trip test](docs/RESULT_PACKAGE.md#typical-des-fixture-and-round-trip-r4)
+exercise the actual folder importer, project runtime, export and workbook import
+using disposable databases. They verify the ten represented tables and compare
+document bytes with only producer/timestamps masked. The committed workbook/JSON
+pair is available for OPS to vendor; OPS pilot import validation remains R5 and
+waits for its fixture.
 
 **Type Expansion**:
 - Global: `Drifts` → `Drifts_X`, `Drifts_Y`
