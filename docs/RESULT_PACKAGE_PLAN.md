@@ -1,6 +1,7 @@
 # Result package v0 (RPS side): the IMPORT_DATA document, versioned and checked
 
-Status: **planned, nothing implemented.** Written 2026-10-18 from `main` (last commit 2026-07-10,
+Status: **R1 implemented; R2-R4 and R6 pending; R5 awaits the OPS fixture.**
+Originally written 2026-10-18 from `main` (last commit 2026-07-10,
 v2.23) with 113 modified and 36 untracked files, including four uncommitted alembic versions.
 This is work package **1.5**, later **R5**, of the SGL Vault's
 `Research Directions/SIP/Portfolio Integration Plan.md`. Decisions D-d and D-e are cited there
@@ -30,9 +31,16 @@ step names.
   ```powershell
   pipenv run pytest                      # whole suite (pyproject [tool.pytest.ini_options])
   pipenv run pytest tests/services -q    # focused
-  pipenv run black src tests
-  pipenv run flake8
+  pipenv run black <touched Python files>
+  pipenv run flake8 <touched Python files>
+  pipenv run flake8                     # compare findings against main
   ```
+
+  Owner clarification, 2026-10-19: "clean" means no lint findings beyond `main`;
+  new files must have zero findings. The R1 baseline at `d1fb660` is 214 findings
+  across 97 existing files. Compare findings, not only counts. Baseline cleanup
+  is outside this lane. Format only touched Python files; do not run Black over
+  the whole tree. The whole-tree Black stall is an environment issue.
 
 - Vocabulary. **Refuse** means raise the import service's existing error type with the quoted
   message, shown in the import dialog. **Record** means written once. **Frozen** means forbidden.
@@ -65,7 +73,7 @@ The existing document plus the following top-level keys. Nothing existing change
 {
   "schema_version": "rps.result-package.v0",
   "producer": {"software": "RPS", "version": "2.24", "connector_id": "rps.export.excel", "exported_at": "2026-10-18T09:00:00Z"},
-  "units": {"length": "mm", "force": "kN", "acceleration": "mm/s2", "drift": "ratio"},
+  "units": {"length": "mm", "force": "kN", "acceleration": "g", "drift": "ratio"},
   "conventions": {
     "story_sort_order": "0 is the top story, increasing downward",
     "directions": ["X", "Y"],
@@ -80,6 +88,12 @@ The existing document plus the following top-level keys. Nothing existing change
 ```
 
 Rules, enforced on import and tested:
+
+R1.1 correction approved by the owner on 2026-10-19: acceleration storage is `g`,
+not the original example's `mm/s2`. The configuration's `g` display unit and
+`1.0` multiplier, unchanged-value importer and serializer, and model annotation
+agree. Use `g` in the contract and preserve all values; evidence is recorded in
+`docs/RESULT_PACKAGE.md`.
 
 | Rule | Detail |
 |---|---|

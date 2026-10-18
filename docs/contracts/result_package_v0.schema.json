@@ -1,0 +1,228 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RPS result package v0",
+  "description": "The existing IMPORT_DATA document with additive version, producer, units, conventions, provenance, rights and digest fields. No existing result value is converted.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "producer", "units", "conventions", "provenance", "rights", "digest",
+    "version", "export_timestamp", "project", "result_sets", "result_categories",
+    "load_cases", "stories", "elements", "result_sheet_mapping", "normalized_data", "cache_data"
+  ],
+  "properties": {
+    "schema_version": {"const": "rps.result-package.v0"},
+    "producer": {
+      "type": "object",
+      "required": ["software", "version", "connector_id", "exported_at"],
+      "properties": {
+        "software": {"type": "string"},
+        "version": {"type": "string"},
+        "connector_id": {"type": "string"},
+        "exported_at": {"type": "string", "format": "date-time", "description": "UTC ISO timestamp."}
+      }
+    },
+    "units": {
+      "type": "object",
+      "description": "Exact storage units derived in R1.1. Acceleration is g, as approved on 2026-10-19.",
+      "const": {"length": "mm", "force": "kN", "acceleration": "g", "drift": "ratio"}
+    },
+    "conventions": {
+      "type": "object",
+      "required": ["story_sort_order", "directions", "envelope", "results_matrix_keys"],
+      "properties": {
+        "story_sort_order": {"const": "0 is the top story, increasing downward"},
+        "directions": {"const": ["X", "Y"]},
+        "envelope": {"const": "abs is the largest magnitude over the case's steps; max and min keep their sign"},
+        "results_matrix_keys": {"const": "{case}_{X|Y}, values JSON-encoded strings"}
+      }
+    },
+    "provenance": {
+      "type": ["object", "null"],
+      "properties": {
+        "run_manifest": {"type": ["string", "null"]},
+        "fidelity": {"type": ["string", "null"]},
+        "notes": {"type": "string"}
+      }
+    },
+    "rights": {
+      "type": "object",
+      "required": ["statement"],
+      "properties": {"statement": {"type": "string"}}
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of UTF-8 json.dumps(document without top-level digest, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False), after recursively replacing integral floats with ints. Embedded JSON strings remain unchanged."
+    },
+    "version": {"type": "string", "description": "Existing producer/application version; distinct from schema_version."},
+    "export_timestamp": {"type": "string", "description": "Existing export timestamp, retained in its original format."},
+    "project": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "slug": {"type": "string"},
+        "description": {"type": ["string", "null"]},
+        "created_at": {"type": ["string", "null"]}
+      }
+    },
+    "result_sets": {
+      "type": "array",
+      "description": "Existing result-set metadata rows; sets resolve by name on import.",
+      "items": {"type": "object"}
+    },
+    "result_categories": {
+      "type": "array",
+      "description": "Existing result-category metadata rows; categories resolve by name on import.",
+      "items": {"type": "object"}
+    },
+    "load_cases": {
+      "type": "array",
+      "description": "Existing load-case metadata rows; cases resolve by name on import.",
+      "items": {"type": "object"}
+    },
+    "stories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string"},
+          "sort_order": {"type": ["integer", "null"]},
+          "elevation": {"type": ["number", "null"]}
+        }
+      }
+    },
+    "elements": {
+      "type": "array",
+      "description": "Existing element metadata rows, preserved without changing their fields.",
+      "items": {"type": "object"}
+    },
+    "result_sheet_mapping": {
+      "type": "object",
+      "description": "Existing result-sheet names grouped by scope.",
+      "properties": {
+        "global": {"$ref": "#/$defs/sheet_names"},
+        "element": {"$ref": "#/$defs/sheet_names"},
+        "joint": {"$ref": "#/$defs/sheet_names"}
+      }
+    },
+    "normalized_data": {
+      "type": "object",
+      "properties": {
+        "story_drifts": {"type": "array", "items": {"$ref": "#/$defs/story_drift"}},
+        "story_accelerations": {"type": "array", "items": {"$ref": "#/$defs/story_acceleration"}},
+        "story_forces": {"type": "array", "items": {"$ref": "#/$defs/story_force"}},
+        "story_displacements": {"type": "array", "items": {"$ref": "#/$defs/story_displacement"}},
+        "absolute_maxmin_drifts": {"type": "array", "items": {"$ref": "#/$defs/absolute_maxmin_drift"}},
+        "quad_rotations": {"type": "array", "items": {"$ref": "#/$defs/quad_rotation"}},
+        "wall_shears": {"type": "array", "items": {"$ref": "#/$defs/wall_shear"}}
+      }
+    },
+    "cache_data": {
+      "type": "object",
+      "properties": {
+        "global_results_cache": {"type": "array", "items": {"$ref": "#/$defs/global_cache"}},
+        "element_results_cache": {"type": "array", "items": {"$ref": "#/$defs/element_cache"}},
+        "joint_results_cache": {"type": "array", "items": {"$ref": "#/$defs/joint_cache"}}
+      }
+    }
+  },
+  "$defs": {
+    "sheet_names": {"type": "array", "items": {"type": "string"}},
+    "nullable_number": {"type": ["number", "null"]},
+    "story_result": {
+      "type": "object",
+      "description": "Existing normalized row. Name joins replace database IDs; optional category/set/element names depend on the serializer.",
+      "properties": {
+        "story_name": {"type": "string"},
+        "load_case_name": {"type": "string"},
+        "result_set_name": {"type": "string"},
+        "result_category_name": {"type": "string"},
+        "element_name": {"type": "string"},
+        "direction": {"type": "string"},
+        "story_sort_order": {"type": ["integer", "null"]}
+      }
+    },
+    "story_drift": {
+      "allOf": [{"$ref": "#/$defs/story_result"}],
+      "properties": {
+        "drift": {"type": "number"},
+        "max_drift": {"$ref": "#/$defs/nullable_number"},
+        "min_drift": {"$ref": "#/$defs/nullable_number"}
+      }
+    },
+    "story_acceleration": {
+      "allOf": [{"$ref": "#/$defs/story_result"}],
+      "properties": {
+        "acceleration": {"type": "number"},
+        "max_acceleration": {"$ref": "#/$defs/nullable_number"},
+        "min_acceleration": {"$ref": "#/$defs/nullable_number"}
+      }
+    },
+    "story_force": {
+      "allOf": [{"$ref": "#/$defs/story_result"}],
+      "properties": {
+        "location": {"type": ["string", "null"]},
+        "force": {"type": "number"},
+        "max_force": {"$ref": "#/$defs/nullable_number"},
+        "min_force": {"$ref": "#/$defs/nullable_number"}
+      }
+    },
+    "story_displacement": {
+      "allOf": [{"$ref": "#/$defs/story_result"}],
+      "properties": {
+        "displacement": {"type": "number"},
+        "max_displacement": {"$ref": "#/$defs/nullable_number"},
+        "min_displacement": {"$ref": "#/$defs/nullable_number"}
+      }
+    },
+    "absolute_maxmin_drift": {
+      "allOf": [{"$ref": "#/$defs/story_result"}],
+      "properties": {
+        "absolute_max_drift": {"type": "number"},
+        "sign": {"type": "string"},
+        "original_max": {"type": "number"},
+        "original_min": {"type": "number"}
+      }
+    },
+    "quad_rotation": {
+      "allOf": [{"$ref": "#/$defs/story_result"}],
+      "properties": {
+        "rotation": {"type": "number"},
+        "max_rotation": {"$ref": "#/$defs/nullable_number"},
+        "min_rotation": {"$ref": "#/$defs/nullable_number"}
+      }
+    },
+    "wall_shear": {
+      "allOf": [{"$ref": "#/$defs/story_force"}]
+    },
+    "cache_row": {
+      "type": "object",
+      "properties": {
+        "result_set_name": {"type": "string"},
+        "result_type": {"type": "string"},
+        "results_matrix": {
+          "type": "object",
+          "description": "Existing cache matrix is preserved, including JSON-encoded strings and any legacy value representations. Canonicalization does not parse strings."
+        }
+      }
+    },
+    "global_cache": {
+      "allOf": [{"$ref": "#/$defs/cache_row"}],
+      "properties": {
+        "story_name": {"type": "string"},
+        "story_sort_order": {"type": ["integer", "null"]}
+      }
+    },
+    "element_cache": {
+      "allOf": [{"$ref": "#/$defs/global_cache"}],
+      "properties": {"element_name": {"type": "string"}}
+    },
+    "joint_cache": {
+      "allOf": [{"$ref": "#/$defs/cache_row"}],
+      "properties": {
+        "shell_object": {"type": "string"},
+        "unique_name": {"type": "string"}
+      }
+    }
+  }
+}

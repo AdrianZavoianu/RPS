@@ -1,0 +1,59 @@
+# Result package v0
+
+## Storage units (R1.1)
+
+The contract describes stored values, before display formatting. These units were
+derived from the named R1 modules at baseline commit `d1fb660`:
+
+| Quantity | Storage unit | Evidence |
+|---|---|---|
+| Drift | `ratio` | `src/config/result_config.py:101-105` displays `%` using multiplier `100.0`; `src/services/import_results.py:175-182` stores `drift=value` unchanged. |
+| Length (displacement) | `mm` | `src/config/result_config.py:167-171` displays `mm` using multiplier `1.0`; `src/services/import_results.py:202-209` stores `displacement=value` unchanged. |
+| Acceleration | `g` | `src/config/result_config.py:123-127` displays `g` using multiplier `1.0`; `src/services/import_results.py:184-191` stores `acceleration=value` unchanged; `src/database/models/global_results.py:58` explicitly identifies g units. |
+| Force | `kN` | `src/config/result_config.py:145-149` displays `kN` using multiplier `1.0`; `src/services/import_results.py:193-200` stores `force=value` unchanged. |
+
+`src/services/export/serialization.py:61-124` emits these normalized values
+directly. Its cache serializers (`:180-256`) retain `results_matrix` values
+unchanged. This establishes the existing package representation; it does not
+calibrate source analysis results or introduce a conversion.
+
+**Approved correction, 2026-10-19:** the plan's original example declared
+`acceleration: "mm/s2"`. R1.1 found storage in `g`; the owner approved using `g`
+in the contract while preserving every stored and exported value. No model,
+result sheet, or existing document key changes to accommodate the declaration.
+
+## Contract module and schema (R1)
+
+The producer schema is [result_package_v0.schema.json](contracts/result_package_v0.schema.json),
+using JSON Schema 2020-12. It describes the existing `IMPORT_DATA` document plus
+seven additive keys: `schema_version`, `producer`, `units`, `conventions`,
+`provenance`, `rights`, and `digest`. Only the top-level object forbids additional
+properties; existing nested records retain their freedom.
+
+`src/services/result_package.py` provides the local contract helpers. It has no
+database, Excel, or third-party validation dependency. Export/import integration
+is assigned to R2/R3 in [the execution plan](RESULT_PACKAGE_PLAN.md).
+
+- `attach_v0_fields(document, producer)` returns an independent copy with the v0
+  fields and digest. The caller supplies the producer and export timestamp.
+  Existing payload keys and values remain intact; supplied provenance and rights
+  are retained, otherwise the plan's defaults apply.
+- `canonical_bytes(document)` excludes only the top-level `digest`. It replaces
+  every integral float recursively with an int, then applies
+  `json.dumps(..., sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+  allow_nan=False)` and encodes UTF-8. Strings containing JSON are not parsed or
+  rewritten. Non-finite numbers cannot be canonicalized.
+- `digest(document)` returns the lowercase SHA-256 hex digest of those bytes.
+- `is_legacy(document)` is true exactly when `schema_version` is absent.
+- `validate(document)` returns refusal strings in version, required-field, unit,
+  then digest order. It never rejects a legacy document; callers carry the warning
+  `Legacy package: no version or digest`. An unsupported version stops v0 checks.
+  Missing v0 fields are reported in producer, units, conventions, provenance,
+  rights, digest order. Provenance may be null. Unit declarations must match the
+  table exactly; an undeclared quantity has no storage unit (`None`). A present
+  digest is checked even when another field fails, so a mutation can produce both
+  a field refusal and `Package digest mismatch`.
+
+Runtime validation implements the plan's import refusal rules. The published
+schema additionally describes producer and payload structure for producers;
+it is not loaded as a general-purpose runtime validator.
