@@ -2,16 +2,12 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
-from openpyxl import load_workbook
+from openpyxl import Workbook
 from openpyxl.styles import Font
 
 
-def apply_excel_formatting(file_path: Path) -> None:
+def apply_excel_formatting(wb: Workbook) -> None:
     """Apply formatting to Excel workbook (bold headers, hide IMPORT_DATA sheet)."""
-    wb = load_workbook(file_path)
-
     if "README" in wb.sheetnames:
         ws = wb["README"]
         for row in ws.iter_rows(min_row=1, max_row=1):
@@ -20,5 +16,3 @@ def apply_excel_formatting(file_path: Path) -> None:
 
     if "IMPORT_DATA" in wb.sheetnames:
         wb["IMPORT_DATA"].sheet_state = "hidden"
-
-    wb.save(file_path)

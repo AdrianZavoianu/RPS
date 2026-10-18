@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import logging
+from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Callable, Optional, TYPE_CHECKING
 
 import pandas as pd
@@ -60,7 +62,8 @@ class ProjectExcelExporter:
         if progress_callback:
             progress_callback("Creating Excel workbook...", 2, total_steps)
 
-        with pd.ExcelWriter(options.output_path, engine="openpyxl") as writer:
+        workbook_buffer = BytesIO()
+        with pd.ExcelWriter(workbook_buffer, engine="openpyxl") as writer:
             # Keep the overview first; its digest is available only after the
             # result-sheet mapping and the IMPORT_DATA document are complete.
             writer.book.create_sheet("README", 0)
@@ -95,20 +98,41 @@ class ProjectExcelExporter:
                 )
             with timer.measure("readme"):
                 write_readme_sheet(writer, metadata, self.app_version, package)
-
-        if progress_callback:
-            progress_callback("Applying formatting...", 10, total_steps)
-        with timer.measure("formatting"):
-            apply_excel_formatting(options.output_path)
+            if progress_callback:
+                progress_callback("Applying formatting...", 10, total_steps)
+            with timer.measure("formatting"):
+                apply_excel_formatting(writer.book)
 
         sidecar_path = options.output_path.with_suffix(".result-package.json")
         if progress_callback:
             progress_callback("Writing result package sidecar...", 10, total_steps)
-        with timer.measure("sidecar"):
-            sidecar_path.write_text(
-                json.dumps(package, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
-                encoding="utf-8",
-            )
+        sidecar_text = json.dumps(package, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+        previous_sidecar = sidecar_path.read_bytes() if sidecar_path.exists() else None
+        workbook_published = False
+        try:
+            with timer.measure("sidecar"):
+                sidecar_path.write_text(sidecar_text, encoding="utf-8")
+            # Publish only a complete workbook. On failure the old workbook is
+            # untouched and its old sidecar can be restored without losing data.
+            with timer.measure("workbook"):
+                with TemporaryDirectory(
+                    prefix=".rps-export-", dir=options.output_path.parent
+                ) as staging:
+                    staged_workbook = Path(staging) / options.output_path.name
+                    staged_workbook.write_bytes(workbook_buffer.getvalue())
+                    staged_workbook.replace(options.output_path)
+                    workbook_published = True
+        except Exception:
+            # A staging-directory cleanup failure after publication must not
+            # undo the sidecar of an already-complete pair.
+            if not workbook_published:
+                if previous_sidecar is None:
+                    sidecar_path.unlink(missing_ok=True)
+                else:
+                    sidecar_path.write_bytes(previous_sidecar)
+            raise
+        finally:
+            workbook_buffer.close()
 
         if progress_callback:
             progress_callback("Export complete!", total_steps, total_steps)

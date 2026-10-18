@@ -72,14 +72,16 @@ chunks under `import_metadata`. Its builder returns the same document to the
 project exporter. The README remains the first worksheet and adds `Package:`
 (`rps.result-package.v0`) and `Digest:` (the first twelve digest characters).
 
-After the workbook is closed and formatted, the exporter writes
+After preparing and formatting the workbook in memory, the exporter first writes
 `<workbook stem>.result-package.json` beside it: the same complete document,
 pretty-printed with two-space indentation, UTF-8 and a trailing newline.
 The digest covers the complete document except its own top-level key, including
 producer metadata and both export timestamps.
 
-The completion dialog lists both files. Success is reported only after the
-sidecar write completes. A sidecar write failure propagates through the existing
-export error path; the already-written workbook may remain on disk. Standalone
+The completion dialog lists both files. The workbook is written to a temporary
+file after the sidecar succeeds, then replaces the destination only when complete.
+Handled write failures clean up partial files and remove the new sidecar; when
+overwriting an existing export, the previous workbook and sidecar are preserved.
+Success is reported only after both outputs are complete. Standalone
 dataset exports retain their existing output behavior. The sidecar is for other
 consumers; desktop JSON import is outside this plan.

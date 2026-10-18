@@ -159,6 +159,8 @@ def test_sidecar_failure_does_not_report_success(project_export, monkeypatch):
 
     def fail_sidecar(path, *args, **kwargs):
         if path == sidecar:
+            assert not options.output_path.exists()
+            original_write(path, "partial sidecar", encoding="utf-8")
             raise PermissionError("sidecar write denied")
         return original_write(path, *args, **kwargs)
 
@@ -168,9 +170,39 @@ def test_sidecar_failure_does_not_report_success(project_export, monkeypatch):
         exporter.export_project_excel(
             options, lambda message, current, total: progress.append(message)
         )
-    assert options.output_path.exists()
+    assert not options.output_path.exists()
     assert not sidecar.exists()
+    assert list(options.output_path.parent.iterdir()) == []
     assert "Export complete!" not in progress
+
+
+@pytest.mark.parametrize("existing_pair", [False, True])
+def test_workbook_failure_removes_new_sidecar_and_preserves_existing_files(
+    project_export, monkeypatch, existing_pair
+):
+    exporter, options, *_ = project_export
+    sidecar = options.output_path.with_suffix(".result-package.json")
+    if existing_pair:
+        options.output_path.write_bytes(b"previous workbook")
+        sidecar.write_bytes(b"previous sidecar")
+    original_write = Path.write_bytes
+
+    def fail_workbook(path, data):
+        if path.name == options.output_path.name and path != options.output_path:
+            assert validate(json.loads(sidecar.read_text(encoding="utf-8"))) == []
+            original_write(path, b"partial workbook")
+            raise OSError("workbook write failed")
+        return original_write(path, data)
+
+    monkeypatch.setattr(Path, "write_bytes", fail_workbook)
+    with pytest.raises(OSError, match="workbook write failed"):
+        exporter.export_project_excel(options)
+    if existing_pair:
+        assert options.output_path.read_bytes() == b"previous workbook"
+        assert sidecar.read_bytes() == b"previous sidecar"
+        assert set(options.output_path.parent.iterdir()) == {options.output_path, sidecar}
+    else:
+        assert list(options.output_path.parent.iterdir()) == []
 
 
 def test_nonfinite_export_value_is_rejected(project_export):
