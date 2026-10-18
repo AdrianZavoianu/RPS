@@ -2,8 +2,8 @@
 
 ## Document info
 - Status: production-ready
-- Current release: v2.23 (2026-07-10)
-- Last updated: 2026-07-10
+- Current release: v2.24 (2026-08-20)
+- Last updated: 2026-08-21
 - Owner: Structural engineering tools team (internal)
 
 ## Product summary
@@ -45,8 +45,19 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 ### Import
 - Support single-file import and folder batch import.
 - Prescan folders to discover load cases, detect conflicts, and collect foundation joints.
+- Import NLTHA and pushover foundation vertical displacements without a manual
+  Fou sheet. Prefer a populated Fou sheet case-insensitively; otherwise detect
+  Base joints (or restrained candidate stories such as GFL when Base is absent)
+  with max(abs(Ux/Uy)) <= 0.001 mm and max(abs(Uz)) > 0 across all cases/steps.
+  Preserve joint order, exclude fixed and invalid-data joints, and retain
+  shared foundation lists across folder imports. Success is matching the
+  reference foundation joint sets and importing each selected result once.
 - Allow conflict resolution and selective load case import.
-- Import NLTHA global results, element results, and foundation/joint results.
+- Import NLTHA global results, element results, and foundation/joint results, including floor displacements in Global, per-story joint drifts, joint accelerations (in g), per-joint displacements (in mm), and joint-reaction FZ compression/tension envelopes.
+- Import wall shear hinges from wall (`W...`) rows in `Hinge States` as U2 plastic displacements in millimetres, independently of beam R3 plastic-rotation hinges.
+- Import brace axial hinges from brace (`D...`) rows in `Hinge States` as U1
+  plastic axial displacements in millimetres, independently of brace axial
+  forces, wall shear hinges, and beam rotation hinges.
 - Import pushover curves (first) and pushover results (second) into existing result sets, including foundation joint reactions (FZ compression/tension envelopes).
 - Import time-series NLTHA data and associate with existing result sets.
 - Provide progress updates and structured log events for each import phase.
@@ -62,19 +73,30 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 - Standard result view: table + building profile plot for directional results.
 - Max/min envelope view where applicable (e.g., drifts).
 - Element views for walls/columns/beams/braces; joint views for foundation results (soil pressures, vertical displacements, joint reactions).
+- Wall shear-hinge views include all displacement points and per-wall displacement-over-height and Max/Min views.
+- Brace axial-hinge views live under Braces and include all displacement points,
+  per-brace displacement-over-height profiles, and signed Max/Min views.
+- Story-scoped joint views (joint drifts, joint accelerations, joint displacements): a story selector in the content header drives both plot and table, and the selection is shared between them.
+- Point inspection on individual-value scatter plots: hover a point to read its value and the element/joint that hosts it.
 - Pushover curve view with table and plot plus load case mapping.
 - Time-series animated view with playback controls and envelopes.
 
 ### Comparisons
 - Create comparison sets across 2+ result sets.
+- Offer only result types every selected result set holds; types one side lacks are excluded rather than shown as empty sections.
 - Compare global, element, and joint results with ratio columns.
+- Compare joint-reaction compression and tension envelopes; compare wall shear
+  hinges and brace axial hinges both across all host elements and over height.
 - Display comparison plots with multi-series legends.
+- Offer a per-load-case mode alongside the averaged view: one plot per load case on a single scrollable page.
 
 ### Reporting and export
 - Generate PDF reports for NLTHA global results with preview and print.
 - Context-aware export dialog (NLTHA vs Pushover) with filtered result sets and types.
-- Export to Excel or CSV (CSV not supported for curves), combined or per-result-set.
-- Export a full project to Excel for re-import.
+- Export every discovered global, element, joint, and curve result type to Excel or
+  CSV, combined or per-result-set; CSV curve exports use one file per case.
+- Export every selected result set to a full-project Excel workbook for re-import,
+  including global, element, and joint cache data.
 
 ### Diagnostics and logging
 - Write JSON logs to `data/logs/rps.log` with import lifecycle events.
@@ -98,6 +120,15 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 - Follow `DESIGN.md` for dark, minimal, data-first styling.
 - Consistent typography, spacing, and color palette across dialogs and views.
 - Subtle hover/selection states and geometric iconography (no emoji icons).
+- Use consistent semantic glyphs for engineering quantities, retaining precise
+  labels and units. Distinguish drift/displacement, pressure/nodal force, local
+  rotation/hinge displacement, independent comparisons and response extrema.
+- Share one DPI/state-aware PyQt6 adapter for migrated controls. Verify logical
+  sizes at 100/125/150/200% scaling, and retain separate native disclosure and
+  report inclusion states, including partially selected parents.
+- Gate new domain artwork on semantic review. The revised 12-concept pilot is
+  approved and integrated with tree, playback, report and shared control rendering
+  (see DESIGN.md). Preserve original concepts rather than substituting stock glyphs.
 - Reuse standardized dialog layouts for import, export, and reporting flows.
 
 ## Constraints and assumptions
@@ -110,6 +141,8 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 - SQLite limits for very large datasets.
 - Element results limited to piers (no full 3D model coverage).
 - Time-series support is global results only (no element-level time series).
+- PDF report sections cover soil pressures and vertical displacements only; joint drift and joint acceleration sections are not implemented.
+- Soil pressure import discards story and global coordinates; joint acceleration and joint displacement imports cover UX/UY only.
 
 ## Success metrics
 - Typical project folder import completes successfully with caches built.

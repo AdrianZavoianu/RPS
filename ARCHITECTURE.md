@@ -1,6 +1,6 @@
 # RPS Architecture
 
-**Version**: 2.23 | **Date**: 2026-07-10
+**Version**: 2.24 | **Date**: 2026-08-21
 
 > Full implementation details in code comments and docstrings. This doc covers key patterns only.
 
@@ -28,7 +28,7 @@
 
 ---
 
-## 2. Data Model (27 per-project tables + 1 catalog table)
+## 2. Data Model (31 per-project tables + 1 catalog table)
 
 ### Catalog Database (`data/catalog.db`)
 - `catalog_projects` - Project metadata + DB paths
@@ -41,12 +41,23 @@
 | **Result Sets** | result_sets, comparison_sets, result_categories |
 | **Elements** | elements |
 | **Global Results** | story_drifts, story_accelerations, story_forces, story_displacements |
-| **Element Results** | wall_shears, quad_rotations, column_shears, column_axials, brace_axials, column_rotations, beam_rotations |
-| **Joint Results** | soil_pressures, vertical_displacements |
+| **Element Results** | wall_shears, wall_shear_hinges, brace_axial_hinges, quad_rotations, column_shears, column_axials, brace_axials, column_rotations, beam_rotations |
+| **Joint Results** | soil_pressures, vertical_displacements, joint_drifts, joint_accelerations, joint_displacements |
 | **Pushover** | pushover_cases, pushover_curve_points |
 | **Cache** | global_results_cache, element_results_cache, joint_results_cache, absolute_maxmin_drifts, time_series_global_cache |
 
 Joint reactions (foundation FZ envelopes) have no dedicated table - they are cached in `joint_results_cache` with `result_type='JointReactions_Max'` / `'JointReactions_Min'`.
+
+**Wall Shear Hinges** are stored in `wall_shear_hinges`, independently of
+`beam_rotations`. They retain the wall, source frame unique name, hinge metadata,
+story, load case, and signed Max/Min `U2 Plastic` displacement in millimetres.
+Beam hinges continue to use `R3 Plastic` rotations in radians.
+
+**Brace Axial Hinges** are stored in `brace_axial_hinges`, independently of
+brace axial-force rows and the wall/beam hinge models. Brace (`D...`) rows retain
+the same hinge identity fields plus signed Max/Min `U1 Plastic` axial
+displacement in millimetres; the element cache stores the governing absolute
+envelope as `BraceAxialHinges_Displacement`.
 
 ### Key Model Notes
 
@@ -55,9 +66,22 @@ Joint reactions (foundation FZ envelopes) have no dedicated table - they are cac
 - `result_types` - JSON array of types to include
 
 **Foundation Results**: No story relationship
-- `SoilPressure`: unique_name, shell_object, min_pressure
+- `SoilPressure`: unique_name, shell_object, min_pressure (no story - see Known Limitations)
 - `VerticalDisplacement`: unique_name, label, story, min_displacement
 - Cache with `result_type='SoilPressures_Min'` or `'VerticalDisplacements_Min'`
+
+**Story-Scoped Joint Results**: one story at a time in the UI
+- `JointDrift`: story, label, unique_name, max_drift_x/_y (+ disp_x/_y), stored as ratios, cached as %
+- `JointAcceleration`: story, label, unique_name, max_accel_x/_y in **g** (mm/sec2 / 9810, same
+  conversion as the global diaphragm accelerations)
+- `JointDisplacement`: story, label, unique_name, max_disp_x/_y in **mm** - every joint on the
+  'Joint Displacements' sheet, unlike `VerticalDisplacement` (foundation joints only, Uz only)
+  or the story-level "Floors Displacements" task that reads the same sheet
+- All three keep the larger magnitude across the Max/Min step rows per direction and load case
+- Cached as `JointDrifts_X`/`_Y`, `JointAccelerations_X`/`_Y` and `JointDisplacements_X`/`_Y` with
+  `shell_object = "<story> - <label>"`; `JointDatasetProvider` splits that back into
+  `Story` / `Label` columns so the views can filter per level
+  (`JOINT_STORY_SCOPED_PREFIXES` in `services/result_service/providers.py`)
 
 **Pushover Results**:
 - `PushoverCase`: Curve metadata (result_set_id, name, direction, base_story)
@@ -156,12 +180,13 @@ class BaseRepository(Generic[ModelT]):
 - `get_element_dataset()` - Element results
 - `get_joint_dataset()` - Foundation/joint results
 - `get_maxmin_dataset()` - Max/Min envelopes
-- `get_comparison_dataset()` - Comparison results
+- `get_comparison_dataset()` - Comparison results, load cases averaged into one series per result set
+- `get_load_case_comparison()` - Same comparison split per load case (one panel each)
 
 **Providers** with per-dataset caching:
 - `StandardDatasetProvider` (global/story-based)
 - `ElementDatasetProvider` (element-specific)
-- `JointDatasetProvider` (foundation/joint)
+- `JointDatasetProvider` (foundation/joint; splits story/label for story-scoped types)
 
 ### Transformer Pattern
 
@@ -184,9 +209,32 @@ Registration: `TRANSFORMERS['Drifts_X'] = DriftTransformer()`
 4. Import → `EnhancedFolderImporter` → `ExcelParser` → `TRANSFORMERS`
 5. Build cache → `DataImporter._build_cache()`
 
+The ETABS `Joint Displacements` sheet intentionally drives two independent tasks:
+`Floors Displacements` creates global story results, while `Joint Displacements`
+creates per-joint UX/UY results. Their handler names must remain distinct. Likewise,
+`Hinge States` drives beam `R3 Plastic` rotations, wall-only `U2 Plastic` shear
+hinges, and brace-only `U1 Plastic` axial hinges; parser prefix filters (`B...`,
+`W...`, and `D...`) keep the three models separate.
+
 ### Foundation Import
-- Foundation joints from "Fou" sheet propagated across all files
+- NLTHA and pushover vertical displacements use a populated case-insensitive
+  `Fou` sheet first (plain list or ETABS layout). Otherwise, shared detection
+  selects `Base` when present or candidate stories with restrained joints.
+  Across all exported cases/steps, max(abs(Ux)) and max(abs(Uy)) must be
+  <= 0.001 mm and max(abs(Uz)) > 0; invalid/missing values cannot establish
+  restraint. Joint names retain first-appearance order.
+- Prescan collects explicit or detected foundation joints across files.
+  Selective imports retain shared lists while giving a populated local Fou
+  list precedence. The normal task loop imports vertical displacements once,
+  before cache generation, requiring only `Joint Displacements`.
 - Joint results stored in `JointResultsCache`
+- NLTHA `Joint Reactions` imports every joint present on the sheet and writes FZ
+  Max/Min envelopes directly to `JointReactions_Max` / `JointReactions_Min` caches;
+  a `Fou` sheet is not required.
+- Sheet -> task mapping lives in `TARGET_SHEETS` (`processing/folder_importer.py`);
+  `DEFAULT_IMPORT_TASKS` (`processing/import_tasks.py`) names the handler per task.
+  Tasks listing alternative sheet names set `require_all_sheets=False`
+  (e.g. "Joint Accelerations - Absolute" / "Joint Accelerations")
 
 ### Pushover Import (workflow enforced)
 1. **Curves First**: Creates result set with name
@@ -206,8 +254,20 @@ Registration: `TRANSFORMERS['Drifts_X'] = DriftTransformer()`
 ### Export Process
 1. Generate single timestamp
 2. Iterate result sets and types
-3. Query data via service layer
+3. Classify each type with `services.export.utils.classify_result_scope()` and
+   query the matching global, element, joint, or curve provider
 4. Write files: `{result_set}_{type}_{timestamp}.xlsx`
+
+The scope classifier is shared by combined Excel, per-result-set Excel, CSV, and
+single-result exports. This keeps every configured/cache-backed family on the same
+route, including wall shear hinges, brace axial hinges, joint reactions, joint drifts, joint
+accelerations, and joint displacements. Pushover curves write one CSV per case.
+
+Full-project workbooks write global, element, and joint cache result sheets for
+every selected result set. Multiple-set sheets are prefixed with the result-set
+name, and all workbook exports use collision-safe 31-character worksheet names.
+`IMPORT_DATA.cache_data` serializes all three cache scopes so joint results survive
+an export/re-import round trip.
 
 **Type Expansion**:
 - Global: `Drifts` → `Drifts_X`, `Drifts_Y`
@@ -223,12 +283,128 @@ Registration: `TRANSFORMERS['Drifts_X'] = DriftTransformer()`
 - **3-panel layout**: Browser (25%) | Content (75%)
 - `ProjectDetailWindow` delegates to `window_view`, `event_handlers`, `view_loaders`, `dataset_loaders`, `import_actions`, `export_actions`, `project_data`
 
+### Semantic Icons (`gui/icons/`)
+
+- `registry.py` loads canonical IDs, reviewed paths, optical sizes, revisions and
+  provenance from `resources/icons/manifest.json`. `svg.py` validates the small
+  monochrome XML contract and tints only paint tokens, preserving `none`.
+- `qt_adapter.py` creates a `QIconEngine` after QApplication exists, on its GUI
+  thread. The guard queries the application's existing thread with
+  `isCurrentThread()`, avoiding adoption of foreign Python worker threads. It
+  renders logical sizes at the requested DPR, with explicit mode/state
+  foregrounds. A bounded 256-entry raster cache includes asset content/revision,
+  size, DPR and color; palette/DPR events clear it. `IconColors.tabs()` matches
+  the existing tab foregrounds. Explicit color sets should be rebuilt if their
+  owning surface changes palette.
+- Source and PyInstaller paths resolve the same `resources/` layout using
+  `_MEIPASS` in a frozen build. Missing/invalid artwork raises in development;
+  frozen builds log the failure and show a visible diagnostic glyph. QtSvg is an
+  explicit packaging import. Frozen-path tests do not replace an executable test.
+- `result_bindings.py` is Qt-independent and maps all 47 current configured keys
+  exactly. Its IDs express meanings, not approval or asset availability. Unknown
+  keys return None. The map never selects units, transforms values or infers signs.
+- `tree_binding.py` decorates existing structured tree data after construction.
+  It preserves UserRole, sentinels, flags and signals, including Pushover's exact
+  human-readable dispatch keys. It never interprets user names. Quantity glyphs,
+  disclosure and report checkboxes occupy independent slots.
+- `qss.py` writes validated, tinted SVGs to a private process directory for native
+  Qt marks; Qt rasterizes them at the current display scale. Both QIcon and QSS
+  paths log a visible diagnostic glyph for missing assets in frozen builds.
+  `widget.py` paints non-interactive warning/brand slots at their current DPR.
+- The regex loader and redundant painter icons are removed. Playback changes only
+  labels/icons; its timing and position logic is preserved. `icon_utils.py` handles
+  the existing brand separately, including the multi-size `RPS.ico`. No database,
+  processing, result configuration or export computation is changed by this work.
+- The audit matches HEAD `19b195fd`; the pre-existing local 2.24 working tree adds
+  joint quantities and wall/brace hinge displacements absent from the 2.23 audit.
+  These are mapped separately. The revised pilot family was approved on 2026-10-15;
+  extension provenance and rejected concepts are retained in `../RPS_Data/input/icon-review/`.
+
+Verification: `tests/gui/test_semantic_icons.py` exercises paint tokens, all Qt
+modes and checked states, fractional DPRs, missing/invalid assets, bounded caching,
+GUI-thread enforcement, frozen paths, quantity distinctions, callbacks and native
+checkbox separation. `test_icon_integration.py` covers actual report inclusion,
+playback, exact names and context-menu routing. The 291-node before/after fixture
+retains all dictionaries/flags and all 160 signal tuples exactly.
+
+`pipenv run python src/main.py --verify-icons <directory>` renders every asset
+at 16/18/20/24 logical pixels, four DPRs and eight mode/state combinations without
+opening databases. The same `RPS.exe --verify-icons <directory>` command verifies
+frozen resources. `scripts/preview_icons.py --out <directory>` adds isolated
+project-card and result-tab fixtures. See `resources/icons/README.md` for packaging
+and verification commands. Physical monitor transfers remain a manual gate.
+Prompts, scans, rendering sheets, test logs and baseline snapshots in
+`../RPS_Data/input/icon-review/` are review evidence, not runtime assets or engineering validation.
+
+Verified migration checkpoint (2026-10-15): 107 SVG policy checks; 7,040 renders
+of 55 IDs in source and in the actual PyInstaller Windows executable copied to a
+temporary directory outside the checkout. All 109 packaged manifest/art/brand
+files match source hashes. Normal packaged startup also ran with an isolated empty
+catalog. The full regression run passed 976 tests; the subsequent final GUI run
+passed 267 including the added header regression. New modules pass Black/Flake8;
+the 27-file baseline comparison introduces no lint diagnostics. Repository-wide
+formatting/lint still have pre-existing findings. Detailed evidence is in
+`package-verification.json`, `package-startup.json`, `full-tests-final.log`,
+`gui-tests-final.log`, `svg-policy-final.json` and `lint-delta.json` under the review
+directory. The hygiene check requires its documented `RPS_HYGIENE_ALLOW=input`
+setting for the user-supplied handover directory. No physical-monitor or human
+engineering-project acceptance is claimed.
+
 ### Key Widgets
 - `StandardResultView` - Table + Plot (directional results)
-- `ComparisonResultView` - Multi-series comparison
+- `ComparisonResultView` - Multi-series comparison, two modes (see below)
+- `ComparisonLoadCaseGrid` - Small-multiples page, one panel per load case
 - `MaxMinDriftsWidget` - Max/Min tables + plots
+- `AllRotationsWidget` - Scatter of every rotation or wall shear-hinge displacement
+  data point, binned by story
+- `SoilPressurePlotWidget` - Joint scatter/histogram (soil pressures, vertical
+  displacements, joint reactions, joint drifts, joint accelerations, joint displacements)
 - `PushoverCurveView` - Capacity curve visualization
 - `TimeSeriesAnimatedView` - 4 building profiles + playback controls
+
+### Point Inspection (`gui/components/point_inspector.py`)
+
+`PointInspector` adds an "Inspect" toggle to the individual-data-point scatters
+(all-rotations, joint scatter, and their comparison variants). Hovering highlights
+the nearest point and shows its value plus the host identification.
+
+```python
+self._inspector = PointInspector(self.plot_widget)   # chains onto the crosshair hover hook
+...
+self.plot_widget.clear()
+self._inspector.begin_plot()                          # re-attach overlays, forget old points
+self._inspector.add_points(scatter_item, payloads)    # one dict per plotted point
+```
+
+Payloads are built by `build_row_payloads()` from `ROTATION_IDENTITY_FIELDS` /
+`JOINT_IDENTITY_FIELDS`; only columns present in the dataset are shown, and a value
+repeated under two names is shown once. Overlay items carry `HIGHLIGHT_ITEM_NAME` /
+`READOUT_ITEM_NAME` so they can be told apart from data layers.
+
+### Story-Scoped Joint Views
+
+Joint drifts, joint accelerations and joint displacements are plotted and tabulated
+one story at a time.
+The story combo lives in the content header (`ContentArea.set_story_options()`), is
+hidden by `hide_all()`, and is shared by the plot and the table - so the level picked
+on one carries to the other, and across result types. State is `window.current_joint_story`
+and `window.story_joint_view`; `STORY_JOINT_VIEWS` in `gui/project_detail/loaders/foundation.py`
+maps each result type to its title, axis label and status noun.
+
+### Comparison Sets
+
+- **Shared result types only**: a type stored on the set but missing from one of its
+  result sets is dropped rather than drawn as an empty section
+  (`comparison_builders.shared_result_types()`, fed by the browser's
+  `available_result_types`). The creation dialog greys the same types out live as the
+  result-set selection changes.
+- **Two modes** in one window: *Average* (table + one line per result set) and
+  *By load case* (a scrollable grid of panels, one per load case). Panels share one
+  x-range so they read against each other, keep the averaged plot's proportions, and
+  reflow between 1 and 4 columns to fit the width.
+- Wall shear hinges provide both an all-displacements comparison and a per-wall
+  displacement-over-height comparison. Joint reactions provide separate
+  compression (`JointReactions_Max`) and tension (`JointReactions_Min`) scatters.
 
 ### Browser Hierarchy
 ```
@@ -236,8 +412,17 @@ Results
   └─ DES (result set)
       ├─ Envelopes
       │   ├─ Global Results (Drifts, Forces, etc.)
-      │   ├─ Elements (Walls, Columns, Beams)
-      │   └─ Joints (Soil Pressures, Vertical Displacements, Joint Reactions)
+      │   ├─ Elements
+      │   │   ├─ Walls → Wall Shear Hinges → All Displacements
+      │   │   │                            └─ Wall → Displacement | Max/Min
+      │   │   ├─ Braces → Axial Hinges → All Displacements
+      │   │   │                         └─ Brace → Displacement | Max/Min
+      │   │   └─ Walls, Columns, Braces, Beams (other element results)
+      │   └─ Joints
+      │       ├─ Soil Pressures / Vertical Displacements / Joint Reactions
+      │       ├─ Joint Drifts        → X/Y Direction → Plot | Table (story-scoped)
+      │       ├─ Joint Accelerations → X/Y Direction → Plot | Table (story-scoped)
+      │       └─ Joint Displacements → X/Y Direction → Plot | Table (story-scoped)
       └─ Time-Series
           └─ TH02 (load case)
               └─ Global → X/Y Direction
@@ -266,9 +451,30 @@ Results
 
 ## 10. Testing
 
-- **694 tests** (0 skipped) as of 2026-07-10
-- Test organization: `tests/config/`, `tests/database/`, `tests/gui/`, `tests/processing/`, `tests/services/`, `tests/utils/`
-- Full coverage for: `pushover_registry`, `data_utils`, `slug`, `env`, `pushover_utils`
+- **798 tests** (0 skipped) as of 2026-08-21
+
+| Area | Tests |
+|------|-------|
+| `tests/processing/` | 340 |
+| `tests/gui/` | 180 |
+| `tests/utils/` | 107 |
+| `tests/services/` | 100 |
+| `tests/database/` | 25 |
+| `tests/config/` | 18 |
+| `tests/integration/` | 27 |
+| `tests/` root | 1 |
+
+Feature-level suites worth knowing about:
+- `tests/processing/test_joint_drifts.py`, `test_joint_accelerations.py`,
+  `test_joint_displacements.py` - parse -> import -> cache -> dataset
+- `tests/processing/test_joint_reactions.py`, `test_wall_shear_hinges.py` -
+  reaction cache merging and wall-only hinge parse -> import -> dataset separation
+- `tests/gui/test_story_joint_views.py` - story selector, shared selection across views
+- `tests/gui/test_point_inspector.py` - payload assembly and hover behaviour
+- `tests/gui/test_comparison_set_dialog.py` - result types offered vs greyed out
+- `tests/gui/test_comparison_load_case_grid.py`, `tests/services/test_load_case_comparison.py` - per-load-case mode
+
+Tests needing real workbooks skip when `test_input/` is absent, so the suite runs on a clean checkout.
 
 ---
 
@@ -314,6 +520,16 @@ Results
 - SQLite limits (no server-side processing)
 - Element results limited to piers
 - Time-series: global results only (element-level future)
+- `Element.unique_name` holds the label, not the ETABS numeric id - the source sheets carry
+  both, but the importer stores the label in each field, so the two match everywhere
+- Soil pressures drop Story and Global X/Y/Z at import (parsed, then discarded - no columns for them)
+- PDF report sections exist only for `SoilPressures_Min` / `VerticalDisplacements_Min`;
+  joint drift and acceleration checkboxes render nothing (`report_section_loader.py`)
+- Joint accelerations and joint displacements import UX/UY only; UZ and the rotational
+  components are ignored
+- `_load_joint_displacements_full()` reads fixed column positions, so pushover exports that
+  carry an extra 'Step Number' column are read one column off (pre-existing, shared with
+  vertical displacements)
 
 ---
 

@@ -2,7 +2,7 @@
 
 **RPS (Results Processing System)** - Structural engineering results processor (ETABS/SAP2000)
 **Stack**: PyQt6 + PyQtGraph + SQLite + SQLAlchemy + Pandas
-**Status**: Production-ready (v2.23 - July 2026)
+**Status**: Production-ready (v2.24 - August 2026)
 
 ---
 
@@ -67,12 +67,13 @@ importer_cls = get_pushover_importer("beam")
 parser_cls = get_pushover_parser("soil_pressure")
 ```
 
-### Data Model (28 tables: 27 per-project + 1 catalog)
+### Data Model (31 tables: 30 per-project + 1 catalog)
 - **Catalog** (separate catalog DB): CatalogProject
 - **Core**: Project, Story, LoadCase, ResultSet, ComparisonSet, ResultCategory, Element
 - **Global Results**: StoryDrift, StoryAcceleration, StoryForce, StoryDisplacement
 - **Element Results**: WallShear, QuadRotation, ColumnShear, ColumnAxial, BraceAxial, ColumnRotation, BeamRotation
 - **Foundation**: SoilPressure, VerticalDisplacement
+- **Story-scoped joints**: JointDrift, JointAcceleration, JointDisplacement
 - **Pushover**: PushoverCase, PushoverCurvePoint
 - **Cache**: GlobalResultsCache, ElementResultsCache, JointResultsCache, AbsoluteMaxMinDrift, TimeSeriesGlobalCache
 - Joint reactions have no dedicated table - they live in JointResultsCache as `JointReactions_Max`/`JointReactions_Min`
@@ -99,9 +100,11 @@ parser_cls = get_pushover_parser("soil_pressure")
 - `processing/pushover/pushover_registry.py` - Centralized pushover importer/parser registry
 
 ### UI
-- `gui/project_detail/` - Project detail window (window.py, view_loaders.py, event_handlers.py)
-- `gui/tree_browser/` - Results tree browser (browser.py, nltha_builders.py, pushover_builders.py)
-- `gui/result_views/` - View widgets (standard_view.py, comparison_view.py, pushover_curve_view.py)
+- `gui/project_detail/` - Project detail window (window.py, view_loaders.py, event_handlers.py, content.py)
+- `gui/project_detail/loaders/` - Per-family view loaders (foundation.py, rotations.py, comparisons.py)
+- `gui/tree_browser/` - Results tree browser (browser.py, nltha_builders.py, comparison_builders.py)
+- `gui/result_views/` - View widgets (standard_view.py, comparison_view.py, comparison_load_case_grid.py)
+- `gui/components/point_inspector.py` - "Inspect" hover readout for scatter plots
 - `gui/export/` - Export dialogs and workers
 - `gui/reporting/` - PDF report generation (report_window.py, pdf_generator.py)
 - `gui/styles.py` - Design system constants
@@ -147,7 +150,40 @@ parser_cls = get_pushover_parser("soil_pressure")
 - Compare multiple result sets (DES vs MCE vs SLE)
 - Supports Global, Element, and Joint results
 - Ratio columns show last/first (e.g., MCE/DES = 1.68)
-- Location: `gui/dialogs/comparison/comparison_set_dialog.py`, `services/result_service/comparison_builder.py`
+- **Only types every selected result set has** are offered at creation and drawn in the
+  tree - a type one side lacks is greyed out (with a tooltip naming the set) rather than
+  stored, and existing sets are filtered at render time by `shared_result_types()`
+- **Two view modes** (buttons top-right of the content area):
+  - *Average* - table + one line per result set (load cases averaged)
+  - *By load case* - scrollable grid, one panel per load case, shared x-range
+- Location: `gui/dialogs/comparison/comparison_set_dialog.py`,
+  `gui/tree_browser/comparison_builders.py`, `gui/result_views/comparison_load_case_grid.py`,
+  `services/result_service/comparison_builder.py`
+
+### Joint Results (story-scoped)
+**Joint Drifts** (`Joint Drifts` sheet), **Joint Accelerations**
+(`Joint Accelerations - Absolute` sheet) and **Joint Displacements**
+(`Joint Displacements` sheet) are shown one story at a time:
+- Tree: `Joints > Joint Drifts | Joint Accelerations | Joint Displacements > X/Y Direction > Plot | Table`
+- A **Story** combo appears in the content header; the choice is shared by the plot and
+  the table, and across all three result types
+- Drifts cache as % (ratio x100), accelerations as **g** (mm/sec2 / 9810 - same conversion
+  as global accelerations), displacements as **mm**; all keep the larger magnitude across
+  the Max/Min step rows
+- Three views read the `Joint Displacements` sheet, do not confuse them:
+  *Joint Displacements* (per joint, Ux/Uy, story-scoped), *Vertical Displacements*
+  (foundation joints from the `Fou` sheet, Uz only) and *Floors Displacements* (story level)
+- Location: `gui/project_detail/loaders/foundation.py` (`STORY_JOINT_VIEWS`),
+  `processing/excel_parser.py`, `processing/foundation_importer.py`, `processing/cache_builder.py`
+
+### Inspecting Data Points
+Scatter plots of individual values (all-rotations, joint scatter, comparison variants)
+carry an **Inspect** toggle next to Crosshair. Hovering highlights the nearest point and
+shows its value plus the host identification (element/joint label, unique name, story,
+load case, hinge, result set - whichever the dataset carries).
+- Location: `gui/components/point_inspector.py`
+- To add it to a plot: build the widget's payloads with `build_row_payloads()` and call
+  `inspector.begin_plot()` after `plot.clear()`, then `inspector.add_points(item, payloads)`
 
 ### Adding UI Components
 Follow DESIGN.md:
@@ -183,5 +219,5 @@ Follow DESIGN.md:
 
 ---
 
-**Last Updated**: 2026-07-10
-**Version**: 2.23
+**Last Updated**: 2026-08-20
+**Version**: 2.24

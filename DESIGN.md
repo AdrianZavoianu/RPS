@@ -213,6 +213,23 @@ selected: background: rgba(74, 125, 137, 0.12);
           color: #67e8f9;
 ```
 
+**Engineering result hierarchy**
+
+- Keep result families grouped by structural host. Wall shear hinges live under
+  `Elements → Walls → Wall Shear Hinges`, not under beam hinges.
+- Brace U1 axial hinges live under `Elements → Braces → Axial Hinges`, separate
+  from brace axial forces, wall U2 shear hinges, and beam R3 rotation hinges.
+- Put the aggregate view first (`All Displacements`), followed by each wall with
+  `Displacement` and `Max/Min` children for over-height review.
+- Show a result section only when that result type is available for the selected
+  result set; retain the normal disabled placeholder when host elements are absent.
+- Mirror the same wall hierarchy in comparison sets: `All Displacements` first,
+  then each wall's displacement-over-height comparison.
+- Mirror the brace axial-hinge hierarchy in comparison sets, with
+  `All Displacements` before each brace's displacement-over-height comparison.
+- Under comparison-set Joints, show joint reactions as two explicit entries:
+  `Compression` and `Tension`; do not collapse the two envelopes into one plot.
+
 ### Tables
 ```css
 /* Header */
@@ -235,27 +252,67 @@ tr:hover: background: rgba(255, 255, 255, 0.02);
 
 ## Icon System
 
-### Geometric Shapes (Minimalist)
-Use simple Unicode geometric characters:
+### Semantic identity
 
-**Navigation & Hierarchy**
-- `▸` - Expandable sections
-- `›` - Leaf items
-- `◆` - Category markers (filled)
-- `◇` - Sub-category markers (hollow)
+Use a stable semantic ID and a separate Qt icon slot for an action or engineering
+quantity. Unicode diamonds, triangles and branch prefixes are legacy decoration,
+not the policy for new result categories. Keep names, units, directions and
+statistics as text. In particular, retain `Compression (Max)` and `Tension (Min)`;
+an arrow or color does not establish the force sign or structural acceptance.
 
-**Actions & States**
-- `⊕` - Add, create new
-- `⊖` - Remove, delete
-- `✓` - Success, completed
-- `✗` - Error, failed
-- `⚠` - Warning
+- Story drift describes relative offset across one storey; floor displacement
+  describes offset from a fixed datum.
+- Soil pressure is distributed contact response; a joint reaction is a discrete
+  nodal force. Vertical displacement is a separate quantity.
+- Plastic rotation is a local member-end response, not an object-rotation tool.
+  Wall U2 and brace U1 plastic hinge **displacements** remain distinct from
+  rotations and forces.
+- Comparison profiles remain independent; envelopes are separate extrema, not
+  simultaneous deformed shapes or probability intervals.
+- Slower/Faster change playback rate: their glyphs use rate minus/plus,
+  while Play, Pause and Reset remain separate commands.
 
-### Rules
-1. **Consistency** - Same icon for same concept
-2. **Minimal Color** - Monochrome, colored only for semantic meaning
-3. **Size** - Icons inherit text size
-4. **Spacing** - Always space after icon: `▸ Label`
+### Artwork and rendering
+
+- Use `gui.icons.qt_adapter.get_icon()` with canonical IDs declared in
+  `resources/icons/manifest.json`. The same meaning uses the same core glyph in
+  every context. Do not substitute a generic chart for an unknown quantity.
+- Monochrome SVGs use a `0 0 24 24` viewBox and `currentColor` or `none` for both
+  stroke and fill. New family target: 1.75-unit strokes, rounded caps, a 2-unit
+  safe margin and at most one modest filled anchor. Simplified 16px optical
+  masters may use 2-unit strokes. Inspect actual painted bounds and negative space.
+- Set logical icon slots explicitly: normally 16px in trees/tabs, 18–20px in
+  compact controls. The adapter renders for the actual DPR and control state.
+  Existing Plot/Table/Delete vectors retain their original 2-unit geometry during
+  the migration; they are conventional controls, not generated domain artwork.
+- Foreground roles come from `design_tokens.PALETTE`. Result tabs use their teal
+  selected foreground; tree selection uses cyan; filled buttons require explicit
+  contrasting foregrounds. Hover, checked, selected and disabled are distinct.
+- Native disclosure, report inclusion checkboxes (including mixed parents),
+  semantic icons and labels occupy separate slots. Keep native interactions and
+  keyboard behavior. Never strip prefixes from arbitrary user names.
+- Preserve labels and tooltips; give icon-only controls explicit accessible names.
+  Optional icons must fit the existing layout and are not required on every button.
+
+### Migration state
+
+The user approved the revised 12-concept pilot on 2026-10-15, retaining five
+initial directions and approving seven replacements. The review and rejected
+studies remain in `../RPS_Data/input/icon-review/pilot-review.html`. Generated rasters stay
+outside shipped resources; the native catalogue is `../RPS_Data/input/icon-review/native/catalogue.png`.
+
+The registry contains 55 IDs: 52 native glyphs with 16/24 optical masters and
+three retained conventional vectors. All 47 current configured result keys resolve.
+Results and comparison trees, report inclusion trees, playback, settings,
+Plot/Table/Delete, import selection and warning controls use the shared system.
+Disclosure and QSS marks use registry SVGs through Qt's native style engine.
+Decorative heading prefixes are removed at construction sites; user names remain
+untouched. Text-only optional actions remain text-only. Existing PNG wordmarks
+remain branding; `RPS.ico` derives from the existing header mask.
+
+Requested DPI/state rendering and isolated desktop fixtures are verified. Physical
+monitor transfer and a human engineering-data review of the packaged client remain
+manual acceptance checks. See `ARCHITECTURE.md` for implementation and evidence.
 
 ---
 
@@ -277,6 +334,32 @@ Use simple Unicode geometric characters:
 - Handle width: `8px`
 - Handle color: Transparent
 - Hover: `rgba(255, 255, 255, 0.05)`
+
+---
+
+## Tables & Data Grids
+
+### Styling & Geometry
+- Background: `#0a0c10` (main table), `#161b22` (header)
+- Gridlines: `#1e2329` (1px interior borders)
+- Header Text: `#4a7d89` (default), `#67e8f9` (hover), `#ffffff` (selected)
+- Cell Text: `#d1d5db` (default text) or dynamic result gradient color
+- Selected Row: `#1f2937`
+- Selected Column: `#1a2a30` (subtle teal tint)
+
+### Value-Based Sorting & Header Interactions
+- **Header Click Interaction**: Clicking any column header sorts table rows by value and toggles order (`AscendingOrder` ↔ `DescendingOrder`).
+- **Default Order by Type**:
+  - `Story` / Alphanumeric columns: Defaults to `AscendingOrder` (natural sort: e.g. Base → Roof, Story 1 → Story 10).
+  - Numeric Value columns (load cases, `Avg`, `Max`, `Min`): Defaults to `DescendingOrder` (highest values at top).
+- **Sort Indicators**:
+  - Rendered cleanly via `SelectableHeaderView` with a geometric triangle (3.5px width, 3.0px height) on the right side of the header section.
+  - Upward triangle for Ascending, downward triangle for Descending.
+  - Matches current header state color (`#ffffff` selected, `#67e8f9` hovered, `#4a7d89` default).
+- **Load Case Selection & Plot Sync**:
+  - Clicking a load case column header sorts by that case and ensures that load case is highlighted in the accompanying plot and table.
+- **Row Highlighting Persistence**:
+  - Row highlighting by Story column click tracks story names across sorts, ensuring user-selected stories remain highlighted regardless of row repositioning.
 
 ---
 
