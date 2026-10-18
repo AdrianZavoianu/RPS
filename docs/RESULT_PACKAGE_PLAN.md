@@ -1,6 +1,6 @@
 # Result package v0 (RPS side): the IMPORT_DATA document, versioned and checked
 
-Status: **R1-R3 implemented; R4 and R6 pending; R5 awaits the OPS fixture.**
+Status: **R1-R4 implemented; R6 pending; R5 awaits the OPS fixture.**
 Originally written 2026-10-18 from `main` (last commit 2026-07-10,
 v2.23) with 113 modified and 36 untracked files, including four uncommitted alembic versions.
 This is work package **1.5**, later **R5**, of the SGL Vault's
@@ -171,6 +171,22 @@ agree. Use `g` in the contract and preserve all values; evidence is recorded in
      with a `.source` file naming the input folder and the commit, for RPS-App's parity lane.
 - **Proof:** both tests green; the fixture is reproducible (a second export is byte-identical
   except the timestamps).
+
+Owner clarification, 2026-10-19: compare document bytes with producer and timestamps
+masked and nothing else. The test explicitly masks `producer`, `export_timestamp`,
+`project.created_at`, and `result_sets[*].created_at`; it validates both original
+digests, then recomputes the derived checksum after masking. It preserves list
+order and numeric types. Commit the application-exported workbook and its unchanged
+JSON sidecar as `typical-des-v0.xlsx` and `typical-des-v0.json`, with a `.source`
+receipt naming the input, application commit and generation command, for OPS to vendor.
+
+R4 correction approved by the owner, 2026-10-19: restore drift category associations
+only where existing max/min records identify one result set with one Global
+category; retain legacy acceptance and unset associations when evidence is missing
+or ambiguous. Include category type in the internal import mapping to distinguish
+Global and Joints categories both named `Envelopes`. The initial regression lost
+`Drifts_X`/`Drifts_Y`; the corrected round trip preserves both and passes the
+document byte comparison and all ten represented tables' row comparisons.
 
 ### R5 — OPS fixture (after OPS O3, Vault WP 2.1, delivers it)
 

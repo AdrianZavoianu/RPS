@@ -29,6 +29,42 @@ from database.models import (
 # ---------------------------------------------------------------------------
 
 
+def pytest_addoption(parser):
+    parser.addoption(
+        "--write-result-package-fixture",
+        action="store_true",
+        default=False,
+        help="Regenerate the Typical DES result-package fixture after its round trip passes.",
+    )
+
+
+@pytest.fixture
+def isolated_application_storage(tmp_path, monkeypatch):
+    """Switch between disposable catalogs without replacing application services."""
+    from database import base, catalog_base
+
+    engines = []
+
+    def activate(label: str) -> Path:
+        root = tmp_path / label
+        root.mkdir()
+        engine = create_engine(f"sqlite:///{root / 'catalog.db'}")
+        engines.append(engine)
+        monkeypatch.setattr(base, "PROJECTS_DIR", root / "projects")
+        monkeypatch.setattr(catalog_base, "_catalog_engine", engine)
+        monkeypatch.setattr(catalog_base, "CatalogSessionLocal", sessionmaker(bind=engine))
+        return root
+
+    try:
+        yield activate
+    finally:
+        for path in list(base._project_engines):
+            if Path(path).is_relative_to(tmp_path):
+                base.dispose_project_engine(path)
+        for engine in engines:
+            engine.dispose()
+
+
 @pytest.fixture
 def in_memory_engine():
     """Create an in-memory SQLite engine for testing."""

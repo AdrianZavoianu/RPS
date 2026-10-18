@@ -120,3 +120,42 @@ an association. This recovery changes no package key, result value or sheet form
 Category mappings include category type as well as result-set and category name.
 Thus `Global` and `Joints` categories both named `Envelopes` remain distinct;
 normalized story accelerations, forces and displacements use the `Global` category.
+
+## Typical DES fixture and round trip (R4)
+
+The vendorable pair is
+[`typical-des-v0.xlsx`](../tests/resources/result_package/typical-des-v0.xlsx) and
+[`typical-des-v0.json`](../tests/resources/result_package/typical-des-v0.json).
+Its [source receipt](../tests/resources/result_package/typical-des-v0.source)
+records the input workbook's SHA-256, the application commit and the generation
+command. The JSON is the unchanged application sidecar under the fixture name.
+
+Regenerate from the repository root with:
+
+```powershell
+pipenv run pytest tests/integration/test_result_package_round_trip.py -q --write-result-package-fixture
+```
+
+The test uses disposable catalogs and project databases with the actual
+`EnhancedFolderImporter`, project runtime, `ExportService` and `ImportService`.
+The desktop's folder scan is nonrecursive: this input is
+`test_input/Typical NLTHA DES/711Vic_DES180_all.xlsx`, not the alternative projects
+in its subfolders. It produces 10 stories, 11 load cases, one result set and 19
+result sheets; the maximum absolute normalized drift is `0.0161` (ratio).
+
+The ten normalized/cache tables represented by the document are compared row
+for row, including category associations, with database-local IDs resolved by
+name and database timestamps excluded. Other database tables are outside this
+document's existing payload. Both workbook documents must equal their JSON
+sidecars and validate before comparison.
+
+Document comparison masks only `producer`, `export_timestamp`,
+`project.created_at` and `result_sets[*].created_at`. Each original digest must
+verify; after masking, its derived checksum is recomputed. The complete JSON
+documents are then serialized to UTF-8 with sorted object keys, compact separators
+and no non-finite numbers, and compared byte for byte. List order and numeric
+types are preserved, including the distinction between `1` and `1.0`. Names,
+values, units, conventions, provenance, rights and sheet mappings are not masked.
+A repeated export of project A must pass the same comparison, and ordinary test
+runs also compare it to the committed fixture. Regeneration writes the fixture
+only after the actual round trip succeeds.
