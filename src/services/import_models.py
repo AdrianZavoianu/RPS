@@ -29,6 +29,9 @@ class ImportPreview:
     result_types: list
     warnings: list
     can_import: bool
+    package_version: str = "legacy"
+    producer: str = ""
+    digest_state: str = "absent"
 
 
 @dataclass

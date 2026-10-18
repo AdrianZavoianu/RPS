@@ -9,6 +9,7 @@ from pathlib import Path
 import pandas as pd
 
 from services.import_models import ImportPreview
+from services.result_package import LEGACY_WARNING, digest, is_legacy, validate
 
 logger = logging.getLogger(__name__)
 
@@ -31,16 +32,41 @@ def preview_import(excel_path: Path) -> ImportPreview:
 
         import_metadata = json.loads(json_str)
 
+        legacy = is_legacy(import_metadata)
+        package_version = "legacy" if legacy else str(import_metadata["schema_version"])
+        refusals = validate(import_metadata)
+        warnings.extend(refusals)
+        can_import = not refusals
+        producer = ""
+        digest_state = "absent"
+        if legacy:
+            warnings.append(LEGACY_WARNING)
+        else:
+            producer_info = import_metadata.get("producer")
+            if isinstance(producer_info, dict):
+                producer = " ".join(
+                    str(producer_info[key])
+                    for key in ("software", "version")
+                    if producer_info.get(key)
+                )
+            if "digest" in import_metadata:
+                try:
+                    verified = import_metadata["digest"] == digest(import_metadata)
+                except (TypeError, ValueError):
+                    verified = False
+                digest_state = "verified" if verified else "mismatch"
+
         project_info = import_metadata.get("project", {})
         result_sheets = import_metadata.get("result_sheet_mapping", {})
 
         logger.debug("Preview result_sheet_mapping: %s", result_sheets)
 
         # Validate required sheets exist
-        xl_file = pd.ExcelFile(excel_path)
-        logger.debug("Preview Excel sheets: %s", xl_file.sheet_names)
+        with pd.ExcelFile(excel_path) as xl_file:
+            sheet_names = xl_file.sheet_names
+        logger.debug("Preview Excel sheets: %s", sheet_names)
         required_sheets = ["README", "Result Sets", "Load Cases", "Stories", "IMPORT_DATA"]
-        missing_sheets = [s for s in required_sheets if s not in xl_file.sheet_names]
+        missing_sheets = [s for s in required_sheets if s not in sheet_names]
 
         if missing_sheets:
             warnings.append(f"Missing required sheets: {', '.join(missing_sheets)}")
@@ -52,7 +78,7 @@ def preview_import(excel_path: Path) -> ImportPreview:
             + result_sheets.get("element", [])
             + result_sheets.get("joint", [])
         )
-        missing_data = [rt for rt in all_result_types if rt[:31] not in xl_file.sheet_names]
+        missing_data = [rt for rt in all_result_types if rt[:31] not in sheet_names]
 
         if missing_data:
             warnings.append(f"Missing result data sheets: {', '.join(missing_data)}")
@@ -69,6 +95,9 @@ def preview_import(excel_path: Path) -> ImportPreview:
             result_types=all_result_types,
             warnings=warnings,
             can_import=can_import,
+            package_version=package_version,
+            producer=producer,
+            digest_state=digest_state,
         )
 
     except Exception as exc:

@@ -20,6 +20,7 @@ from services.import_results import (
     import_result_data as import_result_data_sheets,
 )
 from services.project_service import ProjectContext, ensure_project_context
+from services.result_package import LEGACY_WARNING, is_legacy, validate
 from utils.timing import timed
 
 logger = logging.getLogger(__name__)
@@ -65,6 +66,14 @@ class ImportService:
         json_str = "".join(str(chunk) for chunk in json_chunks if pd.notna(chunk))
 
         import_metadata = json.loads(json_str)
+
+        # Project creation itself writes to the catalog and project database.
+        # Revalidate the file here even if a preview previously accepted it.
+        refusals = validate(import_metadata)
+        if refusals:
+            raise ValueError(refusals[0])
+        if is_legacy(import_metadata):
+            logger.warning(LEGACY_WARNING)
 
         project_info = import_metadata.get("project", {})
         project_name = options.new_project_name or project_info.get("name")

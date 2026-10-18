@@ -31,8 +31,8 @@ seven additive keys: `schema_version`, `producer`, `units`, `conventions`,
 properties; existing nested records retain their freedom.
 
 `src/services/result_package.py` provides the local contract helpers. It has no
-database, Excel, or third-party validation dependency. Export integration is
-implemented in R2; import enforcement remains assigned to R3 in
+database, Excel, or third-party validation dependency. Export integration and
+import enforcement are implemented in R2/R3 of
 [the execution plan](RESULT_PACKAGE_PLAN.md).
 
 - `attach_v0_fields(document, producer)` returns an independent copy with the v0
@@ -85,3 +85,25 @@ overwriting an existing export, the previous workbook and sidecar are preserved.
 Success is reported only after both outputs are complete. Standalone
 dataset exports retain their existing output behavior. The sidecar is for other
 consumers; desktop JSON import is outside this plan.
+
+## Workbook import and preview (R3)
+
+The preview reports `package_version` (`legacy` or the declared version),
+`producer` (software and version, or an empty string), and `digest_state`
+(`verified`, `mismatch`, or `absent`). Legacy packages show an absent digest and
+the warning `Legacy package: no version or digest`; their new-field contents do
+not trigger contract refusals. Existing workbook structure checks remain in place.
+
+For versioned packages, the preview lists every contract refusal and disables
+import. Digest state describes canonical-byte equality independently of the
+other checks: a matching digest cannot override an unsupported version or wrong
+units. The dialog displays all three fields and keeps import disabled after a
+project-name edit if the preview refused the package.
+
+`ImportService.import_project_excel` re-reads and validates the document before
+calling `ensure_project_context`, so refusals precede catalog/project creation
+as well as metadata and result writes. It raises the existing `ValueError` with
+the first refusal in contract order, unchanged. A valid prior preview does not
+bypass this check. Legacy imports log their warning once and continue through
+the existing import path. Name resolution and existing unknown-name skips are
+unchanged; no storage-unit conversion is performed.

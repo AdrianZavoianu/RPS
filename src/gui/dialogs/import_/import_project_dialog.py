@@ -158,6 +158,9 @@ class ImportProjectDialog(QDialog):
             preview_lines.append(f"")
             preview_lines.append(f"Created: {preview.created_at}")
             preview_lines.append(f"Exported: {preview.exported_at}")
+            preview_lines.append(f"Package: {preview.package_version}")
+            preview_lines.append(f"Producer: {preview.producer or '(unknown)'}")
+            preview_lines.append(f"Digest: {preview.digest_state}")
             preview_lines.append(f"")
             preview_lines.append(f"Contents:")
             preview_lines.append(f"  - Result Sets: {preview.result_sets_count}")
@@ -221,7 +224,7 @@ class ImportProjectDialog(QDialog):
             self.import_btn.setEnabled(False)
         else:
             self.validation_label.setVisible(False)
-            self.import_btn.setEnabled(True)
+            self.import_btn.setEnabled(bool(self.preview_data and self.preview_data.can_import))
 
     def _start_import(self):
         """Start import process after user confirmation."""
