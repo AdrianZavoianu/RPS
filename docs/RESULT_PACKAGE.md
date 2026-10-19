@@ -252,3 +252,26 @@ values, units, conventions, provenance, rights and sheet mappings are not masked
 A repeated export of project A must pass the same comparison, and ordinary test
 runs also compare it to the committed fixture. Regeneration writes the fixture
 only after the actual round trip succeeds.
+
+## OPS pilot fixture (R5)
+
+[`ops-pilot-v0.xlsx`](../tests/resources/result_package/ops-pilot-v0.xlsx) and
+[`ops-pilot-v0.json`](../tests/resources/result_package/ops-pilot-v0.json) are
+OPS's `fixtures/result_package/pilot-v0.*` pair from OPS commit `44f3cd9`, copied
+byte for byte. The [receipt](../tests/resources/result_package/ops-pilot-v0.source)
+is OPS's JSON `pilot-v0.source` with one added member, `"ops_commit": "44f3cd9"`;
+its `files` hashes keep the OPS file names. The workbook holds `IMPORT_DATA` and
+three presentation sheets, so it imports under the [workbook rules](#workbook-rules).
+
+`tests/integration/test_result_package_ops_pilot.py` checks the vendored bytes
+against the receipt, previews the workbook as verified with no warnings, imports
+it with `ImportService`, and asserts the receipt's 13 stories and maximum absolute
+drift `0.008059114624121216` (ratio). It then re-exports the project and validates
+the OPS document and the RPS re-export against the
+[schema](contracts/result_package_v0.schema.json). The validator is local to the
+test and supports only this schema's keywords, because RPS declares no
+`jsonschema` dependency.
+
+```powershell
+pipenv run pytest tests/integration/test_result_package_ops_pilot.py -q
+```

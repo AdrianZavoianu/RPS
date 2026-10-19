@@ -1,6 +1,6 @@
 # Result package v0 (RPS side): the IMPORT_DATA document, versioned and checked
 
-Status: **R1-R4 and R6 complete; this RPS lane ends here. R5 waits for the OPS fixture.**
+Status: **R1-R6 complete; this RPS lane ends here.**
 Originally written 2026-10-18 from `main` (last commit 2026-07-10,
 v2.23) with 113 modified and 36 untracked files, including four uncommitted alembic versions.
 This is work package **1.5**, later **R5**, of the SGL Vault's
@@ -62,10 +62,10 @@ step names.
 | R3 | Accepted: `1065f1d`, validation before import writes and preview fields. |
 | R4 | Complete: `0ce284a` approved association recovery; `fa47051` strict round trip and committed workbook/JSON/source pair. |
 | R6 | Complete on `package/r6-docs`: contract home, architecture/import/export guidance, requirements and v2.25 documentation. |
-| R5 | Waiting for the OPS pilot workbook and receipt; run after OPS delivers them. |
+| R5 | Complete on `package/r5-ops-fixture`: `27c0ec2` applies the sheet check to legacy documents only (owner decision), then the OPS pilot pair, receipt and import/re-export test. |
 
-The R4 pair supplies the RPS fixture input for OPS lanes 2.1 and 2.2. The RPS lane
-ends after R6; no OPS fixture was read or copied. No branches were merged or pushed.
+The R4 pair supplies the RPS fixture input for OPS lanes 2.1 and 2.2; R5 vendors the OPS
+pilot pair in return. No branches were merged or pushed.
 
 ## 1. Verified starting point (2026-10-18)
 
@@ -186,6 +186,11 @@ Owner decision, 2026-10-19: the OPS pilot workbook holds `IMPORT_DATA` and three
 sheets, and the preview refused it for lacking `README`, `Result Sets`, `Load Cases` and
 `Stories`, which the contract never specified. Versioned packages now require only `IMPORT_DATA`;
 legacy workbooks keep the five-sheet check ([workbook rules](RESULT_PACKAGE.md#workbook-rules)).
+
+R5 delivery, 2026-10-19: the pair was copied from `C:\SoftDev\OPS-siplinks\fixtures\result_package\`,
+the worktree holding OPS commit `44f3cd9`; the path above assumed the main checkout. The test
+asserts the receipt's 13 stories and maximum absolute drift `0.008059114624121216` and validates
+the RPS re-export against the schema ([OPS pilot fixture](RESULT_PACKAGE.md#ops-pilot-fixture-r5)).
 
 ### R6 — Documentation
 

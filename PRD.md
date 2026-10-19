@@ -163,7 +163,8 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
   [result-package schema file](docs/contracts/result_package_v0.schema.json).
 - The Typical DES application export/import/export round trip preserves document
   bytes with only producer and timestamps masked, and reproduces the committed
-  workbook/JSON fixture pair. OPS fixture parity is pending R5.
+  workbook/JSON fixture pair. The vendored OPS pilot workbook imports unchanged,
+  and its RPS re-export validates against the schema file.
 
 ## Roadmap (based on current state)
 

@@ -22,11 +22,14 @@ Historical notes that may be out of date:
 
 - [Result package v0](RESULT_PACKAGE.md) - Authoritative producer contract, storage
   units, conventions, digest rule, workbook README rows and JSON sidecar behavior
-- [Result package plan](RESULT_PACKAGE_PLAN.md) - R1-R4/R6 complete; R5 waits for OPS
+- [Result package plan](RESULT_PACKAGE_PLAN.md) - R1-R6 complete
 - [Producer schema](contracts/result_package_v0.schema.json) - JSON Schema 2020-12
 - [Typical DES workbook](../tests/resources/result_package/typical-des-v0.xlsx),
   [JSON](../tests/resources/result_package/typical-des-v0.json) and
   [source receipt](../tests/resources/result_package/typical-des-v0.source) - OPS vendor inputs
+- [OPS pilot workbook](../tests/resources/result_package/ops-pilot-v0.xlsx),
+  [JSON](../tests/resources/result_package/ops-pilot-v0.json) and
+  [receipt](../tests/resources/result_package/ops-pilot-v0.source) - vendored OPS producer fixture (R5)
 - `AGENTS.md` - Agent configuration and usage
 - `DEPLOYMENT.md` - Deployment instructions
 - `TESTING_GUIDE.md` - Testing guidelines
@@ -38,8 +41,8 @@ Project exports publish the same versioned, unit-declared, digested document in
 Excel and JSON. Workbook imports validate before writes while accepting legacy
 documents with a warning; a versioned package needs only its `IMPORT_DATA` sheet.
 The Typical DES fixture pair is committed and its strict application round trip
-passes. This completes R1-R4 and R6 of work package 1.5;
-R5 remains waiting for the OPS pilot fixture and receipt. No database migration
+passes, and the vendored OPS pilot workbook imports unchanged and re-exports a
+schema-valid package. This completes R1-R6 of work package 1.5. No database migration
 or dependency change is required. Package `schema_version` remains
 `rps.result-package.v0`, independent of the application release number.
 

@@ -1,0 +1,1604 @@
+{
+  "version": "ops-0.1.0",
+  "export_timestamp": "2026-10-19T02:05:52.628422",
+  "project": {
+    "name": "Pilot",
+    "slug": "pilot",
+    "description": "Exported from OPS (OpenSees) · units kN-m-s",
+    "created_at": "2026-10-19T02:05:52.628422"
+  },
+  "result_sets": [
+    {
+      "name": "DES",
+      "description": "OPS OpenSees results",
+      "created_at": "2026-10-19T02:05:52.628422"
+    }
+  ],
+  "result_categories": [
+    {
+      "category_name": "Envelopes",
+      "result_set_name": "DES",
+      "category_type": "Global"
+    }
+  ],
+  "load_cases": [
+    {
+      "name": "TH01",
+      "description": ""
+    }
+  ],
+  "stories": [
+    {
+      "name": "L12",
+      "sort_order": 0,
+      "elevation": 43099.99999999999
+    },
+    {
+      "name": "L11",
+      "sort_order": 1,
+      "elevation": 39800.0
+    },
+    {
+      "name": "L10",
+      "sort_order": 2,
+      "elevation": 36500.0
+    },
+    {
+      "name": "L09",
+      "sort_order": 3,
+      "elevation": 33200.0
+    },
+    {
+      "name": "L08",
+      "sort_order": 4,
+      "elevation": 29900.000000000004
+    },
+    {
+      "name": "L07",
+      "sort_order": 5,
+      "elevation": 26600.0
+    },
+    {
+      "name": "L06",
+      "sort_order": 6,
+      "elevation": 23300.0
+    },
+    {
+      "name": "L05",
+      "sort_order": 7,
+      "elevation": 20000.0
+    },
+    {
+      "name": "L04",
+      "sort_order": 8,
+      "elevation": 16700.0
+    },
+    {
+      "name": "L03",
+      "sort_order": 9,
+      "elevation": 13399.999999999998
+    },
+    {
+      "name": "L02",
+      "sort_order": 10,
+      "elevation": 10100.0
+    },
+    {
+      "name": "L01",
+      "sort_order": 11,
+      "elevation": 6800.0
+    },
+    {
+      "name": "GFL",
+      "sort_order": 12,
+      "elevation": 3500.0
+    }
+  ],
+  "elements": [],
+  "result_sheet_mapping": {},
+  "normalized_data": {
+    "story_drifts": [
+      {
+        "story_name": "GFL",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "drift": 0.004014036009925738,
+        "max_drift": 0.003992011787989559,
+        "min_drift": -0.004014036009925738,
+        "story_sort_order": 12
+      },
+      {
+        "story_name": "GFL",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "drift": 0.0030702726526036445,
+        "max_drift": 0.0014707552166327313,
+        "min_drift": -0.0030702726526036445,
+        "story_sort_order": 12
+      },
+      {
+        "story_name": "L01",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "drift": 0.006014501146057591,
+        "max_drift": 0.005994418135530807,
+        "min_drift": -0.006014501146057591,
+        "story_sort_order": 11
+      },
+      {
+        "story_name": "L01",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "drift": 0.004608900860642366,
+        "max_drift": 0.0023812287977269045,
+        "min_drift": -0.004608900860642366,
+        "story_sort_order": 11
+      },
+      {
+        "story_name": "L02",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "drift": 0.006069263624008148,
+        "max_drift": 0.005763963307868177,
+        "min_drift": -0.006069263624008148,
+        "story_sort_order": 10
+      },
+      {
+        "story_name": "L02",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "drift": 0.004637868292407979,
+        "max_drift": 0.002823414177678365,
+        "min_drift": -0.004637868292407979,
+        "story_sort_order": 10
+      },
+      {
+        "story_name": "L03",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "drift": 0.006415155571368547,
+        "max_drift": 0.004912024530950475,
+        "min_drift": -0.006415155571368547,
+        "story_sort_order": 9
+      },
+      {
+        "story_name": "L03",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "drift": 0.004353141212690978,
+        "max_drift": 0.003206804136553453,
+        "min_drift": -0.004353141212690978,
+        "story_sort_order": 9
+      },
+      {
+        "story_name": "L04",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "drift": 0.007148370166858131,
+        "max_drift": 0.00433207161596135,
+        "min_drift": -0.007148370166858131,
+        "story_sort_order": 8
+      },
+      {
+        "story_name": "L04",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "drift": 0.004000074143472397,
+        "max_drift": 0.0037609730847677518,
+        "min_drift": -0.004000074143472397,
+        "story_sort_order": 8
+      },
+      {
+        "story_name": "L05",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "drift": 0.007831617675913618,
+        "max_drift": 0.004808408999875997,
+        "min_drift": -0.007831617675913618,
+        "story_sort_order": 7
+      },
+      {
+        "story_name": "L05",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "drift": 0.004759024773195818,
+        "max_drift": 0.004759024773195818,
+        "min_drift": -0.0040253729585799135,
+        "story_sort_order": 7
+      },
+      {
+        "story_name": "L06",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "drift": 0.008059114624121216,
+        "max_drift": 0.005454042832441622,
+        "min_drift": -0.008059114624121216,
+        "story_sort_order": 6
+      },
+      {
+        "story_name": "L06",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "drift": 0.005897058067459329,
+        "max_drift": 0.005897058067459329,
+        "min_drift": -0.0043490959170146394,
+        "story_sort_order": 6
+      },
+      {
+        "story_name": "L07",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "drift": 0.007404493088580778,
+        "max_drift": 0.005939055067564252,
+        "min_drift": -0.007404493088580778,
+        "story_sort_order": 5
+      },
+      {
+        "story_name": "L07",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "drift": 0.007235623512295972,
+        "max_drift": 0.007235623512295972,
+        "min_drift": -0.004902408361940192,
+        "story_sort_order": 5
+      },
+      {
+        "story_name": "L08",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "drift": 0.006160341126346933,
+        "max_drift": 0.005866548663103222,
+        "min_drift": -0.006160341126346933,
+        "story_sort_order": 4
+      },
+      {
+        "story_name": "L08",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "drift": 0.007842480264520588,
+        "max_drift": 0.007842480264520588,
+        "min_drift": -0.0053862322972695505,
+        "story_sort_order": 4
+      },
+      {
+        "story_name": "L09",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "drift": 0.0056754588265683185,
+        "max_drift": 0.0052443812341862114,
+        "min_drift": -0.0056754588265683185,
+        "story_sort_order": 3
+      },
+      {
+        "story_name": "L09",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "drift": 0.007284759909066847,
+        "max_drift": 0.007284759909066847,
+        "min_drift": -0.00533513051445433,
+        "story_sort_order": 3
+      },
+      {
+        "story_name": "L10",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "drift": 0.004458926649124869,
+        "max_drift": 0.004274376002103143,
+        "min_drift": -0.004458926649124869,
+        "story_sort_order": 2
+      },
+      {
+        "story_name": "L10",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "drift": 0.005899144044378384,
+        "max_drift": 0.005899144044378384,
+        "min_drift": -0.004881805400363348,
+        "story_sort_order": 2
+      },
+      {
+        "story_name": "L11",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "drift": 0.0035548371730978415,
+        "max_drift": 0.0033924663918987316,
+        "min_drift": -0.0035548371730978415,
+        "story_sort_order": 1
+      },
+      {
+        "story_name": "L11",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "drift": 0.004593076864242904,
+        "max_drift": 0.004593076864242904,
+        "min_drift": -0.004377099662316855,
+        "story_sort_order": 1
+      },
+      {
+        "story_name": "L12",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "drift": 0.002376323218499991,
+        "max_drift": 0.002169614998310929,
+        "min_drift": -0.002376323218499991,
+        "story_sort_order": 0
+      },
+      {
+        "story_name": "L12",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "drift": 0.002992402105603248,
+        "max_drift": 0.00297112224082195,
+        "min_drift": -0.002992402105603248,
+        "story_sort_order": 0
+      }
+    ],
+    "story_accelerations": [
+      {
+        "story_name": "GFL",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "acceleration": 0.6257084952543222,
+        "max_acceleration": 0.5524611120165756,
+        "min_acceleration": -0.6257084952543222,
+        "story_sort_order": 12
+      },
+      {
+        "story_name": "GFL",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "acceleration": 0.7806973179968884,
+        "max_acceleration": 0.7806973179968884,
+        "min_acceleration": -0.5650537930559736,
+        "story_sort_order": 12
+      },
+      {
+        "story_name": "L01",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "acceleration": 0.7009441808703701,
+        "max_acceleration": 0.49524648190260795,
+        "min_acceleration": -0.7009441808703701,
+        "story_sort_order": 11
+      },
+      {
+        "story_name": "L01",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "acceleration": 0.628016865788039,
+        "max_acceleration": 0.628016865788039,
+        "min_acceleration": -0.49148203991293854,
+        "story_sort_order": 11
+      },
+      {
+        "story_name": "L02",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "acceleration": 0.7296516674613998,
+        "max_acceleration": 0.4398142318376322,
+        "min_acceleration": -0.7296516674613998,
+        "story_sort_order": 10
+      },
+      {
+        "story_name": "L02",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "acceleration": 0.42922242317248116,
+        "max_acceleration": 0.42922242317248116,
+        "min_acceleration": -0.4099167931821203,
+        "story_sort_order": 10
+      },
+      {
+        "story_name": "L03",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "acceleration": 0.6516660946914677,
+        "max_acceleration": 0.5100781092355543,
+        "min_acceleration": -0.6516660946914677,
+        "story_sort_order": 9
+      },
+      {
+        "story_name": "L03",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "acceleration": 0.409211817759118,
+        "max_acceleration": 0.409211817759118,
+        "min_acceleration": -0.4050382406842732,
+        "story_sort_order": 9
+      },
+      {
+        "story_name": "L04",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "acceleration": 0.7176701839560944,
+        "max_acceleration": 0.5728717349468317,
+        "min_acceleration": -0.7176701839560944,
+        "story_sort_order": 8
+      },
+      {
+        "story_name": "L04",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "acceleration": 0.4059010795136353,
+        "max_acceleration": 0.3302737177811515,
+        "min_acceleration": -0.4059010795136353,
+        "story_sort_order": 8
+      },
+      {
+        "story_name": "L05",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "acceleration": 0.676832835673046,
+        "max_acceleration": 0.599832793846659,
+        "min_acceleration": -0.676832835673046,
+        "story_sort_order": 7
+      },
+      {
+        "story_name": "L05",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "acceleration": 0.3931402743947149,
+        "max_acceleration": 0.3028980273309803,
+        "min_acceleration": -0.3931402743947149,
+        "story_sort_order": 7
+      },
+      {
+        "story_name": "L06",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "acceleration": 0.6267486826544262,
+        "max_acceleration": 0.6267486826544262,
+        "min_acceleration": -0.5109145967055193,
+        "story_sort_order": 6
+      },
+      {
+        "story_name": "L06",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "acceleration": 0.42363271671947145,
+        "max_acceleration": 0.42363271671947145,
+        "min_acceleration": -0.390133429567532,
+        "story_sort_order": 6
+      },
+      {
+        "story_name": "L07",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "acceleration": 0.5881629489625839,
+        "max_acceleration": 0.5881629489625839,
+        "min_acceleration": -0.25074837574570524,
+        "story_sort_order": 5
+      },
+      {
+        "story_name": "L07",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "acceleration": 0.4395398188298825,
+        "max_acceleration": 0.4054520729625953,
+        "min_acceleration": -0.4395398188298825,
+        "story_sort_order": 5
+      },
+      {
+        "story_name": "L08",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "acceleration": 0.3926258512979277,
+        "max_acceleration": 0.3926258512979277,
+        "min_acceleration": -0.25636023201385766,
+        "story_sort_order": 4
+      },
+      {
+        "story_name": "L08",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "acceleration": 0.426586180632746,
+        "max_acceleration": 0.36163995182581815,
+        "min_acceleration": -0.426586180632746,
+        "story_sort_order": 4
+      },
+      {
+        "story_name": "L09",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "acceleration": 0.3833808615782946,
+        "max_acceleration": 0.3833808615782946,
+        "min_acceleration": -0.2867118460882648,
+        "story_sort_order": 3
+      },
+      {
+        "story_name": "L09",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "acceleration": 0.43252614771852965,
+        "max_acceleration": 0.43252614771852965,
+        "min_acceleration": -0.3268291396619736,
+        "story_sort_order": 3
+      },
+      {
+        "story_name": "L10",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "acceleration": 0.5153660239984251,
+        "max_acceleration": 0.5153660239984251,
+        "min_acceleration": -0.38435630331749854,
+        "story_sort_order": 2
+      },
+      {
+        "story_name": "L10",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "acceleration": 0.4711909526775825,
+        "max_acceleration": 0.4711909526775825,
+        "min_acceleration": -0.430865741358098,
+        "story_sort_order": 2
+      },
+      {
+        "story_name": "L11",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "acceleration": 0.40014249345239095,
+        "max_acceleration": 0.40014249345239095,
+        "min_acceleration": -0.3758987224813777,
+        "story_sort_order": 1
+      },
+      {
+        "story_name": "L11",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "acceleration": 0.4696565590721245,
+        "max_acceleration": 0.4696565590721245,
+        "min_acceleration": -0.4547268527789493,
+        "story_sort_order": 1
+      },
+      {
+        "story_name": "L12",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "acceleration": 0.5221442804005455,
+        "max_acceleration": 0.5221442804005455,
+        "min_acceleration": -0.4881759999016315,
+        "story_sort_order": 0
+      },
+      {
+        "story_name": "L12",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "acceleration": 0.642550987377595,
+        "max_acceleration": 0.642550987377595,
+        "min_acceleration": -0.5746695853587542,
+        "story_sort_order": 0
+      }
+    ],
+    "story_forces": [],
+    "story_displacements": [
+      {
+        "story_name": "GFL",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "displacement": 14.049126034740082,
+        "max_displacement": 13.972041257963458,
+        "min_displacement": -14.049126034740082,
+        "story_sort_order": 12
+      },
+      {
+        "story_name": "GFL",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "displacement": 10.745954284112756,
+        "max_displacement": 5.1476432582145595,
+        "min_displacement": -10.745954284112756,
+        "story_sort_order": 12
+      },
+      {
+        "story_name": "L01",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "displacement": 33.75362110521512,
+        "max_displacement": 33.75362110521512,
+        "min_displacement": -33.65200214762973,
+        "story_sort_order": 11
+      },
+      {
+        "story_name": "L01",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "displacement": 25.955327124232564,
+        "max_displacement": 12.609814677237546,
+        "min_displacement": -25.955327124232564,
+        "story_sort_order": 11
+      },
+      {
+        "story_name": "L02",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "displacement": 53.64066210837529,
+        "max_displacement": 52.7747000211801,
+        "min_displacement": -53.64066210837529,
+        "story_sort_order": 10
+      },
+      {
+        "story_name": "L02",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "displacement": 40.92973247217468,
+        "max_displacement": 21.594617481529845,
+        "min_displacement": -40.92973247217468,
+        "story_sort_order": 10
+      },
+      {
+        "story_name": "L03",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "displacement": 72.68513572559056,
+        "max_displacement": 68.98408130438611,
+        "min_displacement": -72.68513572559056,
+        "story_sort_order": 9
+      },
+      {
+        "story_name": "L03",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "displacement": 54.776777781334175,
+        "max_displacement": 31.303569132837,
+        "min_displacement": -54.776777781334175,
+        "story_sort_order": 9
+      },
+      {
+        "story_name": "L04",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "displacement": 90.98830830269068,
+        "max_displacement": 81.7943424223015,
+        "min_displacement": -90.98830830269068,
+        "story_sort_order": 8
+      },
+      {
+        "story_name": "L04",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "displacement": 66.81190360390953,
+        "max_displacement": 41.88161686837508,
+        "min_displacement": -66.81190360390953,
+        "story_sort_order": 8
+      },
+      {
+        "story_name": "L05",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "displacement": 112.60774394571601,
+        "max_displacement": 92.16880748671001,
+        "min_displacement": -112.60774394571601,
+        "story_sort_order": 7
+      },
+      {
+        "story_name": "L05",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "displacement": 76.79185930873308,
+        "max_displacement": 54.94679691477434,
+        "min_displacement": -76.79185930873308,
+        "story_sort_order": 7
+      },
+      {
+        "story_name": "L06",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "displacement": 139.17819982217634,
+        "max_displacement": 101.21371869931885,
+        "min_displacement": -139.17819982217634,
+        "story_sort_order": 6
+      },
+      {
+        "story_name": "L06",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "displacement": 85.61660314984613,
+        "max_displacement": 71.18377191894697,
+        "min_displacement": -85.61660314984613,
+        "story_sort_order": 6
+      },
+      {
+        "story_name": "L07",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "displacement": 163.6130270144929,
+        "max_displacement": 111.50577445492527,
+        "min_displacement": -163.6130270144929,
+        "story_sort_order": 5
+      },
+      {
+        "story_name": "L07",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "displacement": 92.13397734284364,
+        "max_displacement": 91.2905032224343,
+        "min_displacement": -92.13397734284364,
+        "story_sort_order": 5
+      },
+      {
+        "story_name": "L08",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "displacement": 182.5074729728374,
+        "max_displacement": 124.09850910348027,
+        "min_displacement": -182.5074729728374,
+        "story_sort_order": 4
+      },
+      {
+        "story_name": "L08",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "displacement": 114.20121085156941,
+        "max_displacement": 114.20121085156941,
+        "min_displacement": -96.97701855847394,
+        "story_sort_order": 4
+      },
+      {
+        "story_name": "L09",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "displacement": 196.96985179889077,
+        "max_displacement": 136.90961943154306,
+        "min_displacement": -196.96985179889077,
+        "story_sort_order": 3
+      },
+      {
+        "story_name": "L09",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "displacement": 136.9157258819151,
+        "max_displacement": 136.9157258819151,
+        "min_displacement": -102.33420898540867,
+        "story_sort_order": 3
+      },
+      {
+        "story_name": "L10",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "displacement": 208.462861623179,
+        "max_displacement": 148.69772262164807,
+        "min_displacement": -208.462861623179,
+        "story_sort_order": 2
+      },
+      {
+        "story_name": "L10",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "displacement": 156.09946292444658,
+        "max_displacement": 156.09946292444658,
+        "min_displacement": -109.98959882479467,
+        "story_sort_order": 2
+      },
+      {
+        "story_name": "L11",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "displacement": 217.34434212616776,
+        "max_displacement": 158.80114076665595,
+        "min_displacement": -217.34434212616776,
+        "story_sort_order": 1
+      },
+      {
+        "story_name": "L11",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "displacement": 170.9861302511678,
+        "max_displacement": 170.9861302511678,
+        "min_displacement": -118.12799345381835,
+        "story_sort_order": 1
+      },
+      {
+        "story_name": "L12",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "X",
+        "displacement": 222.8170108561573,
+        "max_displacement": 165.66608962272176,
+        "min_displacement": -222.8170108561573,
+        "story_sort_order": 0
+      },
+      {
+        "story_name": "L12",
+        "load_case_name": "TH01",
+        "result_set_name": "DES",
+        "result_category_name": "Envelopes",
+        "direction": "Y",
+        "displacement": 180.23956131581312,
+        "max_displacement": 180.23956131581312,
+        "min_displacement": -123.55870744106795,
+        "story_sort_order": 0
+      }
+    ],
+    "absolute_maxmin_drifts": [
+      {
+        "result_set_name": "DES",
+        "story_name": "GFL",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "absolute_max_drift": 0.004014036009925738,
+        "sign": "-",
+        "original_max": 0.003992011787989559,
+        "original_min": -0.004014036009925738
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "GFL",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "absolute_max_drift": 0.0030702726526036445,
+        "sign": "-",
+        "original_max": 0.0014707552166327313,
+        "original_min": -0.0030702726526036445
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L01",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "absolute_max_drift": 0.006014501146057591,
+        "sign": "-",
+        "original_max": 0.005994418135530807,
+        "original_min": -0.006014501146057591
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L01",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "absolute_max_drift": 0.004608900860642366,
+        "sign": "-",
+        "original_max": 0.0023812287977269045,
+        "original_min": -0.004608900860642366
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L02",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "absolute_max_drift": 0.006069263624008148,
+        "sign": "-",
+        "original_max": 0.005763963307868177,
+        "original_min": -0.006069263624008148
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L02",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "absolute_max_drift": 0.004637868292407979,
+        "sign": "-",
+        "original_max": 0.002823414177678365,
+        "original_min": -0.004637868292407979
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L03",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "absolute_max_drift": 0.006415155571368547,
+        "sign": "-",
+        "original_max": 0.004912024530950475,
+        "original_min": -0.006415155571368547
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L03",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "absolute_max_drift": 0.004353141212690978,
+        "sign": "-",
+        "original_max": 0.003206804136553453,
+        "original_min": -0.004353141212690978
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L04",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "absolute_max_drift": 0.007148370166858131,
+        "sign": "-",
+        "original_max": 0.00433207161596135,
+        "original_min": -0.007148370166858131
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L04",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "absolute_max_drift": 0.004000074143472397,
+        "sign": "-",
+        "original_max": 0.0037609730847677518,
+        "original_min": -0.004000074143472397
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L05",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "absolute_max_drift": 0.007831617675913618,
+        "sign": "-",
+        "original_max": 0.004808408999875997,
+        "original_min": -0.007831617675913618
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L05",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "absolute_max_drift": 0.004759024773195818,
+        "sign": "+",
+        "original_max": 0.004759024773195818,
+        "original_min": -0.0040253729585799135
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L06",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "absolute_max_drift": 0.008059114624121216,
+        "sign": "-",
+        "original_max": 0.005454042832441622,
+        "original_min": -0.008059114624121216
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L06",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "absolute_max_drift": 0.005897058067459329,
+        "sign": "+",
+        "original_max": 0.005897058067459329,
+        "original_min": -0.0043490959170146394
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L07",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "absolute_max_drift": 0.007404493088580778,
+        "sign": "-",
+        "original_max": 0.005939055067564252,
+        "original_min": -0.007404493088580778
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L07",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "absolute_max_drift": 0.007235623512295972,
+        "sign": "+",
+        "original_max": 0.007235623512295972,
+        "original_min": -0.004902408361940192
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L08",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "absolute_max_drift": 0.006160341126346933,
+        "sign": "-",
+        "original_max": 0.005866548663103222,
+        "original_min": -0.006160341126346933
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L08",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "absolute_max_drift": 0.007842480264520588,
+        "sign": "+",
+        "original_max": 0.007842480264520588,
+        "original_min": -0.0053862322972695505
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L09",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "absolute_max_drift": 0.0056754588265683185,
+        "sign": "-",
+        "original_max": 0.0052443812341862114,
+        "original_min": -0.0056754588265683185
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L09",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "absolute_max_drift": 0.007284759909066847,
+        "sign": "+",
+        "original_max": 0.007284759909066847,
+        "original_min": -0.00533513051445433
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L10",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "absolute_max_drift": 0.004458926649124869,
+        "sign": "-",
+        "original_max": 0.004274376002103143,
+        "original_min": -0.004458926649124869
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L10",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "absolute_max_drift": 0.005899144044378384,
+        "sign": "+",
+        "original_max": 0.005899144044378384,
+        "original_min": -0.004881805400363348
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L11",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "absolute_max_drift": 0.0035548371730978415,
+        "sign": "-",
+        "original_max": 0.0033924663918987316,
+        "original_min": -0.0035548371730978415
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L11",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "absolute_max_drift": 0.004593076864242904,
+        "sign": "+",
+        "original_max": 0.004593076864242904,
+        "original_min": -0.004377099662316855
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L12",
+        "load_case_name": "TH01",
+        "direction": "X",
+        "absolute_max_drift": 0.002376323218499991,
+        "sign": "-",
+        "original_max": 0.002169614998310929,
+        "original_min": -0.002376323218499991
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L12",
+        "load_case_name": "TH01",
+        "direction": "Y",
+        "absolute_max_drift": 0.002992402105603248,
+        "sign": "-",
+        "original_max": 0.00297112224082195,
+        "original_min": -0.002992402105603248
+      }
+    ],
+    "quad_rotations": [],
+    "wall_shears": []
+  },
+  "cache_data": {
+    "global_results_cache": [
+      {
+        "result_set_name": "DES",
+        "story_name": "GFL",
+        "result_type": "Accelerations",
+        "story_sort_order": 12,
+        "results_matrix": {
+          "TH01_X": 0.6257084952543222,
+          "TH01_Y": 0.7806973179968884
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L01",
+        "result_type": "Accelerations",
+        "story_sort_order": 11,
+        "results_matrix": {
+          "TH01_X": 0.7009441808703701,
+          "TH01_Y": 0.628016865788039
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L02",
+        "result_type": "Accelerations",
+        "story_sort_order": 10,
+        "results_matrix": {
+          "TH01_X": 0.7296516674613998,
+          "TH01_Y": 0.42922242317248116
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L03",
+        "result_type": "Accelerations",
+        "story_sort_order": 9,
+        "results_matrix": {
+          "TH01_X": 0.6516660946914677,
+          "TH01_Y": 0.409211817759118
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L04",
+        "result_type": "Accelerations",
+        "story_sort_order": 8,
+        "results_matrix": {
+          "TH01_X": 0.7176701839560944,
+          "TH01_Y": 0.4059010795136353
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L05",
+        "result_type": "Accelerations",
+        "story_sort_order": 7,
+        "results_matrix": {
+          "TH01_X": 0.676832835673046,
+          "TH01_Y": 0.3931402743947149
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L06",
+        "result_type": "Accelerations",
+        "story_sort_order": 6,
+        "results_matrix": {
+          "TH01_X": 0.6267486826544262,
+          "TH01_Y": 0.42363271671947145
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L07",
+        "result_type": "Accelerations",
+        "story_sort_order": 5,
+        "results_matrix": {
+          "TH01_X": 0.5881629489625839,
+          "TH01_Y": 0.4395398188298825
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L08",
+        "result_type": "Accelerations",
+        "story_sort_order": 4,
+        "results_matrix": {
+          "TH01_X": 0.3926258512979277,
+          "TH01_Y": 0.426586180632746
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L09",
+        "result_type": "Accelerations",
+        "story_sort_order": 3,
+        "results_matrix": {
+          "TH01_X": 0.3833808615782946,
+          "TH01_Y": 0.43252614771852965
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L10",
+        "result_type": "Accelerations",
+        "story_sort_order": 2,
+        "results_matrix": {
+          "TH01_X": 0.5153660239984251,
+          "TH01_Y": 0.4711909526775825
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L11",
+        "result_type": "Accelerations",
+        "story_sort_order": 1,
+        "results_matrix": {
+          "TH01_X": 0.40014249345239095,
+          "TH01_Y": 0.4696565590721245
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L12",
+        "result_type": "Accelerations",
+        "story_sort_order": 0,
+        "results_matrix": {
+          "TH01_X": 0.5221442804005455,
+          "TH01_Y": 0.642550987377595
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "GFL",
+        "result_type": "Displacements",
+        "story_sort_order": 12,
+        "results_matrix": {
+          "TH01_X": 14.049126034740082,
+          "TH01_Y": 10.745954284112756
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L01",
+        "result_type": "Displacements",
+        "story_sort_order": 11,
+        "results_matrix": {
+          "TH01_X": 33.75362110521512,
+          "TH01_Y": 25.955327124232564
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L02",
+        "result_type": "Displacements",
+        "story_sort_order": 10,
+        "results_matrix": {
+          "TH01_X": 53.64066210837529,
+          "TH01_Y": 40.92973247217468
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L03",
+        "result_type": "Displacements",
+        "story_sort_order": 9,
+        "results_matrix": {
+          "TH01_X": 72.68513572559056,
+          "TH01_Y": 54.776777781334175
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L04",
+        "result_type": "Displacements",
+        "story_sort_order": 8,
+        "results_matrix": {
+          "TH01_X": 90.98830830269068,
+          "TH01_Y": 66.81190360390953
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L05",
+        "result_type": "Displacements",
+        "story_sort_order": 7,
+        "results_matrix": {
+          "TH01_X": 112.60774394571601,
+          "TH01_Y": 76.79185930873308
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L06",
+        "result_type": "Displacements",
+        "story_sort_order": 6,
+        "results_matrix": {
+          "TH01_X": 139.17819982217634,
+          "TH01_Y": 85.61660314984613
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L07",
+        "result_type": "Displacements",
+        "story_sort_order": 5,
+        "results_matrix": {
+          "TH01_X": 163.6130270144929,
+          "TH01_Y": 92.13397734284364
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L08",
+        "result_type": "Displacements",
+        "story_sort_order": 4,
+        "results_matrix": {
+          "TH01_X": 182.5074729728374,
+          "TH01_Y": 114.20121085156941
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L09",
+        "result_type": "Displacements",
+        "story_sort_order": 3,
+        "results_matrix": {
+          "TH01_X": 196.96985179889077,
+          "TH01_Y": 136.9157258819151
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L10",
+        "result_type": "Displacements",
+        "story_sort_order": 2,
+        "results_matrix": {
+          "TH01_X": 208.462861623179,
+          "TH01_Y": 156.09946292444658
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L11",
+        "result_type": "Displacements",
+        "story_sort_order": 1,
+        "results_matrix": {
+          "TH01_X": 217.34434212616776,
+          "TH01_Y": 170.9861302511678
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L12",
+        "result_type": "Displacements",
+        "story_sort_order": 0,
+        "results_matrix": {
+          "TH01_X": 222.8170108561573,
+          "TH01_Y": 180.23956131581312
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "GFL",
+        "result_type": "Drifts",
+        "story_sort_order": 12,
+        "results_matrix": {
+          "TH01_X": 0.004014036009925738,
+          "TH01_Y": 0.0030702726526036445
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L01",
+        "result_type": "Drifts",
+        "story_sort_order": 11,
+        "results_matrix": {
+          "TH01_X": 0.006014501146057591,
+          "TH01_Y": 0.004608900860642366
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L02",
+        "result_type": "Drifts",
+        "story_sort_order": 10,
+        "results_matrix": {
+          "TH01_X": 0.006069263624008148,
+          "TH01_Y": 0.004637868292407979
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L03",
+        "result_type": "Drifts",
+        "story_sort_order": 9,
+        "results_matrix": {
+          "TH01_X": 0.006415155571368547,
+          "TH01_Y": 0.004353141212690978
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L04",
+        "result_type": "Drifts",
+        "story_sort_order": 8,
+        "results_matrix": {
+          "TH01_X": 0.007148370166858131,
+          "TH01_Y": 0.004000074143472397
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L05",
+        "result_type": "Drifts",
+        "story_sort_order": 7,
+        "results_matrix": {
+          "TH01_X": 0.007831617675913618,
+          "TH01_Y": 0.004759024773195818
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L06",
+        "result_type": "Drifts",
+        "story_sort_order": 6,
+        "results_matrix": {
+          "TH01_X": 0.008059114624121216,
+          "TH01_Y": 0.005897058067459329
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L07",
+        "result_type": "Drifts",
+        "story_sort_order": 5,
+        "results_matrix": {
+          "TH01_X": 0.007404493088580778,
+          "TH01_Y": 0.007235623512295972
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L08",
+        "result_type": "Drifts",
+        "story_sort_order": 4,
+        "results_matrix": {
+          "TH01_X": 0.006160341126346933,
+          "TH01_Y": 0.007842480264520588
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L09",
+        "result_type": "Drifts",
+        "story_sort_order": 3,
+        "results_matrix": {
+          "TH01_X": 0.0056754588265683185,
+          "TH01_Y": 0.007284759909066847
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L10",
+        "result_type": "Drifts",
+        "story_sort_order": 2,
+        "results_matrix": {
+          "TH01_X": 0.004458926649124869,
+          "TH01_Y": 0.005899144044378384
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L11",
+        "result_type": "Drifts",
+        "story_sort_order": 1,
+        "results_matrix": {
+          "TH01_X": 0.0035548371730978415,
+          "TH01_Y": 0.004593076864242904
+        }
+      },
+      {
+        "result_set_name": "DES",
+        "story_name": "L12",
+        "result_type": "Drifts",
+        "story_sort_order": 0,
+        "results_matrix": {
+          "TH01_X": 0.002376323218499991,
+          "TH01_Y": 0.002992402105603248
+        }
+      }
+    ],
+    "element_results_cache": []
+  },
+  "schema_version": "rps.result-package.v0",
+  "producer": {
+    "software": "OPS",
+    "version": "0.11.0",
+    "connector_id": "ops.results.rps_export",
+    "exported_at": "2026-10-18T13:05:52.628422Z"
+  },
+  "units": {
+    "length": "mm",
+    "force": "kN",
+    "acceleration": "g",
+    "drift": "ratio"
+  },
+  "conventions": {
+    "story_sort_order": "0 is the top story, increasing downward",
+    "directions": [
+      "X",
+      "Y"
+    ],
+    "envelope": "abs is the largest magnitude over the case's steps; max and min keep their sign",
+    "results_matrix_keys": "{case}_{X|Y}, values JSON-encoded strings"
+  },
+  "provenance": {
+    "run_manifest": "0b193a72d7daf86aa3442101e5965f9438d98b48c32f88471840d6039cde151b",
+    "fidelity": null,
+    "notes": "Exported from kN-m-s; length to mm factor 1000; absolute acceleration to g factor 0.10197162129779283; drift remains ratio."
+  },
+  "rights": {
+    "statement": "Results produced by the user's own analysis; no third-party data redistributed."
+  },
+  "digest": "37bf340642ce48b5559f19f2fcc256090b32a9aa9b86b88f1620126e55f0a675"
+}

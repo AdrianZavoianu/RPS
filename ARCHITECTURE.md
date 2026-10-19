@@ -314,8 +314,9 @@ The [Typical DES fixture and round-trip test](docs/RESULT_PACKAGE.md#typical-des
 exercise the actual folder importer, project runtime, export and workbook import
 using disposable databases. They verify the ten represented tables and compare
 document bytes with only producer/timestamps masked. The committed workbook/JSON
-pair is available for OPS to vendor; OPS pilot import validation remains R5 and
-waits for its fixture.
+pair is available for OPS to vendor. The vendored
+[OPS pilot pair](docs/RESULT_PACKAGE.md#ops-pilot-fixture-r5) imports unchanged and
+its RPS re-export validates against the schema.
 
 **Type Expansion**:
 - Global: `Drifts` → `Drifts_X`, `Drifts_Y`
@@ -499,7 +500,7 @@ Results
 
 ## 10. Testing
 
-- **1,068 tests** collected as of 2026-10-19
+- **1,075 tests** (0 skipped) as of 2026-10-19
 
 | Area | Tests |
 |------|-------|
@@ -509,7 +510,7 @@ Results
 | `tests/services/` | 183 |
 | `tests/database/` | 37 |
 | `tests/config/` | 18 |
-| `tests/integration/` | 28 |
+| `tests/integration/` | 35 |
 | `tests/` root | 1 |
 
 Feature-level suites worth knowing about:
