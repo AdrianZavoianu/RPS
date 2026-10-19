@@ -70,6 +70,27 @@ order, directions, signed envelopes and encoded matrix keys; no conversion or
 reinterpretation occurs. Embedded matrix strings remain byte-for-byte strings
 when computing the digest.
 
+## Workbook rules
+
+A versioned package, one that carries `schema_version`, requires only the
+`IMPORT_DATA` sheet. Its first row is a header containing `import_metadata`; the
+cells below it in that column hold the JSON document in consecutive chunks, which
+the importer concatenates in row order, skipping empty cells. RPS writes
+30,000-character chunks, within Excel's 32,767-character cell limit. Every other
+sheet is the producer's presentation and is not read by the importer. A `README`
+sheet with the `Package:` and `Digest:` rows described under
+[Project workbook export](#project-workbook-export-r2) is recommended. If
+`result_sheet_mapping` names sheets the workbook lacks, the preview warns
+`Missing result data sheets: <names>` without disabling import.
+
+A legacy document, without `schema_version`, keeps the original check: the
+workbook must also contain `README`, `Result Sets`, `Load Cases` and `Stories`,
+or the preview reports `Missing required sheets: <names>` and disables import.
+The import service itself reads only `IMPORT_DATA` in both cases.
+
+**Owner decision, 2026-10-19 (R5):** the sheet-name check verified nothing this
+contract specifies, so it no longer applies to versioned packages.
+
 ## Import rules and exact messages
 
 | Check | Behavior / exact message |
@@ -163,7 +184,8 @@ The preview reports `package_version` (`legacy` or the declared version),
 `producer` (software and version, or an empty string), and `digest_state`
 (`verified`, `mismatch`, or `absent`). Legacy packages show an absent digest and
 the warning `Legacy package: no version or digest`; their new-field contents do
-not trigger contract refusals. Existing workbook structure checks remain in place.
+not trigger contract refusals. Sheet requirements follow the
+[workbook rules](#workbook-rules).
 
 For versioned packages, the preview lists every contract refusal and disables
 import. Digest state describes canonical-byte equality independently of the

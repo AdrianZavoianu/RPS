@@ -64,8 +64,10 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 - Validate versioned full-project result packages before creating a project or
   writing rows. Show package version, producer and digest state in preview, and
   display the exact contract refusal for unsupported versions, missing fields,
-  storage-unit mismatches or digest mismatches. Accept legacy documents without
-  `schema_version` with a warning. See [the contract](docs/RESULT_PACKAGE.md).
+  storage-unit mismatches or digest mismatches. Require only the `IMPORT_DATA`
+  sheet of a versioned package. Accept legacy documents without `schema_version`
+  with a warning and their existing sheet check. See
+  [the contract](docs/RESULT_PACKAGE.md).
 
 ### Processing and data model
 - Normalize results into ORM tables and build cache tables for fast queries.

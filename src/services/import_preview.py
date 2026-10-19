@@ -61,11 +61,15 @@ def preview_import(excel_path: Path) -> ImportPreview:
 
         logger.debug("Preview result_sheet_mapping: %s", result_sheets)
 
-        # Validate required sheets exist
+        # A versioned package is its IMPORT_DATA document; other sheets are the
+        # producer's presentation. Legacy workbooks keep the original layout check.
         with pd.ExcelFile(excel_path) as xl_file:
             sheet_names = xl_file.sheet_names
         logger.debug("Preview Excel sheets: %s", sheet_names)
-        required_sheets = ["README", "Result Sets", "Load Cases", "Stories", "IMPORT_DATA"]
+        if legacy:
+            required_sheets = ["README", "Result Sets", "Load Cases", "Stories", "IMPORT_DATA"]
+        else:
+            required_sheets = ["IMPORT_DATA"]
         missing_sheets = [s for s in required_sheets if s not in sheet_names]
 
         if missing_sheets:

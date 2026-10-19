@@ -36,8 +36,9 @@ Historical notes that may be out of date:
 
 Project exports publish the same versioned, unit-declared, digested document in
 Excel and JSON. Workbook imports validate before writes while accepting legacy
-documents with a warning. The Typical DES fixture pair is committed and its strict
-application round trip passes. This completes R1-R4 and R6 of work package 1.5;
+documents with a warning; a versioned package needs only its `IMPORT_DATA` sheet.
+The Typical DES fixture pair is committed and its strict application round trip
+passes. This completes R1-R4 and R6 of work package 1.5;
 R5 remains waiting for the OPS pilot fixture and receipt. No database migration
 or dependency change is required. Package `schema_version` remains
 `rps.result-package.v0`, independent of the application release number.

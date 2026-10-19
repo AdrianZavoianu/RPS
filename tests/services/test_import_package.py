@@ -124,15 +124,20 @@ def import_database(monkeypatch, tmp_path):
         engine.dispose()
 
 
-def write_workbook(path, document):
+LEGACY_SHEETS = ("README", "Result Sets", "Load Cases", "Stories")
+
+
+def write_workbook(path, document, omit=()):
     payload = json.dumps(document, separators=(",", ":"))
     with pd.ExcelWriter(path, engine="openpyxl") as writer:
-        # The service restores from JSON; the preview requires these sheet names.
-        for name in ("README", "Result Sets", "Load Cases", "Stories"):
-            pd.DataFrame({"fixture": [name]}).to_excel(writer, sheet_name=name, index=False)
-        pd.DataFrame([{"Story": "Roof", "LC1": 0.01}]).to_excel(
-            writer, sheet_name="Drifts_X", index=False
-        )
+        # The service restores from JSON; legacy previews require these sheet names.
+        for name in LEGACY_SHEETS:
+            if name not in omit:
+                pd.DataFrame({"fixture": [name]}).to_excel(writer, sheet_name=name, index=False)
+        if "Drifts_X" not in omit:
+            pd.DataFrame([{"Story": "Roof", "LC1": 0.01}]).to_excel(
+                writer, sheet_name="Drifts_X", index=False
+            )
         pd.DataFrame(
             {"import_metadata": [payload[i : i + 30000] for i in range(0, len(payload), 30000)]}
         ).to_excel(writer, sheet_name="IMPORT_DATA", index=False)
@@ -300,6 +305,30 @@ def test_unreadable_workbook_preview_has_safe_defaults(tmp_path):
     assert preview.digest_state == "absent"
     assert preview.producer == ""
     assert preview.warnings[0].startswith("Failed to read Excel file:")
+
+
+def test_versioned_package_needs_only_import_data_sheet(package, tmp_path):
+    # Like the OPS pilot workbook: no presentation sheets, and none named.
+    package["result_sheet_mapping"] = {}
+    package["digest"] = digest(package)
+    path = tmp_path / "import-data-only.xlsx"
+    write_workbook(path, package, omit=(*LEGACY_SHEETS, "Drifts_X"))
+    with pd.ExcelFile(path) as workbook:
+        assert workbook.sheet_names == ["IMPORT_DATA"]
+    preview = ImportService().preview_import(path)
+    assert preview.can_import
+    assert preview.warnings == []
+    assert preview.digest_state == "verified"
+
+
+@pytest.mark.parametrize("missing", LEGACY_SHEETS)
+def test_legacy_workbook_missing_a_sheet_is_still_refused(package, tmp_path, missing):
+    del package["schema_version"]
+    path = tmp_path / "legacy-missing-sheet.xlsx"
+    write_workbook(path, package, omit=(missing,))
+    preview = ImportService().preview_import(path)
+    assert not preview.can_import
+    assert preview.warnings == [LEGACY_WARNING, f"Missing required sheets: {missing}"]
 
 
 def maxmin_row(result_set_name: str = "DES") -> dict:

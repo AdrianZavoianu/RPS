@@ -72,7 +72,7 @@ ends after R6; no OPS fixture was read or copied. No branches were merged or pus
 | Piece | State |
 |---|---|
 | Export | `src/services/export/excel_writer.py` line 89 calls `ImportDataBuilder(context, app_version).write_import_data_sheet(writer, metadata, result_sheets)` (`export/import_data.py`). The document: `version` (app version), `export_timestamp`, `project {name, slug, description, created_at}`, `result_sets`, `result_categories`, `load_cases`, `stories {name, sort_order, elevation}`, `elements`, `result_sheet_mapping`, `normalized_data {story_drifts, story_accelerations, story_forces, story_displacements, absolute_maxmin_drifts, quad_rotations, wall_shears}`, `cache_data {global_results_cache, element_results_cache, joint_results_cache}`; serialised with compact separators, split into 30000-character chunks, one per row of column `import_metadata` on sheet `IMPORT_DATA`. Serialisers in `export/serialization.py`. |
-| Import | `src/services/import_service.py::ImportService.import_project_excel` runs `import_metadata` (names to ids, `ImportMappings`), `import_database_from_json` (`import_database_json.py`, normalized tables and caches by name), then `import_result_data` for the result sheets. `import_preview.py::preview_import` reassembles the JSON, requires the sheets `README`, `Result Sets`, `Load Cases`, `Stories`, `IMPORT_DATA`, and checks the result sheets named in `result_sheet_mapping`. |
+| Import | `src/services/import_service.py::ImportService.import_project_excel` runs `import_metadata` (names to ids, `ImportMappings`), then `import_database_from_json` (`import_database_json.py`, normalized tables and caches by name); it reads no result sheet, because `import_results.py::import_result_data` is never called (corrected 2026-10-19). `import_preview.py::preview_import` reassembles the JSON, requires the sheets `README`, `Result Sets`, `Load Cases`, `Stories`, `IMPORT_DATA` (since R5, for legacy documents only), and checks the result sheets named in `result_sheet_mapping`. |
 | Models | `src/database/models/`: `core.py`, `structure.py`, `result_sets.py`, `global_results.py`, `element_results.py`, `joint_results.py`, `cache.py`, `pushover.py`; brace axials exist here already. |
 | Result types | `src/config/result_config.py`: `ResultTypeConfig(name, direction_suffix, unit, decimal_places, multiplier, y_label, plot_mode, color_scheme)` and the variant specs; the storage units are derived from `multiplier` and the importers in R1.1, never assumed. |
 | Tests | `tests/services/` (export writer, sections, pushover, result service, providers, cache invalidation), `tests/processing/`, `tests/integration/`, shared SQLite fixtures in `tests/conftest.py`; reference inputs under `test_input/` (`Typical NLTHA DES`, `Typical NLTHA MCE`, `Typical Pushover Results`, `Typical TH Data`, workbooks). |
@@ -181,6 +181,11 @@ document byte comparison and all ten represented tables' row comparisons.
   OPS's receipt states.
 - **Proof:** the test passes without edits to the importer. If it does not, the difference is a
   contract defect: report it to both lanes rather than patching around it.
+
+Owner decision, 2026-10-19: the OPS pilot workbook holds `IMPORT_DATA` and three presentation
+sheets, and the preview refused it for lacking `README`, `Result Sets`, `Load Cases` and
+`Stories`, which the contract never specified. Versioned packages now require only `IMPORT_DATA`;
+legacy workbooks keep the five-sheet check ([workbook rules](RESULT_PACKAGE.md#workbook-rules)).
 
 ### R6 — Documentation
 

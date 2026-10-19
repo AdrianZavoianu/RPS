@@ -226,7 +226,10 @@ refusal messages and producer guidance live in
 [JSON Schema 2020-12](docs/contracts/result_package_v0.schema.json).
 
 `import_preview.py` reassembles the chunked document and reports package version,
-producer and digest state. Contract refusals disable import in the dialog.
+producer and digest state. Contract refusals disable import in the dialog. A
+versioned package needs only its `IMPORT_DATA` sheet; a legacy workbook also needs
+`README`, `Result Sets`, `Load Cases` and `Stories`
+([workbook rules](docs/RESULT_PACKAGE.md#workbook-rules)).
 `ImportService.import_project_excel` validates the file again before project or
 catalog creation and before metadata/results writes. A document without
 `schema_version` uses the legacy path with a warning; no v0 rule refuses it.
@@ -496,17 +499,17 @@ Results
 
 ## 10. Testing
 
-- **798 tests** (0 skipped) as of 2026-08-21
+- **1,068 tests** collected as of 2026-10-19
 
 | Area | Tests |
 |------|-------|
-| `tests/processing/` | 340 |
-| `tests/gui/` | 180 |
+| `tests/processing/` | 422 |
+| `tests/gui/` | 272 |
 | `tests/utils/` | 107 |
-| `tests/services/` | 100 |
-| `tests/database/` | 25 |
+| `tests/services/` | 183 |
+| `tests/database/` | 37 |
 | `tests/config/` | 18 |
-| `tests/integration/` | 27 |
+| `tests/integration/` | 28 |
 | `tests/` root | 1 |
 
 Feature-level suites worth knowing about:
