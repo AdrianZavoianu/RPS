@@ -2,11 +2,13 @@
 
 import json
 import logging
+from io import BytesIO
 from pathlib import Path
 from typing import Callable, Optional
 
 import pandas as pd
 
+from services.exchange_receipt import RowCounts, configured_store, stage_import_receipt
 from services.import_models import ImportPreview, ImportProjectExcelOptions
 from services.import_database_json import (
     import_database_from_json as import_database_from_json_payload,
@@ -54,12 +56,17 @@ class ImportService:
             IOError: If file cannot be read
         """
         total_steps = 8
+        store = configured_store(options.store_dir)
+        workbook = options.excel_path.read_bytes() if store is not None else None
 
         # Step 1: Read import metadata
         if progress_callback:
             progress_callback("Reading import metadata...", 1, total_steps)
 
-        import_data_df = pd.read_excel(options.excel_path, sheet_name="IMPORT_DATA")
+        import_data_df = pd.read_excel(
+            BytesIO(workbook) if workbook is not None else options.excel_path,
+            sheet_name="IMPORT_DATA",
+        )
 
         # Concatenate all rows to reassemble the JSON (may be chunked)
         json_chunks = import_data_df["import_metadata"].tolist()
@@ -71,6 +78,12 @@ class ImportService:
         # Revalidate the file here even if a preview previously accepted it.
         refusals = validate(import_metadata)
         if refusals:
+            if store is not None:
+                try:
+                    stage_import_receipt(store, import_metadata, workbook, refusal=refusals[0])
+                except Exception as error:
+                    logger.exception("Import refused; receipt was not staged")
+                    raise ValueError(refusals[0]) from error
             raise ValueError(refusals[0])
         if is_legacy(import_metadata):
             logger.warning(LEGACY_WARNING)
@@ -97,13 +110,28 @@ class ImportService:
         if progress_callback:
             progress_callback("Importing database...", 4, total_steps)
 
-        self._import_database_from_json(
+        rows = self._import_database_from_json(
             context,
             import_metadata,
             lambda msg, curr, tot: (
                 progress_callback(msg, 4 + curr, total_steps) if progress_callback else None
             ),
         )
+
+        if store is not None:
+            try:
+                stage_import_receipt(
+                    store,
+                    import_metadata,
+                    workbook,
+                    context=context,
+                    mappings=self._import_context,
+                    rows=rows,
+                )
+            except Exception as error:
+                raise RuntimeError(
+                    f"Import succeeded, but the receipt was not staged: {error}"
+                ) from error
 
         # Step 8: Complete
         if progress_callback:
@@ -120,9 +148,9 @@ class ImportService:
         context: ProjectContext,
         import_metadata: dict,
         progress_callback: Optional[Callable] = None,
-    ) -> None:
+    ) -> RowCounts:
         """Import complete per-project database from JSON in IMPORT_DATA sheet."""
-        import_database_from_json_payload(
+        return import_database_from_json_payload(
             context,
             import_metadata,
             self._import_context,
