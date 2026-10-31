@@ -12,6 +12,7 @@ class ImportProjectExcelOptions:
     excel_path: Path
     new_project_name: Optional[str] = None  # If None, use name from Excel
     overwrite_existing: bool = False
+    store_dir: Optional[Path] = None
 
 
 @dataclass

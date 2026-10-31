@@ -43,6 +43,7 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 - Support project delete/archive via catalog metadata.
 
 ### Import
+- When a SIP project store is configured, stage a workbook and `rps.import-receipt.v1` for complete, partial, and package-refused imports, with actual row counts and explicit staging failures ([contract](docs/RESULT_PACKAGE.md#import-receipt-in-a-sip-project-store)).
 - Support single-file import and folder batch import.
 - Prescan folders to discover load cases, detect conflicts, and collect foundation joints.
 - Import NLTHA and pushover foundation vertical displacements without a manual

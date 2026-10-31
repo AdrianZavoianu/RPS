@@ -1,0 +1,7 @@
+{
+  "repository": "CGK",
+  "branch": "structure-graph/integration",
+  "commit": "2c199f36f865e443adfadd3fdd3b49ee9cfc8cb6",
+  "source_path": "tests/fixtures/geo_digest_cases.json",
+  "sha256": "28237b13d46246ec252ec99b0146d2f9e4d7c4dff5df804fd6b24a59d7e7fdb9"
+}

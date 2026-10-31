@@ -275,3 +275,91 @@ test and supports only this schema's keywords, because RPS declares no
 ```powershell
 pipenv run pytest tests/integration/test_result_package_ops_pilot.py -q
 ```
+
+## Import receipt in a SIP project store
+
+`ImportProjectExcelOptions.store_dir` selects a store; otherwise RPS uses
+`SIP_PROJECT_STORE`, the [CGK store contract](vendor/cgk-store-contract.md)
+default. An unset or empty environment variable disables receipts. No GUI
+configuration is added. With no store, the existing import path and refusals
+remain unchanged. Before reading the workbook or touching a database, RPS
+requires `project.json` to contain exactly `schema_version: "cgk.store.v1"`
+and a lowercase SHA-256 `identity` naming an existing `exchange/<identity>.json`.
+Invalid stores raise `Invalid SIP project store: <specific reason>` and import
+nothing; RPS does not initialize or repair stores.
+
+RPS owns the new `rps.import-receipt.v1` record. It follows CGK envelope v1:
+`producer` is `{app: "rps", version: <pyproject version>, commit: <checkout
+commit or null>}`, `created_utc` is the receipt's actual UTC creation time, and
+`inputs` is empty. The commit is determined locally without network or history
+changes. Payload fields are:
+
+| Field | Meaning |
+|---|---|
+| `package` | `{schema_version, digest, producer, provenance}` copied from the parsed document; absent blocks are null. Legacy documents always have null schema version and digest. |
+| `rps_project` | `{id, name, slug}` observed from the imported project; null on refusal. The ID is local to the project's database. |
+| `result_sets` | `[{id, name, analysis_type}]` observed from the created result sets, ordered by database ID; empty on refusal. The analysis type is the stored value, not an inference from the package. |
+| `rows` | Each of the ten normalized/cache categories below maps to `{imported: n, skipped: m}` for this import; empty on refusal. |
+| `outcome` | `complete` when no rows were skipped, `partial` when any were skipped, or `refused` when package validation refused the document. This is an import observation, not engineering acceptance. |
+| `refusal` | The exact first package validation refusal message, otherwise null. |
+
+The counted categories are `story_drifts`, `story_accelerations`, `story_forces`,
+`story_displacements`, `absolute_maxmin_drifts`, `quad_rotations`, `wall_shears`,
+`global_results_cache`, `element_results_cache`, and `joint_results_cache`.
+Counts come from the existing insertion branches; skipped is input rows minus
+imported rows. Missing categories have zero counts. Metadata tables and rows
+inside a cache matrix are not counted separately. Existing name resolution,
+category recovery, units, values, import results and database models are unchanged.
+
+`refs` has deterministic order: the workbook, then the package identity when
+available, then created result sets in database-ID order. Each entry is
+`{ref: <reference>, relation: <relation>}`:
+
+- The workbook is `{kind: "artifact", sha256: <SHA-256 of workbook bytes>,
+  media: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}`
+  with relation `artifact`.
+- A versioned package is `{kind: "native", app: "rps", scheme:
+  "result-package", id: null, digest: <document digest>, digest_contract:
+  "rps-package-v0"}` with relation `corresponds`. The declared digest is retained
+  even for a digest-mismatch or unsupported-version refusal. If a refused
+  document has no well-formed SHA-256 digest, its declaration remains in
+  `package.digest` but no unusable native reference is fabricated.
+- Each created result set is `{kind: "native", app: "rps", scheme:
+  "result-set", id: "<project slug>/<result set name>", digest: null,
+  digest_contract: null}` with relation `output`. All five native identity keys
+  are always present. Refused imports have no outputs.
+
+RPS captures the workbook bytes once and imports that captured workbook. It
+stages those exact bytes at `staging/artifacts/<raw-sha256>.xlsx` and the receipt
+at `staging/exchange/<D5>.json`. The receipt bytes are canonical D5: UTF-8,
+sorted keys, compact separators, integral floats normalized (including negative
+zero), no non-finite values or non-string keys. Unlike package canonicalization,
+D5 never removes a `digest` key. The local encoder is checked against all ten
+[vendored CGK digest cases](../tests/resources/cgk/geo_digest_cases.json), with
+their pinned source recorded in the adjacent `.source` file.
+
+Staging is create-only under CGK v1's single-writer rule. Identical existing
+files are accepted; conflicting bytes are refused. Both temporary files are
+prepared before publishing the workbook and then the receipt. Handled failures
+remove this attempt's new files and preserve pre-existing content. This is not
+a multi-file crash transaction. Only `cgk store import` publishes into the
+store's final directories; RPS does not publish or update an index.
+
+An otherwise identical receipt reuses its first creation time, found in staging
+or published exchange records, so retries produce identical bytes. Equivalent
+imports into fresh databases with the same project/result identities stage no
+extra files. Importing again into an unchanged database still encounters the
+base importer's duplicate-name constraint; receipts do not bypass it. After
+CGK consumes staging, a retry can recreate the identical staged pair for CGK to
+recognize as already published.
+
+Package validation refusals stage a `refused` receipt before raising the original
+`ValueError`; no project is created. If staging that refusal fails, the original
+message is preserved, the staging exception is chained, and an error is logged.
+Unreadable workbooks and database exceptions retain their existing failure path.
+If receipt building or staging fails after the database import commits, RPS
+raises `Import succeeded, but the receipt was not staged: <reason>` and does not
+emit the final success callback. It does not roll back an already committed
+import or claim that staging succeeded. Invalid JSON values in copied producer
+or provenance blocks cannot be encoded as a CGK record and follow this explicit
+staging-failure path.

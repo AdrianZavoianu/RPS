@@ -6,6 +6,7 @@ import logging
 from collections import defaultdict
 from typing import Callable, Optional
 
+from services.exchange_receipt import RowCounts
 from services.import_models import ImportMappings
 from services.project_service import ProjectContext
 from database.models import (
@@ -54,7 +55,7 @@ def import_database_from_json(
     import_metadata: dict,
     mappings: ImportMappings,
     progress_callback: Optional[Callable] = None,
-) -> None:
+) -> RowCounts:
     """Import complete per-project database from JSON in IMPORT_DATA sheet."""
     normalized_data = import_metadata.get("normalized_data", {})
     cache_data = import_metadata.get("cache_data", {})
@@ -380,6 +381,24 @@ def import_database_from_json(
 
         session.commit()
         logger.info("Database import complete")
+
+    # Count exactly the existing insertion branches; do not re-resolve names.
+    counts = {
+        "story_drifts": (drift_records, drift_count),
+        "story_accelerations": (accel_records, accel_count),
+        "story_forces": (force_records, force_count),
+        "story_displacements": (disp_records, disp_count),
+        "absolute_maxmin_drifts": (maxmin_records, imported_count),
+        "quad_rotations": (quad_records, quad_count),
+        "wall_shears": (wall_records, wall_count),
+        "global_results_cache": (global_cache_records, global_cache_count),
+        "element_results_cache": (element_cache_records, element_cache_count),
+        "joint_results_cache": (joint_cache_records, joint_cache_count),
+    }
+    return {
+        category: {"imported": count, "skipped": len(records) - count}
+        for category, (records, count) in counts.items()
+    }
 
 
 __all__ = ["import_database_from_json"]

@@ -19,6 +19,7 @@
 - Sessions via `database.session.project_session_factory` / `catalog_session_factory`
 - Controller dependencies typed in `gui.controllers.types`
 - Export pipeline lives in `services/export/`
+- Result-package imports optionally stage `rps.import-receipt.v1` and workbook artifacts through `services/exchange_receipt.py`; CGK publishes them ([contract](docs/RESULT_PACKAGE.md#import-receipt-in-a-sip-project-store)).
 
 ### Session Management
 - **GUI queries**: Route through `DataAccessService` with short-lived sessions via `_session_scope()`
