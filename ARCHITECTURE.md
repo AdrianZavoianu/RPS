@@ -14,6 +14,8 @@
 
 **Architecture**: Layered (UI → Service → Repository → Database)
 
+RPS owns the root `sas.app.json` (`sas.app.v1`), which SAS Structural Assembler reads to bind the RPS environment, probe capabilities, and dispatch headless `cli_sas` preview/import operations. Its authoritative schema is vendored unchanged from SAS commit `604e419` with provenance in `tests/fixtures/sas/`. Imports require an explicit CLI-owned data root, project name, exact sole workbook result-set name, and receipt store; existing services perform the import and stage `rps.import-receipt.v1`. See [the lane plan](docs/PLAN-sas-descriptor.md) for storage rebinding, outcomes, and the reasons native-project probing and desktop launch are undeclared.
+
 ### Layering Rules
 - UI/widgets do not talk directly to repositories; services own data access
 - Sessions via `database.session.project_session_factory` / `catalog_session_factory`

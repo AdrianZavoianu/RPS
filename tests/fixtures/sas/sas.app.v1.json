@@ -1,0 +1,435 @@
+{
+  "$defs": {
+    "Agent": {
+      "additionalProperties": false,
+      "properties": {
+        "mcp": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mcp"
+        },
+        "roles": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Roles"
+        },
+        "skills": {
+          "anyOf": [
+            {
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Skills"
+        }
+      },
+      "required": [
+        "skills",
+        "mcp",
+        "roles"
+      ],
+      "title": "Agent",
+      "type": "object"
+    },
+    "Command": {
+      "additionalProperties": false,
+      "properties": {
+        "argv": {
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Argv",
+          "type": "array"
+        }
+      },
+      "required": [
+        "argv"
+      ],
+      "title": "Command",
+      "type": "object"
+    },
+    "Environment": {
+      "additionalProperties": false,
+      "properties": {
+        "env": {
+          "patternProperties": {
+            "^[a-zA-Z_][a-zA-Z0-9_]*$": {
+              "type": "string"
+            }
+          },
+          "title": "Env",
+          "type": "object"
+        },
+        "interpreter": {
+          "pattern": "\\S",
+          "title": "Interpreter",
+          "type": "string"
+        },
+        "lockfiles": {
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Lockfiles",
+          "type": "array"
+        },
+        "manager": {
+          "enum": [
+            "uv",
+            "pipenv",
+            "venv",
+            "blender-extension"
+          ],
+          "title": "Manager",
+          "type": "string"
+        },
+        "packages": {
+          "items": {
+            "pattern": "^[A-Za-z_]\\w*(\\.[A-Za-z_]\\w*)*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Packages",
+          "type": "array"
+        },
+        "pythonpath": {
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Pythonpath",
+          "type": "array"
+        }
+      },
+      "required": [
+        "manager",
+        "interpreter",
+        "pythonpath",
+        "env",
+        "packages",
+        "lockfiles"
+      ],
+      "title": "Environment",
+      "type": "object"
+    },
+    "Launch": {
+      "additionalProperties": false,
+      "properties": {
+        "argv": {
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Argv",
+          "type": "array"
+        },
+        "readiness": {
+          "$ref": "#/$defs/Command"
+        },
+        "stop": {
+          "$ref": "#/$defs/Command"
+        }
+      },
+      "required": [
+        "argv",
+        "readiness",
+        "stop"
+      ],
+      "title": "Launch",
+      "type": "object"
+    },
+    "Operation": {
+      "additionalProperties": false,
+      "properties": {
+        "argv": {
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Argv",
+          "type": "array"
+        },
+        "effect": {
+          "enum": [
+            "read",
+            "stage",
+            "native-write"
+          ],
+          "title": "Effect",
+          "type": "string"
+        },
+        "gate": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Gate",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "inputs": {
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "params": {
+          "patternProperties": {
+            "^[A-Za-z0-9][A-Za-z0-9._-]*$": {
+              "enum": [
+                "path",
+                "record",
+                "artifact",
+                "text",
+                "number"
+              ],
+              "type": "string"
+            }
+          },
+          "title": "Params",
+          "type": "object"
+        },
+        "produces": {
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Produces",
+          "type": "array"
+        },
+        "store": {
+          "enum": [
+            "flag",
+            "env",
+            "positional",
+            "out-dir",
+            "preference",
+            "none"
+          ],
+          "title": "Store",
+          "type": "string"
+        },
+        "surface": {
+          "enum": [
+            "cli",
+            "gui"
+          ],
+          "title": "Surface",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "argv",
+        "params",
+        "inputs",
+        "produces",
+        "effect",
+        "gate",
+        "surface",
+        "store"
+      ],
+      "title": "Operation",
+      "type": "object"
+    },
+    "Prerequisite": {
+      "additionalProperties": false,
+      "properties": {
+        "argv": {
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Argv",
+          "type": "array"
+        },
+        "name": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "version_pattern": {
+          "pattern": "\\S",
+          "title": "Version Pattern",
+          "type": "string"
+        }
+      },
+      "required": [
+        "argv",
+        "name",
+        "version_pattern"
+      ],
+      "title": "Prerequisite",
+      "type": "object"
+    },
+    "ProjectProbe": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Field",
+          "type": "string"
+        },
+        "file": {
+          "pattern": "\\S",
+          "title": "File",
+          "type": "string"
+        },
+        "input": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Input",
+          "type": "string"
+        },
+        "matches_store_project_id": {
+          "default": false,
+          "title": "Matches Store Project Id",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "input",
+        "file",
+        "field"
+      ],
+      "title": "ProjectProbe",
+      "type": "object"
+    },
+    "Static": {
+      "additionalProperties": false,
+      "properties": {
+        "static": {
+          "pattern": "\\S",
+          "title": "Static",
+          "type": "string"
+        }
+      },
+      "required": [
+        "static"
+      ],
+      "title": "Static",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "agent": {
+      "$ref": "#/$defs/Agent"
+    },
+    "app": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "App",
+      "type": "string"
+    },
+    "capabilities": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Command"
+        },
+        {
+          "$ref": "#/$defs/Static"
+        }
+      ],
+      "title": "Capabilities"
+    },
+    "cli": {
+      "$ref": "#/$defs/Command"
+    },
+    "environment": {
+      "$ref": "#/$defs/Environment"
+    },
+    "launch": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Launch"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "operations": {
+      "items": {
+        "$ref": "#/$defs/Operation"
+      },
+      "title": "Operations",
+      "type": "array"
+    },
+    "os": {
+      "enum": [
+        "wsl",
+        "windows"
+      ],
+      "title": "Os",
+      "type": "string"
+    },
+    "prerequisites": {
+      "items": {
+        "$ref": "#/$defs/Prerequisite"
+      },
+      "title": "Prerequisites",
+      "type": "array"
+    },
+    "project": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProjectProbe"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "schema_version": {
+      "const": "sas.app.v1",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "app",
+    "os",
+    "environment",
+    "prerequisites",
+    "cli",
+    "capabilities",
+    "project",
+    "operations",
+    "launch",
+    "agent"
+  ],
+  "title": "Descriptor",
+  "type": "object"
+}

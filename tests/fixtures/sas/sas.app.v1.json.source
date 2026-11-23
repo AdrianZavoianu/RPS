@@ -1,0 +1,6 @@
+source: SAS repository (~/SoftDev/SAS, \\wsl.localhost\Ubuntu-22.04\home\az\SoftDev\SAS)
+branch: assembler/integration
+commit: 604e419 (merge of assembler/s1-core 6802283)
+path: schemas/sas.app.v1.json (generated from src/sas/contracts.py by tools/gen_schemas.py)
+raw_sha256: a90b11b14b4162ccc80ed60ae5a230d525366dd3863982e4feebe355edb18150
+role: vendored descriptor schema; SAS is authoritative

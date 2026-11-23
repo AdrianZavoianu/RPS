@@ -1,0 +1,54 @@
+{
+  "schema_version": "sas.app.v1",
+  "app": "rps",
+  "os": "windows",
+  "environment": {
+    "manager": "pipenv",
+    "interpreter": "Scripts/python.exe",
+    "pythonpath": ["src"],
+    "env": {},
+    "packages": ["cli_sas"],
+    "lockfiles": ["Pipfile.lock"]
+  },
+  "prerequisites": [],
+  "cli": {"argv": ["{python}", "-m", "cli_sas"]},
+  "capabilities": {"argv": ["{python}", "-m", "cli_sas", "capabilities"]},
+  "project": null,
+  "operations": [
+    {
+      "id": "capabilities",
+      "argv": ["{python}", "-m", "cli_sas", "capabilities"],
+      "params": {},
+      "inputs": [],
+      "produces": [],
+      "effect": "read",
+      "gate": "none",
+      "surface": "cli",
+      "store": "none"
+    },
+    {
+      "id": "preview",
+      "argv": ["{python}", "-m", "cli_sas", "preview", "{source}"],
+      "params": {"source": "path"},
+      "inputs": ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "rps.result-package.v0"],
+      "produces": [],
+      "effect": "read",
+      "gate": "none",
+      "surface": "cli",
+      "store": "none"
+    },
+    {
+      "id": "import",
+      "argv": ["{python}", "-m", "cli_sas", "import", "{source}", "--data-root", "{data_root}", "--project", "{project}", "--result-set", "{result_set}", "--store", "@store"],
+      "params": {"source": "path", "data_root": "path", "project": "text", "result_set": "text"},
+      "inputs": ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "rps.result-package.v0"],
+      "produces": ["rps.import-receipt.v1"],
+      "effect": "native-write",
+      "gate": "none",
+      "surface": "cli",
+      "store": "flag"
+    }
+  ],
+  "launch": null,
+  "agent": {"skills": null, "mcp": null, "roles": null}
+}
