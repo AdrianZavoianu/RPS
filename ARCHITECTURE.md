@@ -14,7 +14,45 @@
 
 **Architecture**: Layered (UI → Service → Repository → Database)
 
-RPS owns the root `sas.app.json` (`sas.app.v1`), which SAS Structural Assembler reads to bind the RPS environment, probe capabilities, and dispatch headless `cli_sas` preview/import operations. Its authoritative schema is vendored unchanged from SAS commit `604e419` with provenance in `tests/fixtures/sas/`. Imports require an explicit CLI-owned data root, project name, exact sole workbook result-set name, and receipt store; existing services perform the import and stage `rps.import-receipt.v1`. See [the lane plan](docs/PLAN-sas-descriptor.md) for storage rebinding, outcomes, and the reasons native-project probing and desktop launch are undeclared.
+RPS owns the root `sas.app.json` (`sas.app.v1`), which SAS Structural Assembler
+reads to bind the environment, probe capabilities, dispatch headless `cli_sas`
+preview/import operations, and open native review windows. The app, launch-context
+and readiness schemas are vendored byte-for-byte from SAS
+`e55799368a9bd6b8a8e6174ba827f960627a844b`, with provenance in
+`tests/fixtures/sas/`. The repository-bound launcher uses those pinned schemas
+with calendar-aware date-time validation; no schema dependency or network fetch
+is required. Imports still require an explicit CLI-owned data root, project name,
+sole workbook result-set name and receipt store.
+
+### SAS native launch
+
+`python -m rps_sas_launch open <context.json>` validates the immutable job
+context and binds `config.runtime_paths` before storage or GUI singleton imports.
+`artifact` targets open a read-only workbook snapshot verified by raw SHA-256.
+`rps.import-receipt.v1` targets require a complete canonical receipt, its verified
+workbook, the selector's `target_path`, CLI root marker, existing catalog and
+project database, and matching native project/result-set identities. Open never
+imports. Existing-only SQLite URI connections cover UI and worker sessions and
+skip `create_all` and legacy database renames. Native-project probing remains
+undeclared; SAS resolves the reviewed workbook or completed import receipt.
+
+Each supervised process owns one job. Data is the completed import's job root;
+settings, logs and atomic readiness state are under
+`<workspace>/.rps/launches/<instance_id>/`. Preview creates no database. There is
+no listening port or bearer token. State includes the immutable context hash and
+recent window observations. `readiness` prints one `sas.readiness.v1` JSON
+document and reports the observed target only after UI loading and selection
+checks. Foreign/stale evidence is unknown; a different selected set withdraws
+the receipt association. Build identity includes the RPS version and source hash.
+Receipt identity is an import observation, not a numerical immutability claim.
+
+Windows SAS Down owns the process witness and posts WM_CLOSE. The direct `stop`
+command refuses on stderr and directs callers to `sas down rps`. The launch
+observer protects the project and its dialogs against external close while a
+dialog, unsaved session change or worker needs attention; explicit dialog
+Save/Cancel remains available. Clean windows close normally. See
+[the launch plan](docs/PLAN-sas-launch.md) for U50 differences, offline evidence
+and coordinator-owned desktop qualification.
 
 ### Layering Rules
 - UI/widgets do not talk directly to repositories; services own data access

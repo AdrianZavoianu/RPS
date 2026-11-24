@@ -22,6 +22,7 @@ from database.session import (
 from database.catalog_repository import CatalogProjectRepository
 from database.repositories import ProjectRepository, ResultSetRepository
 from utils.slug import slugify
+from config.runtime_paths import paths
 
 
 @dataclass
@@ -47,11 +48,31 @@ class ProjectSummary:
     result_sets: int = 0
 
 
+def verify_receipt_selection(context: ProjectContext, project: dict, result_set: dict) -> None:
+    """Check an import observation against current native identities without writes."""
+    from database.models import Project, ResultSet
+
+    with context.session() as session:
+        saved = session.get(Project, project["id"])
+        result = session.get(ResultSet, result_set["id"])
+        if saved is None or saved.name != project["name"]:
+            raise ValueError("Native project differs from the receipt")
+        if (
+            result is None
+            or result.project_id != saved.id
+            or result.name != result_set["name"]
+            or result.analysis_type != result_set["analysis_type"]
+        ):
+            raise ValueError("Native result set differs from the receipt")
+
+
 def _migrate_old_database_if_needed(db_path: Path) -> None:
     """Migrate old project.db to {slug}.db if it exists.
 
     This provides automatic migration when accessing projects with old naming.
     """
+    if paths().existing_only:
+        return
     old_db_path = db_path.parent / "project.db"
     if old_db_path.exists() and not db_path.exists():
         old_db_path.rename(db_path)
@@ -284,7 +305,7 @@ def delete_project_context(name: str) -> bool:
     if project_folder.exists():
         try:
             shutil.rmtree(project_folder)
-        except Exception as e:
+        except Exception:
             # On Windows, files might still be locked. Try again after a brief pause.
             time.sleep(0.2)
             gc.collect()

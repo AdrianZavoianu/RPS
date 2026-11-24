@@ -8,9 +8,10 @@ from logging import Handler
 from pathlib import Path
 from typing import Optional
 
+from config.runtime_paths import paths
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-LOG_DIR = PROJECT_ROOT / "data" / "logs"
-LOG_DIR.mkdir(parents=True, exist_ok=True)
+LOG_DIR = paths().state / "logs"
 DEFAULT_LOG_FILE = LOG_DIR / "rps.log"
 
 _CONFIGURED = False

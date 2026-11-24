@@ -15,11 +15,23 @@ from gui.icon_utils import set_app_icons
 from utils.logging_utils import setup_logging
 
 
-def main():
-    """Main application entry point."""
+def create_application(argv: list[str]) -> QApplication:
+    """Initialize the common native appearance without opening application data."""
     QApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
     )
+    set_windows_app_id("StructuralEng.RPS.App.1.0")
+    app = QApplication(argv)
+    app.setApplicationName("Results Processing System")
+    app.setOrganizationName("StructuralEngineering")
+    app.setFont(QFont("Segoe UI", 10))
+    set_app_icons(app)
+    app.setStyleSheet(get_stylesheet())
+    return app
+
+
+def main():
+    """Main application entry point."""
     # Run against the exact installed resources without touching project data.
     if "--verify-icons" in sys.argv:
         import argparse
@@ -43,23 +55,7 @@ def main():
     # Initialize database (create tables if they don't exist)
     init_db()
 
-    # Set Windows-specific app ID for taskbar
-    set_windows_app_id("StructuralEng.RPS.App.1.0")
-
-    # Create Qt application
-    app = QApplication(sys.argv)
-    app.setApplicationName("Results Processing System")
-    app.setOrganizationName("StructuralEngineering")
-
-    # Set modern font
-    font = QFont("Segoe UI", 10)
-    app.setFont(font)
-
-    # Set application icon
-    set_app_icons(app)
-
-    # Apply modern dark theme stylesheet
-    app.setStyleSheet(get_stylesheet())
+    app = create_application(sys.argv)
 
     # Create and show main window
     window = MainWindow()

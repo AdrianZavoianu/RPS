@@ -49,6 +49,10 @@
       "store": "flag"
     }
   ],
-  "launch": null,
+  "launch": {
+    "argv": ["{python}", "-m", "rps_sas_launch", "open", "{launch_context}"],
+    "readiness": {"argv": ["{python}", "-m", "rps_sas_launch", "readiness", "{launch_context}"]},
+    "stop": {"argv": ["{python}", "-m", "rps_sas_launch", "stop", "{launch_context}"]}
+  },
   "agent": {"skills": null, "mcp": null, "roles": null}
 }

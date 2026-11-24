@@ -1,0 +1,6 @@
+source: SAS repository (/home/az/SoftDev/SAS)
+branch: ui/integration
+commit: e55799368a9bd6b8a8e6174ba827f960627a844b
+path: schemas/sas.readiness.v1.json
+raw_sha256: ff1e9b99f4abfbc51411416321d1a883f5f8f4845d65c139326a004b94b272f8
+role: vendored launch contract; SAS is authoritative
