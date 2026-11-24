@@ -1,0 +1,164 @@
+{
+  "$defs": {
+    "LaunchFile": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "pattern": "^(?:/|[A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/\\s]+\\\\[^\\\\/\\s]+)[^\\x00\\r\\n]*$",
+          "title": "Path",
+          "type": "string"
+        },
+        "raw_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Raw Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "raw_sha256"
+      ],
+      "title": "LaunchFile",
+      "type": "object"
+    },
+    "LaunchTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "id_or_digest": {
+          "pattern": "\\S",
+          "title": "Id Or Digest",
+          "type": "string"
+        },
+        "kind": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id_or_digest"
+      ],
+      "title": "LaunchTarget",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "app_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+      "title": "App Id",
+      "type": "string"
+    },
+    "created_utc": {
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?(?:Z|\\+00:00)$",
+      "title": "Created Utc",
+      "type": "string"
+    },
+    "instance_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+      "title": "Instance Id",
+      "type": "string"
+    },
+    "interpreter": {
+      "pattern": "^(?:/|[A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/\\s]+\\\\[^\\\\/\\s]+)[^\\x00\\r\\n]*$",
+      "title": "Interpreter",
+      "type": "string"
+    },
+    "ports": {
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[A-Za-z0-9][A-Za-z0-9._-]*$": {
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "title": "Ports",
+      "type": "object"
+    },
+    "resolution_d5": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Resolution D5",
+      "type": "string"
+    },
+    "root": {
+      "pattern": "^(?:/|[A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/\\s]+\\\\[^\\\\/\\s]+)[^\\x00\\r\\n]*$",
+      "title": "Root",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "sas.launch-context.v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "store_identity": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Store Identity",
+      "type": "string"
+    },
+    "store_path": {
+      "pattern": "^(?:/|[A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/\\s]+\\\\[^\\\\/\\s]+)[^\\x00\\r\\n]*$",
+      "title": "Store Path",
+      "type": "string"
+    },
+    "target": {
+      "$ref": "#/$defs/LaunchTarget"
+    },
+    "target_inputs": {
+      "additionalProperties": false,
+      "minProperties": 1,
+      "patternProperties": {
+        "^[A-Za-z0-9][A-Za-z0-9._-]*$": {
+          "$ref": "#/$defs/LaunchFile"
+        }
+      },
+      "title": "Target Inputs",
+      "type": "object"
+    },
+    "target_path": {
+      "pattern": "^(?:/|[A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/\\s]+\\\\[^\\\\/\\s]+)[^\\x00\\r\\n]*$",
+      "title": "Target Path",
+      "type": "string"
+    },
+    "target_source": {
+      "enum": [
+        "reviewed-plan",
+        "verified-artifact",
+        "completed-step"
+      ],
+      "title": "Target Source",
+      "type": "string"
+    },
+    "workspace_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+      "title": "Workspace Id",
+      "type": "string"
+    },
+    "workspace_path": {
+      "pattern": "^(?:/|[A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/\\s]+\\\\[^\\\\/\\s]+)[^\\x00\\r\\n]*$",
+      "title": "Workspace Path",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "instance_id",
+    "workspace_id",
+    "workspace_path",
+    "resolution_d5",
+    "app_id",
+    "root",
+    "interpreter",
+    "store_path",
+    "store_identity",
+    "target",
+    "target_source",
+    "ports",
+    "created_utc"
+  ],
+  "title": "LaunchContext",
+  "type": "object"
+}

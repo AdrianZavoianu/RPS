@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from io import BytesIO
 from pathlib import Path
 
 import pandas as pd
@@ -14,7 +15,27 @@ from services.result_package import LEGACY_WARNING, digest, is_legacy, validate
 logger = logging.getLogger(__name__)
 
 
-def preview_import(excel_path: Path) -> ImportPreview:
+def workbook_document(workbook: bytes) -> dict:
+    """Read the metadata from the same immutable bytes shown in a launch review."""
+    frame = pd.read_excel(BytesIO(workbook), sheet_name="IMPORT_DATA")
+    document = json.loads("".join(str(x) for x in frame["import_metadata"] if pd.notna(x)))
+    if not isinstance(document, dict):
+        raise ValueError("IMPORT_DATA must contain a JSON object")
+    return document
+
+
+def workbook_rows(document: dict) -> dict[str, int]:
+    """Count input rows, never inferred engineering entities or imported rows."""
+    rows = {}
+    for group in ("normalized_data", "cache_data"):
+        for category, values in document.get(group, {}).items():
+            if not isinstance(values, list):
+                raise ValueError(f"{group}.{category} must contain workbook rows")
+            rows[f"{group}.{category}"] = len(values)
+    return rows
+
+
+def preview_import(excel_path: Path | bytes) -> ImportPreview:
     """Preview Excel file before importing.
 
     Validates file structure and returns summary without creating project.
@@ -23,6 +44,8 @@ def preview_import(excel_path: Path) -> ImportPreview:
     can_import = True
 
     try:
+        if isinstance(excel_path, bytes):
+            excel_path = BytesIO(excel_path)
         # Read IMPORT_DATA sheet (may be split across multiple rows)
         import_data_df = pd.read_excel(excel_path, sheet_name="IMPORT_DATA")
 
@@ -63,6 +86,8 @@ def preview_import(excel_path: Path) -> ImportPreview:
 
         # A versioned package is its IMPORT_DATA document; other sheets are the
         # producer's presentation. Legacy workbooks keep the original layout check.
+        if isinstance(excel_path, BytesIO):
+            excel_path.seek(0)
         with pd.ExcelFile(excel_path) as xl_file:
             sheet_names = xl_file.sheet_names
         logger.debug("Preview Excel sheets: %s", sheet_names)

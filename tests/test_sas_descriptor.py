@@ -18,68 +18,12 @@ DESCRIPTOR = json.loads((ROOT / "sas.app.json").read_bytes())
 
 
 def check(value, schema: dict, path: str = "$") -> None:
-    """Assert every validation keyword used by this pinned schema; fail closed."""
-    supported = {
-        "$schema",
-        "$defs",
-        "$ref",
-        "title",
-        "default",
-        "type",
-        "properties",
-        "patternProperties",
-        "required",
-        "additionalProperties",
-        "items",
-        "minItems",
-        "anyOf",
-        "enum",
-        "const",
-        "pattern",
-    }
-    assert not schema.keys() - supported, f"{path}: unsupported schema keyword"
-    if "$ref" in schema:
-        assert schema["$ref"].startswith("#/$defs/")
-        check(value, SCHEMA["$defs"][schema["$ref"].split("/")[-1]], path)
-    if "anyOf" in schema:
-        for alternative in schema["anyOf"]:
-            try:
-                check(value, alternative, path)
-            except AssertionError:
-                continue
-            break
-        else:
-            raise AssertionError(f"{path}: no anyOf alternative matched")
-    if "type" in schema:
-        types = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
-        assert type(value) is types[schema["type"]], f"{path}: wrong type"
-    if "enum" in schema:
-        assert value in schema["enum"], f"{path}: bad enum"
-    if "const" in schema:
-        assert value == schema["const"], f"{path}: bad const"
-    if isinstance(value, str) and "pattern" in schema:
-        assert re.search(schema["pattern"], value), f"{path}: bad pattern"
-    if isinstance(value, list):
-        assert len(value) >= schema.get("minItems", 0), f"{path}: too few items"
-        for index, item in enumerate(value):
-            check(item, schema.get("items", {}), f"{path}[{index}]")
-    if isinstance(value, dict):
-        assert set(schema.get("required", [])) <= value.keys(), f"{path}: missing required field"
-        properties = schema.get("properties", {})
-        patterns = schema.get("patternProperties", {})
-        for key, item in value.items():
-            matched = key in properties
-            if matched:
-                check(item, properties[key], f"{path}.{key}")
-            for pattern, child in patterns.items():
-                if re.search(pattern, key):
-                    matched = True
-                    check(item, child, f"{path}.{key}")
-            if not matched:
-                additional = schema.get("additionalProperties", True)
-                assert additional is not False, f"{path}: unknown key {key}"
-                if isinstance(additional, dict):
-                    check(item, additional, f"{path}.{key}")
+    from rps_sas_launch import validate_schema
+
+    try:
+        validate_schema(value, schema)
+    except ValueError as error:
+        raise AssertionError(f"{path}: {error}") from error
 
 
 def check_model_constraints(descriptor: dict) -> None:
@@ -107,10 +51,23 @@ def test_descriptor_and_provenance():
     check(DESCRIPTOR, SCHEMA)
     check_model_constraints(DESCRIPTOR)
     source = FIXTURE.with_suffix(".json.source").read_text(encoding="utf-8")
-    assert "commit: 604e419" in source
+    assert "commit: e55799368a9bd6b8a8e6174ba827f960627a844b" in source
     assert f"raw_sha256: {hashlib.sha256(FIXTURE.read_bytes()).hexdigest()}" in source
     assert DESCRIPTOR["os"] == "windows"
     assert DESCRIPTOR["environment"]["interpreter"] == "Scripts/python.exe"
+    for command in ("open", "readiness", "stop"):
+        block = DESCRIPTOR["launch"] if command == "open" else DESCRIPTOR["launch"][command]
+        assert block["argv"] == ["{python}", "-m", "rps_sas_launch", command, "{launch_context}"]
+
+
+@pytest.mark.parametrize("name", ["sas.app.v1", "sas.launch-context.v1", "sas.readiness.v1"])
+def test_launch_schema_provenance(name):
+    fixture = FIXTURE.parent / f"{name}.json"
+    source = fixture.with_suffix(".json.source").read_text(encoding="utf-8")
+    assert "branch: ui/integration" in source
+    assert "commit: e55799368a9bd6b8a8e6174ba827f960627a844b" in source
+    assert f"path: schemas/{name}.json" in source
+    assert f"raw_sha256: {hashlib.sha256(fixture.read_bytes()).hexdigest()}" in source
 
 
 @pytest.mark.parametrize(

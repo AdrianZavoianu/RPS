@@ -70,6 +70,26 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
   with a warning and their existing sheet check. See
   [the contract](docs/RESULT_PACKAGE.md).
 
+### SAS job review
+- Open the exact published workbook in a native read-only preview, showing
+  package validation, warnings, raw SHA-256 and observed IMPORT_DATA row counts.
+  Counts retain workbook granularity; cache matrices are not expanded into
+  inferred entities or imported-row counts.
+- Open a completed import receipt at its witnessed job data root, selecting the
+  receipt's existing result set by ID and analysis context. Display receipt and
+  workbook identities and observed imported/skipped counts. Open never imports.
+- Report Running only for the actually loaded target. Missing data, changed
+  bytes, mismatched native identities and foreign instance evidence must be
+  distinguishable refusals. Navigation away withdraws the receipt association.
+- Two jobs on one checkout have independent databases, settings, logs and
+  lifecycle state. Closing one must leave the other running.
+- SAS Down preserves pending edits and active operations. The owner resolves
+  open dialogs or edits before closing; no forced termination is offered.
+- Success measures: schema-valid readiness, exact non-first result-set selection,
+  unchanged store/databases on Open, verified row granularity, simultaneous-job
+  isolation and clean/refused close tests. Native supervisor timing and desktop
+  behavior require coordinator acceptance after implementation review.
+
 ### Processing and data model
 - Normalize results into ORM tables and build cache tables for fast queries.
 - Maintain global, element, joint, max/min, and time-series caches.

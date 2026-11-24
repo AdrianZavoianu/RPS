@@ -7,6 +7,9 @@
           "anyOf": [
             {
               "items": {
+                "not": {
+                  "pattern": "\\{(?:launch_context|port(?:\\.[A-Za-z0-9][A-Za-z0-9._-]*)?)\\}"
+                },
                 "pattern": "\\S",
                 "type": "string"
               },
@@ -165,11 +168,36 @@
       "title": "Launch",
       "type": "object"
     },
+    "NonLaunchCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "argv": {
+          "items": {
+            "not": {
+              "pattern": "\\{(?:launch_context|port(?:\\.[A-Za-z0-9][A-Za-z0-9._-]*)?)\\}"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Argv",
+          "type": "array"
+        }
+      },
+      "required": [
+        "argv"
+      ],
+      "title": "NonLaunchCommand",
+      "type": "object"
+    },
     "Operation": {
       "additionalProperties": false,
       "properties": {
         "argv": {
           "items": {
+            "not": {
+              "pattern": "\\{(?:launch_context|port(?:\\.[A-Za-z0-9][A-Za-z0-9._-]*)?)\\}"
+            },
             "pattern": "\\S",
             "type": "string"
           },
@@ -267,6 +295,9 @@
       "properties": {
         "argv": {
           "items": {
+            "not": {
+              "pattern": "\\{(?:launch_context|port(?:\\.[A-Za-z0-9][A-Za-z0-9._-]*)?)\\}"
+            },
             "pattern": "\\S",
             "type": "string"
           },
@@ -355,7 +386,7 @@
     "capabilities": {
       "anyOf": [
         {
-          "$ref": "#/$defs/Command"
+          "$ref": "#/$defs/NonLaunchCommand"
         },
         {
           "$ref": "#/$defs/Static"
@@ -364,7 +395,7 @@
       "title": "Capabilities"
     },
     "cli": {
-      "$ref": "#/$defs/Command"
+      "$ref": "#/$defs/NonLaunchCommand"
     },
     "environment": {
       "$ref": "#/$defs/Environment"
