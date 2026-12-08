@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from .excel_parser import ExcelParser
-from .data_deleter import TASK_CACHE_RESULT_TYPES
+from .import_tasks import TASK_CACHE_RESULT_TYPES
 
 
 @dataclass
@@ -362,10 +362,7 @@ def detect_existing_result_set_conflicts(
                 task_available = task_sheets_available(
                     task, lambda sheet_name: sheet_name in available_sheets
                 )
-                if (
-                    task.label == "Vertical Displacements"
-                    and "Vertical Displacements" in available_sheets
-                ):
+                if task.load_case_sheet and task.load_case_sheet in available_sheets:
                     task_available = True
                 if not task_available:
                     continue
@@ -373,8 +370,8 @@ def detect_existing_result_set_conflicts(
                 task_cases: Set[str] = set()
                 for sheet_name in task.sheets:
                     task_cases.update(file_sheets.get(sheet_name, []))
-                if task.label == "Vertical Displacements":
-                    task_cases.update(file_sheets.get("Vertical Displacements", []))
+                if task.load_case_sheet:
+                    task_cases.update(file_sheets.get(task.load_case_sheet, []))
 
                 for load_case in (
                     selected_load_cases & task_cases & existing_by_task.get(task.label, set())

@@ -29,7 +29,7 @@ from .import_preparation import (
 from .data_importer import DataImporter
 from .base_importer import BaseFolderImporter
 from .import_stats import ImportStatsAggregator
-from .import_tasks import DEFAULT_IMPORT_TASKS, ImportTask
+from .import_tasks import DEFAULT_IMPORT_TASKS, TARGET_SHEETS, ImportTask
 from .import_runner import task_sheets_available
 from . import import_logging
 
@@ -40,37 +40,6 @@ logger = logging.getLogger(__name__)
 # workbook, failing reads from an open project window with "database is locked" (plan R8, E1).
 # A ceiling, not an allocation; connection-local, so it ends with the session.
 WORKBOOK_CACHE_KIB = 262144
-
-TARGET_SHEETS: Dict[str, List[str]] = {
-    "Story Drifts": ["Story Drifts"],
-    "Diaphragm Accelerations": [
-        "Story Accelerations"
-    ],  # Using Diaphragm Accelerations sheet (newer ETABS format)
-    "Story Forces": ["Story Forces"],
-    "Joint Displacements": [
-        "Floors Displacements",  # story-level displacements
-        "Joint Displacements",  # per-joint displacements (story-scoped views)
-        "Vertical Displacements",  # explicit or auto-detected foundation joints
-    ],
-    "Pier Forces": ["Pier Forces"],
-    # Columns sheet supplies both shears and axial compression envelopes.
-    "Element Forces - Columns": ["Column Forces", "Column Axials"],
-    "Element Forces - Braces": ["Brace Axials"],
-    # Fiber Hinge States sheet supplies column rotations (R2, R3).
-    "Fiber Hinge States": ["Column Rotations"],
-    # Hinge States contains independent beam, wall, and brace hinge families.
-    "Hinge States": [
-        "Beam Rotations",
-        "Wall Shear Hinges",
-        "Brace Axial Hinges",
-    ],
-    "Quad Strain Gauge - Rotation": ["Quad Rotations"],
-    "Soil Pressures": ["Soil Pressures"],  # Foundation soil pressures
-    "Joint Reactions": ["Joint Reactions"],
-    "Joint Drifts": ["Joint Drifts"],
-    "Joint Accelerations - Absolute": ["Joint Accelerations"],
-    "Joint Accelerations": ["Joint Accelerations"],
-}
 
 
 class EnhancedFolderImporter(BaseFolderImporter):
@@ -247,15 +216,15 @@ class EnhancedFolderImporter(BaseFolderImporter):
         for sheet_name in task.sheets:
             load_cases.update(file_sheets.get(sheet_name, []))
 
-        if task.label == "Vertical Displacements":
-            load_cases.update(file_sheets.get("Vertical Displacements", []))
+        if task.load_case_sheet:
+            load_cases.update(file_sheets.get(task.load_case_sheet, []))
 
         return load_cases
 
     @staticmethod
     def _task_sheet_available(task: ImportTask, file_sheets: Dict[str, List[str]]) -> bool:
         available_sheets = set(file_sheets)
-        if task.label == "Vertical Displacements" and "Vertical Displacements" in available_sheets:
+        if task.load_case_sheet and task.load_case_sheet in available_sheets:
             return True
         return task_sheets_available(task, lambda sheet_name: sheet_name in available_sheets)
 

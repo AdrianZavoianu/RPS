@@ -10,7 +10,7 @@ from PyQt6.QtCore import QThread, pyqtSignal
 
 from processing.import_preparation import ImportPreparationService, PrescanResult
 from services.project_service import ProjectContext
-from processing.folder_importer import TARGET_SHEETS
+from processing.import_tasks import TARGET_SHEETS
 
 logger = logging.getLogger(__name__)
 

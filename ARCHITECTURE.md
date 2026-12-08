@@ -319,17 +319,21 @@ requires no model, migration or dependency change.
   restraint. Joint names retain first-appearance order.
 - Prescan collects explicit or detected foundation joints across files.
   A folder import hands the shared list to each workbook's import, where a
-  populated local Fou list still takes precedence. The normal task loop imports vertical displacements once,
-  before cache generation, requiring only `Joint Displacements`.
+  populated local Fou list still takes precedence. The normal task loop imports
+  vertical displacements once, before cache generation, requiring only
+  `Joint Displacements`.
 - Joint results stored in `JointResultsCache`
 - NLTHA `Joint Reactions` imports every joint present on the sheet and writes FZ
   Max/Min envelopes directly to `JointReactions_Max` / `JointReactions_Min` caches;
   a `Fou` sheet is not required.
-- Sheet -> task mapping lives in `TARGET_SHEETS` (`processing/folder_importer.py`);
-  `DEFAULT_IMPORT_TASKS` (`processing/import_tasks.py`) names each task's importer
-  (global, element or foundation) and method. One `DataImporter` runs them; a folder
-  import limits each task to the load cases it assigns the workbook
-  (`allowed_load_cases_by_task`), and a task it does not name imports nothing.
+- `DEFAULT_IMPORT_TASKS` (`processing/import_tasks.py`) is the one list of NLTHA import
+  tasks: each names its sheets, its importer (global, element or foundation) and method,
+  the result table a replaced load case is deleted from, and its display-cache result
+  types. The prescan's sheet map (`TARGET_SHEETS`), the existing-data check
+  (`TASK_CACHE_RESULT_TYPES`) and `LoadCaseDataDeleter` derive from it. One
+  `DataImporter` runs the tasks; a folder import limits each task to the load cases it
+  assigns the workbook (`allowed_load_cases_by_task`), and a task it does not name
+  imports nothing.
   Tasks listing alternative sheet names set `require_all_sheets=False`
   (e.g. "Joint Accelerations - Absolute" / "Joint Accelerations")
 

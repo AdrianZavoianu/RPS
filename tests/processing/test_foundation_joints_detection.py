@@ -454,7 +454,7 @@ def test_no_displacements_or_manual_list_resolves_no_joints(workbook_parser):
 
 
 def test_prescan_detects_without_fou_and_reads_uppercase_manual_only_file(tmp_path):
-    from processing.folder_importer import TARGET_SHEETS
+    from processing.import_tasks import TARGET_SHEETS
     from processing.import_preparation import ImportPreparationService
 
     detected = _write_foundation_workbook(tmp_path / "detected.xlsx")
