@@ -555,6 +555,46 @@ merges `ui/integration`). Lanes run in `.worktrees/RPS-<lane>` on branches `refa
 
 | Lane | Worktree | Branch | Thread id | Status | Verification | Acceptance |
 |---|---|---|---|---|---|---|
-| s1-gui-dead | `.worktrees/RPS-s1-gui-dead` | `refactor/s1-gui-dead` | | cancelled: stopped by the low-memory reaper about 2 min in, no edits | | pending |
-| s1-proc-dead | `.worktrees/RPS-s1-proc-dead` | `refactor/s1-proc-dead` | | cancelled: stopped by the low-memory reaper about 1 min in, no edits | | pending |
-| s1-svc-dead | `.worktrees/RPS-s1-svc-dead` | `refactor/s1-svc-dead` | | queued | | pending |
+| s1-gui-dead | `.worktrees/RPS-s1-gui-dead` | `refactor/s1-gui-dead` | `01a25606-6382-7720-8dda-316b676d982b` | stopped twice by the low-memory reaper; the partial edits were complete enough to review | coordinator: GUI+integration+root 402 passed, other packages 828 passed; flake8 adds no finding; black clean | accepted, merged `656f725` |
+| s1-proc-dead | | | | cancelled (reaper); done by the coordinator in the main checkout instead | see Results | n/a |
+| s1-svc-dead | | | | not launched (memory); done by the coordinator in the main checkout instead | see Results | n/a |
+
+Lanes were abandoned after S1's first lane: the machine had about 2.5-4 GB free, and each Codex
+lane plus its test run crossed the reaper's limit. Later stages run in the main checkout, one
+commit per change, with the gate run in the foreground.
+
+## Results
+
+**S0** (2026-12-09). `ui/integration` merged into `refactor/general`; hygiene check allows
+`.worktrees`. Post-merge baseline: 1,256 passed, 0 failed.
+
+**S1** (2026-12-09), `4ef3dc7..41590a2`:
+- Deleted under the contract, one commit per area: GUI (`20d5008`), processing (`b0f0c38`,
+  `f335403`), utils/config/scripts (`a678757`), database and data access (`82314e9`), export
+  (`9bd76e0`), the sheet-based result importer (`e870e6a`), unreachable overrides and
+  parameters (`d43914a`), and the test-only wrappers a second name scan found (`c8f721f`).
+  Each commit message lists the deleted symbols and tests.
+- R13 removals: folder import needs a ticked load case and the legacy `FolderImporter` is gone
+  (`2423aea`); the Home-tab single-file import is gone (`2b76a0a`). Side fix: the import worker
+  now passes the imported result set id, so the
+  project window invalidates that set instead of every cache.
+- Tooling: `pyqt6-tools` removed, `alembic` dev-only and out of `RPS.spec`, isort/mypy config
+  dropped (`387e5e4`); flake8 zero (`4310be0`); CI workflow (`4dce725`, not yet run: nothing
+  pushed).
+- Gate at `4310be0`: pytest 1,112 passed, 0 failed (1,256 at S0; the difference is the deleted
+  tests named in the commits plus two new folder-import tests); `pipenv run flake8` 0 findings;
+  `black --check src tests` clean; `pip check` clean after removing the dropped packages from
+  the venv (pip warns about a leftover `~umpy` directory from an interrupted numpy install).
+- Scans: import reachability from `main` finds no orphan except the SAS entry points
+  `cli_sas`/`rps_sas_launch` (launched through `sas.app.json`); the second name scan leaves
+  only Qt overrides, test accessors, `BaseRepository.list_all`, `rps_sas_launch.request_close`
+  and `_show_diagnostics` (wired in S3).
+- Frozen build from `RPS.spec` in a disposable clone: builds; `RPS.exe --verify-icons` exits 0
+  with 44 images. **E2 confirmed and fixed** (`41590a2`): receipts could not be staged in any
+  frozen build (`FileNotFoundError: dist/RPS/pyproject.toml`); the spec now copies the file
+  beside the executable, and a frozen probe calling the real `_producer()` returns the version.
+  **Not done:** the interactive frozen import of the OPS pilot workbook with a configured store;
+  the owner should run it once.
+- Left as found: `services/result_package.py:17` (contract code) still names the deleted
+  `import_results` module in a comment.
+
