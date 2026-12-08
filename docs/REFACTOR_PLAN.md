@@ -794,4 +794,24 @@ flags, expansion, icon and the signals each click emits).
   golden unchanged; `reporting/constants.ROTATION_KINDS` holds what the kinds differ in. Two
   dispatch tests cover the result-type routing above the contract. The six reporting modules
   went from 3,517 to 2,847 lines (`de47311` → `57a8089`). Not done: a look at the preview and the PDF on Windows.
+- **R15** (`f317506..53066df`), four commits. `LoadCaseDataDeleter` got its tests first
+  (every result table in two result sets). `FoundationImporter` takes `allowed_load_cases`
+  and the shared foundation joints, and the selective importer's five copies of it went;
+  they had diverged: **defect fixed** (`6d6fe55`), re-importing a vertical-displacement load
+  case without an existing-data resolution failed the workbook on the table's unique
+  constraint, as the copy never deleted first. Then one `DataImporter` runs every task with
+  an optional per-task load-case filter (`e10a9e7`; `selective_data_importer.py` removed);
+  `ImportTask` names the importer and method, and (`53066df`) the result table and cache
+  result types, from which `TARGET_SHEETS`, `TASK_CACHE_RESULT_TYPES` and the deleter
+  derive. Real-data check: both Typical NLTHA folders through the folder importer give
+  identical stats and rows (61,853 per folder, ids mapped to names) on `6d6fe55`, after the
+  merge and after the derivation (`..\RPS_Data\refactor-general\r15-*.json`); those
+  workbooks hold no hinge, brace, quad, joint drift or joint acceleration sheets, which only
+  the unit tests cover. Visible changes: three error nouns follow the task label ("floors
+  displacements", "column axials", "brace axials"), and the per-handler parse/process/db
+  timing sub-phases are gone. The eight import modules went from 2,792 to 1,922 lines
+  (`564a62f` → `53066df`). The plan's fifth table, `metadata_importer.py`, holds no
+  per-task data today.
+- Gate at `53066df`: pytest 1,238 passed (850 + 388), 0 failed; flake8 0; black clean; strict
+  layering audit clean.
 
