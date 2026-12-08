@@ -173,7 +173,7 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 - SQLite limits for very large datasets.
 - Element results limited to piers (no full 3D model coverage).
 - Time-series support is global results only (no element-level time series).
-- PDF report sections cover soil pressures and vertical displacements only; joint drift and joint acceleration sections are not implemented.
+- Joint report sections cover soil pressures and vertical displacements only; joint drifts, accelerations and displacements are not offered in the report.
 - Soil pressure import discards story and global coordinates; joint acceleration and joint displacement imports cover UX/UY only.
 
 ## Success metrics

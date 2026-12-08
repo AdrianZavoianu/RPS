@@ -586,7 +586,9 @@ Results
 ### PDF Reports (`gui/reporting/`)
 - `ReportWindow` - Modal dialog with checkbox tree + A4 preview
 - `PDFGenerator` - High-quality PDF at 300 DPI
-- `pdf_section_drawers.py` - Dedicated section renderers (e.g., pushover views)
+- `pdf_section_drawers.py` - Print renderers for beam and column rotations and soil pressures;
+  other element and joint sections are drawn by the preview's `ReportPageBuilder`, recorded
+  into a `QPicture` and replayed scaled, so the PDF matches the preview
 - One section per page, debounced rendering
 
 ---
@@ -676,8 +678,9 @@ Tests needing real workbooks skip when `test_input/` is absent, so the suite run
 - `Element.unique_name` generally holds the label, not the ETABS numeric id;
   beam, wall-shear, and brace-axial hinge results retain their source frame id separately.
 - Soil pressures drop Story and Global X/Y/Z at import (parsed, then discarded - no columns for them)
-- PDF report sections exist only for `SoilPressures_Min` / `VerticalDisplacements_Min`;
-  joint drift and acceleration checkboxes render nothing (`report_section_loader.py`)
+- Joint report sections exist only for `SoilPressures_Min` / `VerticalDisplacements_Min`
+  (`REPORTABLE_JOINT_TYPES` in `report_section_loader.py`); the report tree offers no other
+  joint type
 - Joint accelerations and joint displacements import UX/UY only; UZ and the rotational
   components are ignored
 - Custom window chrome: no Windows 11 snap-layout flyout on the maximize button, and a

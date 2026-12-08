@@ -8,6 +8,9 @@ import pandas as pd
 
 from .report_models import ReportSection
 
+# Joint result types this loader can fetch; the report tree offers no others
+REPORTABLE_JOINT_TYPES = ("SoilPressures_Min", "VerticalDisplacements_Min")
+
 
 class ReportSectionLoader:
     """Fetch and cache datasets for report sections."""

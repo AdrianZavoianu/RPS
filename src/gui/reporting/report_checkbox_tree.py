@@ -13,6 +13,7 @@ from gui.icons.qss import qss_icon_url
 from gui.icons.tree_binding import apply_tree_icons
 from services.data_access import DataAccessService
 from .report_models import ReportSection
+from .report_section_loader import REPORTABLE_JOINT_TYPES
 
 
 class ReportCheckboxTree(QTreeWidget):
@@ -73,24 +74,12 @@ class ReportCheckboxTree(QTreeWidget):
     JOINT_TYPE_LABELS = {
         "SoilPressures_Min": "Soil Pressures (Min)",
         "VerticalDisplacements_Min": "Vertical Displacements (Min)",
-        "JointDrifts_X": "Joint Drifts (X)",
-        "JointDrifts_Y": "Joint Drifts (Y)",
-        "JointAccelerations_X": "Joint Accelerations (X)",
-        "JointAccelerations_Y": "Joint Accelerations (Y)",
-        "JointDisplacements_X": "Joint Displacements (X)",
-        "JointDisplacements_Y": "Joint Displacements (Y)",
     }
 
     # Joint result type units
     JOINT_TYPE_UNITS = {
         "SoilPressures_Min": "kN/m²",
         "VerticalDisplacements_Min": "mm",
-        "JointDrifts_X": "%",
-        "JointDrifts_Y": "%",
-        "JointAccelerations_X": "g",
-        "JointAccelerations_Y": "g",
-        "JointDisplacements_X": "mm",
-        "JointDisplacements_Y": "mm",
     }
 
     def __init__(self, parent=None):
@@ -362,18 +351,8 @@ class ReportCheckboxTree(QTreeWidget):
         types = data_service.get_available_joint_types_for_result_set(result_set_id)
 
         available = []
-        allowed_types = [
-            "SoilPressures_Min",
-            "VerticalDisplacements_Min",
-            "JointDrifts_X",
-            "JointDrifts_Y",
-            "JointAccelerations_X",
-            "JointAccelerations_Y",
-            "JointDisplacements_X",
-            "JointDisplacements_Y",
-        ]
         for result_type in types:
-            if result_type in allowed_types:
+            if result_type in REPORTABLE_JOINT_TYPES:
                 if result_type not in available:
                     available.append(result_type)
 

@@ -17,12 +17,18 @@ from PyQt6.QtGui import (
     QImage,
     QPageSize,
     QPageLayout,
+    QPicture,
 )
 from PyQt6.QtPrintSupport import QPrinter, QPrintDialog
 
 from gui.icon_utils import ICONS_DIR
 from .constants import PRINT_COLORS, PLOT_COLORS, AVERAGE_COLOR
 from .pdf_section_drawers import PushoverSectionDrawer
+from .report_header_footer import ReportHeaderFooter
+from .report_layout import A4_WIDTH_PX, PAGE_MARGIN
+from .report_page_builder import ReportPageBuilder
+from .report_plot_renderer import ReportPlotRenderer
+from .report_table_renderer import ReportTableRenderer
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +54,10 @@ class PDFGenerator:
         self.project_name = project_name
         self._logo_pixmap = self._load_colorized_logo()
         self._section_drawer = PushoverSectionDrawer(self._draw_placeholder)
+        # Element and joint sections without a print drawer use the preview's drawer
+        self._preview_builder = ReportPageBuilder(
+            ReportHeaderFooter(), ReportTableRenderer(), ReportPlotRenderer()
+        )
 
     def _load_colorized_logo(self) -> QPixmap:
         """Load logo mask and colorize it for print."""
@@ -250,6 +260,16 @@ class PDFGenerator:
                     section,
                     mm_to_px,
                 )
+            else:
+                self._draw_preview_section(
+                    painter,
+                    x,
+                    current_y,
+                    width,
+                    total_height - title_h - title_gap,
+                    self._preview_builder._draw_generic_element_section,
+                    section,
+                )
             return
 
         # Check if this is a joint section (SoilPressures)
@@ -267,6 +287,16 @@ class PDFGenerator:
                     total_height - title_h - title_gap,
                     section,
                     mm_to_px,
+                )
+            else:
+                self._draw_preview_section(
+                    painter,
+                    x,
+                    current_y,
+                    width,
+                    total_height - title_h - title_gap,
+                    self._preview_builder._draw_generic_joint_section,
+                    section,
                 )
             return
 
@@ -289,6 +319,33 @@ class PDFGenerator:
         remaining = total_height - title_h - title_gap - table_h - int(4 * mm_to_px)
         if remaining > int(20 * mm_to_px):
             self._draw_plot(painter, x, current_y, width, remaining, section, mm_to_px, is_pushover)
+
+    @staticmethod
+    def _draw_preview_section(
+        painter: QPainter, x: int, y: int, width: int, height: int, draw, section
+    ) -> None:
+        """Draw a section with a preview drawer, scaled from preview to printer geometry.
+
+        The drawer paints into a QPicture at the preview's width; replaying the picture on the
+        printer keeps it vector and keeps the text in proportion. drawPicture already scales by
+        the printer-to-picture resolution ratio, so that ratio is taken out of the scale.
+        """
+        preview_width = A4_WIDTH_PX - 2 * PAGE_MARGIN
+        scale = width / preview_width
+        picture = QPicture()
+        recorder = QPainter(picture)
+        recorder.setRenderHint(QPainter.RenderHint.Antialiasing)
+        recorder.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        try:
+            draw(recorder, 0, 0, preview_width, int(height / scale), section)
+        finally:
+            recorder.end()
+        resolution_ratio = painter.device().logicalDpiX() / picture.logicalDpiX()
+        painter.save()
+        painter.translate(x, y)
+        painter.scale(scale / resolution_ratio, scale / resolution_ratio)
+        painter.drawPicture(0, 0, picture)
+        painter.restore()
 
     def _draw_table(
         self,
