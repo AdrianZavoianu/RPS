@@ -292,8 +292,6 @@ class ReportTableRenderer:
             painter.drawText(cx, y, lc_w, header_h, Qt.AlignmentFlag.AlignCenter, label)
             cx += lc_w
 
-            cx += lc_w
-
         # Draw dynamic summary columns
         for col in summary_cols:
             painter.drawText(cx, y, summary_w, header_h, Qt.AlignmentFlag.AlignCenter, col)

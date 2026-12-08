@@ -242,6 +242,31 @@ def test_the_cases_reach_the_drawing_they_name(qt_app):
             assert not any(call[-1] == header for call in empty)
 
 
+def _table_texts(calls: list) -> list:
+    """(x, y, text) of every table cell: drawText calls with a rectangle and a string."""
+    return [(c[1], c[2], c[6]) for c in calls if c[0] == "drawText" and len(c) == 7]
+
+
+def test_table_headers_sit_over_their_columns(qt_app):
+    """Each header label starts where the first row's cell in that column starts."""
+    lcs = ["TH01", "TH02", "TH03"]
+    for kind in ("beam", "column"):
+        element_data = {
+            "top_10": _top_10(kind, lcs, 1),
+            "load_cases": lcs,
+            "stories": [],
+            "plot_data_max": [],
+            "plot_data_min": [],
+        }
+        for stack, record in (("preview", _record_preview), ("pdf", _record_pdf)):
+            texts = _table_texts(record(kind, element_data))
+            header_y = texts[0][1]
+            header = [(x, text) for x, y, text in texts if y == header_y]
+            row = [(x, text) for x, y, text in texts if y != header_y][: len(header)]
+            assert [text for _, text in header][3:] == ["TH01", "TH02", "TH03", "Avg", "Max", "Min"]
+            assert [x for x, _ in header] == [x for x, _ in row], f"{stack}/{kind}"
+
+
 if __name__ == "__main__":
     from PyQt6.QtWidgets import QApplication
 
