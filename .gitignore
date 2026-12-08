@@ -13,16 +13,11 @@ ENV/
 
 # Pipenv
 pipenv-*
-Pipfile.lock
 
 # Build artifacts
 build/
 dist/
 *.egg-info/
-*.spec
-
-# PyInstaller (RPS.spec is generated, don't track)
-RPS.spec
 
 # Test and coverage outputs
 .pytest_cache/

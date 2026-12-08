@@ -51,7 +51,7 @@ We maintain high standards of code hygiene to ensure maintainability, readabilit
 
 ### Style Guidelines
 * **Code Formatting:** We use **Black** for deterministic code formatting. Keep lines to a maximum of 100 characters.
-* **Imports:** Keep imports clean and sorted according to Black's profile using **isort**.
+* **Imports:** Group imports stdlib / third-party / local.
 * **Linting:** Code must be free of lint errors reported by **Flake8**.
 * **Type Hints:** Add clear type hints for all new APIs and functions to facilitate IDE autocomplete and static type safety. Prefer dataclasses or TypedDicts when moving structured data across layers.
 * **Naming Conventions:**
@@ -64,13 +64,9 @@ Before submitting your changes, verify that your code adheres to our code qualit
 ```bash
 # Auto-format code
 pipenv run black src tests
-pipenv run isort src tests
 
 # Check linting
 pipenv run flake8
-
-# Run type checker (optional but recommended)
-pipenv run mypy src
 ```
 
 ---

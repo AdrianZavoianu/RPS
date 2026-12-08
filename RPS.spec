@@ -20,19 +20,11 @@ a = Analysis(
     datas=[
         # Include resources (icons, etc.)
         (str(project_root / 'resources'), 'resources'),
-        # Include alembic migrations
-        (str(project_root / 'alembic'), 'alembic'),
-        (str(project_root / 'alembic.ini'), '.'),
     ],
     hiddenimports=[
         # SQLAlchemy dialects
         'sqlalchemy.dialects.sqlite',
         'sqlalchemy.sql.default_comparator',
-        # Alembic
-        'alembic',
-        'alembic.script',
-        'alembic.runtime',
-        'alembic.operations',
         # PyQt6 modules
         'PyQt6.QtPrintSupport',
         'PyQt6.QtSvg',
