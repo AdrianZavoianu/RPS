@@ -304,6 +304,16 @@ class MainWindow(QMainWindow):
         body.setObjectName("pageBodyText")
         body.setWordWrap(True)
         layout.addWidget(body)
+
+        layout.addSpacing(16)
+        troubleshooting = QLabel("Troubleshooting")
+        troubleshooting.setObjectName("pageSubheadline")
+        layout.addWidget(troubleshooting)
+
+        self.diagnostics_button = create_styled_button("Diagnostics && Logs", "secondary")
+        self.diagnostics_button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self.diagnostics_button.clicked.connect(self._show_diagnostics)
+        layout.addWidget(self.diagnostics_button)
         layout.addStretch()
 
         return page

@@ -132,7 +132,8 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 
 ### Diagnostics and logging
 - Write JSON logs to `data/logs/rps.log` with import lifecycle events.
-- Provide an in-app Diagnostics dialog to tail logs and open log folders.
+- Provide an in-app Diagnostics dialog to tail logs and open log folders, opened from
+  the Doc page (Troubleshooting > Diagnostics & Logs).
 
 ### Configuration and extensibility
 - Define result types in `config/result_config.py`.
