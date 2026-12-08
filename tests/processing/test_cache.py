@@ -35,13 +35,11 @@ def test_create_result_set(test_session):
     result_set = result_set_repo.create(
         project_id=project.id,
         name="DES",
-        result_category="Envelopes",
         description="Design envelope results",
     )
 
     assert result_set.id is not None
     assert result_set.name == "DES"
-    assert result_set.result_category == "Envelopes"
     assert result_set.project_id == project.id
 
 

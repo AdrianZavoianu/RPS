@@ -26,7 +26,6 @@ class ImporterHarness:
     """Minimal object reusing DataImporter helpers for testing."""
 
     _run_import_tasks = DataImporter._run_import_tasks
-    _task_sheets_available = DataImporter._task_sheets_available
 
     def __init__(self):
         self.result_types = None
@@ -35,7 +34,6 @@ class ImporterHarness:
         self.available = set()
         self.calls: list[str] = []
         self.file_path = Path("test.xlsx")
-        self._merge_task_stats = DataImporter._merge_task_stats
 
     def _should_import(self, label: str) -> bool:  # pragma: no cover - simple passthrough
         return True

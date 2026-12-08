@@ -19,8 +19,6 @@ import logging
 
 import pandas as pd
 
-from utils.pushover_utils import preserve_order, restore_categorical_order
-
 logger = logging.getLogger(__name__)
 
 
@@ -126,31 +124,6 @@ class BasePushoverParser(ABC):
         """
         pattern = f"{direction.upper()}[+-]?"
         return df[df[column].str.contains(pattern, na=False, regex=True, case=False)].copy()
-
-    def _preserve_order(self, df: pd.DataFrame, column: str) -> List[Any]:
-        """Get unique values preserving first-occurrence order.
-
-        Args:
-            df: DataFrame to extract values from
-            column: Column name
-
-        Returns:
-            List of unique values in Excel order
-        """
-        return preserve_order(df, column)
-
-    def _restore_order(self, df: pd.DataFrame, column: str, order: List[Any]) -> pd.DataFrame:
-        """Restore original order using Pandas Categorical.
-
-        Args:
-            df: DataFrame to sort
-            column: Column to use for ordering
-            order: List of values in desired order
-
-        Returns:
-            DataFrame sorted by the categorical order
-        """
-        return restore_categorical_order(df, column, order)
 
     def _aggregate_max_abs(
         self, df: pd.DataFrame, group_cols: List[str], value_col: str

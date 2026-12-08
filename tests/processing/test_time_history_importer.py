@@ -1,20 +1,13 @@
 """Tests for time_history_importer.py"""
 
-import pytest
 from unittest.mock import MagicMock, patch
-from sqlalchemy.orm import Session
 
 from processing.time_history_importer import (
     TimeHistoryImporter,
     TimeSeriesRepository,
 )
 from processing.time_history_parser import TimeSeriesData, TimeHistoryParseResult
-from database.models import (
-    Project,
-    ResultSet,
-    Story,
-    TimeSeriesGlobalCache,
-)
+from database.models import Story, TimeSeriesGlobalCache
 
 
 class TestTimeHistoryImporterInit:
@@ -334,26 +327,6 @@ class TestReportProgress:
 class TestTimeSeriesRepository:
     """Tests for TimeSeriesRepository class."""
 
-    def test_get_available_load_cases(
-        self, db_session, sample_project, sample_result_set, sample_time_series_cache
-    ):
-        """Should return distinct load case names."""
-        repo = TimeSeriesRepository(db_session)
-
-        load_cases = repo.get_available_load_cases(sample_project.id, sample_result_set.id)
-
-        assert load_cases == ["TH01"]
-
-    def test_get_available_load_cases_returns_empty_when_none(
-        self, db_session, sample_project, sample_result_set
-    ):
-        """Should return empty list when no time series data."""
-        repo = TimeSeriesRepository(db_session)
-
-        load_cases = repo.get_available_load_cases(sample_project.id, sample_result_set.id)
-
-        assert load_cases == []
-
     def test_get_available_result_types(
         self, db_session, sample_project, sample_result_set, sample_time_series_cache
     ):
@@ -412,21 +385,3 @@ class TestTimeSeriesRepository:
         result = repo.has_time_series(sample_project.id, sample_result_set.id)
 
         assert result is False
-
-    def test_delete_time_series(
-        self, db_session, sample_project, sample_result_set, sample_time_series_cache
-    ):
-        """Should delete all time series for a result set."""
-        repo = TimeSeriesRepository(db_session)
-
-        count = repo.delete_time_series(sample_project.id, sample_result_set.id)
-
-        assert count == 5  # 5 entries deleted
-
-        # Verify deletion
-        remaining = (
-            db_session.query(TimeSeriesGlobalCache)
-            .filter_by(result_set_id=sample_result_set.id)
-            .count()
-        )
-        assert remaining == 0

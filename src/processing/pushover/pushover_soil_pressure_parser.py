@@ -142,16 +142,3 @@ class PushoverSoilPressureParser(BasePushoverParser):
 
         cases = self._filter_by_direction_regex(df, direction.upper())["Output Case"].unique()
         return sorted(cases.tolist())
-
-    def get_foundation_elements(self) -> List[str]:
-        """Get list of all foundation elements in the file (Unique Name)."""
-        if not self.validate_sheet_exists(self.PRIMARY_SHEET):
-            return []
-
-        df = self._read_sheet(self.PRIMARY_SHEET)
-
-        if "Unique Name" not in df.columns:
-            return []
-
-        elements = df["Unique Name"].dropna().astype(str).unique().tolist()
-        return sorted(elements)

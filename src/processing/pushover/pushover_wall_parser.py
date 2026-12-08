@@ -152,11 +152,3 @@ class PushoverWallParser(BasePushoverParser):
         """Get list of all piers in the file."""
         df = self._read_sheet(self.PRIMARY_SHEET)
         return sorted(df["Pier"].unique().tolist())
-
-    def get_quads(self) -> List[str]:
-        """Get list of all quad elements in the file."""
-        try:
-            df = self._read_sheet(self.QUAD_SHEET)
-            return sorted(self._quad_label_series(df).dropna().unique().tolist())
-        except Exception:
-            return []

@@ -12,7 +12,7 @@ from .import_tasks import DEFAULT_IMPORT_TASKS, ImportTask
 from utils.timing import PhaseTimer
 from utils.timing import timed
 from .metadata_importer import MetadataImporter
-from .import_runner import run_import_tasks, task_sheets_available, merge_task_stats
+from .import_runner import run_import_tasks
 from .import_logging import (
     log_import_complete,
     log_import_failure,
@@ -152,13 +152,6 @@ class DataImporter(BaseImporter):
             stats=stats,
             file_name=self.file_path.name,
         )
-
-    def _task_sheets_available(self, task: ImportTask) -> bool:
-        return task_sheets_available(task, self._sheet_available)
-
-    @staticmethod
-    def _merge_task_stats(stats: dict, task_stats: Optional[dict]) -> None:
-        merge_task_stats(stats, task_stats)
 
     def _import_story_drifts(self, session, project_id: int) -> dict:
         """Import story drift data."""

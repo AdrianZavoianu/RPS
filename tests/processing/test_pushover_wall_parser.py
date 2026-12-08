@@ -31,19 +31,3 @@ def test_quad_rotations_use_property_name_as_quad_label_when_available():
     assert "Name" not in rotations.columns
     assert pytest.approx(rotations.loc[0, "PUSH_X"]) == 0.003
     assert pytest.approx(rotations.loc[1, "PUSH_X"]) == 0.004
-
-
-def test_get_quads_falls_back_to_numeric_name_when_property_name_missing():
-    parser = _parser_with_quad_sheet(
-        pd.DataFrame(
-            {
-                "Story": ["L1", "L2"],
-                "Name": [101.0, 102.0],
-                "Output Case": ["PUSH_X", "PUSH_X"],
-                "StepType": ["Max", "Max"],
-                "Rotation": [0.001, 0.002],
-            }
-        )
-    )
-
-    assert parser.get_quads() == ["101", "102"]

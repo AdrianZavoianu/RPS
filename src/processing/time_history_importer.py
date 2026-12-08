@@ -11,15 +11,10 @@ from typing import Callable, List, Optional, Set
 
 from sqlalchemy.orm import Session
 
-from database.models import (
-    Project,
-    ResultSet,
-    Story,
-    TimeSeriesGlobalCache,
-)
+from database.models import Story, TimeSeriesGlobalCache
 from database.repositories import StoryRepository
 
-from .time_history_parser import TimeHistoryParser, TimeHistoryParseResult, TimeSeriesData
+from .time_history_parser import TimeHistoryParser, TimeSeriesData
 
 logger = logging.getLogger(__name__)
 
@@ -201,24 +196,6 @@ class TimeSeriesRepository:
     def __init__(self, session: Session):
         self.session = session
 
-    def get_available_load_cases(
-        self,
-        project_id: int,
-        result_set_id: int,
-    ) -> List[str]:
-        """Get all available load case names for a result set."""
-        result = (
-            self.session.query(TimeSeriesGlobalCache.load_case_name)
-            .filter_by(
-                project_id=project_id,
-                result_set_id=result_set_id,
-            )
-            .distinct()
-            .all()
-        )
-
-        return [r[0] for r in result]
-
     def get_available_load_cases_by_result_set(
         self,
         project_id: int,
@@ -304,19 +281,3 @@ class TimeSeriesRepository:
             .first()
             is not None
         )
-
-    def delete_time_series(self, project_id: int, result_set_id: int) -> int:
-        """Delete all time series data for a result set.
-
-        Returns number of records deleted.
-        """
-        count = (
-            self.session.query(TimeSeriesGlobalCache)
-            .filter_by(
-                project_id=project_id,
-                result_set_id=result_set_id,
-            )
-            .delete()
-        )
-        self.session.commit()
-        return count
