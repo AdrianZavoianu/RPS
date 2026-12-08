@@ -206,19 +206,6 @@ RESULT_CONFIGS = {
 
 ## 5. Key Patterns
 
-### Registry Pattern (`processing/pushover/pushover_registry.py`)
-
-```python
-class PushoverRegistry:
-    GLOBAL_TYPES = frozenset({"global"})
-    ELEMENT_TYPES = frozenset({"wall", "beam", "column", "column_shear", "brace"})
-    JOINT_TYPES = frozenset({"soil_pressure", "vert_displacement", "joint_reactions", "joint"})
-
-    @classmethod
-    def get_importer(cls, result_type: str) -> Optional[Type]:
-        # Lazy-load and cache importer class
-```
-
 ### Repository Pattern (`database/repositories/base.py`)
 
 ```python

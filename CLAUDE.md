@@ -59,14 +59,6 @@ class MyRepository(BaseRepository[MyModel]):
         return self.session.query(self.model).filter(...).all()
 ```
 
-### Registry Pattern
-```python
-# Use PushoverRegistry for lazy loading importers/parsers
-from processing import get_pushover_importer, get_pushover_parser
-importer_cls = get_pushover_importer("beam")
-parser_cls = get_pushover_parser("soil_pressure")
-```
-
 ### Data Model (31 tables: 30 per-project + 1 catalog)
 - **Catalog** (separate catalog DB): CatalogProject
 - **Core**: Project, Story, LoadCase, ResultSet, ComparisonSet, ResultCategory, Element
@@ -97,7 +89,6 @@ parser_cls = get_pushover_parser("soil_pressure")
 - `processing/folder_importer.py` - Main import with conflict resolution
 - `processing/excel_parser.py` - Excel sheet parsing
 - `processing/result_transformers.py` - Data transformation
-- `processing/pushover/pushover_registry.py` - Centralized pushover importer/parser registry
 
 ### UI
 - `gui/project_detail/` - Project detail window (window.py, view_loaders.py, event_handlers.py, content.py)
