@@ -24,7 +24,7 @@ import pandas as pd
 from sqlalchemy.orm import Session
 
 from database.models import Story, LoadCase, Element, ElementResultsCache
-from processing.pushover.pushover_base_importer import BasePushoverImporter
+from processing.pushover.pushover_base_importer import BasePushoverImporter, delete_scoped_rows
 
 logger = logging.getLogger(__name__)
 
@@ -228,6 +228,15 @@ class PushoverElementBaseImporter(BasePushoverImporter):
             Count of imported records
         """
         count = 0
+        category_id = self._get_or_create_result_category_id()
+        delete_scoped_rows(
+            self.session,
+            config.model_class,
+            category_id,
+            self.project_id,
+            selected_load_cases,
+            *self._get_cache_query_filters(config, config.model_class),
+        )
 
         # First two columns are element and unique name
         element_col = df.columns[0]
@@ -265,6 +274,7 @@ class PushoverElementBaseImporter(BasePushoverImporter):
                     value=float(value),
                     story_sort_order=story_sort_order,
                 )
+                record.result_category_id = category_id
                 self.session.add(record)
                 count += 1
 
@@ -322,6 +332,7 @@ class PushoverElementBaseImporter(BasePushoverImporter):
             )
             .join(LoadCase, model_class.load_case_id == LoadCase.id)
             .filter(
+                model_class.result_category_id == self._get_or_create_result_category_id(),
                 model_class.load_case_id.in_(load_case_ids),
                 *self._get_cache_query_filters(config, model_class),
             )

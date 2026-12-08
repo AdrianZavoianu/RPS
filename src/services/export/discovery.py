@@ -84,6 +84,7 @@ class ExportDiscovery:
         sheet_prefix: str = "",
     ) -> None:
         from sqlalchemy import or_
+        from services.result_service.rotation_builder import result_set_scope
         from database.models import (
             LoadCase,
             ResultCategory,
@@ -129,11 +130,9 @@ class ExportDiscovery:
             )
 
             if is_pushover and pushover_case_names:
+                # Another pushover set's scoped rows can share these case names
                 query = query.filter(
-                    or_(
-                        ResultCategory.result_set_id == result_set_id,
-                        LoadCase.name.in_(pushover_case_names),
-                    )
+                    result_set_scope(model, result_set_id, LoadCase.name.in_(pushover_case_names))
                 )
             else:
                 has_categories = (
@@ -324,7 +323,7 @@ class ExportDiscovery:
         Preserves all source rows including both Max/Min step types and both Rel Dist 0/1.
         """
         from sqlalchemy import or_
-        from services.result_service.rotation_builder import beam_rotation_scope
+        from services.result_service.rotation_builder import result_set_scope
         from database.models import (
             BeamRotation,
             Element,
@@ -386,7 +385,7 @@ class ExportDiscovery:
                     )
                 )
 
-        query = query.filter(beam_rotation_scope(result_set_id)).order_by(
+        query = query.filter(result_set_scope(BeamRotation, result_set_id)).order_by(
             BeamRotation.story_sort_order, BeamRotation.id
         )
 

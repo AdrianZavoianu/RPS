@@ -18,7 +18,7 @@ from .comparison_builder import (
 from .maxmin_builder import build_drift_maxmin_dataset, build_generic_maxmin_dataset
 from .metadata import build_display_label
 from .rotation_builder import (
-    beam_rotation_scope,
+    result_set_scope,
     build_brace_axial_hinge_displacements_dataset,
     build_beam_rotations_dataset,
     build_column_rotations_dataset,
@@ -344,7 +344,7 @@ class ResultDataService:
             .outerjoin(ResultCategory, BeamRotation.result_category_id == ResultCategory.id)
             .filter(
                 Story.project_id == self.project_id,
-                beam_rotation_scope(result_set_id),
+                result_set_scope(BeamRotation, result_set_id),
             )
             .order_by(Story.sort_order, Element.name, LoadCase.name)
             .all()

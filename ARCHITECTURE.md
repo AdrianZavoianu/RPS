@@ -105,6 +105,13 @@ cases replaces their records within that category.
 Once a result set has scoped beam records, its tables, scatter views, and exports
 exclude older unscoped beam rows to avoid displaying both imports together.
 
+The same rule covers every pushover family: story drifts, displacements and forces
+carry the set's ("Pushover", "Global") category, element rows (walls, quads,
+columns, column shears, braces, beams) its ("Pushover", "Elements") category, and
+caches are built from those rows only, so two pushover sets that share case names
+stay apart. Rows imported before this (no category) remain visible until their set
+is re-imported (`result_set_scope` in `services/result_service/rotation_builder.py`).
+
 New databases include the nullable source identifier through model creation;
 existing project databases receive this additive column when first opened.
 Alembic revision `f3a9b6c2d801` tracks the same change for the development template.

@@ -16,21 +16,26 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.sql.elements import ColumnElement
 
 
-def beam_rotation_scope(result_set_id: int) -> ColumnElement[bool]:
-    """Prefer this set's identified records over older unscoped imports."""
-    from database.models import BeamRotation, ResultCategory
+def result_set_scope(model, result_set_id: int, legacy=None) -> ColumnElement[bool]:
+    """Rows of `model` in this result set; unscoped rows only while the set has none.
+
+    Pushover rows imported before they carried a category have none; they stay visible until
+    their result set is re-imported (owner decision, plan R9). `legacy` further narrows which
+    unscoped rows qualify. The query must outer-join ResultCategory on the row's category.
+    """
+    from database.models import ResultCategory
 
     scoped_records = (
-        select(BeamRotation.id)
-        .join(ResultCategory, BeamRotation.result_category_id == ResultCategory.id)
+        select(model.id)
+        .join(ResultCategory, model.result_category_id == ResultCategory.id)
         .where(ResultCategory.result_set_id == result_set_id)
         .correlate(None)
         .exists()
     )
-    return or_(
-        ResultCategory.result_set_id == result_set_id,
-        and_(BeamRotation.result_category_id.is_(None), ~scoped_records),
-    )
+    unscoped = and_(model.result_category_id.is_(None), ~scoped_records)
+    if legacy is not None:
+        unscoped = and_(unscoped, legacy)
+    return or_(ResultCategory.result_set_id == result_set_id, unscoped)
 
 
 def _query_rotation_records(
@@ -170,7 +175,12 @@ def build_column_rotations_dataset(
         return rotation.rotation
 
     records = _query_rotation_records(
-        session, ColumnRotation, project_id, result_set_id, require_category=False
+        session,
+        ColumnRotation,
+        project_id,
+        result_set_id,
+        require_category=False,
+        filters=(result_set_scope(ColumnRotation, result_set_id),),
     )
     data_rows = _build_rows(records, extract, extra_columns=lambda r: {"Direction": r.direction})
     return _rows_to_dataframe(data_rows)
@@ -200,7 +210,7 @@ def build_beam_rotations_dataset(
         project_id,
         result_set_id,
         require_category=False,
-        filters=(beam_rotation_scope(result_set_id),),
+        filters=(result_set_scope(BeamRotation, result_set_id),),
     )
     data_rows = _build_rows(
         records,

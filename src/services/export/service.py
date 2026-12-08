@@ -254,7 +254,7 @@ class ExportService:
         """
         import pandas as pd
         from sqlalchemy import text, or_
-        from services.result_service.rotation_builder import beam_rotation_scope
+        from services.result_service.rotation_builder import result_set_scope
         from database.models import (
             BeamRotation,
             Element,
@@ -326,7 +326,9 @@ class ExportService:
                         )
                     )
 
-            query = query.filter(beam_rotation_scope(result_set_id)).order_by(BeamRotation.id)
+            query = query.filter(result_set_scope(BeamRotation, result_set_id)).order_by(
+                BeamRotation.id
+            )
 
             results = query.all()
             if not results:

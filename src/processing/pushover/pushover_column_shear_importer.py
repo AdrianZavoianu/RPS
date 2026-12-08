@@ -11,7 +11,7 @@ from typing import Dict, Set, Any
 import pandas as pd
 
 from database.models import LoadCase, ColumnShear, ElementResultsCache
-from processing.pushover.pushover_base_importer import BasePushoverImporter
+from processing.pushover.pushover_base_importer import BasePushoverImporter, delete_scoped_rows
 from processing.pushover.pushover_column_shear_parser import PushoverColumnShearParser
 
 logger = logging.getLogger(__name__)
@@ -107,6 +107,15 @@ class PushoverColumnShearImporter(BasePushoverImporter):
             Count of imported records
         """
         count = 0
+        category_id = self._get_or_create_result_category_id()
+        delete_scoped_rows(
+            self.session,
+            ColumnShear,
+            category_id,
+            self.project_id,
+            selected_load_cases,
+            ColumnShear.direction == direction,
+        )
         column_col = df.columns[0]  # 'Column'
         story_col = df.columns[1]  # 'Story'
 
@@ -136,6 +145,7 @@ class PushoverColumnShearImporter(BasePushoverImporter):
                     element_id=element.id,
                     story_id=story.id,
                     load_case_id=load_case.id,
+                    result_category_id=category_id,
                     direction=direction,
                     force=float(value),
                     story_sort_order=story.sort_order,
@@ -176,7 +186,11 @@ class PushoverColumnShearImporter(BasePushoverImporter):
                 ColumnShear.story_sort_order,
             )
             .join(LoadCase, ColumnShear.load_case_id == LoadCase.id)
-            .filter(ColumnShear.load_case_id.in_(load_case_ids), ColumnShear.direction == direction)
+            .filter(
+                ColumnShear.result_category_id == self._get_or_create_result_category_id(),
+                ColumnShear.load_case_id.in_(load_case_ids),
+                ColumnShear.direction == direction,
+            )
             .all()
         )
 

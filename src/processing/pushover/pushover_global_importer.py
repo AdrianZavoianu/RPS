@@ -21,6 +21,7 @@ from database.models import (
     StoryForce,
     GlobalResultsCache,
 )
+from processing.pushover.pushover_base_importer import delete_scoped_rows, pushover_category_id
 from processing.pushover.pushover_global_parser import PushoverGlobalParser
 
 logger = logging.getLogger(__name__)
@@ -99,6 +100,7 @@ class PushoverGlobalImporter:
         self.progress_callback = progress_callback
 
         self.result_set = None
+        self._category_id: Optional[int] = None
         self.stories_cache = {}  # story_name → Story object
         self.load_cases_cache = {}  # load_case_name → LoadCase object
         self.story_order = {}  # story_name → order index (from Excel sheet order)
@@ -112,8 +114,23 @@ class PushoverGlobalImporter:
         try:
             self._log_progress("Creating result set...", 0, 100)
 
-            # Create or get result set
+            # Create or get result set; its story rows carry the set's ("Pushover", "Global")
+            # category, and a re-import replaces only those rows
             self.result_set = self._get_or_create_result_set()
+            self._category_id = pushover_category_id(self.session, self.result_set.id, "Global")
+            for model in (StoryDrift, StoryDisplacement, StoryForce):
+                for direction, cases in (
+                    ("X", self.selected_load_cases_x),
+                    ("Y", self.selected_load_cases_y),
+                ):
+                    delete_scoped_rows(
+                        self.session,
+                        model,
+                        self._category_id,
+                        self.project_id,
+                        cases,
+                        model.direction == direction,
+                    )
 
             first_parser = None
             if self.valid_files:
@@ -261,6 +278,7 @@ class PushoverGlobalImporter:
                 drift = StoryDrift(
                     story_id=story.id,
                     load_case_id=load_case.id,
+                    result_category_id=self._category_id,
                     direction=direction,
                     drift=float(value),
                     story_sort_order=self.story_order.get(story_name),
@@ -300,6 +318,7 @@ class PushoverGlobalImporter:
                 displacement = StoryDisplacement(
                     story_id=story.id,
                     load_case_id=load_case.id,
+                    result_category_id=self._category_id,
                     direction=direction,
                     displacement=float(value),
                     story_sort_order=self.story_order.get(story_name),
@@ -339,6 +358,7 @@ class PushoverGlobalImporter:
                 force = StoryForce(
                     story_id=story.id,
                     load_case_id=load_case.id,
+                    result_category_id=self._category_id,
                     direction=direction,
                     force=float(value),
                     story_sort_order=self.story_order.get(story_name),
@@ -488,7 +508,10 @@ class PushoverGlobalImporter:
             )
             .join(LoadCase, model.load_case_id == LoadCase.id)
             .join(Story, model.story_id == Story.id)
-            .filter(model.load_case_id.in_(load_case_ids))
+            .filter(
+                model.result_category_id == self._category_id,
+                model.load_case_id.in_(load_case_ids),
+            )
             .all()
         )
 

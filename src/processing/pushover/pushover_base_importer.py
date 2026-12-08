@@ -20,9 +20,44 @@ import logging
 
 from sqlalchemy.orm import Session
 
-from database.models import ResultSet, Story, LoadCase, Element
+from database.models import Element, LoadCase, ResultCategory, ResultSet, Story
 
 logger = logging.getLogger(__name__)
+
+
+def pushover_category_id(session: Session, result_set_id: int, category_type: str) -> int:
+    """Id of the result set's "Pushover" category of `category_type`, created on first use.
+
+    Raw pushover rows carry it so two result sets that share case names stay apart.
+    """
+    category = (
+        session.query(ResultCategory)
+        .filter_by(
+            result_set_id=result_set_id, category_name="Pushover", category_type=category_type
+        )
+        .first()
+    )
+    if category is None:
+        category = ResultCategory(
+            result_set_id=result_set_id, category_name="Pushover", category_type=category_type
+        )
+        session.add(category)
+        session.flush()
+    return category.id
+
+
+def delete_scoped_rows(session: Session, model, category_id: int, project_id: int, cases, *filters):
+    """Delete this category's `model` rows for the named load cases before they are re-imported.
+
+    Rows without a category (imported before rows were scoped) are left for the readers, which
+    show them only while the result set has no scoped rows.
+    """
+    case_ids = session.query(LoadCase.id).filter(
+        LoadCase.project_id == project_id, LoadCase.name.in_(list(cases))
+    )
+    session.query(model).filter(
+        model.result_category_id == category_id, model.load_case_id.in_(case_ids), *filters
+    ).delete(synchronize_session=False)
 
 
 class BasePushoverImporter(ABC):
@@ -74,6 +109,8 @@ class BasePushoverImporter(ABC):
 
         # Story ordering
         self.story_order: Dict[tuple, int] = {}
+
+        self._result_category_id: Optional[int] = None
 
     def import_all(self) -> Dict[str, Any]:
         """Import all pushover results using template method pattern.
@@ -259,6 +296,14 @@ class BasePushoverImporter(ABC):
 
         self.elements_cache[cache_key] = element
         return element
+
+    def _get_or_create_result_category_id(self) -> int:
+        """The result set's ("Pushover", "Elements") category id; element rows carry it."""
+        if self._result_category_id is None:
+            self._result_category_id = pushover_category_id(
+                self.session, self.result_set_id, "Elements"
+            )
+        return self._result_category_id
 
     def _get_load_case_ids(self) -> List[int]:
         """Get list of load case IDs from cache.
