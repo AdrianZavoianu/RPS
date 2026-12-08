@@ -93,7 +93,8 @@ class MyRepository(BaseRepository[MyModel]):
 ### UI
 - `gui/project_detail/` - Project detail window (window.py, view_loaders.py, event_handlers.py, content.py)
 - `gui/project_detail/loaders/` - Per-family view loaders (foundation.py, rotations.py, comparisons.py)
-- `gui/tree_browser/` - Results tree browser (browser.py, nltha_builders.py, comparison_builders.py)
+- `gui/tree_browser/` - Results tree browser (browser.py, nltha_builders.py, pushover_builders.py,
+  comparison_builders.py; element_builders.py holds the subtrees NLTHA and pushover share)
 - `gui/result_views/` - View widgets (standard_view.py, comparison_view.py, comparison_load_case_grid.py)
 - `gui/components/point_inspector.py` - "Inspect" hover readout for scatter plots
 - `gui/export/` - Export dialogs and workers

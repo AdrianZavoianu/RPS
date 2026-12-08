@@ -737,7 +737,7 @@ commit per change, with the gate run in the foreground.
 
 **S4** (2026-12-09), `c544439..57fb82f`. Each measurement ran on a disposable project built
 from `test_input/Typical NLTHA DES/711Vic_DES180_all.xlsx` through the real importer; raw
-samples are new files under `..\RPS_Dataefactor-general\` (`r11-*`, `r12-*`, `e3-*`). The
+samples are new files under `..\RPS_Data\refactor-general\` (`r11-*`, `r12-*`, `e3-*`). The
 baseline is the commit before each change, not `49cb2dc`: S1 to S3 had changed the measured
 code since.
 - **R11** (`c544439`): `create_all` runs once per engine, with one cached `sessionmaker`;
@@ -768,4 +768,19 @@ code since.
   layering audit clean.
 - Test harness (`e32c06a`, `6c10484`): both SAS test-child return paths now delete the window
   before the app; the two-jobs test had started failing in every run.
+
+**S5** (2026-12-09). Characterization `c3ace23`: `tests/gui/test_tree_contract.py` against
+`tests/gui/golden/tree_contract.json` (612 nodes, 91 node types, 5 scenarios; text, payload,
+flags, expansion, icon and the signals each click emits).
+- **R14** (`8311d99..49a1b0f`), all seven families, one commit each, golden unchanged
+  throughout. NLTHA/pushover brace axials, shears and column axials (five builders), soil
+  pressure and vertical displacement (four), and beam rotations now live in
+  `gui/tree_browser/element_builders.py`, keyed by category or by a small family table; wall
+  and brace hinges share one NLTHA function; comparison walls and columns share only
+  `_add_shears_subtree`; joint drifts call the story-scoped helper. The five builder
+  modules went from 3,564 to 2,785 lines (`c3ace23` → `49a1b0f`). The contract has no pushover set with beam rotations but no
+  beams, so `test_pushover_beam_rotations_without_beams_show_a_placeholder` pins that
+  branch; it passes on the previous builder too.
+- Gate at `49a1b0f`: pytest 1,224 passed (842 + 382), 0 failed; flake8 0; black clean; strict
+  layering audit clean.
 
