@@ -783,4 +783,15 @@ flags, expansion, icon and the signals each click emits).
   branch; it passes on the previous builder too.
 - Gate at `49a1b0f`: pytest 1,224 passed (842 + 382), 0 failed; flake8 0; black clean; strict
   layering audit clean.
+- **R18** (`444f9b9..57a8089`). Characterization first: `tests/gui/test_report_drawers_contract.py`
+  records every painter call of both rotation sections in both stacks with a fake painter
+  (typical, single-series, long names, stories without data, empty, plus the generic element
+  plot); the drawers use fixed coordinates and no font metrics, so the golden does not depend
+  on installed fonts. It exposed a **defect**, fixed on its own (`de47311`): the preview's
+  column rotations table advanced its header twice per load case, so load-case labels drifted
+  and Avg/Max/Min headers were drawn past the table; only those header positions changed in
+  the golden. Then one function per kind-pair in each stack (`144633b` preview, `57a8089` PDF),
+  golden unchanged; `reporting/constants.ROTATION_KINDS` holds what the kinds differ in. Two
+  dispatch tests cover the result-type routing above the contract. The six reporting modules
+  went from 3,517 to 2,847 lines (`de47311` → `57a8089`). Not done: a look at the preview and the PDF on Windows.
 
