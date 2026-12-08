@@ -814,4 +814,25 @@ flags, expansion, icon and the signals each click emits).
   per-task data today.
 - Gate at `53066df`: pytest 1,238 passed (850 + 388), 0 failed; flake8 0; black clean; strict
   layering audit clean.
+- **R16** (`ffcad18..cb7cd3c`), four commits. First an ordering test with stub importers
+  (call order, files and load cases per importer, progress messages, stats merge, a failed
+  importer reported while the rest run) and a cache characterisation on seeded rows for walls,
+  quads, column shears, column rotations and braces (no real pushover workbook holds walls or
+  braces). Then (`07daa80`) `processing/pushover/pushover_folder.py`: `scan_pushover_folder()`
+  opens each workbook once for all seven parsers (they accept an opened workbook), and
+  `import_pushover_results()` runs the global importer and the `IMPORT_STEPS` table. The
+  workers call one function each (598 → 106 lines); gui → processing import edges 27 → 12.
+  **Deviation:** each importer run stays its own transaction, not one per import, on R8's
+  evidence that a folder-wide transaction locks out readers. Then (`cb7cd3c`) one load-case
+  helper for the three importer bases, the wall and brace copies of the category helper
+  removed, one result-set helper, and `_cache_element_values` for five cache builders (the
+  beam cache keeps its own max-of-absolute rule). Real-data check: scanning, importing and
+  re-importing the 711Vic pushover workbook plus Piles Reactions gives an identical scan
+  result, outcome and every table on `471b527` and after each change (`..\RPS_Data\refactor-general\r16-*.json`). Visible changes:
+  a workbook the scan cannot open logs one warning instead of seven debug lines; the global
+  importer marks an existing set as pushover itself. Worker plus package: 5,804 → 5,268
+  lines. Removed test: `test_worker_outcomes::test_pushover_import_keeps_going_past_a_failed_importer`
+  (covered by the ordering test's failure case).
+- Gate at `cb7cd3c`: pytest 1,244 passed (857 + 387), 0 failed; flake8 0; black clean; strict
+  layering audit clean.
 
