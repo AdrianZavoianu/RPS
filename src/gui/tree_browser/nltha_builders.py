@@ -878,107 +878,14 @@ def add_joint_drifts_section(
     browser: "ResultsTreeBrowser", parent_item: QTreeWidgetItem, result_set_id: int
 ) -> None:
     """Add Joint Drifts section with X and Y direction views (story-scoped)."""
-    has_x = browser._has_data_for(result_set_id, "JointDrifts_X")
-    has_y = browser._has_data_for(result_set_id, "JointDrifts_Y")
-
-    if not (has_x or has_y):
-        return
-
-    drifts_parent = QTreeWidgetItem(parent_item)
-    drifts_parent.setText(0, "Joint Drifts")
-    drifts_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "joint_result_type_parent",
-            "result_set_id": result_set_id,
-            "category": "Envelopes",
-            "result_type": "JointDrifts",
-        },
+    _add_story_scoped_joint_section(
+        browser,
+        parent_item,
+        result_set_id,
+        base_type="JointDrifts",
+        label="Joint Drifts",
+        item_prefix="joint_drifts",
     )
-    drifts_parent.setExpanded(False)
-
-    if has_x:
-        x_parent = QTreeWidgetItem(drifts_parent)
-        x_parent.setText(0, "X Direction")
-        x_parent.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "joint_result_type_parent",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "result_type": "JointDrifts_X",
-            },
-        )
-        x_parent.setExpanded(True)
-
-        plot_item = QTreeWidgetItem(x_parent)
-        plot_item.setText(0, "Plot")
-        plot_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "joint_drifts_x_plot",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "result_type": "JointDrifts_X",
-            },
-        )
-
-        table_item = QTreeWidgetItem(x_parent)
-        table_item.setText(0, "Table")
-        table_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "joint_drifts_x_table",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "result_type": "JointDrifts_X",
-            },
-        )
-
-    if has_y:
-        y_parent = QTreeWidgetItem(drifts_parent)
-        y_parent.setText(0, "Y Direction")
-        y_parent.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "joint_result_type_parent",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "result_type": "JointDrifts_Y",
-            },
-        )
-        y_parent.setExpanded(True)
-
-        plot_item = QTreeWidgetItem(y_parent)
-        plot_item.setText(0, "Plot")
-        plot_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "joint_drifts_y_plot",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "result_type": "JointDrifts_Y",
-            },
-        )
-
-        table_item = QTreeWidgetItem(y_parent)
-        table_item.setText(0, "Table")
-        table_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "joint_drifts_y_table",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "result_type": "JointDrifts_Y",
-            },
-        )
 
 
 def _add_story_scoped_joint_section(
