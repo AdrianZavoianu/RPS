@@ -213,6 +213,12 @@ def child(path: Path, mode: str) -> int:
     app.processEvents()
     assert launch.readiness()["state"] == "stopped"
     (path.parent / "observed.json").write_text(json.dumps(observed), encoding="utf-8")
+    # Destroy the window while its QApplication still exists. Returning with both as
+    # locals released `app` first, and the window's later destruction crashed the
+    # child at exit (0xC0000005) in about a third of runs.
+    from PyQt6 import sip
+
+    sip.delete(window)
     return 0
 
 
