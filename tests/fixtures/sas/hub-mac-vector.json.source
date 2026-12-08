@@ -1,0 +1,6 @@
+source: SAS repository (/home/az/SoftDev/SAS)
+branch: project-suite
+commit: 9aa58651b8a7d58a28543de47df39f830863619d
+path: tests/fixtures/project/hub-mac-vector.json
+raw_sha256: 03bfa69576e0700ef5d8ccb08629de41c50fcff7243df4aa39ed4fd42487f5be
+role: shared suite-channel MAC test vector; SAS is authoritative

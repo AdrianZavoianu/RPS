@@ -1,0 +1,136 @@
+{
+  "$defs": {
+    "LaunchTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "id_or_digest": {
+          "pattern": "\\S",
+          "title": "Id Or Digest",
+          "type": "string"
+        },
+        "kind": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id_or_digest"
+      ],
+      "title": "LaunchTarget",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "app_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "App Id",
+      "type": "string"
+    },
+    "catalogue": {
+      "anyOf": [
+        {
+          "pattern": "\\S",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Catalogue"
+    },
+    "created_utc": {
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?(?:Z|\\+00:00)$",
+      "title": "Created Utc",
+      "type": "string"
+    },
+    "hub": {
+      "pattern": "^(?:/|[A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/\\s]+\\\\[^\\\\/\\s]+)[^\\x00\\r\\n]*$",
+      "title": "Hub",
+      "type": "string"
+    },
+    "instance_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+      "title": "Instance Id",
+      "type": "string"
+    },
+    "interpreter": {
+      "pattern": "^(?:/|[A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/\\s]+\\\\[^\\\\/\\s]+)[^\\x00\\r\\n]*$",
+      "title": "Interpreter",
+      "type": "string"
+    },
+    "locator": {
+      "pattern": "\\S",
+      "title": "Locator",
+      "type": "string"
+    },
+    "ports": {
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[A-Za-z0-9][A-Za-z0-9._-]*$": {
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "title": "Ports",
+      "type": "object"
+    },
+    "project_id": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "Project Id",
+      "type": "string"
+    },
+    "project_name": {
+      "pattern": "\\S",
+      "title": "Project Name",
+      "type": "string"
+    },
+    "root": {
+      "pattern": "^(?:/|[A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/\\s]+\\\\[^\\\\/\\s]+)[^\\x00\\r\\n]*$",
+      "title": "Root",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "sas.project-launch-context.v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "store_identity": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Store Identity",
+      "type": "string"
+    },
+    "store_path": {
+      "pattern": "^(?:/|[A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/\\s]+\\\\[^\\\\/\\s]+)[^\\x00\\r\\n]*$",
+      "title": "Store Path",
+      "type": "string"
+    },
+    "target": {
+      "$ref": "#/$defs/LaunchTarget"
+    }
+  },
+  "required": [
+    "schema_version",
+    "instance_id",
+    "project_id",
+    "project_name",
+    "store_path",
+    "store_identity",
+    "app_id",
+    "root",
+    "interpreter",
+    "target",
+    "locator",
+    "catalogue",
+    "ports",
+    "hub",
+    "created_utc"
+  ],
+  "title": "ProjectLaunchContext",
+  "type": "object"
+}

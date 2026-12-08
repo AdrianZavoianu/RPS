@@ -1,0 +1,6 @@
+source: SAS repository (/home/az/SoftDev/SAS)
+branch: project-suite
+commit: 9aa58651b8a7d58a28543de47df39f830863619d
+path: schemas/sas.summary.v1.json
+raw_sha256: a5f3a7ec193f67dcc12193e13b7cf8db7867090693b257efe8e4c80e8a0d7fea
+role: vendored project-level contract; SAS is authoritative
