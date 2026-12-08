@@ -547,3 +547,14 @@ R19 items. R21 travels with whichever stage changes the fact.
 | D21 | Lock regeneration | accepted: lock diff limited to removed packages | `Pipfile` entries are `"*"` |
 | D22 | Test-only dialogs | accepted: deleted under the contract | their tests exercise only the unreachable classes |
 | D23 | CI | user: add the workflow | owner, 2026-12-09 |
+
+## Lanes
+
+Ledger of the `/codex-team` run started 2026-12-09 on `refactor/general` (base `4ef3dc7`, which
+merges `ui/integration`). Lanes run in `.worktrees/RPS-<lane>` on branches `refactor/<lane>`.
+
+| Lane | Worktree | Branch | Thread id | Status | Verification | Acceptance |
+|---|---|---|---|---|---|---|
+| s1-gui-dead | `.worktrees/RPS-s1-gui-dead` | `refactor/s1-gui-dead` | | cancelled: stopped by the low-memory reaper about 2 min in, no edits | | pending |
+| s1-proc-dead | `.worktrees/RPS-s1-proc-dead` | `refactor/s1-proc-dead` | | cancelled: stopped by the low-memory reaper about 1 min in, no edits | | pending |
+| s1-svc-dead | `.worktrees/RPS-s1-svc-dead` | `refactor/s1-svc-dead` | | queued | | pending |
