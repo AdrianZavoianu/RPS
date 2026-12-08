@@ -209,6 +209,18 @@ class ComprehensiveExportWorker(QThread):
                     {"Message": ["No data available for the selected result types / result sets."]}
                 ).to_excel(writer, sheet_name="No Data", index=False)
 
+        if exported_count == 0:
+            if self.output_file.exists():
+                try:
+                    self.output_file.unlink()
+                except Exception:
+                    pass
+            error_msg = "No data available for the selected result types / result sets."
+            if skipped:
+                error_msg += f"\nSkipped: {', '.join(skipped)}"
+            self.finished.emit(False, error_msg, "")
+            return
+
         # Build success message
         message = f"Successfully exported {exported_count} sheets ({len(self.result_set_ids)} result sets × {len(self.result_types)} result types)!"
         if skipped:
@@ -377,17 +389,38 @@ class ComprehensiveExportWorker(QThread):
                             log_exception(e, f"Error exporting {result_set_name} - {result_type}")
                             continue
 
+                    if sheets_written == 0:
+                        # Guarantee at least one sheet so openpyxl doesn't crash on save
+                        pd.DataFrame(
+                            {"Message": ["No data available for the selected result types."]}
+                        ).to_excel(writer, sheet_name="No Data", index=False)
+
                 if sheets_written > 0:
                     exported_count += 1
                 else:
                     skipped.append(result_set_name)
                     # Remove empty file
                     if output_path.exists():
-                        output_path.unlink()
+                        try:
+                            output_path.unlink()
+                        except Exception:
+                            pass
 
             except Exception as e:
                 log_exception(e, f"Error creating Excel file for {result_set_name}")
                 skipped.append(result_set_name)
+                if output_path.exists():
+                    try:
+                        output_path.unlink()
+                    except Exception:
+                        pass
+
+        if exported_count == 0:
+            error_msg = "No data available for the selected result types / result sets."
+            if skipped:
+                error_msg += f"\nSkipped: {', '.join(skipped)}"
+            self.finished.emit(False, error_msg, "")
+            return
 
         # Build success message
         message = f"Successfully exported {exported_count} Excel file(s) with {len(self.result_types)} result type(s) each!"

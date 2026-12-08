@@ -18,7 +18,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import pyqtSignal
 
 from gui.design_tokens import FormStyles
-from gui.ui_helpers import create_styled_button, create_styled_label
+from gui.ui_helpers import create_styled_button
 from gui.styles import COLORS
 from gui.dialogs.import_.pushover_import_workers import PushoverCurveImportWorker
 from processing.pushover.pushover_curve_parser import PushoverParser
@@ -55,10 +55,6 @@ class PushoverImportDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setSpacing(16)
         layout.setContentsMargins(24, 24, 24, 24)
-
-        # Title
-        title = create_styled_label("Import Pushover Curves", "header")
-        layout.addWidget(title)
 
         # Description
         desc = QLabel(
@@ -106,11 +102,10 @@ class PushoverImportDialog(QDialog):
 
         # Help text for base story
         story_help = QLabel(
-            "↑ Select the story at building base for shear extraction (typically foundation or first floor)"
+            "The story at the building base, used for shear extraction "
+            "(typically the foundation or first floor)."
         )
-        story_help.setStyleSheet(
-            f"color: {COLORS['text_secondary']}; font-size: 12px; font-style: italic;"
-        )
+        story_help.setStyleSheet(f"color: {COLORS['text_secondary']}; font-size: 12px;")
         story_help.setWordWrap(True)
         layout.addWidget(story_help)
 
@@ -120,9 +115,9 @@ class PushoverImportDialog(QDialog):
         # layout.addWidget(self.overwrite_check)
 
         # Progress area
-        progress_group = QLabel("Import Progress:")
+        progress_group = QLabel("Import Progress")
         progress_group.setStyleSheet(
-            f"color: {COLORS['text']}; font-weight: bold; margin-top: 8px;"
+            f"color: {COLORS['text_secondary']}; font-weight: 600; margin-top: 8px;"
         )
         layout.addWidget(progress_group)
 

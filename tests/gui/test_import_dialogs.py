@@ -163,3 +163,85 @@ def test_time_history_import_dialog_load_cases(qt_app, monkeypatch):
 
     assert set(dialog.load_case_checkboxes.keys()) == {"TH01", "TH02"}
     assert dialog.import_btn.isEnabled() is True
+
+
+def test_pushover_scan_worker_detects_soil_pressure_files(monkeypatch, tmp_path):
+    """PushoverScanWorker detects standalone soil pressure files."""
+    from gui.dialogs.import_.pushover_global_import_workers import PushoverScanWorker
+    from processing.pushover.pushover_soil_pressure_parser import PushoverSoilPressureParser
+
+    soil_file = tmp_path / "Soil_Pressures.xlsx"
+    soil_file.touch()
+
+    monkeypatch.setattr(PushoverSoilPressureParser, "__init__", lambda self, fp: None)
+    monkeypatch.setattr(
+        PushoverSoilPressureParser, "get_available_directions", lambda self: ["X", "Y"]
+    )
+    monkeypatch.setattr(
+        PushoverSoilPressureParser, "get_output_cases", lambda self, d: [f"Push_{d}+"]
+    )
+
+    worker = PushoverScanWorker(tmp_path)
+    captured = {}
+    errors = []
+    worker.finished.connect(lambda res: captured.update(res))
+    worker.error.connect(lambda err: errors.append(err))
+    worker.run()
+
+    assert not errors
+    assert soil_file in captured.get("soil_pressure_files", [])
+    assert "Push_X+" in captured.get("load_cases_x", [])
+    assert "Push_Y+" in captured.get("load_cases_y", [])
+
+
+def test_pushover_import_worker_imports_soil_pressure_files(monkeypatch, tmp_path):
+    """PushoverImportWorker runs PushoverSoilPressureImporter on soil_pressure_files."""
+    from gui.dialogs.import_.pushover_global_import_workers import PushoverImportWorker
+    from processing.pushover.pushover_soil_pressure_importer import PushoverSoilPressureImporter
+
+    soil_file = tmp_path / "Soil_Pressures.xlsx"
+    imported_files = []
+
+    def mock_import_all(self):
+        imported_files.append(self.file_path)
+        return {"x_soil_pressures": 10, "y_soil_pressures": 10}
+
+    monkeypatch.setattr(PushoverSoilPressureImporter, "import_all", mock_import_all)
+
+    class DummyResultSet:
+        id = 42
+
+    class DummySession:
+        def commit(self):
+            pass
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(
+        "processing.pushover.pushover_global_importer.ensure_pushover_result_set",
+        lambda session, project_id, name: DummyResultSet(),
+    )
+
+    worker = PushoverImportWorker(
+        project_id=1,
+        session_factory=lambda: DummySession(),
+        folder_path=tmp_path,
+        result_set_name="Push",
+        global_files=[],
+        wall_files=[],
+        column_files=[],
+        beam_files=[],
+        brace_files=[],
+        selected_load_cases_x=["Push_X+"],
+        selected_load_cases_y=["Push_Y+"],
+        soil_pressure_files=[soil_file],
+    )
+
+    captured_stats = {}
+    worker.finished.connect(lambda stats: captured_stats.update(stats))
+    worker.run()
+
+    assert soil_file in imported_files
+    assert captured_stats.get("x_soil_pressures") == 10
+    assert captured_stats.get("y_soil_pressures") == 10

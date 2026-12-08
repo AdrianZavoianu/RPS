@@ -16,7 +16,8 @@ from PyQt6.QtCore import Qt
 from typing import Dict, List, Optional
 
 from gui.styles import COLORS
-from gui.ui_helpers import create_styled_button, create_styled_label
+from gui.design_tokens import FormStyles
+from gui.ui_helpers import create_styled_button
 
 
 class LoadCaseConflictDialog(QDialog):
@@ -79,11 +80,6 @@ class LoadCaseConflictDialog(QDialog):
         main_layout.setContentsMargins(16, 8, 16, 16)
         main_layout.setSpacing(12)
 
-        # Header
-        header = create_styled_label("Resolve Load Case Conflicts", "header")
-        header.setStyleSheet(f"color: {COLORS['text']}; font-size: 24px; font-weight: 600;")
-        main_layout.addWidget(header)
-
         # Subtitle
         subtitle = QLabel(
             f"Found {len(self.conflicts)} duplicate load case(s). "
@@ -112,7 +108,7 @@ class LoadCaseConflictDialog(QDialog):
         button_layout.setSpacing(12)
         button_layout.addStretch()
 
-        cancel_btn = create_styled_button("Cancel", "ghost")
+        cancel_btn = create_styled_button("Cancel", "secondary")
         cancel_btn.clicked.connect(self.reject)
         button_layout.addWidget(cancel_btn)
 
@@ -151,7 +147,7 @@ class LoadCaseConflictDialog(QDialog):
         panel = QGroupBox("Result Types")
         panel.setStyleSheet(self._groupbox_style())
         layout = QVBoxLayout(panel)
-        layout.setContentsMargins(8, 8, 8, 8)  # Consistent padding
+        layout.setContentsMargins(0, 4, 0, 0)
         layout.setSpacing(2)  # Tighter spacing
 
         # Create list of result types with conflict count
@@ -191,7 +187,7 @@ class LoadCaseConflictDialog(QDialog):
         panel = QGroupBox("Conflicts")
         panel.setStyleSheet(self._groupbox_style())
         self.conflicts_layout = QVBoxLayout(panel)
-        self.conflicts_layout.setContentsMargins(8, 12, 8, 8)
+        self.conflicts_layout.setContentsMargins(0, 4, 0, 0)
         self.conflicts_layout.setSpacing(12)
 
         # Placeholder
@@ -286,25 +282,10 @@ class LoadCaseConflictDialog(QDialog):
         skip_radio = QRadioButton("Skip (don't import)")
         skip_radio.setStyleSheet(f"""
             QRadioButton {{
-                color: {COLORS['muted']};
-                font-size: 12px;
+                color: {COLORS['text_secondary']};
+                font-size: 13px;
                 padding: 4px 6px;
-                font-style: italic;
                 spacing: 8px;
-            }}
-            QRadioButton::indicator {{
-                width: 16px;
-                height: 16px;
-                border: 2px solid {COLORS['border']};
-                border-radius: 8px;
-                background-color: {COLORS['background']};
-            }}
-            QRadioButton::indicator:hover {{
-                border-color: {COLORS['muted']};
-            }}
-            QRadioButton::indicator:checked {{
-                background-color: {COLORS['muted']};
-                border-color: {COLORS['muted']};
             }}
             QRadioButton:hover {{
                 color: {COLORS['text']};
@@ -327,22 +308,7 @@ class LoadCaseConflictDialog(QDialog):
     @staticmethod
     def _groupbox_style() -> str:
         """Get groupbox styling matching folder import dialog."""
-        return f"""
-            QGroupBox {{
-                background-color: {COLORS['card']};
-                border: 1px solid {COLORS['border']};
-                border-radius: 6px;
-                margin-top: 6px;
-                padding-top: 12px;
-                color: {COLORS['text']};
-                font-weight: 600;
-            }}
-            QGroupBox::title {{
-                subcontrol-origin: margin;
-                left: 12px;
-                padding: 0 4px;
-            }}
-        """
+        return FormStyles.group_box()
 
     @staticmethod
     def _radio_style() -> str:
@@ -353,20 +319,6 @@ class LoadCaseConflictDialog(QDialog):
                 font-size: 13px;
                 padding: 4px 6px;
                 spacing: 8px;
-            }}
-            QRadioButton::indicator {{
-                width: 16px;
-                height: 16px;
-                border: 2px solid {COLORS['border']};
-                border-radius: 8px;
-                background-color: {COLORS['background']};
-            }}
-            QRadioButton::indicator:hover {{
-                border-color: {COLORS['accent']};
-            }}
-            QRadioButton::indicator:checked {{
-                background-color: {COLORS['accent']};
-                border-color: {COLORS['accent']};
             }}
             QRadioButton:hover {{
                 color: {COLORS['accent']};

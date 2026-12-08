@@ -30,6 +30,8 @@
 --bg-secondary: #161b22  /* Cards, panels, elevated surfaces */
 --bg-tertiary:  #1c2128  /* Nested panels, input fields */
 --bg-hover:     rgba(255, 255, 255, 0.03)  /* Subtle hover state */
+--bg-caption-hover:   rgba(255, 255, 255, 0.08)  /* Window control hover */
+--bg-caption-pressed: rgba(255, 255, 255, 0.05)  /* Window control pressed */
 ```
 
 ### Text & Foreground
@@ -231,6 +233,14 @@ selected: background: rgba(74, 125, 137, 0.12);
   `Compression` and `Tension`; do not collapse the two envelopes into one plot.
 
 ### Tables
+
+Beam hinge tables and exports lead with `Story`, `Frame/Wall`, `Unique Name`,
+`Step Type`, `Hinge`, `Generated Hinge`, and `Rel Dist`, followed by each push/load
+case value. Unique Name is the source frame identifier, never a repeated beam
+label or generated hinge. Distinct hosts, hinges, and Max/Min steps remain
+separate rows. Missing historical identifiers are blank. Table rotations use
+percent; Excel exports retain radians.
+
 ```css
 /* Header */
 th: background: #161b22;
@@ -301,7 +311,7 @@ initial directions and approving seven replacements. The review and rejected
 studies remain in `../RPS_Data/input/icon-review/pilot-review.html`. Generated rasters stay
 outside shipped resources; the native catalogue is `../RPS_Data/input/icon-review/native/catalogue.png`.
 
-The registry contains 55 IDs: 52 native glyphs with 16/24 optical masters and
+The registry contains 58 IDs: 55 native glyphs with 16/24 optical masters and
 three retained conventional vectors. All 47 current configured result keys resolve.
 Results and comparison trees, report inclusion trees, playback, settings,
 Plot/Table/Delete, import selection and warning controls use the shared system.
@@ -317,6 +327,47 @@ manual acceptance checks. See `ARCHITECTURE.md` for implementation and evidence.
 ---
 
 ## Layout Patterns
+
+### Window Chrome
+
+The main and project windows have no native title bar. The header row is the
+caption: drag it to move, double-click it to maximize/restore, Alt+Space for the
+system menu. Buttons and tabs inside it keep their own clicks.
+
+- Controls sit at the end of the header row: minimize, maximize/restore, close
+  (`window.minimize`, `window.maximize` / `window.restore`, `core.close`).
+- Buttons are 40x28 with 16px glyphs and 4px radius. Glyphs are `text_secondary`
+  and brighten to `text_primary` on hover over `bg_caption_hover`. Close hovers
+  `error_hover` with a white glyph. They are not tab stops, like native caption
+  buttons.
+- The project header separates the controls from Settings with a 1px border
+  separator and uses a 4px right margin.
+- The window keeps the native resize edges, snap, shadow and rounded corners.
+
+**Dialogs** get the same treatment from one app-wide hook, with no per-dialog code:
+- A 44px title row: the window title (14px, 600, `text_primary`) starting at the
+  dialog's content margin, then close; message boxes included. It adds to the
+  dialog's height rather than squeezing the content.
+- No minimize: a minimized owned modal has no taskbar button to return from.
+- Maximize/restore only on resizable dialogs of at least 640x480.
+- The report window's settings bar is its title row: window title, separator, the
+  report controls, then maximize/restore and close at the end.
+
+### Dialog Layout
+
+- **Footer**: right-aligned, Cancel (secondary) then the one primary action. In
+  `QMessageBox`/`QDialogButtonBox` the default button is primary and the rest
+  secondary. A destructive confirmation names the action ("Delete", `danger`) and
+  makes Cancel the default.
+- **Sections** (`QGroupBox`): a heading above the content (`text_secondary`, 600,
+  flush with the content edge) and no frame of its own. The list, table or log
+  inside is the only framed surface; section layouts use `(0, 4, 0, 0)` margins.
+- **Surfaces**: dialog background `bg_secondary`; inputs and lists `bg_primary`.
+- **Inputs**: 1px border, 6px radius, `8px 12px` padding. Empty required fields
+  are not highlighted; the disabled primary action marks what is missing.
+- **Select all / none**: small secondary buttons "All" / "None".
+- **Row actions**: `danger_outline` for a destructive action repeated per row.
+- Size dialogs to their content; no explanatory text that repeats the title.
 
 ### Panel Layouts
 

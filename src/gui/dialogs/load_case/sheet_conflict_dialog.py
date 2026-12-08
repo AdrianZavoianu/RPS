@@ -5,7 +5,6 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QHBoxLayout,
     QLabel,
-    QPushButton,
     QGroupBox,
     QComboBox,
     QScrollArea,
@@ -18,9 +17,14 @@ from PyQt6.QtCore import Qt
 from typing import Dict, List, Set, Tuple, Optional
 
 from gui.styles import COLORS
-from gui.icons.qt_adapter import IconColors, get_icon
-from gui.icons.widget import IconWidget
+from gui.icons.qss import qss_icon_url
+from gui.ui_helpers import create_styled_button
 
+
+# Combo data of the "skip this load case" entry (file names are never empty)
+SKIP_FILE = ""
+# Fits a combo with its margins without clipping descenders
+ROW_HEIGHT = 44
 
 class SheetConflictDialog(QDialog):
     """
@@ -117,10 +121,13 @@ class SheetConflictDialog(QDialog):
         return sheet_conflicts
 
     def _apply_geometry(self):
-        """Set dialog size."""
+        """Size to the conflict tables, capped by the screen (the list scrolls beyond)."""
         screen = self.screen().availableGeometry()
         width = min(1000, int(screen.width() * 0.7))
-        height = min(800, int(screen.height() * 0.8))
+        # The scroll area hints a fixed size; ask the list itself how tall it is.
+        list_height = self._sheet_list.widget().sizeHint().height()
+        chrome_height = self.sizeHint().height() - self._sheet_list.sizeHint().height()
+        height = min(800, int(screen.height() * 0.8), list_height + chrome_height)
 
         self.resize(width, height)
 
@@ -131,7 +138,7 @@ class SheetConflictDialog(QDialog):
 
     def setup_ui(self):
         """Create UI."""
-        self.setWindowTitle("Resolve Conflicts by Sheet/Result Type")
+        self.setWindowTitle("Resolve Data Conflicts")
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 24, 24, 24)
@@ -142,7 +149,7 @@ class SheetConflictDialog(QDialog):
         layout.addLayout(header)
 
         # Sheet list with conflict indicators
-        sheet_list = self._create_sheet_list()
+        sheet_list = self._sheet_list = self._create_sheet_list()
         layout.addWidget(sheet_list, stretch=1)
 
         # Buttons
@@ -152,23 +159,24 @@ class SheetConflictDialog(QDialog):
         # Styling
         self.setStyleSheet(f"""
             QDialog {{
-                background-color: {COLORS['background']};
+                background-color: {COLORS['card']};
             }}
             QGroupBox {{
-                border: 1px solid {COLORS['border']};
-                border-radius: 6px;
-                margin-top: 8px;
-                padding: 16px;
-                background-color: {COLORS['card']};
+                border: none;
+                margin-top: 24px;
+                padding: 0px;
+                background-color: transparent;
                 color: {COLORS['text']};
                 font-size: 14px;
             }}
             QGroupBox::title {{
                 color: {COLORS['text']};
                 subcontrol-origin: margin;
-                left: 12px;
-                padding: 0 4px;
-                font-weight: bold;
+                subcontrol-position: top left;
+                left: 0px;
+                top: 0px;
+                padding: 0px;
+                font-weight: 600;
             }}
             QLabel {{
                 color: {COLORS['text']};
@@ -189,10 +197,9 @@ class SheetConflictDialog(QDialog):
                 border: none;
             }}
             QComboBox::down-arrow {{
-                image: none;
-                border-left: 4px solid transparent;
-                border-right: 4px solid transparent;
-                border-top: 6px solid {COLORS['text']};
+                image: url("{qss_icon_url('disclosure.dropdown', COLORS['text_secondary'])}");
+                width: 12px;
+                height: 12px;
                 margin-right: 8px;
             }}
             QTableWidget {{
@@ -232,27 +239,12 @@ class SheetConflictDialog(QDialog):
         layout = QVBoxLayout()
         layout.setSpacing(8)
 
-        title_row = QHBoxLayout()
-        title_row.addWidget(
-            IconWidget(
-                get_icon("state.warning", colors=IconColors(*([COLORS["warning"]] * 5))),
-                24,
-                accessible_name="Warning",
-            )
-        )
-        title = QLabel("Resolve Data Conflicts")
-        title.setStyleSheet(f"font-size: 24px; font-weight: bold; color: {COLORS['warning']};")
-        title_row.addWidget(title, 1)
-        layout.addLayout(title_row)
-
         num_sheets = len(self.sheet_conflicts)
         total_conflicts = sum(len(conflicts) for conflicts in self.sheet_conflicts.values())
 
         subtitle = QLabel(
-            f"Found conflicts in {num_sheets} sheet(s) / result type(s) "
-            f"with {total_conflicts} duplicate load case(s).\n\n"
-            "Below is a list of all sheets being imported. "
-            "For sheets with conflicts, choose which file to use for each conflicting load case."
+            f"{total_conflicts} load case(s) appear in more than one file across "
+            f"{num_sheets} sheet(s). Choose which file to import for each."
         )
         subtitle.setStyleSheet(f"font-size: 14px; color: {COLORS['muted']};")
         subtitle.setWordWrap(True)
@@ -265,9 +257,14 @@ class SheetConflictDialog(QDialog):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setStyleSheet("QScrollArea { border: none; background-color: transparent; }")
+        # The sections sit on the dialog surface, not on a black viewport
+        scroll.viewport().setAutoFillBackground(False)
 
         container = QWidget()
+        container.setObjectName("sheetList")
+        container.setStyleSheet("QWidget#sheetList { background: transparent; }")
         layout = QVBoxLayout(container)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(16)
 
         # Get all sheets
@@ -277,56 +274,28 @@ class SheetConflictDialog(QDialog):
 
         for sheet_name in sorted(all_sheets):
             if sheet_name in self.sheet_conflicts:
-                # Has conflicts - show resolution UI
-                widget = self._create_conflict_sheet_widget(sheet_name)
-            else:
-                # No conflicts - just show indicator
-                widget = self._create_no_conflict_sheet_widget(sheet_name)
-            layout.addWidget(widget)
+                layout.addWidget(self._create_conflict_sheet_widget(sheet_name))
+
+        # Sheets without conflicts need no decision: one summary line, not a card each
+        clean_sheets = sorted(all_sheets - set(self.sheet_conflicts))
+        if clean_sheets:
+            clean = QLabel("No conflicts: " + ", ".join(clean_sheets))
+            clean.setWordWrap(True)
+            clean.setStyleSheet(f"color: {COLORS['muted']}; font-size: 13px;")
+            layout.addWidget(clean)
 
         layout.addStretch()
         scroll.setWidget(container)
         return scroll
 
-    def _create_no_conflict_sheet_widget(self, sheet_name: str) -> QGroupBox:
-        """Create widget for sheet without conflicts."""
-        group = QGroupBox(sheet_name)
-        group.setStyleSheet(f"""
-            QGroupBox::title {{
-                color: {COLORS['success']};
-            }}
-        """)
-
-        layout = QVBoxLayout()
-        label = QLabel("No conflicts - all load cases unique")
-        label.setStyleSheet(f"color: {COLORS['muted']}; font-style: italic;")
-        layout.addWidget(label)
-
-        group.setLayout(layout)
-        return group
-
     def _create_conflict_sheet_widget(self, sheet_name: str) -> QGroupBox:
         """Create widget for sheet with conflicts."""
         conflicts = self.sheet_conflicts[sheet_name]
 
-        group = QGroupBox(f"{sheet_name} ({len(conflicts)} conflict(s))")
-        group.setStyleSheet(f"""
-            QGroupBox::title {{
-                color: {COLORS['warning']};
-            }}
-        """)
+        group = QGroupBox(f"{sheet_name} - {len(conflicts)} conflict(s)")
 
         layout = QVBoxLayout()
-        layout.setSpacing(12)
-
-        # Info text
-        info = QLabel(
-            f"{len(conflicts)} load case(s) appear in multiple files. "
-            "Choose which file to use for each:"
-        )
-        info.setStyleSheet(f"color: {COLORS['muted']}; font-size: 13px;")
-        info.setWordWrap(True)
-        layout.addWidget(info)
+        layout.setContentsMargins(0, 4, 0, 0)
 
         # Table showing conflicts
         table = QTableWidget()
@@ -335,6 +304,8 @@ class SheetConflictDialog(QDialog):
         table.setRowCount(len(conflicts))
         table.setAlternatingRowColors(True)
         table.verticalHeader().setVisible(False)
+        # Rows sized for the compact file combo in the last column
+        table.verticalHeader().setDefaultSectionSize(ROW_HEIGHT)
         table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
 
         # Column sizing
@@ -343,7 +314,7 @@ class SheetConflictDialog(QDialog):
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
 
-        table.setMaximumHeight(min(300, 60 + len(conflicts) * 40))
+        table.setFixedHeight(min(320, 44 + len(conflicts) * ROW_HEIGHT))
 
         for row, (load_case, files) in enumerate(sorted(conflicts.items())):
             # Load case name
@@ -360,19 +331,20 @@ class SheetConflictDialog(QDialog):
 
             # Dropdown for file selection
             combo = QComboBox()
+            combo.setMinimumWidth(220)
+            combo.setStyleSheet("QComboBox { padding: 2px 8px; margin: 4px 6px; }")
+            # Item data carries the file name; the skip entry carries SKIP_FILE.
             for file_name in sorted(files):
-                combo.addItem(file_name)
-            combo.addItem("❌ Skip (don't import)")
+                combo.addItem(file_name, file_name)
+            combo.addItem("Skip (don't import)", SKIP_FILE)
 
-            # Set current selection
             current = self.resolution[sheet_name].get(load_case)
-            if current is None:
-                combo.setCurrentText("❌ Skip (don't import)")
-            else:
-                combo.setCurrentText(current)
+            combo.setCurrentIndex(combo.findData(SKIP_FILE if current is None else current))
 
-            combo.currentTextChanged.connect(
-                lambda text, sn=sheet_name, lc=load_case: self._on_file_selected(sn, lc, text)
+            combo.currentIndexChanged.connect(
+                lambda _index, c=combo, sn=sheet_name, lc=load_case: self._on_file_selected(
+                    sn, lc, c.currentData()
+                )
             )
 
             table.setCellWidget(row, 2, combo)
@@ -387,35 +359,11 @@ class SheetConflictDialog(QDialog):
         layout = QHBoxLayout()
         layout.addStretch()
 
-        cancel_btn = QPushButton("Cancel Import")
-        cancel_btn.setMinimumSize(120, 40)
-        cancel_btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {COLORS['card']};
-                color: {COLORS['muted']};
-                border: 1px solid {COLORS['border']};
-            }}
-            QPushButton:hover {{
-                background-color: {COLORS['hover']};
-                color: {COLORS['text']};
-            }}
-        """)
+        cancel_btn = create_styled_button("Cancel Import", "secondary")
         cancel_btn.clicked.connect(self.reject)
         layout.addWidget(cancel_btn)
 
-        ok_btn = QPushButton("Continue Import →")
-        ok_btn.setMinimumSize(150, 40)
-        ok_btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {COLORS['accent']};
-                color: #0a0c10;
-                border: none;
-                font-weight: bold;
-            }}
-            QPushButton:hover {{
-                background-color: #7fedfa;
-            }}
-        """)
+        ok_btn = create_styled_button("Continue Import", "primary")
         ok_btn.clicked.connect(self.accept)
         layout.addWidget(ok_btn)
 
@@ -423,7 +371,7 @@ class SheetConflictDialog(QDialog):
 
     def _on_file_selected(self, sheet_name: str, load_case: str, file_selection: str):
         """Handle file selection for a conflicting load case."""
-        if file_selection == "❌ Skip (don't import)":
+        if file_selection == SKIP_FILE:
             self.resolution[sheet_name][load_case] = None
         else:
             self.resolution[sheet_name][load_case] = file_selection

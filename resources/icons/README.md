@@ -4,7 +4,7 @@
 revisions and provenance. The PyQt6 adapter is `gui.icons.qt_adapter.get_icon`.
 See `DESIGN.md` for engineering meanings, visual grammar and placement rules.
 
-The family has 55 IDs: 52 original native glyphs with 16/24 optical masters,
+The family has 58 IDs: 55 original native glyphs with 16/24 optical masters,
 and the retained Plot/Table/Delete SVGs. Every SVG uses a 24-unit viewBox,
 `currentColor`/`none` paint and a 1.5-2.0-unit stroke policy. Filled anchors and
 outlined geometry share the same tinting contract. Unknown quantities must not
@@ -44,8 +44,8 @@ pipenv run pytest
 
 The hygiene override explicitly admits the user-supplied handover directory; it
 is not a test exemption. The icon diagnostic opens no databases and renders all
-55 IDs at 16/18/20/24 logical pixels, DPR 1/1.25/1.5/2, and eight Qt mode/state
-combinations (7,040 renders), plus native mark fixtures and the multi-size brand.
+58 IDs at 16/18/20/24 logical pixels, DPR 1/1.25/1.5/2, and eight Qt mode/state
+combinations (7,424 renders), plus native mark fixtures and the multi-size brand.
 It writes `verification.json`, `catalogue.png` and paginated state sheets.
 
 Build the actual desktop package:

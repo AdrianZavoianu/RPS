@@ -372,6 +372,19 @@ QPushButton[styleClass="danger"]:pressed {{
     background-color: #c53030;
 }}
 
+/* Outlined danger - destructive action repeated per row (the confirmation uses solid danger) */
+QPushButton[styleClass="danger_outline"] {{
+    background-color: transparent;
+    border: 1px solid {COLORS['danger']};
+    color: {COLORS['danger']};
+    font-weight: 500;
+}}
+
+QPushButton[styleClass="danger_outline"]:hover {{
+    background-color: {COLORS['danger']};
+    color: white;
+}}
+
 /* Ghost button style - matches GMP ghost variant */
 QPushButton[styleClass="ghost"] {{
     background-color: transparent;
@@ -599,26 +612,75 @@ QDialog {{
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
 }}
 
-QDialogButtonBox QPushButton {{
-    min-width: 80px;
+/* Standard button rows (QDialogButtonBox, QMessageBox): the default button is the
+   primary action, every other button is secondary - never two primaries side by side */
+QDialogButtonBox QPushButton, QMessageBox QPushButton {{
+    min-width: 88px;
     font-weight: 500;
+    background-color: {COLORS['card']};
+    border: 1px solid {COLORS['border']};
+    color: {COLORS['text']};
+}}
+
+QDialogButtonBox QPushButton:hover, QMessageBox QPushButton:hover {{
+    border-color: {COLORS['accent']};
+}}
+
+QDialogButtonBox QPushButton:default, QMessageBox QPushButton:default {{
+    background-color: {COLORS['accent']};
+    border: 1px solid {COLORS['accent']};
+    color: white;
 }}
 
 /* ==================== GROUP BOX ==================== */
+/* Dialog sections: a heading above the content, no frame of their own - the list,
+   table or log inside is the only framed surface (one frame per region) */
 QGroupBox {{
     background-color: transparent;
-    border: 1px solid {COLORS['border']};
-    border-radius: 8px;
-    margin-top: 12px;
-    padding: 16px;
+    border: none;
+    margin-top: 24px;
+    padding: 0px;
     font-weight: 600;
 }}
 
 QGroupBox::title {{
-    color: {COLORS['text']};
+    color: {COLORS['text_secondary']};
     subcontrol-origin: margin;
     subcontrol-position: top left;
-    padding: 0 8px;
+    left: 0px;
+    top: 0px;
+    padding: 0px;
+    background-color: transparent;
+}}
+
+/* ==================== RADIO BUTTON ==================== */
+QRadioButton {{
+    background-color: transparent;
+    color: {COLORS['text']};
+    spacing: 8px;
+}}
+
+QRadioButton::indicator {{
+    width: 16px;
+    height: 16px;
+    border-radius: 9px;
+    border: 1px solid {COLORS['border']};
+    background-color: {COLORS['background']};
+}}
+
+QRadioButton::indicator:hover {{
+    border-color: {COLORS['accent']};
+}}
+
+/* Accent disc with a light centre dot; same box as unchecked so nothing shifts */
+QRadioButton::indicator:checked {{
+    border: 1px solid {COLORS['accent']};
+    background-color: qradialgradient(cx: 0.5, cy: 0.5, radius: 0.5, fx: 0.5, fy: 0.5,
+        stop: 0 #ffffff, stop: 0.38 #ffffff, stop: 0.46 {COLORS['accent']}, stop: 1 {COLORS['accent']});
+}}
+
+QRadioButton::indicator:disabled {{
+    border-color: {COLORS['border']};
     background-color: {COLORS['card']};
 }}
 
@@ -715,9 +777,6 @@ QMessageBox QLabel {{
     color: {COLORS['text']};
 }}
 
-QMessageBox QPushButton {{
-    min-width: 80px;
-}}
 
 /* ==================== PROGRESS BAR ==================== */
 QProgressBar {{

@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import QPushButton, QLabel, QDialog, QWidget
 from PyQt6.QtCore import QTimer
 from typing import Literal, Optional
 
-ButtonVariant = Literal["primary", "secondary", "danger", "ghost"]
+ButtonVariant = Literal["primary", "secondary", "danger", "danger_outline", "ghost"]
 ButtonSize = Literal["sm", "md", "lg"]
 LabelStyle = Literal["header", "subheader", "muted", "small"]
 
@@ -19,7 +19,7 @@ def apply_button_style(
 
     Args:
         button: The QPushButton to style
-        variant: Button style variant (primary, secondary, danger, ghost)
+        variant: Button style variant (primary, secondary, danger, danger_outline, ghost)
         size: Button size (sm, md, lg)
     """
     if variant != "primary":

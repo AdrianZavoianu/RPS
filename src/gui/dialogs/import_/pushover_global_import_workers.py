@@ -36,6 +36,7 @@ class PushoverImportWorker(QThread):
         selected_load_cases_x: List[str],
         selected_load_cases_y: List[str],
         reaction_files: List[Path] = None,
+        soil_pressure_files: List[Path] = None,
     ):
         super().__init__()
         self.project_id = project_id
@@ -48,6 +49,7 @@ class PushoverImportWorker(QThread):
         self.beam_files = beam_files
         self.brace_files = brace_files
         self.reaction_files = reaction_files or []
+        self.soil_pressure_files = soil_pressure_files or []
         self.selected_load_cases_x = selected_load_cases_x
         self.selected_load_cases_y = selected_load_cases_y
 
@@ -232,15 +234,15 @@ class PushoverImportWorker(QThread):
                         joint_stats = joint_importer.import_all()
                         self._merge_stats(combined_stats, joint_stats)
 
-                # Import soil pressures if present (from global results files)
-                if self.global_files:
+                # Import soil pressures if present
+                if self.soil_pressure_files:
                     from processing.pushover.pushover_soil_pressure_importer import (
                         PushoverSoilPressureImporter,
                     )
 
                     self.progress.emit("Importing soil pressures...", 92, 100)
 
-                    for soil_file in self.global_files:
+                    for soil_file in self.soil_pressure_files:
                         soil_importer = PushoverSoilPressureImporter(
                             project_id=self.project_id,
                             session=session,
@@ -358,6 +360,9 @@ class PushoverScanWorker(QThread):
         from processing.pushover.pushover_joint_reactions_parser import (
             PushoverJointReactionsParser,
         )
+        from processing.pushover.pushover_soil_pressure_parser import (
+            PushoverSoilPressureParser,
+        )
 
         try:
             self.progress.emit("Scanning folder...", 0, 100)
@@ -377,6 +382,7 @@ class PushoverScanWorker(QThread):
             beam_files = []
             brace_files = []
             reaction_files = []
+            soil_pressure_files = []
             all_load_cases_x = set()
             all_load_cases_y = set()
             all_piers = set()
@@ -521,6 +527,25 @@ class PushoverScanWorker(QThread):
                 except Exception:
                     logger.debug("Not a joint reactions file: %s", file_path.name)
 
+                # Try parsing as soil pressure results (may be standalone file)
+                try:
+                    soil_pressure_parser = PushoverSoilPressureParser(file_path)
+                    directions = soil_pressure_parser.get_available_directions()
+
+                    if directions:
+                        soil_pressure_files.append(file_path)
+
+                        if "X" in directions:
+                            cases_x = soil_pressure_parser.get_output_cases("X")
+                            all_load_cases_x.update(cases_x)
+
+                        if "Y" in directions:
+                            cases_y = soil_pressure_parser.get_output_cases("Y")
+                            all_load_cases_y.update(cases_y)
+
+                except Exception:
+                    logger.debug("Not a soil pressure file: %s", file_path.name)
+
             if (
                 not global_files
                 and not wall_files
@@ -528,6 +553,7 @@ class PushoverScanWorker(QThread):
                 and not beam_files
                 and not brace_files
                 and not reaction_files
+                and not soil_pressure_files
             ):
                 self.error.emit("No valid pushover results files found in folder")
                 return
@@ -540,6 +566,7 @@ class PushoverScanWorker(QThread):
                 "beam_files": beam_files,
                 "brace_files": brace_files,
                 "reaction_files": reaction_files,
+                "soil_pressure_files": soil_pressure_files,
                 "load_cases_x": sorted(all_load_cases_x),
                 "load_cases_y": sorted(all_load_cases_y),
                 "piers": sorted(all_piers),

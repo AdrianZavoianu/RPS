@@ -5,7 +5,6 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QHBoxLayout,
     QLabel,
-    QPushButton,
     QCheckBox,
     QWidget,
     QScrollArea,
@@ -15,6 +14,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from typing import Set, Dict, List, Tuple
 
 from gui.styles import COLORS
+from gui.ui_helpers import create_styled_button
 from gui.icons.qss import qss_icon_url
 
 
@@ -34,8 +34,8 @@ class LoadCaseItem(QWidget):
     def _setup_ui(self):
         """Create minimalist item layout."""
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(16, 12, 16, 12)
-        layout.setSpacing(16)
+        layout.setContentsMargins(12, 6, 12, 6)
+        layout.setSpacing(12)
 
         # Checkbox (clear visual design)
         self.checkbox = QCheckBox()
@@ -47,8 +47,8 @@ class LoadCaseItem(QWidget):
                 spacing: 0px;
             }}
             QCheckBox::indicator {{
-                width: 20px;
-                height: 20px;
+                width: 18px;
+                height: 18px;
                 border: 2px solid {COLORS['border']};
                 border-radius: 4px;
                 background-color: {COLORS['background']};
@@ -63,8 +63,8 @@ class LoadCaseItem(QWidget):
                 image: url("{qss_icon_url('state.checkmark', '#ffffff')}");
             }}
             QCheckBox::indicator:checked:hover {{
-                background-color: #7fedfa;
-                border-color: #7fedfa;
+                background-color: {COLORS['accent_hover']};
+                border-color: {COLORS['accent_hover']};
             }}
         """)
         layout.addWidget(self.checkbox)
@@ -191,9 +191,9 @@ class LoadCaseSelectionDialog(QDialog):
         self._apply_geometry()
 
     def _apply_geometry(self):
-        """Set dialog to match folder import dialog size."""
-        width = 1400
-        height = 750
+        """Size to the content: one load case per row with its source file."""
+        width = 760
+        height = 700
 
         self.resize(width, height)
 
@@ -230,7 +230,7 @@ class LoadCaseSelectionDialog(QDialog):
         # Apply global styling
         self.setStyleSheet(f"""
             QDialog {{
-                background-color: {COLORS['background']};
+                background-color: {COLORS['card']};
             }}
             QLabel {{
                 color: {COLORS['text']};
@@ -263,10 +263,6 @@ class LoadCaseSelectionDialog(QDialog):
         layout = QVBoxLayout()
         layout.setSpacing(8)
 
-        title = QLabel("Select Load Cases")
-        title.setStyleSheet(f"font-size: 24px; font-weight: bold; color: {COLORS['text']};")
-        layout.addWidget(title)
-
         subtitle = QLabel(
             f"Found {len(self.all_load_cases)} load case(s) across all files. "
             f'Importing into result set "{self.result_set_name}"'
@@ -280,54 +276,14 @@ class LoadCaseSelectionDialog(QDialog):
     def _create_quick_actions(self) -> QHBoxLayout:
         """Create quick action buttons (Select All / None)."""
         layout = QHBoxLayout()
-        layout.setSpacing(12)
+        layout.setSpacing(8)
 
-        # Select All button
-        select_all_btn = QPushButton("Select All")
-        select_all_btn.setFixedHeight(32)
+        select_all_btn = create_styled_button("All", "secondary", "sm")
         select_all_btn.clicked.connect(self._select_all)
-        select_all_btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: transparent;
-                color: {COLORS['accent']};
-                border: 1px solid {COLORS['accent']};
-                border-radius: 4px;
-                padding: 0 16px;
-                font-size: 13px;
-                font-weight: 500;
-            }}
-            QPushButton:hover {{
-                background-color: rgba(103, 232, 249, 0.1);
-            }}
-            QPushButton:pressed {{
-                background-color: rgba(103, 232, 249, 0.2);
-            }}
-        """)
         layout.addWidget(select_all_btn)
 
-        # Select None button
-        select_none_btn = QPushButton("Select None")
-        select_none_btn.setFixedHeight(32)
+        select_none_btn = create_styled_button("None", "secondary", "sm")
         select_none_btn.clicked.connect(self._select_none)
-        select_none_btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: transparent;
-                color: {COLORS['muted']};
-                border: 1px solid {COLORS['border']};
-                border-radius: 4px;
-                padding: 0 16px;
-                font-size: 13px;
-                font-weight: 500;
-            }}
-            QPushButton:hover {{
-                background-color: {COLORS['hover']};
-                color: {COLORS['text']};
-                border-color: {COLORS['accent']};
-            }}
-            QPushButton:pressed {{
-                background-color: {COLORS['border']};
-            }}
-        """)
         layout.addWidget(select_none_btn)
 
         layout.addStretch()
@@ -367,46 +323,11 @@ class LoadCaseSelectionDialog(QDialog):
         layout = QHBoxLayout()
         layout.addStretch()
 
-        cancel_btn = QPushButton("Cancel")
-        cancel_btn.setMinimumSize(100, 40)
-        cancel_btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {COLORS['card']};
-                color: {COLORS['muted']};
-                border: 1px solid {COLORS['border']};
-                border-radius: 4px;
-                font-size: 14px;
-            }}
-            QPushButton:hover {{
-                background-color: {COLORS['hover']};
-                color: {COLORS['text']};
-            }}
-        """)
+        cancel_btn = create_styled_button("Cancel", "secondary")
         cancel_btn.clicked.connect(self.reject)
         layout.addWidget(cancel_btn)
 
-        self.continue_btn = QPushButton("Continue →")
-        self.continue_btn.setMinimumSize(120, 40)
-        self.continue_btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {COLORS['accent']};
-                color: #0a0c10;
-                border: none;
-                border-radius: 4px;
-                font-weight: bold;
-                font-size: 14px;
-            }}
-            QPushButton:hover {{
-                background-color: #7fedfa;
-            }}
-            QPushButton:pressed {{
-                background-color: #4fc3d0;
-            }}
-            QPushButton:disabled {{
-                background-color: {COLORS['border']};
-                color: {COLORS['muted']};
-            }}
-        """)
+        self.continue_btn = create_styled_button("Continue", "primary")
         self.continue_btn.clicked.connect(self.accept)
         layout.addWidget(self.continue_btn)
 

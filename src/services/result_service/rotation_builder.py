@@ -12,11 +12,29 @@ from __future__ import annotations
 from typing import Callable, Dict, List, Optional
 
 import pandas as pd
-from sqlalchemy import or_
+from sqlalchemy import and_, or_, select
+from sqlalchemy.sql.elements import ColumnElement
+
+
+def beam_rotation_scope(result_set_id: int) -> ColumnElement[bool]:
+    """Prefer this set's identified records over older unscoped imports."""
+    from database.models import BeamRotation, ResultCategory
+
+    scoped_records = (
+        select(BeamRotation.id)
+        .join(ResultCategory, BeamRotation.result_category_id == ResultCategory.id)
+        .where(ResultCategory.result_set_id == result_set_id)
+        .correlate(None)
+        .exists()
+    )
+    return or_(
+        ResultCategory.result_set_id == result_set_id,
+        and_(BeamRotation.result_category_id.is_(None), ~scoped_records),
+    )
 
 
 def _query_rotation_records(
-    session, model, project_id: int, result_set_id: int, *, require_category: bool
+    session, model, project_id: int, result_set_id: int, *, require_category: bool, filters=()
 ):
     """Query rotation records joined to LoadCase/Story/Element.
 
@@ -47,7 +65,7 @@ def _query_rotation_records(
                 ResultCategory.result_set_id.is_(None),
             ),
         )
-    return query.all()
+    return query.filter(*filters).all()
 
 
 def _rows_to_dataframe(data_rows: List[Dict[str, object]]) -> Optional[pd.DataFrame]:
@@ -166,7 +184,7 @@ def build_beam_rotations_dataset(
 
     def extract(rotation):
         step_type = rotation.step_type
-        if step_type:
+        if step_type in ("Max", "Min"):
             # New data: each row is tagged Max or Min explicitly.
             if step_type != max_min:
                 return None
@@ -177,12 +195,21 @@ def build_beam_rotations_dataset(
         return rotation.r3_plastic
 
     records = _query_rotation_records(
-        session, BeamRotation, project_id, result_set_id, require_category=False
+        session,
+        BeamRotation,
+        project_id,
+        result_set_id,
+        require_category=False,
+        filters=(beam_rotation_scope(result_set_id),),
     )
     data_rows = _build_rows(
         records,
         extract,
-        extra_columns=lambda r: {"Hinge": r.hinge, "GeneratedHinge": r.generated_hinge},
+        extra_columns=lambda rotation: {
+            "UniqueName": rotation.frame_unique_name,
+            "Hinge": rotation.hinge,
+            "GeneratedHinge": rotation.generated_hinge,
+        },
     )
     return _rows_to_dataframe(data_rows)
 

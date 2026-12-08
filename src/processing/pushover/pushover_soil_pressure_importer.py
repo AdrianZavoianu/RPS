@@ -6,7 +6,7 @@ Stores minimum soil pressure values for each foundation element directly in Join
 """
 
 import logging
-from typing import Dict, List, Set, Any
+from typing import Dict, List, Set
 
 import pandas as pd
 
@@ -74,7 +74,11 @@ class PushoverSoilPressureImporter(BasePushoverJointImporter):
 
         for _, row in df.iterrows():
             shell_object = str(row[shell_object_col])
-            unique_name = str(int(float(row[unique_name_col])))
+            raw_unique_name = row[unique_name_col]
+            try:
+                unique_name = str(int(float(raw_unique_name)))
+            except (ValueError, TypeError):
+                unique_name = str(raw_unique_name).strip()
 
             element_key = (shell_object, unique_name)
 

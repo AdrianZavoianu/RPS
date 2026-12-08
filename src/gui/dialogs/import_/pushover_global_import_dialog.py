@@ -10,12 +10,12 @@ from pathlib import Path
 from typing import Callable, List
 
 from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6 import sip
 from PyQt6.QtGui import QColor, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
-    QFileDialog,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -30,8 +30,9 @@ from PyQt6.QtWidgets import (
 )
 
 from gui.styles import COLORS
+from gui.icons.qss import qss_icon_url
 from gui.design_tokens import FormStyles
-from gui.ui_helpers import create_styled_button, create_styled_label
+from gui.ui_helpers import create_styled_button
 from gui.dialogs.import_.pushover_global_import_workers import (
     PushoverImportWorker,
     PushoverScanWorker,
@@ -63,8 +64,8 @@ class PushoverGlobalImportDialog(QDialog):
         self.session_factory = session_factory
 
         self.setWindowTitle(f"Import Pushover Global Results - {project_name}")
-        self.setMinimumSize(1200, 700)
-        self.resize(1400, 750)
+        self.setMinimumSize(960, 640)
+        self.resize(1120, 720)
 
         # State
         self.global_files = []  # Global results files
@@ -73,6 +74,7 @@ class PushoverGlobalImportDialog(QDialog):
         self.beam_files = []  # Beam results files
         self.brace_files = []  # Brace results files
         self.reaction_files = []  # Joint reaction (FZ) results files
+        self.soil_pressure_files = []  # Standalone soil pressure results files
         self.load_case_checkboxes_x = {}  # load_case → QCheckBox
         self.load_case_checkboxes_y = {}
         self.scan_worker = None
@@ -138,7 +140,7 @@ class PushoverGlobalImportDialog(QDialog):
         files_group = QGroupBox("Files Found")
         files_group.setStyleSheet(self._groupbox_style())
         files_layout = QVBoxLayout(files_group)
-        files_layout.setContentsMargins(8, 12, 8, 8)
+        files_layout.setContentsMargins(0, 4, 0, 0)
 
         self.files_list = QListWidget()
         self.files_list.setStyleSheet(self._list_style())
@@ -150,14 +152,14 @@ class PushoverGlobalImportDialog(QDialog):
         loadcases_x_group = QGroupBox("Load Cases - X Direction")
         loadcases_x_group.setStyleSheet(self._groupbox_style())
         loadcases_x_layout = QVBoxLayout(loadcases_x_group)
-        loadcases_x_layout.setContentsMargins(8, 12, 8, 8)
+        loadcases_x_layout.setContentsMargins(0, 4, 0, 0)
         loadcases_x_layout.setSpacing(4)
 
         # Select all/none buttons
         lc_x_buttons = QHBoxLayout()
         lc_x_buttons.setSpacing(4)
-        self.select_all_x_btn = create_styled_button("All", "ghost", "sm")
-        self.select_none_x_btn = create_styled_button("None", "ghost", "sm")
+        self.select_all_x_btn = create_styled_button("All", "secondary", "sm")
+        self.select_none_x_btn = create_styled_button("None", "secondary", "sm")
         self.select_all_x_btn.clicked.connect(self._select_all_x)
         self.select_none_x_btn.clicked.connect(self._select_none_x)
         self.select_all_x_btn.setEnabled(False)
@@ -198,14 +200,14 @@ class PushoverGlobalImportDialog(QDialog):
         loadcases_y_group = QGroupBox("Load Cases - Y Direction")
         loadcases_y_group.setStyleSheet(self._groupbox_style())
         loadcases_y_layout = QVBoxLayout(loadcases_y_group)
-        loadcases_y_layout.setContentsMargins(8, 12, 8, 8)
+        loadcases_y_layout.setContentsMargins(0, 4, 0, 0)
         loadcases_y_layout.setSpacing(4)
 
         # Select all/none buttons
         lc_y_buttons = QHBoxLayout()
         lc_y_buttons.setSpacing(4)
-        self.select_all_y_btn = create_styled_button("All", "ghost", "sm")
-        self.select_none_y_btn = create_styled_button("None", "ghost", "sm")
+        self.select_all_y_btn = create_styled_button("All", "secondary", "sm")
+        self.select_none_y_btn = create_styled_button("None", "secondary", "sm")
         self.select_all_y_btn.clicked.connect(self._select_all_y)
         self.select_none_y_btn.clicked.connect(self._select_none_y)
         self.select_all_y_btn.setEnabled(False)
@@ -246,7 +248,7 @@ class PushoverGlobalImportDialog(QDialog):
         progress_group = QGroupBox("Import Progress")
         progress_group.setStyleSheet(self._groupbox_style())
         progress_layout = QVBoxLayout(progress_group)
-        progress_layout.setContentsMargins(8, 12, 8, 8)
+        progress_layout.setContentsMargins(0, 4, 0, 0)
 
         self.progress_label = QLabel("Ready to import")
         self.progress_label.setStyleSheet(f"color: {COLORS['muted']};")
@@ -272,14 +274,14 @@ class PushoverGlobalImportDialog(QDialog):
         bottom_row.setSpacing(12)
         bottom_row.addStretch()
 
+        cancel_btn = create_styled_button("Cancel", "secondary")
+        cancel_btn.clicked.connect(self.reject)
+        bottom_row.addWidget(cancel_btn)
+
         self.import_btn = create_styled_button("Start Import", "primary")
         self.import_btn.clicked.connect(self.start_import)
         self.import_btn.setEnabled(False)
         bottom_row.addWidget(self.import_btn)
-
-        cancel_btn = create_styled_button("Cancel", "ghost")
-        cancel_btn.clicked.connect(self.reject)
-        bottom_row.addWidget(cancel_btn)
 
         main_layout.addLayout(bottom_row)
 
@@ -289,22 +291,7 @@ class PushoverGlobalImportDialog(QDialog):
 
     @staticmethod
     def _groupbox_style() -> str:
-        return f"""
-            QGroupBox {{
-                background-color: {COLORS['card']};
-                border: 1px solid {COLORS['border']};
-                border-radius: 6px;
-                margin-top: 6px;
-                padding-top: 12px;
-                color: {COLORS['text']};
-                font-weight: 600;
-            }}
-            QGroupBox::title {{
-                subcontrol-origin: margin;
-                left: 12px;
-                padding: 0 4px;
-            }}
-        """
+        return FormStyles.group_box()
 
     @staticmethod
     def _entry_style() -> str:
@@ -381,10 +368,9 @@ class PushoverGlobalImportDialog(QDialog):
                 width: 20px;
             }}
             QComboBox::down-arrow {{
-                image: none;
-                border-left: 4px solid transparent;
-                border-right: 4px solid transparent;
-                border-top: 6px solid {COLORS['text']};
+                image: url("{qss_icon_url('disclosure.dropdown', COLORS['text_secondary'])}");
+                width: 12px;
+                height: 12px;
                 margin-right: 8px;
             }}
             QComboBox QAbstractItemView {{
@@ -439,6 +425,7 @@ class PushoverGlobalImportDialog(QDialog):
         self.beam_files = results.get("beam_files", [])
         self.brace_files = results.get("brace_files", [])
         self.reaction_files = results.get("reaction_files", [])
+        self.soil_pressure_files = results.get("soil_pressure_files", [])
         load_cases_x = results["load_cases_x"]
         load_cases_y = results["load_cases_y"]
         piers = results.get("piers", [])
@@ -459,6 +446,11 @@ class PushoverGlobalImportDialog(QDialog):
             self.files_list.addItem(f"🔩 {file_path.name} (Braces)")
         for file_path in self.reaction_files:
             self.files_list.addItem(f"⚓ {file_path.name} (Joint Reactions)")
+        # Show standalone soil pressure files (not already shown as global)
+        global_set = set(self.global_files)
+        for file_path in self.soil_pressure_files:
+            if file_path not in global_set:
+                self.files_list.addItem(f"🔬 {file_path.name} (Soil Pressures)")
 
         # Populate load case checkboxes
         if load_cases_x:
@@ -467,6 +459,7 @@ class PushoverGlobalImportDialog(QDialog):
             self._populate_load_case_list(load_cases_y, "Y")
 
         # Update status
+        standalone_soil = [f for f in self.soil_pressure_files if f not in global_set]
         total_files = (
             len(self.global_files)
             + len(self.wall_files)
@@ -474,19 +467,21 @@ class PushoverGlobalImportDialog(QDialog):
             + len(self.beam_files)
             + len(self.brace_files)
             + len(self.reaction_files)
+            + len(standalone_soil)
         )
+        soil_note = f", {len(standalone_soil)} soil pressures" if standalone_soil else ""
         self.progress_label.setText(
             f"Found {total_files} files "
             f"({len(self.global_files)} global, {len(self.wall_files)} walls, "
             f"{len(self.column_files)} columns, {len(self.beam_files)} beams, "
-            f"{len(self.brace_files)} braces)"
+            f"{len(self.brace_files)} braces{soil_note})"
         )
         self.progress_bar.setValue(0)
 
         self.log(
             f"Scan complete: {len(self.global_files)} global, {len(self.wall_files)} walls, "
             f"{len(self.column_files)} columns, {len(self.beam_files)} beams, "
-            f"{len(self.brace_files)} braces"
+            f"{len(self.brace_files)} braces{soil_note}"
         )
         self.log(f"  - {len(load_cases_x)} X load cases, {len(load_cases_y)} Y load cases")
         if piers:
@@ -514,6 +509,7 @@ class PushoverGlobalImportDialog(QDialog):
             or self.beam_files
             or self.brace_files
             or self.reaction_files
+            or self.soil_pressure_files
         )
         has_load_cases = load_cases_x or load_cases_y
         if has_files and has_load_cases:
@@ -523,6 +519,10 @@ class PushoverGlobalImportDialog(QDialog):
         """Handle scan error."""
         self.progress_label.setText("Scan failed")
         self.progress_bar.setValue(0)
+        for placeholder in (self.load_case_placeholder_x, self.load_case_placeholder_y):
+            # A previous successful scan replaced the placeholders with checkboxes.
+            if not sip.isdeleted(placeholder):
+                placeholder.setText("No load cases found")
         self.log(f"ERROR: {error}", error=True)
         QMessageBox.warning(self, "Scan Failed", f"Failed to scan folder:\n\n{error}")
 
@@ -675,10 +675,14 @@ class PushoverGlobalImportDialog(QDialog):
             cb.setEnabled(False)
 
         self.log(f"Starting import: {result_set_name}")
+        soil_log = (
+            f", {len(self.soil_pressure_files)} soil pressures" if self.soil_pressure_files else ""
+        )
         self.log(
             f"  - Files: {len(self.global_files)} global, {len(self.wall_files)} walls, "
             f"{len(self.column_files)} columns, {len(self.beam_files)} beams, "
             f"{len(self.brace_files)} braces"
+            f"{soil_log}"
         )
         self.log(f"  - X direction: {len(selected_x)} load cases")
         self.log(f"  - Y direction: {len(selected_y)} load cases")
@@ -695,6 +699,7 @@ class PushoverGlobalImportDialog(QDialog):
             beam_files=self.beam_files,
             brace_files=self.brace_files,
             reaction_files=self.reaction_files,
+            soil_pressure_files=self.soil_pressure_files,
             selected_load_cases_x=selected_x,
             selected_load_cases_y=selected_y,
         )
@@ -718,12 +723,12 @@ class PushoverGlobalImportDialog(QDialog):
 
         # Log results
         self.log("=" * 50, warning=False)
-        self.log(f"✓ Import complete!", warning=False)
+        self.log("✓ Import complete!", warning=False)
         self.log(f"Files processed: {stats.get('files_processed', 0)}")
 
         # Global results
         if stats.get("x_drifts") or stats.get("y_drifts"):
-            self.log(f"Global Results:")
+            self.log("Global Results:")
             self.log(
                 f"  X: {stats.get('x_drifts', 0)} drifts, {stats.get('x_displacements', 0)} displ, {stats.get('x_forces', 0)} forces"
             )
@@ -733,7 +738,7 @@ class PushoverGlobalImportDialog(QDialog):
 
         # Wall results
         if stats.get("x_v2_shears") or stats.get("x_rotations"):
-            self.log(f"Wall Results:")
+            self.log("Wall Results:")
             self.log(
                 f"  X: {stats.get('x_v2_shears', 0)} V2 shears, {stats.get('x_v3_shears', 0)} V3 shears, {stats.get('x_rotations', 0)} rotations"
             )
@@ -743,7 +748,7 @@ class PushoverGlobalImportDialog(QDialog):
 
         # Column results
         if stats.get("x_r2_rotations") or stats.get("y_r2_rotations"):
-            self.log(f"Column Results:")
+            self.log("Column Results:")
             self.log(
                 f"  X: {stats.get('x_r2_rotations', 0)} R2 rotations, {stats.get('x_r3_rotations', 0)} R3 rotations"
             )
@@ -760,19 +765,25 @@ class PushoverGlobalImportDialog(QDialog):
             pass
 
         if stats.get("x_axials") or stats.get("y_axials"):
-            self.log(f"Brace Results:")
+            self.log("Brace Results:")
             self.log(f"  X: {stats.get('x_axials', 0)} axial force records")
             self.log(f"  Y: {stats.get('y_axials', 0)} axial force records")
 
         # Joint results
         if stats.get("x_ux_displacements") or stats.get("y_ux_displacements"):
-            self.log(f"Joint Displacements:")
+            self.log("Joint Displacements:")
             self.log(
                 f"  X: {stats.get('x_ux_displacements', 0)} Ux, {stats.get('x_uy_displacements', 0)} Uy, {stats.get('x_uz_displacements', 0)} Uz"
             )
             self.log(
                 f"  Y: {stats.get('y_ux_displacements', 0)} Ux, {stats.get('y_uy_displacements', 0)} Uy, {stats.get('y_uz_displacements', 0)} Uz"
             )
+
+        # Soil pressure results
+        if stats.get("x_soil_pressures") or stats.get("y_soil_pressures"):
+            self.log("Soil Pressures:")
+            self.log(f"  X: {stats.get('x_soil_pressures', 0)} values")
+            self.log(f"  Y: {stats.get('y_soil_pressures', 0)} values")
 
         if stats.get("errors"):
             self.log(f"Errors: {len(stats['errors'])}", error=True)
@@ -800,6 +811,8 @@ class PushoverGlobalImportDialog(QDialog):
             + stats.get("y_r3_rotations", 0)
             + stats.get("x_axials", 0)
             + stats.get("y_axials", 0)
+            + stats.get("x_soil_pressures", 0)
+            + stats.get("y_soil_pressures", 0)
         )
 
         QMessageBox.information(

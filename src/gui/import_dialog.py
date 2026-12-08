@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt
 
 from gui.design_tokens import FormStyles
-from gui.ui_helpers import create_styled_button, create_styled_label
+from gui.ui_helpers import create_styled_button
 
 
 class ImportDialog(QDialog):
@@ -25,7 +25,7 @@ class ImportDialog(QDialog):
         super().__init__(parent)
         self.file_path = None
 
-        self.setWindowTitle("Import Data File")
+        self.setWindowTitle("Import Excel Data")
         self.setModal(True)
         self.resize(500, 300)
 
@@ -37,10 +37,6 @@ class ImportDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setSpacing(16)
         layout.setContentsMargins(24, 24, 24, 24)
-
-        # Title
-        title = create_styled_label("Import Excel Data", "header")
-        layout.addWidget(title)
 
         # File selection
         file_layout = QHBoxLayout()

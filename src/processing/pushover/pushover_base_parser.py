@@ -14,12 +14,12 @@ Subclasses only need to implement:
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Any
 import logging
 
 import pandas as pd
 
-from utils.pushover_utils import detect_direction, preserve_order, restore_categorical_order
+from utils.pushover_utils import preserve_order, restore_categorical_order
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ class BasePushoverParser(ABC):
         Args:
             file_path: Path to Excel file with pushover results
         """
-        self.file_path = file_path
+        self.file_path = Path(file_path)
         self.excel_data = pd.ExcelFile(file_path)
         self._sheet_cache: Dict[tuple, pd.DataFrame] = {}
         self._results_cache: Dict[str, Any] = {}

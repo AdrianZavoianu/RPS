@@ -74,10 +74,6 @@ class ImportProjectDialog(QDialog):
         layout.setSpacing(16)
         layout.setContentsMargins(24, 24, 24, 24)
 
-        # Title
-        title = create_styled_label("Import Project", "header")
-        layout.addWidget(title)
-
         # File path display
         file_label = QLabel(f"<b>File:</b> {self.excel_path.name}")
         file_label.setWordWrap(True)
@@ -209,6 +205,7 @@ class ImportProjectDialog(QDialog):
         if not name:
             self.validation_label.setText("Project name is required")
             self.validation_label.setVisible(True)
+            self.progress_label.setText("")
             self.import_btn.setEnabled(False)
             return
 
@@ -221,10 +218,13 @@ class ImportProjectDialog(QDialog):
                 f"Project '{name}' already exists. Please choose a different name."
             )
             self.validation_label.setVisible(True)
+            self.progress_label.setText("")  # the validation message says what to fix
             self.import_btn.setEnabled(False)
         else:
             self.validation_label.setVisible(False)
-            self.import_btn.setEnabled(bool(self.preview_data and self.preview_data.can_import))
+            can_import = bool(self.preview_data and self.preview_data.can_import)
+            self.progress_label.setText("Ready to import" if can_import else "")
+            self.import_btn.setEnabled(can_import)
 
     def _start_import(self):
         """Start import process after user confirmation."""

@@ -2,6 +2,7 @@
 
 from typing import Dict, Set, Tuple
 
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QDialog,
     QVBoxLayout,
@@ -15,9 +16,10 @@ from PyQt6.QtWidgets import (
 )
 
 from gui.styles import COLORS
+from gui.design_tokens import FormStyles
 from gui.icons.qt_adapter import IconColors, get_icon
 from gui.icons.widget import IconWidget
-from gui.ui_helpers import create_styled_button, create_styled_label
+from gui.ui_helpers import create_styled_button
 
 
 class ExistingDataConflictDialog(QDialog):
@@ -30,7 +32,7 @@ class ExistingDataConflictDialog(QDialog):
 
     def __init__(self, conflicts: Dict[str, Set[str]] | Set[str], parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Existing Data Conflict Resolution")
+        self.setWindowTitle("Resolve Existing Data Conflicts")
         self.setMinimumSize(720, 560)
 
         self.conflicts_by_load_case = self._normalize_conflicts(conflicts)
@@ -56,11 +58,6 @@ class ExistingDataConflictDialog(QDialog):
         main_layout.setSpacing(16)
         main_layout.setContentsMargins(24, 24, 24, 24)
 
-        # Header
-        header = create_styled_label("Resolve Existing Data Conflicts", "header")
-        header.setStyleSheet(f"color: {COLORS['text']}; font-size: 20px; font-weight: 600;")
-        main_layout.addWidget(header)
-
         # Description
         result_type_count = sum(
             len(result_types) for result_types in self.conflicts_by_load_case.values()
@@ -77,10 +74,15 @@ class ExistingDataConflictDialog(QDialog):
 
         # Warning
         warning_box = QWidget()
+        warning_box.setObjectName("replaceWarning")
+        warning_box.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        # Scoped by object name so the label inside does not draw a second frame
         warning_box.setStyleSheet(f"""
-            background-color: rgba(255, 140, 0, 0.1);
-            border: 1px solid #ff8c00;
-            border-radius: 6px;
+            QWidget#replaceWarning {{
+                background-color: {COLORS['warning_bg']};
+                border: 1px solid {COLORS['warning']};
+                border-radius: 6px;
+            }}
         """)
         warning_layout = QHBoxLayout(warning_box)
         warning_icon = IconWidget(
@@ -88,7 +90,7 @@ class ExistingDataConflictDialog(QDialog):
             accessible_name="Warning",
         )
         warning_label = QLabel(
-            "<b>Warning:</b> Selecting 'Replace with New Data' will completely delete "
+            "<b>Warning:</b> Choosing Replace deletes "
             "the existing rows for that load case and result type before importing."
         )
         warning_label.setWordWrap(True)
@@ -101,11 +103,11 @@ class ExistingDataConflictDialog(QDialog):
         bulk_layout = QHBoxLayout()
         bulk_layout.addWidget(QLabel("Apply to all:"))
 
-        keep_all_btn = create_styled_button("Keep Existing", "ghost", "sm")
+        keep_all_btn = create_styled_button("Keep Existing", "secondary", "sm")
         keep_all_btn.clicked.connect(lambda: self._set_all_options("keep"))
         bulk_layout.addWidget(keep_all_btn)
 
-        replace_all_btn = create_styled_button("Replace with New", "ghost", "sm")
+        replace_all_btn = create_styled_button("Replace with New", "secondary", "sm")
         replace_all_btn.clicked.connect(lambda: self._set_all_options("replace"))
         bulk_layout.addWidget(replace_all_btn)
 
@@ -114,36 +116,22 @@ class ExistingDataConflictDialog(QDialog):
 
         # Result-type bulk actions
         type_bulk_group = QGroupBox("Apply by result type")
-        type_bulk_group.setStyleSheet(f"""
-            QGroupBox {{
-                background-color: {COLORS['card']};
-                border: 1px solid {COLORS['border']};
-                border-radius: 6px;
-                margin-top: 8px;
-                padding-top: 12px;
-                font-weight: bold;
-                color: {COLORS['text']};
-            }}
-            QGroupBox::title {{
-                subcontrol-origin: margin;
-                left: 12px;
-                padding: 0 4px;
-            }}
-        """)
+        type_bulk_group.setStyleSheet(FormStyles.group_box())
         type_bulk_layout = QVBoxLayout(type_bulk_group)
+        type_bulk_layout.setContentsMargins(0, 4, 0, 0)
         type_bulk_layout.setSpacing(6)
 
         for result_type in self.result_types:
             row = QHBoxLayout()
             row.addWidget(QLabel(result_type), stretch=1)
 
-            keep_type_btn = create_styled_button("Keep all", "ghost", "sm")
+            keep_type_btn = create_styled_button("Keep all", "secondary", "sm")
             keep_type_btn.clicked.connect(
                 lambda _checked=False, rt=result_type: self._set_result_type_options(rt, "keep")
             )
             row.addWidget(keep_type_btn)
 
-            replace_type_btn = create_styled_button("Replace all", "ghost", "sm")
+            replace_type_btn = create_styled_button("Replace all", "secondary", "sm")
             replace_type_btn.clicked.connect(
                 lambda _checked=False, rt=result_type: self._set_result_type_options(rt, "replace")
             )
@@ -167,47 +155,19 @@ class ExistingDataConflictDialog(QDialog):
         container_layout = QVBoxLayout(container)
         container_layout.setSpacing(12)
 
-        # Group box styling
-        group_style = f"""
-            QGroupBox {{
-                background-color: {COLORS['card']};
-                border: 1px solid {COLORS['border']};
-                border-radius: 4px;
-                margin-top: 8px;
-                padding-top: 12px;
-                font-weight: bold;
-                color: {COLORS['text']};
-            }}
-            QGroupBox::title {{
-                subcontrol-origin: margin;
-                left: 12px;
-                padding: 0 4px;
-            }}
-            QRadioButton {{
-                color: {COLORS['text']};
-                spacing: 8px;
-            }}
-            QRadioButton::indicator {{
-                width: 14px;
-                height: 14px;
-                border-radius: 7px;
-                border: 2px solid {COLORS['border']};
-                background-color: {COLORS['background']};
-            }}
-            QRadioButton::indicator:checked {{
-                background-color: {COLORS['accent']};
-                border: 2px solid {COLORS['accent']};
-            }}
-        """
+        group_style = FormStyles.group_box()
 
         for lc in sorted(self.conflicts_by_load_case):
             result_types = self.conflicts_by_load_case[lc]
             group = QGroupBox(lc)
             group.setStyleSheet(group_style)
             group_layout = QVBoxLayout(group)
+            group_layout.setContentsMargins(0, 4, 0, 0)
 
             for result_type in sorted(result_types):
                 row = QWidget()
+                row.setObjectName("conflictRow")
+                row.setStyleSheet("QWidget#conflictRow { background: transparent; }")
                 row_layout = QHBoxLayout(row)
                 row_layout.setContentsMargins(0, 0, 0, 0)
                 row_layout.setSpacing(12)
@@ -243,7 +203,7 @@ class ExistingDataConflictDialog(QDialog):
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()
 
-        cancel_btn = create_styled_button("Cancel Import", "ghost")
+        cancel_btn = create_styled_button("Cancel Import", "secondary")
         cancel_btn.clicked.connect(self.reject)
 
         continue_btn = create_styled_button("Continue Import", "primary")

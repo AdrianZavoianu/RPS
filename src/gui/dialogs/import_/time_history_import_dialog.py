@@ -28,7 +28,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QPainter, QColor, QPixmap, QPen
 
 from gui.design_tokens import FormStyles
-from gui.ui_helpers import create_styled_button, create_styled_label
+from gui.ui_helpers import create_styled_button
 from gui.styles import COLORS
 from gui.dialogs.import_.time_history_import_workers import (
     EXCEL_PATTERNS,
@@ -62,8 +62,8 @@ class TimeHistoryImportDialog(QDialog):
 
         self.setWindowTitle(f"Load Time Series - {project_name}")
         self.setModal(True)
-        self.setMinimumSize(1100, 700)
-        self.resize(1200, 750)
+        self.setMinimumSize(900, 620)
+        self.resize(1040, 700)
 
         self._setup_ui()
         self._load_result_sets()
@@ -74,11 +74,6 @@ class TimeHistoryImportDialog(QDialog):
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(16, 8, 16, 16)
         main_layout.setSpacing(12)
-
-        # Header
-        header = create_styled_label("Load Time Series", "header")
-        header.setStyleSheet(f"color: {COLORS['text']}; font-size: 24px; font-weight: 600;")
-        main_layout.addWidget(header)
 
         # Description
         desc = QLabel(
@@ -97,7 +92,7 @@ class TimeHistoryImportDialog(QDialog):
         folder_group = QGroupBox("Folder Selection")
         folder_group.setStyleSheet(self._groupbox_style())
         folder_layout = QVBoxLayout(folder_group)
-        folder_layout.setContentsMargins(8, 8, 8, 8)
+        folder_layout.setContentsMargins(0, 4, 0, 0)
 
         folder_input_layout = QHBoxLayout()
         self.folder_edit = QLineEdit()
@@ -119,7 +114,7 @@ class TimeHistoryImportDialog(QDialog):
         result_set_group = QGroupBox("Result Set")
         result_set_group.setStyleSheet(self._groupbox_style())
         result_set_layout = QVBoxLayout(result_set_group)
-        result_set_layout.setContentsMargins(8, 8, 8, 8)
+        result_set_layout.setContentsMargins(0, 4, 0, 0)
 
         self.result_set_combo = QComboBox()
         self.result_set_combo.setPlaceholderText("Select result set...")
@@ -148,11 +143,7 @@ class TimeHistoryImportDialog(QDialog):
         """)
         result_set_layout.addWidget(self.result_set_combo)
 
-        help_text = QLabel("↑ Select the NLTHA result set to add time series data to")
-        help_text.setStyleSheet(
-            f"color: {COLORS['text_secondary']}; font-size: 11px; font-style: italic;"
-        )
-        result_set_layout.addWidget(help_text)
+        self.result_set_combo.setToolTip("The NLTHA result set the time series are added to")
 
         config_row.addWidget(result_set_group, stretch=1)
         main_layout.addLayout(config_row)
@@ -165,6 +156,7 @@ class TimeHistoryImportDialog(QDialog):
         files_group = QGroupBox("Files to Process")
         files_group.setStyleSheet(self._groupbox_style())
         files_layout = QVBoxLayout(files_group)
+        files_layout.setContentsMargins(0, 4, 0, 0)
 
         self.file_list = QListWidget()
         self.file_list.setStyleSheet(self._list_style())
@@ -175,16 +167,16 @@ class TimeHistoryImportDialog(QDialog):
         loadcases_group = QGroupBox("Load Cases")
         loadcases_group.setStyleSheet(self._groupbox_style())
         loadcases_layout = QVBoxLayout(loadcases_group)
-        loadcases_layout.setContentsMargins(8, 12, 8, 8)
+        loadcases_layout.setContentsMargins(0, 4, 0, 0)
 
         # Quick actions
         lc_actions_layout = QHBoxLayout()
-        self.select_all_btn = create_styled_button("All", "ghost", "sm")
+        self.select_all_btn = create_styled_button("All", "secondary", "sm")
         self.select_all_btn.clicked.connect(self._select_all_load_cases)
         self.select_all_btn.setEnabled(False)
         lc_actions_layout.addWidget(self.select_all_btn)
 
-        self.select_none_btn = create_styled_button("None", "ghost", "sm")
+        self.select_none_btn = create_styled_button("None", "secondary", "sm")
         self.select_none_btn.clicked.connect(self._select_none_load_cases)
         self.select_none_btn.setEnabled(False)
         lc_actions_layout.addWidget(self.select_none_btn)
@@ -210,6 +202,8 @@ class TimeHistoryImportDialog(QDialog):
         self.load_case_layout.setSpacing(0)
 
         self.load_case_placeholder = QLabel("No load cases detected.\nSelect a folder to scan.")
+
+        self.load_case_placeholder.setWordWrap(True)
         self.load_case_placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.load_case_placeholder.setStyleSheet(f"color: {COLORS['muted']}; padding: 20px;")
         self.load_case_layout.addWidget(self.load_case_placeholder)
@@ -224,7 +218,7 @@ class TimeHistoryImportDialog(QDialog):
         progress_group = QGroupBox("Import Progress")
         progress_group.setStyleSheet(self._groupbox_style())
         progress_layout = QVBoxLayout(progress_group)
-        progress_layout.setContentsMargins(8, 12, 8, 8)
+        progress_layout.setContentsMargins(0, 4, 0, 0)
 
         self.progress_label = QLabel("Ready to import")
         self.progress_label.setStyleSheet(f"color: {COLORS['muted']};")
@@ -249,7 +243,7 @@ class TimeHistoryImportDialog(QDialog):
         button_layout = QHBoxLayout()
         button_layout.addStretch()
 
-        self.cancel_btn = create_styled_button("Cancel", "ghost")
+        self.cancel_btn = create_styled_button("Cancel", "secondary")
         self.cancel_btn.clicked.connect(self.reject)
         button_layout.addWidget(self.cancel_btn)
 
@@ -416,6 +410,8 @@ class TimeHistoryImportDialog(QDialog):
         self.load_case_checkboxes.clear()
 
         self.load_case_placeholder = QLabel("No load cases detected.\nSelect a folder to scan.")
+
+        self.load_case_placeholder.setWordWrap(True)
         self.load_case_placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.load_case_placeholder.setStyleSheet(f"color: {COLORS['muted']}; padding: 20px;")
         self.load_case_layout.addWidget(self.load_case_placeholder)
@@ -672,40 +668,19 @@ class TimeHistoryImportDialog(QDialog):
     # Styling helpers
     @staticmethod
     def _groupbox_style() -> str:
-        return f"""
-            QGroupBox {{
-                background-color: {COLORS['card']};
-                border: 1px solid {COLORS['border']};
-                border-radius: 6px;
-                margin-top: 6px;
-                padding-top: 12px;
-                color: {COLORS['text']};
-                font-weight: 600;
-            }}
-            QGroupBox::title {{
-                subcontrol-origin: margin;
-                left: 12px;
-                padding: 0 4px;
-            }}
-        """
+        return FormStyles.group_box()
 
     @staticmethod
     def _entry_style(required: bool = False) -> str:
         return f"""
             QLineEdit {{
                 background-color: {COLORS['background']};
-                border: 2px solid {COLORS['border']};
-                border-radius: 4px;
-                padding: 6px 10px;
+                border: 1px solid {COLORS['border']};
+                border-radius: 6px;
+                padding: 8px 12px;
                 color: {COLORS['text']};
             }}
             QLineEdit:focus {{
-                border-color: {COLORS['accent']};
-            }}
-            QLineEdit[empty="true"] {{
-                border-color: #ff8c00;
-            }}
-            QLineEdit[empty="true"]:focus {{
                 border-color: {COLORS['accent']};
             }}
         """

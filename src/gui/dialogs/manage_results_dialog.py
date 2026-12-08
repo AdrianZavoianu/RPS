@@ -21,11 +21,37 @@ from PyQt6.QtWidgets import (
 from gui.design_tokens import FormStyles, PALETTE
 from gui.dialogs.comparison.comparison_set_dialog import ComparisonSetDialog
 from gui.dialogs.rename_dialog import RenameDialog
-from gui.styles import COLORS
-from gui.ui_helpers import create_styled_button, create_styled_label, show_dialog_with_blur
+from gui.ui_helpers import apply_button_style, create_styled_button, show_dialog_with_blur
 from services.data_access import DataAccessService, ResultSetInfo, ComparisonSetInfo
 
 logger = logging.getLogger(__name__)
+
+
+ACTION_ROW_HEIGHT = 42
+
+
+def _confirm_delete(parent: QWidget, title: str, text: str) -> bool:
+    """Ask before a permanent delete; Cancel is the default so Enter never deletes."""
+    box = QMessageBox(QMessageBox.Icon.Warning, title, text, parent=parent)
+    delete_btn = box.addButton("Delete", QMessageBox.ButtonRole.DestructiveRole)
+    apply_button_style(delete_btn, "danger")
+    cancel_btn = box.addButton(QMessageBox.StandardButton.Cancel)
+    box.setDefaultButton(cancel_btn)
+    box.setEscapeButton(cancel_btn)
+    box.exec()
+    return box.clickedButton() is delete_btn
+
+
+def _actions_cell() -> tuple[QWidget, QHBoxLayout]:
+    """Transparent, right-aligned container for a row's action buttons."""
+    widget = QWidget()
+    widget.setObjectName("actionsCell")
+    widget.setStyleSheet("QWidget#actionsCell { background: transparent; }")
+    layout = QHBoxLayout(widget)
+    layout.setContentsMargins(6, 0, 6, 0)
+    layout.setSpacing(6)
+    layout.addStretch()
+    return widget, layout
 
 
 class ManageResultsDialog(QDialog):
@@ -46,8 +72,8 @@ class ManageResultsDialog(QDialog):
 
         self.setWindowTitle("Manage Results & Comparisons")
         self.setModal(True)
-        self.setMinimumSize(950, 600)
-        self.resize(1050, 650)
+        self.setMinimumSize(820, 520)
+        self.resize(900, 580)
         self.setStyleSheet(self._dialog_stylesheet())
 
         self._setup_ui(initial_tab)
@@ -57,11 +83,17 @@ class ManageResultsDialog(QDialog):
         return f"""
             {FormStyles.dialog()}
 
+            /* The tab bar heads the page; the table is the only framed surface */
             QTabWidget::pane {{
-                border: 1px solid {PALETTE['border_default']};
-                background-color: {PALETTE['bg_secondary']};
-                border-radius: 6px;
+                border: none;
+                border-top: 1px solid {PALETTE['border_default']};
+                border-radius: 0px;
+                background-color: transparent;
+                padding: 0px;
                 top: -1px;
+            }}
+            QTabWidget > QStackedWidget, QWidget#manageTabPage {{
+                background-color: transparent;
             }}
             QTabBar::tab {{
                 background-color: {PALETTE['bg_tertiary']};
@@ -114,26 +146,19 @@ class ManageResultsDialog(QDialog):
         main_layout.setContentsMargins(20, 16, 20, 16)
         main_layout.setSpacing(12)
 
-        # Header
-        header = create_styled_label("Manage Results & Comparisons", "header")
-        header.setStyleSheet(f"color: {COLORS['text']}; font-size: 22px; font-weight: 600;")
-        main_layout.addWidget(header)
-
-        sub_label = QLabel("Rename or delete result sets, and configure or remove comparison sets.")
-        sub_label.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 13px;")
-        main_layout.addWidget(sub_label)
-
         # Tabs
         self.tabs = QTabWidget()
         main_layout.addWidget(self.tabs, stretch=1)
 
         # Tab 1: Result Sets
         self.rs_tab = QWidget()
+        self.rs_tab.setObjectName("manageTabPage")
         self._setup_result_sets_tab(self.rs_tab)
         self.tabs.addTab(self.rs_tab, "Result Sets")
 
         # Tab 2: Comparison Sets
         self.cs_tab = QWidget()
+        self.cs_tab.setObjectName("manageTabPage")
         self._setup_comparison_sets_tab(self.cs_tab)
         self.tabs.addTab(self.cs_tab, "Comparison Sets")
 
@@ -151,7 +176,7 @@ class ManageResultsDialog(QDialog):
 
     def _setup_result_sets_tab(self, parent: QWidget):
         layout = QVBoxLayout(parent)
-        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setContentsMargins(0, 12, 0, 0)
         layout.setSpacing(8)
 
         # Helper info
@@ -175,12 +200,14 @@ class ManageResultsDialog(QDialog):
         self.rs_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)
         self.rs_table.setColumnWidth(3, 190)
         self.rs_table.verticalHeader().setVisible(False)
+        # Rows tall enough for the small action buttons in the last column
+        self.rs_table.verticalHeader().setDefaultSectionSize(ACTION_ROW_HEIGHT)
         self.rs_table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
         layout.addWidget(self.rs_table)
 
     def _setup_comparison_sets_tab(self, parent: QWidget):
         layout = QVBoxLayout(parent)
-        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setContentsMargins(0, 12, 0, 0)
         layout.setSpacing(8)
 
         # Action bar
@@ -216,6 +243,7 @@ class ManageResultsDialog(QDialog):
         self.cs_table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)
         self.cs_table.setColumnWidth(4, 250)
         self.cs_table.verticalHeader().setVisible(False)
+        self.cs_table.verticalHeader().setDefaultSectionSize(ACTION_ROW_HEIGHT)
         self.cs_table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
         layout.addWidget(self.cs_table)
 
@@ -251,16 +279,13 @@ class ManageResultsDialog(QDialog):
             self.rs_table.setItem(row, 2, created_item)
 
             # Actions
-            actions_widget = QWidget()
-            actions_layout = QHBoxLayout(actions_widget)
-            actions_layout.setContentsMargins(4, 2, 4, 2)
-            actions_layout.setSpacing(6)
+            actions_widget, actions_layout = _actions_cell()
 
             rename_btn = create_styled_button("Rename", "ghost", "sm")
             rename_btn.clicked.connect(lambda _, r=rs: self._rename_result_set(r))
             actions_layout.addWidget(rename_btn)
 
-            delete_btn = create_styled_button("Delete", "danger", "sm")
+            delete_btn = create_styled_button("Delete", "danger_outline", "sm")
             delete_btn.clicked.connect(lambda _, r=rs: self._delete_result_set(r))
             actions_layout.addWidget(delete_btn)
 
@@ -305,10 +330,7 @@ class ManageResultsDialog(QDialog):
             self.cs_table.setItem(row, 3, desc_item)
 
             # Actions
-            actions_widget = QWidget()
-            actions_layout = QHBoxLayout(actions_widget)
-            actions_layout.setContentsMargins(4, 2, 4, 2)
-            actions_layout.setSpacing(6)
+            actions_widget, actions_layout = _actions_cell()
 
             edit_btn = create_styled_button("Edit", "ghost", "sm")
             edit_btn.clicked.connect(lambda _, c=cs: self._edit_comparison_set(c))
@@ -318,7 +340,7 @@ class ManageResultsDialog(QDialog):
             rename_btn.clicked.connect(lambda _, c=cs: self._rename_comparison_set(c))
             actions_layout.addWidget(rename_btn)
 
-            delete_btn = create_styled_button("Delete", "danger", "sm")
+            delete_btn = create_styled_button("Delete", "danger_outline", "sm")
             delete_btn.clicked.connect(lambda _, c=cs: self._delete_comparison_set(c))
             actions_layout.addWidget(delete_btn)
 
@@ -367,15 +389,7 @@ class ManageResultsDialog(QDialog):
                 else:
                     msg += f"• '{cs.name}' will be updated to remove '{rs.name}'\n"
 
-        confirm = QMessageBox.question(
-            self,
-            "Confirm Deletion",
-            msg,
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-
-        if confirm == QMessageBox.StandardButton.Yes:
+        if _confirm_delete(self, "Delete Result Set", msg):
             try:
                 success = self.data_service.delete_result_set(rs.id)
                 if success:
@@ -466,14 +480,11 @@ class ManageResultsDialog(QDialog):
                 QMessageBox.critical(self, "Error", f"Failed to rename comparison set:\n{str(e)}")
 
     def _delete_comparison_set(self, cs: ComparisonSetInfo):
-        confirm = QMessageBox.question(
+        if _confirm_delete(
             self,
-            "Confirm Deletion",
+            "Delete Comparison Set",
             f"Are you sure you want to delete comparison set '{cs.name}'?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-        if confirm == QMessageBox.StandardButton.Yes:
+        ):
             try:
                 self.data_service.delete_comparison_set(cs.id)
                 self._invalidate_comparison_caches()

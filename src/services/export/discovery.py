@@ -83,15 +83,28 @@ class ExportDiscovery:
         progress_callback,
         sheet_prefix: str = "",
     ) -> None:
+        from sqlalchemy import or_
         from database.models import (
             LoadCase,
             ResultCategory,
+            ResultSet,
             Story,
             StoryAcceleration,
             StoryDisplacement,
             StoryDrift,
             StoryForce,
         )
+
+        rs = session.query(ResultSet).filter(ResultSet.id == result_set_id).first()
+        is_pushover = bool(rs and rs.analysis_type == "Pushover")
+        pushover_case_names = []
+        if is_pushover:
+            pushover_cases = (
+                session.query(PushoverCase.name)
+                .filter(PushoverCase.result_set_id == result_set_id)
+                .all()
+            )
+            pushover_case_names = [name for (name,) in pushover_cases]
 
         specs = [
             ("Drifts", StoryDrift, StoryDrift.drift),
@@ -103,7 +116,7 @@ class ExportDiscovery:
         for prefix, model, value_column in specs:
             # One query per result type; rows arrive grouped by direction with
             # source Excel row order preserved within each direction.
-            rows = (
+            query = (
                 session.query(
                     model.direction,
                     Story.name,
@@ -112,11 +125,34 @@ class ExportDiscovery:
                 )
                 .join(Story, model.story_id == Story.id)
                 .join(LoadCase, model.load_case_id == LoadCase.id)
-                .join(ResultCategory, model.result_category_id == ResultCategory.id)
-                .filter(ResultCategory.result_set_id == result_set_id)
-                .order_by(model.direction, model.story_sort_order, LoadCase.name)
-                .all()
+                .outerjoin(ResultCategory, model.result_category_id == ResultCategory.id)
             )
+
+            if is_pushover and pushover_case_names:
+                query = query.filter(
+                    or_(
+                        ResultCategory.result_set_id == result_set_id,
+                        LoadCase.name.in_(pushover_case_names),
+                    )
+                )
+            else:
+                has_categories = (
+                    session.query(ResultCategory.id)
+                    .filter(ResultCategory.result_set_id == result_set_id)
+                    .first()
+                    is not None
+                )
+                if has_categories:
+                    query = query.filter(ResultCategory.result_set_id == result_set_id)
+                else:
+                    query = query.filter(
+                        or_(
+                            ResultCategory.result_set_id == result_set_id,
+                            ResultCategory.result_set_id.is_(None),
+                        )
+                    )
+
+            rows = query.order_by(model.direction, model.story_sort_order, LoadCase.name).all()
 
             by_direction: Dict[str, Dict[str, dict]] = {}
             for direction, story, load_case, value in rows:
@@ -284,22 +320,74 @@ class ExportDiscovery:
     ) -> bool:
         """Export beam rotations in wide format matching ETDB_Functions.get_beams_plastic_hinges.
 
-        Format: Story | Frame/Wall | Unique Name | Step Type | Hinge | Hinge ID | Rel Dist | <LC1> | <LC2> | ... | Avg | Max | Min
+        Format: Story | Frame/Wall | Unique Name | Step Type | Hinge | Generated Hinge | Rel Dist | <LC1> | <LC2> | ... | Avg | Max | Min
         Preserves all source rows including both Max/Min step types and both Rel Dist 0/1.
         """
-        from database.models import BeamRotation, Element, Story, LoadCase, ResultCategory
+        from sqlalchemy import or_
+        from services.result_service.rotation_builder import beam_rotation_scope
+        from database.models import (
+            BeamRotation,
+            Element,
+            Story,
+            LoadCase,
+            ResultCategory,
+            ResultSet,
+            PushoverCase,
+        )
 
-        # Query all beam rotations for this result set, ordered by source order
+        if not is_pushover:
+            rs = session.query(ResultSet).filter(ResultSet.id == result_set_id).first()
+            if rs and rs.analysis_type == "Pushover":
+                is_pushover = True
+
         query = (
             session.query(BeamRotation, Element, Story, LoadCase)
             .join(Element, BeamRotation.element_id == Element.id)
             .join(Story, BeamRotation.story_id == Story.id)
             .join(LoadCase, BeamRotation.load_case_id == LoadCase.id)
-            .join(ResultCategory, BeamRotation.result_category_id == ResultCategory.id)
-            .filter(ResultCategory.result_set_id == result_set_id)
-            .order_by(
-                BeamRotation.story_sort_order, LoadCase.name  # Preserves source Excel row order
+            .outerjoin(ResultCategory, BeamRotation.result_category_id == ResultCategory.id)
+        )
+
+        if is_pushover:
+            pushover_cases = (
+                session.query(PushoverCase.name)
+                .filter(PushoverCase.result_set_id == result_set_id)
+                .all()
             )
+            pushover_case_names = [name for (name,) in pushover_cases]
+            if pushover_case_names:
+                query = query.filter(
+                    or_(
+                        ResultCategory.result_set_id == result_set_id,
+                        LoadCase.name.in_(pushover_case_names),
+                    )
+                )
+            else:
+                query = query.filter(
+                    or_(
+                        ResultCategory.result_set_id == result_set_id,
+                        ResultCategory.result_set_id.is_(None),
+                    )
+                )
+        else:
+            has_categories = (
+                session.query(ResultCategory.id)
+                .filter(ResultCategory.result_set_id == result_set_id)
+                .first()
+                is not None
+            )
+            if has_categories:
+                query = query.filter(ResultCategory.result_set_id == result_set_id)
+            else:
+                query = query.filter(
+                    or_(
+                        ResultCategory.result_set_id == result_set_id,
+                        ResultCategory.result_set_id.is_(None),
+                    )
+                )
+
+        query = query.filter(beam_rotation_scope(result_set_id)).order_by(
+            BeamRotation.story_sort_order, BeamRotation.id
         )
 
         results = query.all()
@@ -314,26 +402,34 @@ class ExportDiscovery:
                 load_cases.append(lc.name)
                 seen_lc.add(lc.name)
 
-        # Build row key to identify unique rows (same as old script uses first load case as template)
-        # Key: (story_sort_order) to preserve exact source order
-        first_lc = load_cases[0] if load_cases else None
-        if not first_lc:
+        if not load_cases:
             return False
 
         row_data = {}  # {row_key: {lc_name: value, ...}}
+        row_order = []
 
         for br, elem, story, lc in results:
-            row_key = br.story_sort_order  # This is the source row index
+            step_type_val = getattr(br, "step_type", None) or ""
+            row_key = (
+                elem.id,
+                story.id,
+                br.frame_unique_name or "",
+                br.hinge or "",
+                br.generated_hinge or "",
+                br.rel_dist,
+                step_type_val,
+            )
 
             if row_key not in row_data:
+                row_order.append(row_key)
                 row_data[row_key] = {
                     "Story": story.name,
                     "Frame/Wall": elem.name,
-                    "Unique Name": br.generated_hinge or "",
-                    "Step Type": br.step_type or "",
+                    "Unique Name": br.frame_unique_name or "",
+                    "Step Type": step_type_val,
                     "Hinge": br.hinge or "",
-                    "Hinge ID": br.generated_hinge or "",
-                    "Rel Dist": br.rel_dist if br.rel_dist is not None else 0.0,
+                    "Generated Hinge": br.generated_hinge or "",
+                    "Rel Dist": br.rel_dist,
                 }
 
             row_data[row_key][lc.name] = br.r3_plastic
@@ -341,14 +437,8 @@ class ExportDiscovery:
         if not row_data:
             return False
 
-        # Sort by row key (source order)
-        sorted_keys = sorted(row_data.keys())
-
-        # Build DataFrame
-        rows = []
-        for key in sorted_keys:
-            rows.append(row_data[key])
-
+        # Build DataFrame in order of first appearance
+        rows = [row_data[k] for k in row_order]
         df = pd.DataFrame(rows)
 
         # Reorder columns: metadata first, then load cases, then summary
@@ -358,14 +448,14 @@ class ExportDiscovery:
             "Unique Name",
             "Step Type",
             "Hinge",
-            "Hinge ID",
+            "Generated Hinge",
             "Rel Dist",
         ]
         lc_cols = [c for c in load_cases if c in df.columns]
         df = df[[c for c in meta_cols if c in df.columns] + lc_cols]
 
-        # Add summary columns
-        if lc_cols:
+        # Add summary columns - only for NLTHA, not Pushover
+        if lc_cols and not is_pushover:
             df["Avg"] = df[lc_cols].mean(axis=1)
             df["Max"] = df[lc_cols].max(axis=1)
             df["Min"] = df[lc_cols].min(axis=1)

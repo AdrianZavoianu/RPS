@@ -351,6 +351,7 @@ class BeamRotation(Base):
     story_id = Column(Integer, ForeignKey("stories.id"), nullable=False)
     load_case_id = Column(Integer, ForeignKey("load_cases.id"), nullable=False)
     result_category_id = Column(Integer, ForeignKey("result_categories.id"), nullable=True)
+    frame_unique_name = Column(String(100), nullable=True)
     step_type = Column(String(10), nullable=True)  # Step type (e.g., "Max", "Min")
     hinge = Column(String(20), nullable=True)  # Hinge identifier (e.g., "SB2")
     generated_hinge = Column(String(20), nullable=True)  # Generated hinge ID (e.g., "B19H1")
