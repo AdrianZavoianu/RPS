@@ -398,6 +398,11 @@ system menu. Buttons and tabs inside it keep their own clicks.
 - Margin: `16px` from container edges
 - Padding: `24px` for cards
 - Spacing between elements: `16px`
+- Empty and error states: the project window has no status bar, so a view with no data
+  or a failed load replaces the views with one inline message (`ContentArea.show_message`):
+  muted text for "no data", `danger` for a failure, which names what failed. The story
+  selector stays so a story-scoped view can still switch story. Successful loads show no
+  confirmation.
 
 **Splitters**
 - Handle width: `8px`

@@ -26,13 +26,13 @@ def load_pushover_curve(window: "ProjectDetailWindow", case_name: str, area: "Co
         )
 
         if not case:
-            window.statusBar().showMessage(f"Pushover case '{case_name}' not found")
+            area.show_message(f"Pushover case '{case_name}' not found", error=True)
             return
 
         curve_points = data_service.get_pushover_curve_data(case.id)
 
         if not curve_points:
-            window.statusBar().showMessage(f"No data points found for '{case_name}'")
+            area.show_message(f"No data points found for '{case_name}'")
             return
 
         step_numbers = [pt.step_number for pt in curve_points]
@@ -48,12 +48,8 @@ def load_pushover_curve(window: "ProjectDetailWindow", case_name: str, area: "Co
 
         area.content_title.setText(f"Pushover Curve: {case_name}")
 
-        window.statusBar().showMessage(
-            f"Loaded pushover curve: {case_name} ({len(curve_points)} points)"
-        )
-
     except Exception as exc:
-        window.statusBar().showMessage(f"Error loading pushover curve: {str(exc)}")
+        area.show_message(f"Error loading pushover curve: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -72,7 +68,7 @@ def load_all_pushover_curves(
         direction_cases = [c for c in all_cases if c.direction == direction]
 
         if not direction_cases:
-            window.statusBar().showMessage(f"No {direction} direction curves found")
+            area.show_message(f"No {direction} direction curves found")
             return
 
         curves_data = []
@@ -89,17 +85,13 @@ def load_all_pushover_curves(
                 )
 
         if not curves_data:
-            window.statusBar().showMessage(f"No curve data found for {direction} direction")
+            area.show_message(f"No curve data found for {direction} direction")
             return
 
         area.pushover_curve_view.display_all_curves(curves_data)
 
         area.content_title.setText(f"All Pushover Curves - {direction} Direction")
 
-        window.statusBar().showMessage(
-            f"Loaded {len(curves_data)} pushover curves for {direction} direction"
-        )
-
     except Exception as exc:
-        window.statusBar().showMessage(f"Error loading all pushover curves: {str(exc)}")
+        area.show_message(f"Error loading all pushover curves: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")

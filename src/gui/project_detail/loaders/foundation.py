@@ -32,7 +32,7 @@ def load_all_soil_pressures(
         if not dataset or dataset.data.empty:
             area.soil_pressure_plot_widget.clear_data()
             area.content_title.setText("Soil Pressures (Min)")
-            window.statusBar().showMessage("No soil pressure data available")
+            area.show_message("No soil pressure data available")
             return
 
         df = dataset.data
@@ -41,16 +41,9 @@ def load_all_soil_pressures(
         area.soil_pressure_plot_widget.load_dataset(df, load_cases)
         area.content_title.setText("Soil Pressures (Min) - Distribution by Load Case")
 
-        num_elements = len(df)
-        num_load_cases = len(load_cases)
-
-        window.statusBar().showMessage(
-            f"Loaded soil pressure distribution: {num_elements} foundation elements across {num_load_cases} load cases"
-        )
-
     except Exception as exc:
         area.soil_pressure_plot_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading soil pressures: {str(exc)}")
+        area.show_message(f"Error loading soil pressures: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -79,7 +72,7 @@ def load_soil_pressures_table(
             area.beam_rotations_table.setHorizontalHeaderLabels(["Message"])
             message_item = QTableWidgetItem("No soil pressure data available")
             area.beam_rotations_table.setItem(0, 0, message_item)
-            window.statusBar().showMessage("No soil pressure data available")
+            area.show_message("No soil pressure data available")
             return
 
         df = dataset.data
@@ -105,16 +98,9 @@ def load_soil_pressures_table(
             color_scheme=dataset.config.color_scheme,
         )
 
-        num_elements = len(df)
-        num_load_cases = len(load_case_cols)
-
-        window.statusBar().showMessage(
-            f"Loaded soil pressures table: {num_elements} foundation elements across {num_load_cases} load cases"
-        )
-
     except Exception as exc:
         area.beam_rotations_table.clear()
-        window.statusBar().showMessage(f"Error loading soil pressures table: {str(exc)}")
+        area.show_message(f"Error loading soil pressures table: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -132,7 +118,7 @@ def load_all_vertical_displacements(
         if not dataset or dataset.data.empty:
             area.soil_pressure_plot_widget.clear_data()
             area.content_title.setText("Vertical Displacements (Min)")
-            window.statusBar().showMessage("No vertical displacement data available")
+            area.show_message("No vertical displacement data available")
             return
 
         df = dataset.data
@@ -143,16 +129,9 @@ def load_all_vertical_displacements(
         )
         area.content_title.setText("Vertical Displacements (Min) - Distribution by Load Case")
 
-        num_joints = len(df)
-        num_load_cases = len(load_cases)
-
-        window.statusBar().showMessage(
-            f"Loaded vertical displacement distribution: {num_joints} foundation joints across {num_load_cases} load cases"
-        )
-
     except Exception as exc:
         area.soil_pressure_plot_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading vertical displacements: {str(exc)}")
+        area.show_message(f"Error loading vertical displacements: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -175,7 +154,7 @@ def _load_joint_reactions_plot(
         if not dataset or dataset.data.empty:
             area.soil_pressure_plot_widget.clear_data()
             area.content_title.setText(f"{title}")
-            window.statusBar().showMessage("No joint reaction data available")
+            area.show_message("No joint reaction data available")
             return
 
         df = dataset.data
@@ -184,13 +163,9 @@ def _load_joint_reactions_plot(
         area.soil_pressure_plot_widget.load_dataset(df, load_cases, value_label=value_label)
         area.content_title.setText(f"{title} - Distribution by Load Case")
 
-        window.statusBar().showMessage(
-            f"Loaded joint reactions: {len(df)} foundation joints across {len(load_cases)} load cases"
-        )
-
     except Exception as exc:
         area.soil_pressure_plot_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading joint reactions: {str(exc)}")
+        area.show_message(f"Error loading joint reactions: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -218,7 +193,7 @@ def _load_joint_reactions_table(
             area.beam_rotations_table.setItem(
                 0, 0, QTableWidgetItem("No joint reaction data available")
             )
-            window.statusBar().showMessage("No joint reaction data available")
+            area.show_message("No joint reaction data available")
             return
 
         df = dataset.data
@@ -241,13 +216,9 @@ def _load_joint_reactions_table(
             color_scheme=dataset.config.color_scheme,
         )
 
-        window.statusBar().showMessage(
-            f"Loaded joint reactions table: {len(df)} foundation joints across {len(load_case_cols)} load cases"
-        )
-
     except Exception as exc:
         area.beam_rotations_table.clear()
-        window.statusBar().showMessage(f"Error loading joint reactions table: {str(exc)}")
+        area.show_message(f"Error loading joint reactions table: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -330,7 +301,7 @@ def load_vertical_displacements_table(
             area.beam_rotations_table.setHorizontalHeaderLabels(["Message"])
             message_item = QTableWidgetItem("No vertical displacement data available")
             area.beam_rotations_table.setItem(0, 0, message_item)
-            window.statusBar().showMessage("No vertical displacement data available")
+            area.show_message("No vertical displacement data available")
             return
 
         df = dataset.data
@@ -356,16 +327,9 @@ def load_vertical_displacements_table(
             color_scheme=dataset.config.color_scheme,
         )
 
-        num_joints = len(df)
-        num_load_cases = len(load_case_cols)
-
-        window.statusBar().showMessage(
-            f"Loaded vertical displacements table: {num_joints} foundation joints across {num_load_cases} load cases"
-        )
-
     except Exception as exc:
         area.beam_rotations_table.clear()
-        window.statusBar().showMessage(f"Error loading vertical displacements table: {str(exc)}")
+        area.show_message(f"Error loading vertical displacements table: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -469,7 +433,7 @@ def _load_story_joint_plot(
             area.hide_story_selector()
             area.soil_pressure_plot_widget.clear_data()
             area.content_title.setText(f"{title}")
-            window.statusBar().showMessage(f"No {noun} data available")
+            area.show_message(f"No {noun} data available")
             return
 
         stories = _story_options(dataset.data)
@@ -485,13 +449,9 @@ def _load_story_joint_plot(
         )
         area.content_title.setText(f"{title} - {story}")
 
-        window.statusBar().showMessage(
-            f"Loaded {noun} for {story}: {len(df)} joints across {len(load_cases)} load cases"
-        )
-
     except Exception as exc:
         area.soil_pressure_plot_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading {noun}: {str(exc)}")
+        area.show_message(f"Error loading {noun}: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -521,7 +481,7 @@ def _load_story_joint_table(
         if not dataset or dataset.data.empty:
             area.hide_story_selector()
             _set_empty_table(area, title, f"No {noun} data available")
-            window.statusBar().showMessage(f"No {noun} data available")
+            area.show_message(f"No {noun} data available")
             return
 
         stories = _story_options(dataset.data)
@@ -552,14 +512,9 @@ def _load_story_joint_table(
             decimals=dataset.config.decimal_places,
         )
 
-        window.statusBar().showMessage(
-            f"Loaded {noun} table for {story}: {len(df)} joints "
-            f"across {len(load_case_cols)} load cases"
-        )
-
     except Exception as exc:
         area.beam_rotations_table.clear()
-        window.statusBar().showMessage(f"Error loading {noun} table: {str(exc)}")
+        area.show_message(f"Error loading {noun} table: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 

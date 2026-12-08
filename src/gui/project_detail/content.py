@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QTableWidget, QHeaderView, QComboBox
+from PyQt6.QtWidgets import (
+    QComboBox,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QTableWidget,
+    QVBoxLayout,
+    QWidget,
+)
 from PyQt6.QtCore import Qt
 
 from gui.styles import COLORS
@@ -39,10 +47,16 @@ class ContentArea:
     pushover_curve_view: PushoverCurveView
     time_series_view: TimeSeriesAnimatedView
     combined_responses_widget: CombinedResponsesWidget
+    # Inline message in place of the views: "no data" or a load failure
+    message_label: QLabel
 
     def hide_all(self) -> None:
         """Hide all views in the content area."""
         self.hide_story_selector()
+        self._hide_views()
+
+    def _hide_views(self) -> None:
+        self.message_label.hide()
         self.standard_view.hide()
         self.comparison_view.hide()
         self.maxmin_widget.hide()
@@ -99,6 +113,18 @@ class ContentArea:
         self.hide_all()
         self.combined_responses_widget.show()
         return self.combined_responses_widget
+
+    def show_message(self, text: str, error: bool = False) -> None:
+        """Show `text` in place of the views; an error is drawn in the error colour.
+
+        The story selector keeps its state, so a story-scoped view can still change story.
+        """
+        self._hide_views()
+        color = COLORS["danger"] if error else COLORS["muted"]
+        self.message_label.setStyleSheet(f"color: {color}; font-size: 14px; padding: 12px 4px;")
+        self.message_label.setProperty("error", error)
+        self.message_label.setText(text)
+        self.message_label.show()
 
     # ------------------------------------------------------------------
     # Story selector (story-scoped joint views)
@@ -158,6 +184,14 @@ def build_content_area() -> ContentArea:
 
     layout.addWidget(content_header, stretch=0)
     layout.addSpacing(8)
+
+    message_label = QLabel()
+    message_label.setObjectName("contentMessage")
+    message_label.setWordWrap(True)
+    message_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    message_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+    message_label.hide()
+    layout.addWidget(message_label, stretch=1)
 
     standard_view = StandardResultView()
     standard_view.clear()
@@ -258,4 +292,5 @@ def build_content_area() -> ContentArea:
         pushover_curve_view=pushover_curve_view,
         time_series_view=time_series_view,
         combined_responses_widget=combined_responses_widget,
+        message_label=message_label,
     )

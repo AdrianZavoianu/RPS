@@ -46,7 +46,7 @@ def load_comparison_all_rotations(
         if not datasets:
             area.comparison_all_rotations_widget.clear_data()
             area.content_title.setText("All Rotations Comparison")
-            window.statusBar().showMessage("No quad rotation data available for comparison")
+            area.show_message("No quad rotation data available for comparison")
             return
 
         area.comparison_all_rotations_widget.set_x_label("Quad Rotation (%)")
@@ -56,14 +56,9 @@ def load_comparison_all_rotations(
         comparison_title = f"All Quad Rotations - {' vs '.join(result_set_names)} Comparison"
         area.content_title.setText(f"{comparison_title}")
 
-        total_points = sum(len(df) for _, df in datasets)
-        window.statusBar().showMessage(
-            f"Loaded {total_points} rotation data points across {len(datasets)} result sets"
-        )
-
     except Exception as exc:
         area.comparison_all_rotations_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading comparison all rotations: {str(exc)}")
+        area.show_message(f"Error loading comparison all rotations: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -94,9 +89,7 @@ def load_comparison_all_wall_shear_hinge_displacements(
         if not datasets:
             area.comparison_all_rotations_widget.clear_data()
             area.content_title.setText("All Wall Shear Hinge Displacements Comparison")
-            window.statusBar().showMessage(
-                "No wall shear-hinge displacement data available for comparison"
-            )
+            area.show_message("No wall shear-hinge displacement data available for comparison")
             return
 
         area.comparison_all_rotations_widget.set_x_label(
@@ -110,14 +103,9 @@ def load_comparison_all_wall_shear_hinge_displacements(
             + " vs ".join(result_set_names)
             + " Comparison"
         )
-        total_points = sum(len(frame) for _, frame in datasets)
-        window.statusBar().showMessage(
-            f"Loaded {total_points} wall shear-hinge displacement points "
-            f"across {len(datasets)} result sets"
-        )
     except Exception as exc:
         area.comparison_all_rotations_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading wall shear-hinge comparison: {str(exc)}")
+        area.show_message(f"Error loading wall shear-hinge comparison: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -148,9 +136,7 @@ def load_comparison_all_brace_axial_hinge_displacements(
         if not datasets:
             area.comparison_all_rotations_widget.clear_data()
             area.content_title.setText("All Brace Axial Hinge Displacements Comparison")
-            window.statusBar().showMessage(
-                "No brace axial-hinge displacement data available for comparison"
-            )
+            area.show_message("No brace axial-hinge displacement data available for comparison")
             return
 
         area.comparison_all_rotations_widget.set_x_label(
@@ -164,14 +150,9 @@ def load_comparison_all_brace_axial_hinge_displacements(
             + " vs ".join(result_set_names)
             + " Comparison"
         )
-        total_points = sum(len(frame) for _, frame in datasets)
-        window.statusBar().showMessage(
-            f"Loaded {total_points} brace axial-hinge displacement points "
-            f"across {len(datasets)} result sets"
-        )
     except Exception as exc:
         area.comparison_all_rotations_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading brace axial-hinge comparison: {str(exc)}")
+        area.show_message(f"Error loading brace axial-hinge comparison: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -207,7 +188,7 @@ def load_comparison_all_column_rotations(
         if not datasets:
             area.comparison_all_rotations_widget.clear_data()
             area.content_title.setText("All Column Rotations Comparison")
-            window.statusBar().showMessage("No column rotation data available for comparison")
+            area.show_message("No column rotation data available for comparison")
             return
 
         area.comparison_all_rotations_widget.set_x_label("Column Rotation (%)")
@@ -217,14 +198,9 @@ def load_comparison_all_column_rotations(
         comparison_title = f"All Column Rotations - {' vs '.join(result_set_names)} Comparison"
         area.content_title.setText(f"{comparison_title}")
 
-        total_points = sum(len(df) for _, df in datasets)
-        window.statusBar().showMessage(
-            f"Loaded {total_points} column rotation data points across {len(datasets)} result sets"
-        )
-
     except Exception as exc:
         area.comparison_all_rotations_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading comparison column rotations: {str(exc)}")
+        area.show_message(f"Error loading comparison column rotations: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -260,7 +236,7 @@ def load_comparison_all_beam_rotations(
         if not datasets:
             area.comparison_all_rotations_widget.clear_data()
             area.content_title.setText("All Beam Rotations Comparison")
-            window.statusBar().showMessage("No beam rotation data available for comparison")
+            area.show_message("No beam rotation data available for comparison")
             return
 
         area.comparison_all_rotations_widget.set_x_label("R3 Plastic Rotation (%)")
@@ -270,14 +246,9 @@ def load_comparison_all_beam_rotations(
         comparison_title = f"All Beam Rotations - {' vs '.join(result_set_names)} Comparison"
         area.content_title.setText(f"{comparison_title}")
 
-        total_points = sum(len(df) for _, df in datasets)
-        window.statusBar().showMessage(
-            f"Loaded {total_points} beam rotation data points across {len(datasets)} result sets"
-        )
-
     except Exception as exc:
         area.comparison_all_rotations_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading comparison beam rotations: {str(exc)}")
+        area.show_message(f"Error loading comparison beam rotations: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -309,7 +280,7 @@ def load_comparison_joint_scatter(
         config = RESULT_CONFIGS.get(result_type_cache)
 
         if not config:
-            window.statusBar().showMessage(f"Unknown result type: {result_type}")
+            area.show_message(f"Unknown result type: {result_type}", error=True)
             return
 
         area.show_comparison_scatter()
@@ -337,7 +308,7 @@ def load_comparison_joint_scatter(
         if not datasets:
             area.comparison_joint_scatter_widget.clear_data()
             area.content_title.setText(f"{result_type} Comparison")
-            window.statusBar().showMessage(f"No {result_type} data available for comparison")
+            area.show_message(f"No {result_type} data available for comparison")
             return
 
         area.comparison_joint_scatter_widget.load_comparison_datasets(datasets, result_type)
@@ -346,13 +317,7 @@ def load_comparison_joint_scatter(
         comparison_title = f"All {result_type} - {' vs '.join(result_set_names)} Comparison"
         area.content_title.setText(f"{comparison_title}")
 
-        total_points = sum(len(df) * len(lc) for _, df, lc in datasets)
-        num_load_cases = len(datasets[0][2]) if datasets else 0
-        window.statusBar().showMessage(
-            f"Loaded {total_points} data points across {len(datasets)} result sets and {num_load_cases} load cases"
-        )
-
     except Exception as exc:
         area.comparison_joint_scatter_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading comparison joint scatter: {str(exc)}")
+        area.show_message(f"Error loading comparison joint scatter: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")

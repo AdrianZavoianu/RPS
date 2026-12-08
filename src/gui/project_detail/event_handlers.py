@@ -271,7 +271,7 @@ def on_comparison_selected(
         comparison_set = data_service.get_comparison_set_by_id(comparison_set_id)
 
         if not comparison_set:
-            window.statusBar().showMessage("Error: Comparison set not found")
+            window.content_area.show_message("Error: Comparison set not found", error=True)
             return
 
         # Check if this is "All Rotations" view
@@ -330,7 +330,7 @@ def on_comparison_selected(
 
         if not dataset:
             window.content_title.setText(f"Comparison: {result_type} {direction}")
-            window.statusBar().showMessage("No comparison data available")
+            window.content_area.show_message("No comparison data available")
             window.content_area.hide_all()
             return
 
@@ -361,13 +361,9 @@ def on_comparison_selected(
         window.content_title.setText(f"{comparison_title}")
 
         # Show status with warnings if any
-        warning_msg = f" ({len(dataset.warnings)} warnings)" if dataset.warnings else ""
-        window.statusBar().showMessage(
-            f"Loaded comparison for {len(dataset.series)} result sets{warning_msg}"
-        )
 
     except Exception as exc:
-        window.statusBar().showMessage(f"Error loading comparison: {str(exc)}")
+        window.content_area.show_message(f"Error loading comparison: {str(exc)}", error=True)
         log_exception(exc, "Error loading comparison")
 
 
@@ -393,13 +389,13 @@ def on_comparison_element_selected(
         comparison_set = data_service.get_comparison_set_by_id(comparison_set_id)
 
         if not comparison_set:
-            window.statusBar().showMessage("Error: Comparison set not found")
+            window.content_area.show_message("Error: Comparison set not found", error=True)
             return
 
         element = data_service.get_element_by_id(element_id)
 
         if not element:
-            window.statusBar().showMessage("Error: Element not found")
+            window.content_area.show_message("Error: Element not found", error=True)
             return
 
         # Load comparison dataset for this element
@@ -413,7 +409,7 @@ def on_comparison_element_selected(
 
         if not dataset:
             window.content_title.setText(f"Comparison: {element.name} - {result_type}")
-            window.statusBar().showMessage("No comparison data available")
+            window.content_area.show_message("No comparison data available")
             window.content_area.hide_all()
             return
 
@@ -443,11 +439,9 @@ def on_comparison_element_selected(
         window.content_title.setText(f"{comparison_title}")
 
         # Show status with warnings if any
-        warning_msg = f" ({len(dataset.warnings)} warnings)" if dataset.warnings else ""
-        window.statusBar().showMessage(
-            f"Loaded comparison for {len(dataset.series)} result sets{warning_msg}"
-        )
 
     except Exception as exc:
-        window.statusBar().showMessage(f"Error loading element comparison: {str(exc)}")
+        window.content_area.show_message(
+            f"Error loading element comparison: {str(exc)}", error=True
+        )
         log_exception(exc, "Error loading comparison")

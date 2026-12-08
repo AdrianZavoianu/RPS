@@ -55,18 +55,6 @@ class DummyWindow:
         self.session = object()
         self.data_service = None
 
-        class StatusBar:
-            def __init__(self):
-                self.message = ""
-
-            def showMessage(self, msg):
-                self.message = msg
-
-        self._status = StatusBar()
-
-    def statusBar(self):
-        return self._status
-
 
 class RepoStub:
     def __init__(self, _session=None):

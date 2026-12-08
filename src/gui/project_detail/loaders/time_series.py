@@ -44,7 +44,7 @@ def load_time_series_global(
             load_cases = load_cases_map.get(result_set_id, [])
             if not load_cases:
                 area.content_title.setText(f"No Time Series Data for {direction} Direction")
-                window.statusBar().showMessage("No time series data available for this result set")
+                area.show_message("No time series data available for this result set")
                 return
             load_case_name = load_cases[0]
 
@@ -146,13 +146,7 @@ def load_time_series_global(
         )
 
         # Count available result types
-        available_count = sum(
-            1 for d in [displacements, drifts, accelerations, forces] if d is not None
-        )
-        window.statusBar().showMessage(
-            f"Loaded time series data: {available_count} result types for {direction} direction"
-        )
 
     except Exception as exc:
-        window.statusBar().showMessage(f"Error loading time series data: {str(exc)}")
+        area.show_message(f"Error loading time series data: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")

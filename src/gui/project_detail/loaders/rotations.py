@@ -39,7 +39,7 @@ def load_all_rotations(
         if (df_max is None or df_max.empty) and (df_min is None or df_min.empty):
             area.all_rotations_widget.clear_data()
             area.content_title.setText("All Quad Rotations")
-            window.statusBar().showMessage("No quad rotation data available")
+            area.show_message("No quad rotation data available")
             return
 
         area.all_rotations_widget.set_x_label("Quad Rotation (%)")
@@ -48,22 +48,9 @@ def load_all_rotations(
         )
         area.content_title.setText("All Quad Rotations")
 
-        num_points_max = len(df_max) if df_max is not None and not df_max.empty else 0
-        num_points_min = len(df_min) if df_min is not None and not df_min.empty else 0
-        total_points = num_points_max + num_points_min
-
-        df_ref = df_max if df_max is not None and not df_max.empty else df_min
-        num_elements = df_ref["Element"].nunique() if df_ref is not None else 0
-        num_stories = df_ref["Story"].nunique() if df_ref is not None else 0
-
-        window.statusBar().showMessage(
-            f"Loaded {total_points} rotation data points ({num_points_max} max, {num_points_min} min) "
-            f"across {num_elements} elements and {num_stories} stories"
-        )
-
     except Exception as exc:
         area.all_rotations_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading all rotations: {str(exc)}")
+        area.show_message(f"Error loading all rotations: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -82,7 +69,7 @@ def load_all_wall_shear_hinge_displacements(
         if (df_max is None or df_max.empty) and (df_min is None or df_min.empty):
             area.all_rotations_widget.clear_data()
             area.content_title.setText("All Wall Shear Hinge Displacements")
-            window.statusBar().showMessage("No wall shear-hinge displacement data available")
+            area.show_message("No wall shear-hinge displacement data available")
             return
 
         area.all_rotations_widget.set_x_label("Wall Shear Hinge U2 Plastic Displacement (mm)")
@@ -91,19 +78,9 @@ def load_all_wall_shear_hinge_displacements(
         )
         area.content_title.setText("All Wall Shear Hinge Displacements")
 
-        max_count = len(df_max) if df_max is not None and not df_max.empty else 0
-        min_count = len(df_min) if df_min is not None and not df_min.empty else 0
-        reference = df_max if df_max is not None and not df_max.empty else df_min
-        wall_count = reference["Element"].nunique() if reference is not None else 0
-        story_count = reference["Story"].nunique() if reference is not None else 0
-        window.statusBar().showMessage(
-            f"Loaded {max_count + min_count} wall shear-hinge displacement points "
-            f"({max_count} max, {min_count} min) across {wall_count} walls and "
-            f"{story_count} stories"
-        )
     except Exception as exc:
         area.all_rotations_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading wall shear-hinge displacements: {str(exc)}")
+        area.show_message(f"Error loading wall shear-hinge displacements: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -122,7 +99,7 @@ def load_all_brace_axial_hinge_displacements(
         if (df_max is None or df_max.empty) and (df_min is None or df_min.empty):
             area.all_rotations_widget.clear_data()
             area.content_title.setText("All Brace Axial Hinge Displacements")
-            window.statusBar().showMessage("No brace axial-hinge displacement data available")
+            area.show_message("No brace axial-hinge displacement data available")
             return
 
         area.all_rotations_widget.set_x_label("Brace Axial Hinge U1 Plastic Displacement (mm)")
@@ -131,19 +108,9 @@ def load_all_brace_axial_hinge_displacements(
         )
         area.content_title.setText("All Brace Axial Hinge Displacements")
 
-        max_count = len(df_max) if df_max is not None and not df_max.empty else 0
-        min_count = len(df_min) if df_min is not None and not df_min.empty else 0
-        reference = df_max if df_max is not None and not df_max.empty else df_min
-        brace_count = reference["Element"].nunique() if reference is not None else 0
-        story_count = reference["Story"].nunique() if reference is not None else 0
-        window.statusBar().showMessage(
-            f"Loaded {max_count + min_count} brace axial-hinge displacement points "
-            f"({max_count} max, {min_count} min) across {brace_count} braces and "
-            f"{story_count} stories"
-        )
     except Exception as exc:
         area.all_rotations_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading brace axial-hinge displacements: {str(exc)}")
+        area.show_message(f"Error loading brace axial-hinge displacements: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -158,7 +125,7 @@ def load_all_column_rotations(
         if (df_max is None or df_max.empty) and (df_min is None or df_min.empty):
             area.all_rotations_widget.clear_data()
             area.content_title.setText("All Column Rotations")
-            window.statusBar().showMessage("No column rotation data available")
+            area.show_message("No column rotation data available")
             return
 
         area.all_rotations_widget.set_x_label("Column Rotation (%)")
@@ -167,22 +134,9 @@ def load_all_column_rotations(
         )
         area.content_title.setText("All Column Rotations")
 
-        num_points_max = len(df_max) if df_max is not None and not df_max.empty else 0
-        num_points_min = len(df_min) if df_min is not None and not df_min.empty else 0
-        total_points = num_points_max + num_points_min
-
-        df_ref = df_max if df_max is not None and not df_max.empty else df_min
-        num_elements = df_ref["Element"].nunique() if df_ref is not None else 0
-        num_stories = df_ref["Story"].nunique() if df_ref is not None else 0
-
-        window.statusBar().showMessage(
-            f"Loaded {total_points} rotation data points ({num_points_max} max, {num_points_min} min) "
-            f"across {num_elements} columns and {num_stories} stories"
-        )
-
     except Exception as exc:
         area.all_rotations_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading all column rotations: {str(exc)}")
+        area.show_message(f"Error loading all column rotations: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -197,7 +151,7 @@ def load_all_beam_rotations(
         if (df_max is None or df_max.empty) and (df_min is None or df_min.empty):
             area.all_rotations_widget.clear_data()
             area.content_title.setText("All Beam Rotations")
-            window.statusBar().showMessage("No beam rotation data available")
+            area.show_message("No beam rotation data available")
             return
 
         area.all_rotations_widget.set_x_label("R3 Plastic Rotation (%)")
@@ -206,22 +160,9 @@ def load_all_beam_rotations(
         )
         area.content_title.setText("All Beam Rotations")
 
-        num_points_max = len(df_max) if df_max is not None and not df_max.empty else 0
-        num_points_min = len(df_min) if df_min is not None and not df_min.empty else 0
-        total_points = num_points_max + num_points_min
-
-        df_ref = df_max if df_max is not None and not df_max.empty else df_min
-        num_elements = df_ref["Element"].nunique() if df_ref is not None else 0
-        num_stories = df_ref["Story"].nunique() if df_ref is not None else 0
-
-        window.statusBar().showMessage(
-            f"Loaded {total_points} rotation data points ({num_points_max} max, {num_points_min} min) "
-            f"across {num_elements} beams and {num_stories} stories"
-        )
-
     except Exception as exc:
         area.all_rotations_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading all beam rotations: {str(exc)}")
+        area.show_message(f"Error loading all beam rotations: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -236,7 +177,7 @@ def load_all_brace_axials(
         if (df_max is None or df_max.empty) and (df_min is None or df_min.empty):
             area.all_rotations_widget.clear_data()
             area.content_title.setText("All Brace Axial Forces")
-            window.statusBar().showMessage("No brace axial data available")
+            area.show_message("No brace axial data available")
             return
 
         area.all_rotations_widget.set_x_label("Brace Axial Force (kN)")
@@ -245,22 +186,9 @@ def load_all_brace_axials(
         )
         area.content_title.setText("All Brace Axial Forces")
 
-        num_points_max = len(df_max) if df_max is not None and not df_max.empty else 0
-        num_points_min = len(df_min) if df_min is not None and not df_min.empty else 0
-        total_points = num_points_max + num_points_min
-
-        df_ref = df_max if df_max is not None and not df_max.empty else df_min
-        num_elements = df_ref["Element"].nunique() if df_ref is not None else 0
-        num_stories = df_ref["Story"].nunique() if df_ref is not None else 0
-
-        window.statusBar().showMessage(
-            f"Loaded {total_points} axial force points ({num_points_max} max, {num_points_min} min) "
-            f"across {num_elements} braces and {num_stories} stories"
-        )
-
     except Exception as exc:
         area.all_rotations_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading all brace axials: {str(exc)}")
+        area.show_message(f"Error loading all brace axials: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -285,7 +213,7 @@ def load_beam_rotations_table(
             area.beam_rotations_table.setHorizontalHeaderLabels(["Message"])
             message_item = QTableWidgetItem("No beam rotation data available")
             area.beam_rotations_table.setItem(0, 0, message_item)
-            window.statusBar().showMessage("No beam rotation data available")
+            area.show_message("No beam rotation data available")
             return
 
         area.beam_rotations_table.clear()
@@ -305,16 +233,9 @@ def load_beam_rotations_table(
 
         populate_beam_rotations_table(area.beam_rotations_table, df, color_scheme)
 
-        num_beams = df["Frame/Wall"].nunique() if "Frame/Wall" in df.columns else 0
-        num_stories = df["Story"].nunique() if "Story" in df.columns else 0
-
-        window.statusBar().showMessage(
-            f"Loaded beam rotations table: {num_rows} hinge locations across {num_beams} beams and {num_stories} stories"
-        )
-
     except Exception as exc:
         area.beam_rotations_table.clear()
-        window.statusBar().showMessage(f"Error loading beam rotations table: {str(exc)}")
+        area.show_message(f"Error loading beam rotations table: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -333,7 +254,7 @@ def load_brace_axials_table(
             area.beam_rotations_table.setHorizontalHeaderLabels(["Message"])
             message_item = QTableWidgetItem("No brace axial data available")
             area.beam_rotations_table.setItem(0, 0, message_item)
-            window.statusBar().showMessage("No brace axial data available")
+            area.show_message("No brace axial data available")
             return
 
         area.beam_rotations_table.clear()
@@ -359,13 +280,7 @@ def load_brace_axials_table(
             color_scheme,
         )
 
-        num_braces = df["Brace"].nunique() if "Brace" in df.columns else 0
-        num_stories = df["Story"].nunique() if "Story" in df.columns else 0
-        window.statusBar().showMessage(
-            f"Loaded brace axial table: {len(df)} rows across {num_braces} braces and {num_stories} stories"
-        )
-
     except Exception as exc:
         area.beam_rotations_table.clear()
-        window.statusBar().showMessage(f"Error loading brace axial table: {str(exc)}")
+        area.show_message(f"Error loading brace axial table: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")

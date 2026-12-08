@@ -44,21 +44,12 @@ def _joint_dataset(result_type: str) -> ResultDataset:
     )
 
 
-class _Status:
-    def __init__(self):
-        self.messages = []
-
-    def showMessage(self, message):
-        self.messages.append(message)
-
-
 class _FakeWindow:
     """Minimal stand-in for ProjectDetailWindow for the loader functions."""
 
     def __init__(self, area, datasets=None):
         self._area = area
         self._datasets = datasets
-        self.status = _Status()
         self.controller = type(
             "Controller", (), {"get_active_context": lambda self: AnalysisType.NLTHA}
         )()
@@ -75,9 +66,6 @@ class _FakeWindow:
         if self._datasets is None:
             return _joint_dataset(result_type)
         return self._datasets.get(result_type)
-
-    def statusBar(self):
-        return self.status
 
     @property
     def content_area(self):
@@ -220,7 +208,9 @@ def test_selector_is_hidden_when_there_is_no_data(qt_app):
     foundation.load_joint_drifts_x_plot(win, 1, area)
 
     assert area.story_selector_row.isHidden()
-    assert "No joint drifts data available" in win.status.messages[-1]
+    # The status bar is hidden; the message is shown in the content area (R5)
+    assert area.message_label.text() == "No joint drifts data available"
+    assert not area.message_label.isHidden()
 
 
 def test_empty_table_explains_itself(qt_app):
