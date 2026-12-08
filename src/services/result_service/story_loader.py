@@ -21,6 +21,12 @@ class StoryProvider:
         self._story_index = {story.id: (idx, story.name or "") for idx, story in enumerate(stories)}
         self._loaded = True
 
+    def clear(self) -> None:
+        """Reload on next use: an import can add stories."""
+        self._stories = []
+        self._story_index = {}
+        self._loaded = False
+
     @property
     def stories(self) -> List[object]:
         self.ensure_loaded()
