@@ -11,6 +11,7 @@ include = '\.pyi?$'
 extend-exclude = '''
 /(
     \.git
+    | \.worktrees
     | \.pytest_cache
     | __pycache__
     | build
@@ -36,6 +37,7 @@ extend-ignore = [
 ]
 exclude = [
     ".git",
+    ".worktrees",
     "__pycache__",
     "build",
     "dist",
