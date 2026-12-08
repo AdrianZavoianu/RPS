@@ -19,6 +19,8 @@ import urllib.request
 from rps_sas_launch import _constant, _pairs, read_json, validate_contract
 
 TIMEOUT = 3.0
+# SAS answers an activation after it has focused a Windows window or started an app.
+ACTIVATE_TIMEOUT = 12.0
 UNAVAILABLE = "SAS unavailable"
 
 
@@ -83,7 +85,8 @@ class HubClient:
                 headers=headers,
             )
             try:
-                with self._opener.open(request, timeout=TIMEOUT) as response:
+                timeout = TIMEOUT if method == "GET" else ACTIVATE_TIMEOUT
+                with self._opener.open(request, timeout=timeout) as response:
                     status, reply = response.status, response.read()
                     signature = response.headers.get("SAS-Hub-MAC")
             except urllib.error.HTTPError as error:

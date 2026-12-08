@@ -13,10 +13,11 @@ import sqlite3
 import subprocess
 import sys
 import threading
+from types import SimpleNamespace
 
 import pytest
 
-from rps_sas_hub import HubClient, HubUnavailable, body_sha256, hub_mac
+from rps_sas_hub import ACTIVATE_TIMEOUT, HubClient, HubUnavailable, body_sha256, hub_mac
 from rps_sas_launch import NeedsInput, read_json, validate_contract
 from rps_sas_project import identify, read_context, verify_target
 from tests.services.test_exchange_receipt import files_under
@@ -578,6 +579,11 @@ def fake_hub(tmp_path):
 
 def test_hub_client_lists_and_activates_with_verified_macs(fake_hub):
     client = HubClient(fake_hub.sidecar, "i_live", PROJECT_ID)
+    timeouts, opener = [], client._opener
+    client._opener = SimpleNamespace(
+        open=lambda request, timeout: timeouts.append(timeout)
+        or opener.open(request, timeout=timeout)
+    )
     members = client.members()
     assert [m["app"] for m in members["members"]] == ["ops", "rps", "vla"]
     activation = client.activate("m-vla", members["roster_revision"], "c-1")
@@ -585,6 +591,8 @@ def test_hub_client_lists_and_activates_with_verified_macs(fake_hub):
     assert fake_hub.activations == [
         {"member_id": "m-vla", "roster_revision": 3, "command_id": "c-1"}
     ]
+    # Members poll briefly; activation waits for SAS to focus or start a window.
+    assert timeouts == [3.0, ACTIVATE_TIMEOUT] and ACTIVATE_TIMEOUT > 5
     for request in fake_hub.requests:
         assert fake_hub.key not in json.dumps(request["headers"])  # the key is never sent
         assert "origin" not in request["headers"]

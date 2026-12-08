@@ -181,7 +181,7 @@ def open_project(launch: Launch) -> int:
         from main import create_application
         from PyQt6 import sip
         from PyQt6.QtCore import QThreadPool
-        from rps_sas_hub import TIMEOUT
+        from rps_sas_hub import ACTIVATE_TIMEOUT
         from utils.logging_utils import setup_logging
 
         setup_logging()
@@ -190,7 +190,7 @@ def open_project(launch: Launch) -> int:
         result = app.exec()
         window.launch_observer.stopped()
         # Let an in-flight hub call (bounded by its timeout) finish while its receivers exist.
-        QThreadPool.globalInstance().waitForDone(int(TIMEOUT * 1000) + 1000)
+        QThreadPool.globalInstance().waitForDone(int(ACTIVATE_TIMEOUT * 1000) + 1000)
         # Destroy the window before the QApplication, never in garbage-collection order.
         sip.delete(window)
         return result
