@@ -17,15 +17,12 @@ class ResultSetRepository(BaseRepository[ResultSet]):
         project_id: int,
         name: str,
         description: Optional[str] = None,
-        result_category: Optional[str] = None,
     ) -> ResultSet:
         result_set = super().create(
             project_id=project_id,
             name=name,
             description=description,
         )
-        if result_category is not None:
-            setattr(result_set, "result_category", result_category)
         return result_set
 
     def get_or_create(self, project_id: int, name: str) -> ResultSet:

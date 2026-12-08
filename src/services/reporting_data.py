@@ -72,7 +72,6 @@ class ReportingDataService:
         if not records:
             return None
 
-        load_cases = sorted({lc.name for _, lc, _, _ in records})
         data_dict = {}
         plot_data_max = []
         plot_data_min = []
@@ -191,7 +190,6 @@ class ReportingDataService:
         if not records:
             return None
 
-        load_cases = sorted({lc.name for _, lc, _, _ in records})
         data_dict = {}
         plot_data_max = []
         plot_data_min = []
@@ -330,7 +328,6 @@ class ReportingDataService:
         if not records:
             return None
 
-        load_cases = sorted({lc.name for _, lc, _, _ in records})
         data_dict = {}
         plot_data_max = []
         plot_data_min = []
