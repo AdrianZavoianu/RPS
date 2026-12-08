@@ -76,3 +76,26 @@ def test_a_disposed_database_is_initialised_again(db_path, monkeypatch):
     finally:
         session.close()
     assert len(calls) == 1
+
+
+def test_result_sets_cost_one_statement_once_the_schema_exists(db_path):
+    """Before R11 every session ran create_all: 33 statements for one query."""
+    from sqlalchemy import event
+
+    from services.data_access import DataAccessService
+
+    factory = project_session_factory(db_path)
+    service = DataAccessService(factory)
+    service.get_result_sets(1)  # creates the schema
+    statements = []
+    event.listen(
+        base._project_engines[base._normalize_db_path(db_path)],
+        "before_cursor_execute",
+        lambda *args: statements.append(args[2]),
+    )
+
+    service.get_result_sets(1)
+    service.get_result_sets(1)
+
+    assert len(statements) == 2
+    assert all(sql.lstrip().upper().startswith("SELECT") for sql in statements)
