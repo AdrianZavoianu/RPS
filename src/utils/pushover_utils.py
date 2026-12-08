@@ -154,8 +154,3 @@ def create_pushover_shorthand_mapping(
         logger.debug("Sample mapping: %s", list(mapping.items())[:2])
 
     return mapping
-
-
-def get_reverse_mapping(mapping: Dict[str, str]) -> Dict[str, str]:
-    """Get reverse mapping (shorthand -> full name)."""
-    return {v: k for k, v in mapping.items()}

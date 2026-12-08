@@ -1,6 +1,5 @@
 """Tests for pushover utility functions."""
 
-import pytest
 import pandas as pd
 
 from utils.pushover_utils import (
@@ -8,7 +7,6 @@ from utils.pushover_utils import (
     preserve_order,
     restore_categorical_order,
     create_pushover_shorthand_mapping,
-    get_reverse_mapping,
 )
 
 
@@ -157,22 +155,3 @@ class TestCreatePushoverShorthandMapping:
         """Test with empty input."""
         mapping = create_pushover_shorthand_mapping([])
         assert mapping == {}
-
-
-class TestGetReverseMapping:
-    """Tests for get_reverse_mapping function."""
-
-    def test_reverses_mapping(self):
-        """Test that mapping is correctly reversed."""
-        original = {"Push_X+": "Px1", "Push_X-": "Px2"}
-        reversed_map = get_reverse_mapping(original)
-
-        assert reversed_map["Px1"] == "Push_X+"
-        assert reversed_map["Px2"] == "Push_X-"
-
-    def test_preserves_all_entries(self):
-        """Test that all entries are preserved in reverse."""
-        original = {"A": "1", "B": "2", "C": "3"}
-        reversed_map = get_reverse_mapping(original)
-
-        assert len(reversed_map) == len(original)

@@ -1,15 +1,12 @@
 """Tests for error handling utilities."""
 
 import logging
-import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from utils.error_handling import (
     format_error_message,
     log_exception,
     handle_worker_error,
-    safe_operation,
-    ErrorCollector,
 )
 
 
@@ -158,152 +155,3 @@ class TestHandleWorkerError:
             assert extra["context_0"] == "arg1"
             assert extra["context_1"] == "arg2"
             assert extra["context_2"] == "arg3"
-
-
-class TestSafeOperation:
-    """Tests for safe_operation function."""
-
-    def test_returns_operation_result_on_success(self):
-        """Test that successful operation result is returned."""
-        result = safe_operation(lambda: 42, "Test operation")
-        assert result == 42
-
-    def test_returns_default_on_error(self):
-        """Test that default is returned on error."""
-        result = safe_operation(lambda: 1 / 0, "Division operation", default="error")
-        assert result == "error"
-
-    def test_returns_none_by_default_on_error(self):
-        """Test that None is returned by default on error."""
-        result = safe_operation(lambda: 1 / 0, "Division operation")
-        assert result is None
-
-    def test_logs_exception_on_error(self):
-        """Test that exception is logged on error."""
-        with patch("utils.error_handling.log_exception") as mock_log:
-            safe_operation(lambda: 1 / 0, "Division operation")
-            mock_log.assert_called_once()
-
-    def test_reraises_exception_when_requested(self):
-        """Test that exception is reraised when reraise=True."""
-        with pytest.raises(ZeroDivisionError):
-            safe_operation(lambda: 1 / 0, "Division operation", reraise=True)
-
-    def test_logs_before_reraising(self):
-        """Test that exception is logged before reraising."""
-        with patch("utils.error_handling.log_exception") as mock_log:
-            with pytest.raises(ZeroDivisionError):
-                safe_operation(lambda: 1 / 0, "Division operation", reraise=True)
-            mock_log.assert_called_once()
-
-
-class TestErrorCollector:
-    """Tests for ErrorCollector class."""
-
-    def test_init_creates_empty_collector(self):
-        """Test initialization creates empty collector."""
-        collector = ErrorCollector("test operation")
-        assert collector.operation_name == "test operation"
-        assert collector.errors == []
-        assert not collector.has_errors
-
-    def test_catch_context_manager_on_success(self):
-        """Test catch context manager with successful operation."""
-        collector = ErrorCollector("test")
-
-        with collector.catch("operation 1"):
-            x = 1 + 1
-
-        assert not collector.has_errors
-
-    def test_catch_collects_errors(self):
-        """Test that catch context manager collects errors."""
-        collector = ErrorCollector("test")
-
-        with collector.catch("operation 1"):
-            raise ValueError("Error 1")
-
-        assert collector.has_errors
-        assert len(collector.errors) == 1
-        assert "Error 1" in collector.errors[0]
-
-    def test_catch_includes_context_in_error(self):
-        """Test that context is included in error message."""
-        collector = ErrorCollector("test")
-
-        with collector.catch("processing file.xlsx"):
-            raise ValueError("Invalid format")
-
-        assert "processing file.xlsx" in collector.errors[0]
-
-    def test_catch_continues_after_error(self):
-        """Test that execution continues after error."""
-        collector = ErrorCollector("test")
-        results = []
-
-        for i in range(3):
-            with collector.catch(f"operation {i}"):
-                if i == 1:
-                    raise ValueError(f"Error at {i}")
-                results.append(i)
-
-        assert results == [0, 2]
-        assert len(collector.errors) == 1
-
-    def test_multiple_errors_collected(self):
-        """Test that multiple errors are collected."""
-        collector = ErrorCollector("batch import")
-
-        with collector.catch("file 1"):
-            raise ValueError("Error 1")
-
-        with collector.catch("file 2"):
-            raise KeyError("Error 2")
-
-        with collector.catch("file 3"):
-            pass  # Success
-
-        assert len(collector.errors) == 2
-        assert collector.has_errors
-
-    def test_add_error_manually(self):
-        """Test manually adding an error."""
-        collector = ErrorCollector("test")
-        collector.add_error("Manual error message")
-
-        assert collector.has_errors
-        assert "Manual error message" in collector.errors
-
-    def test_get_summary_no_errors(self):
-        """Test summary when no errors occurred."""
-        collector = ErrorCollector("file import")
-        summary = collector.get_summary()
-        assert summary == "file import completed successfully"
-
-    def test_get_summary_with_errors(self):
-        """Test summary when errors occurred."""
-        collector = ErrorCollector("file import")
-        collector.add_error("Error 1")
-        collector.add_error("Error 2")
-
-        summary = collector.get_summary()
-        assert summary == "file import completed with 2 error(s)"
-
-    def test_logs_errors_at_warning_level(self):
-        """Test that collected errors are logged at warning level."""
-        collector = ErrorCollector("test")
-
-        with patch("utils.error_handling.log_exception") as mock_log:
-            with collector.catch("operation"):
-                raise ValueError("Test error")
-
-            call_args = mock_log.call_args
-            assert call_args[1]["level"] == logging.WARNING
-
-    def test_has_errors_property(self):
-        """Test has_errors property."""
-        collector = ErrorCollector("test")
-        assert not collector.has_errors
-
-        collector.add_error("Error")
-        assert collector.has_errors
