@@ -735,3 +735,37 @@ commit per change, with the gate run in the foreground.
 - Gate at `d6930fc` (end of S3): pytest 1,212 passed (837 + 375), 0 failed; flake8 0; black
   clean; strict layering audit clean.
 
+**S4** (2026-12-09), `c544439..57fb82f`. Each measurement ran on a disposable project built
+from `test_input/Typical NLTHA DES/711Vic_DES180_all.xlsx` through the real importer; raw
+samples are new files under `..\RPS_Dataefactor-general\` (`r11-*`, `r12-*`, `e3-*`). The
+baseline is the commit before each change, not `49cb2dc`: S1 to S3 had changed the measured
+code since.
+- **R11** (`c544439`): `create_all` runs once per engine, with one cached `sessionmaker`;
+  dispose forgets both, and a failed `create_all` is retried. `get_result_sets` 33 → 1
+  statements (median 9.2 → 3.2 ms); `load_project_data` 297 → 9 statements, 288 of them
+  `PRAGMA table_info` (median 113.0 → 57.6 ms). DTOs identical after dispose and reopen.
+- **R12** (`f8211cd`): `icon_utils.colored_logo_image` colours the logo once per colour with
+  numpy; the main window, preview pages and PDF generator use it. `set_sections` with six
+  sections (three pages): median 1,816 → 1.3 ms. The drawn logo is byte-identical, and a test
+  compares the image with the old per-pixel loop. The main window now finds the logo through
+  `ICONS_DIR`; its source-tree path is not where `RPS.spec` puts resources (by the layout,
+  not checked in a frozen run).
+- **E3 ran; the rule says act.** Prescan plus import of the 711Vic workbook: median 39.9 s,
+  of which 18.3 s (46 %) is full re-parses of a sheet already parsed. openpyxl parses the
+  whole sheet on every read, whatever `usecols` asks for. Breakdown:
+  - The prescan read Joint Displacements in full twice. **Fixed** (`57fb82f`):
+    `get_load_cases_only` keeps its result per sheet; 39.9 → 36.9 s, prescan 17.1 → 14.2 s.
+  - **Owner decision, about 35 %:** the import re-parses every sheet the prescan read (Soil
+    Pressures 7.2 s, Joint Displacements 2.9 s, column forces 2.3 s, both hinge sheets about
+    1.4 s). Options: hand the prescan's frames to the import, which holds them in memory
+    while the user picks load cases; or read with `python-calamine` (a new dependency; pandas
+    supports `engine="calamine"`), which needs value-for-value characterisation against
+    openpyxl on every `test_input/` workbook.
+  - **Not done, about 3.6 %:** the import parses Hinge States three times (beam, wall and
+    brace columns). One read of the column union is possible, but the frames must first be
+    shown to be identical (duplicate-header mangling depends on which columns are read).
+- Gate at `57fb82f`: pytest 1,220 passed (841 + 379), 0 failed; flake8 0; black clean; strict
+  layering audit clean.
+- Test harness (`e32c06a`, `6c10484`): both SAS test-child return paths now delete the window
+  before the app; the two-jobs test had started failing in every run.
+
