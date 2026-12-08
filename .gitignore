@@ -93,3 +93,6 @@ dmypy.json
 
 # Jupyter Notebook checkpoints
 .ipynb_checkpoints/
+
+# RPS editor lease (utils/editor_lease.py)
+.rps-editor.lock

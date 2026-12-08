@@ -90,6 +90,19 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
   isolation and clean/refused close tests. Native supervisor timing and desktop
   behavior require coordinator acceptance after implementation review.
 
+### SAS project mode
+- Open an existing project of a chosen data root from a SAS project, editable as in a
+  standalone start, and report Running only while that project is what is loaded.
+  Identify and summary are read-only and never create or migrate a database.
+- One editor per data root while a SAS project session is open: a standalone start
+  refuses, and a SAS session on a data root open standalone reports busy (owner
+  unknown). A missing or moved project database is reported as such, never as busy.
+- The SAS suite header lists the project's apps and switches with one activation; when
+  SAS cannot be reached or verified it disables switching and editing continues. A
+  standalone start shows no header.
+- The summary projects result sets, load cases, stories and story results with RPS's
+  own units, bounded by the request.
+
 ### Processing and data model
 - Normalize results into ORM tables and build cache tables for fast queries.
 - Maintain global, element, joint, max/min, and time-series caches.

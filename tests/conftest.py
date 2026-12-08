@@ -65,6 +65,28 @@ def isolated_application_storage(tmp_path, monkeypatch):
             engine.dispose()
 
 
+@pytest.fixture(scope="session")
+def imported_data_root(tmp_path_factory):
+    """A disposable data root holding the CLI-imported OPS pilot project ('cli-pilot')."""
+    from tests.services.test_exchange_receipt import make_store
+    from tests.test_cli_sas import ROOT, arguments, run_cli
+
+    base = tmp_path_factory.mktemp("imported")
+    result = run_cli(arguments(base, make_store(base / "store")), ROOT)
+    assert result.returncode == 0, result.stderr
+    return base / "data"
+
+
+@pytest.fixture
+def data_root(imported_data_root, tmp_path):
+    """A private copy of the imported data root, resolved to its canonical path."""
+    import shutil
+
+    root = tmp_path / "data"
+    shutil.copytree(imported_data_root, root)
+    return root.resolve()
+
+
 @pytest.fixture
 def in_memory_engine():
     """Create an in-memory SQLite engine for testing."""

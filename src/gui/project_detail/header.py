@@ -170,6 +170,11 @@ class ProjectHeader(QWidget):
         self._update_context_buttons()
         self._update_tab_styling()
 
+    def show_suite_header(self, suite: QWidget) -> None:
+        """Place the SAS suite header after the project title (SAS project launches only)."""
+        self.suite_header = suite
+        self.layout().insertWidget(2, suite)
+
     def set_context(self, context: str) -> None:
         """Update tab/button visibility based on active context."""
         self._active_context = context

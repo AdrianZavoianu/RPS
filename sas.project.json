@@ -1,0 +1,14 @@
+{
+  "schema_version": "sas.project-app.v1",
+  "app": "rps",
+  "identify": {"argv": ["{python}", "-m", "rps_sas_project", "identify", "{locator}"]},
+  "launch": {
+    "argv": ["{python}", "-m", "rps_sas_project", "open", "{project_context}"],
+    "readiness": {"argv": ["{python}", "-m", "rps_sas_project", "readiness", "{project_context}"]},
+    "stop": {"argv": ["{python}", "-m", "rps_sas_project", "stop", "{project_context}"]}
+  },
+  "summary": {
+    "argv": ["{python}", "-m", "rps_sas_project", "summary", "{summary_request}"],
+    "accepts": [{"kind": "native", "schema_version": null}]
+  }
+}

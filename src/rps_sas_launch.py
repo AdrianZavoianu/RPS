@@ -67,6 +67,8 @@ def validate_schema(value: Any, schema: dict, root: dict | None = None) -> None:
         "$defs",
         "$ref",
         "title",
+        "description",
+        "discriminator",
         "default",
         "type",
         "properties",
@@ -75,8 +77,10 @@ def validate_schema(value: Any, schema: dict, root: dict | None = None) -> None:
         "additionalProperties",
         "items",
         "minItems",
+        "maxItems",
         "minProperties",
         "anyOf",
+        "oneOf",
         "allOf",
         "if",
         "then",
@@ -106,6 +110,8 @@ def validate_schema(value: Any, schema: dict, root: dict | None = None) -> None:
         validate_schema(value, root["$defs"][ref.split("/")[-1]], root)
     if "anyOf" in schema and not any(valid(child) for child in schema["anyOf"]):
         raise ValueError("No schema alternative matched")
+    if "oneOf" in schema and sum(valid(child) for child in schema["oneOf"]) != 1:
+        raise ValueError("Not exactly one schema alternative matched")
     for child in schema.get("allOf", []):
         validate_schema(value, child, root)
     if "not" in schema and valid(schema["not"]):
@@ -121,7 +127,10 @@ def validate_schema(value: Any, schema: dict, root: dict | None = None) -> None:
         "null": type(None),
         "integer": int,
     }
-    if "type" in schema and type(value) is not types[schema["type"]]:
+    if schema.get("type") == "number":
+        if type(value) not in (int, float):
+            raise ValueError("Expected number")
+    elif "type" in schema and type(value) is not types[schema["type"]]:
         raise ValueError(f"Expected {schema['type']}")
     if "enum" in schema and value not in schema["enum"]:
         raise ValueError("Invalid enum value")
@@ -142,6 +151,8 @@ def validate_schema(value: Any, schema: dict, root: dict | None = None) -> None:
     if isinstance(value, list):
         if len(value) < schema.get("minItems", 0):
             raise ValueError("Too few items")
+        if len(value) > schema.get("maxItems", len(value)):
+            raise ValueError("Too many items")
         for item in value:
             validate_schema(item, schema.get("items", {}), root)
     if isinstance(value, dict):
@@ -528,17 +539,43 @@ def open_window(launch: Launch, app: Any) -> Any:
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
         window.centralWidget().layout.insertWidget(1, window.receipt_identity)
-    window.launch_observer = observe_window(launch, app, window, observed, receipt)
+    window.launch_observer = observe_window(
+        launch, app, window, lambda: job_report(launch, window, observed, receipt)
+    )
+    if receipt:
+        window.browser.tree.currentItemChanged.connect(window.launch_observer.refresh)
+        window.browser.selection_changed.connect(window.launch_observer.refresh)
     window.show()
     app.processEvents()
     window.launch_observer.refresh()
     return window
 
 
-def observe_window(
-    launch: Launch, app: Any, window: Any, observed: dict, receipt: dict | None
-) -> Any:
-    """Keep readiness tied to the visible view and intercept all native close events."""
+def job_report(launch: Launch, window: Any, observed: dict, receipt: dict | None) -> dict:
+    """The job window's readiness: the opened target, while the receipt's set stays selected."""
+    if receipt:
+        from services.project_service import verify_receipt_selection
+
+        selected = receipt["result_sets"][0]
+        if (
+            getattr(window, "project_load_error", None)
+            or window.browser.selected_result_set_id() != selected["id"]
+            or window.controller.selection.result_set_id != selected["id"]
+            or window.controller.get_active_context().value != selected["analysis_type"]
+        ):
+            return launch.report("failed", "Visible result set differs from the opened receipt")
+        try:
+            verify_receipt_selection(window.context, receipt["rps_project"], selected)
+        except Exception as error:
+            return launch.report("failed", f"Native selection is no longer verified: {error}")
+    return launch.report("running", target=observed)
+
+
+def observe_window(launch: Launch, app: Any, window: Any, current: Any) -> Any:
+    """Keep readiness tied to the visible view and intercept all native close events.
+
+    `current()` returns the readiness report for what the window shows now.
+    """
     from PyQt6.QtCore import QEvent, QObject, QThread, QTimer
     from PyQt6.QtWidgets import QDialog
 
@@ -551,9 +588,6 @@ def observe_window(
             self.timer.timeout.connect(self.refresh)
             self.timer.start(500)
             app.installEventFilter(self)
-            if receipt:
-                window.browser.tree.currentItemChanged.connect(self.refresh)
-                window.browser.selection_changed.connect(self.refresh)
             app.aboutToQuit.connect(self.stopped)
 
         def close_reason(self) -> str | None:
@@ -603,30 +637,7 @@ def observe_window(
         def refresh(self, *_args):
             if self.closed or not window.isVisible():
                 return
-            if receipt:
-                from services.project_service import verify_receipt_selection
-
-                selected = receipt["result_sets"][0]
-                if (
-                    getattr(window, "project_load_error", None)
-                    or window.browser.selected_result_set_id() != selected["id"]
-                    or window.controller.selection.result_set_id != selected["id"]
-                    or window.controller.get_active_context().value != selected["analysis_type"]
-                ):
-                    launch.write(
-                        launch.report(
-                            "failed", "Visible result set differs from the opened receipt"
-                        )
-                    )
-                    return
-                try:
-                    verify_receipt_selection(window.context, receipt["rps_project"], selected)
-                except Exception as error:
-                    launch.write(
-                        launch.report("failed", f"Native selection is no longer verified: {error}")
-                    )
-                    return
-            launch.write(launch.report("running", target=observed))
+            launch.write(current())
 
     return Observer()
 
