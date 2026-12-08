@@ -11,6 +11,7 @@ from gui.settings_manager import settings
 from gui.settings_popup import SettingsPopup
 from gui.styles import COLORS
 from gui.tree_browser import ResultsTreeBrowser
+from gui.window_chrome import install_window_chrome
 from gui.window_utils import enable_dark_title_bar
 from services.project_runtime import ProjectRuntime
 
@@ -102,6 +103,7 @@ class ProjectDetailWindow(QMainWindow):
             on_open_pushover_reporting=self.open_pushover_reporting,
         )
         self.header.set_context("NLTHA")
+        self.header.add_window_controls(install_window_chrome(self, self.header))
         layout.addWidget(self.header)
 
         # Spacing below header (stored for border mode adjustment)

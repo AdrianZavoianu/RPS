@@ -387,6 +387,8 @@ class BeamRotationStub:
         self.r3_plastic = r3_plastic
         self.hinge = hinge
         self.generated_hinge = generated_hinge
+        self.frame_unique_name = "101"
+        self.step_type = "Max"
         self.rel_dist = rel_dist
         self.max_r3_plastic = None
         self.min_r3_plastic = None

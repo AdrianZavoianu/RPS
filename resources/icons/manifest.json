@@ -602,6 +602,39 @@
         "16": "icons/rps/16/core.close.svg",
         "24": "icons/rps/24/core.close.svg"
       }
+    },
+    {
+      "id": "window.minimize",
+      "revision": "2026-12-08-1",
+      "provenance": "Original native geometry for the frameless window caption controls, requested by the user on 2026-12-08; follows the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/window.minimize.svg",
+        "24": "icons/rps/24/window.minimize.svg"
+      }
+    },
+    {
+      "id": "window.maximize",
+      "revision": "2026-12-08-1",
+      "provenance": "Original native geometry for the frameless window caption controls, requested by the user on 2026-12-08; follows the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/window.maximize.svg",
+        "24": "icons/rps/24/window.maximize.svg"
+      }
+    },
+    {
+      "id": "window.restore",
+      "revision": "2026-12-08-1",
+      "provenance": "Original native geometry for the frameless window caption controls, requested by the user on 2026-12-08; follows the approved family grammar.",
+      "paint": "currentColor",
+      "status": "approved",
+      "variants": {
+        "16": "icons/rps/16/window.restore.svg",
+        "24": "icons/rps/24/window.restore.svg"
+      }
     }
   ]
 }

@@ -20,7 +20,15 @@ def apply_headers(table: QTableWidget, column_names: Sequence[str]) -> None:
 
 
 def populate_beam_rotations_table(table: QTableWidget, df: pd.DataFrame, color_scheme: str) -> None:
-    fixed_cols = ["Story", "Frame/Wall", "Unique Name", "Hinge", "Generated Hinge", "Rel Dist"]
+    fixed_cols = [
+        "Story",
+        "Frame/Wall",
+        "Unique Name",
+        "Step Type",
+        "Hinge",
+        "Generated Hinge",
+        "Rel Dist",
+    ]
     summary_cols = ["Avg", "Max", "Min"]
     load_case_cols = [
         col for col in df.columns if col not in fixed_cols and col not in summary_cols
@@ -45,7 +53,7 @@ def populate_beam_rotations_table(table: QTableWidget, df: pd.DataFrame, color_s
 
             if col_name in fixed_cols:
                 if col_name == "Rel Dist":
-                    item_text = f"{value:.2f}" if value is not None else ""
+                    item_text = f"{value:.2f}" if pd.notna(value) else ""
                     sort_val = (
                         float(value) if (value is not None and pd.notna(value)) else float("-inf")
                     )

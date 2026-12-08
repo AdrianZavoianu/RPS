@@ -12,6 +12,8 @@ PALETTE: Final[Dict[str, str]] = {
     "bg_secondary": "#161b22",
     "bg_tertiary": "#1c2128",
     "bg_hover": "rgba(255, 255, 255, 0.03)",
+    "bg_caption_hover": "rgba(255, 255, 255, 0.08)",
+    "bg_caption_pressed": "rgba(255, 255, 255, 0.05)",
     "text_primary": "#d1d5db",
     "text_secondary": "#9ca3af",
     "text_muted": "#7f8b9a",
@@ -59,7 +61,7 @@ class FormStyles:
         t = TYPOGRAPHY
         return f"""
         QDialog {{
-            background-color: {c['bg_primary']};
+            background-color: {c['bg_secondary']};
             color: {c['text_primary']};
             font-size: {t['body']}px;
         }}
@@ -70,7 +72,7 @@ class FormStyles:
         }}
 
         QLineEdit, QComboBox {{
-            background-color: {c['bg_tertiary']};
+            background-color: {c['bg_primary']};
             border: 1px solid {c['border_default']};
             border-radius: 6px;
             padding: 8px 12px;
@@ -89,10 +91,9 @@ class FormStyles:
         }}
 
         QComboBox::down-arrow {{
-            image: none;
-            border-left: 4px solid transparent;
-            border-right: 4px solid transparent;
-            border-top: 6px solid {c['text_secondary']};
+            image: url("{qss_icon_url('disclosure.dropdown', c['text_secondary'])}");
+            width: 12px;
+            height: 12px;
             margin-right: 8px;
         }}
         """
@@ -102,19 +103,20 @@ class FormStyles:
         c = PALETTE
         return f"""
         QGroupBox {{
-            background-color: {c['bg_secondary']};
-            border: 1px solid {c['border_default']};
-            border-radius: 8px;
-            margin-top: 12px;
-            padding: 16px 12px 12px 12px;
+            background-color: transparent;
+            border: none;
+            margin-top: 24px;
+            padding: 0px;
         }}
         QGroupBox::title {{
             color: {c['text_secondary']};
             subcontrol-origin: margin;
-            left: 12px;
-            top: 6px;
-            padding: 0 6px 0 6px;
+            subcontrol-position: top left;
+            left: 0px;
+            top: 0px;
+            padding: 0px;
             background-color: transparent;
+            font-weight: 600;
         }}
         """
 
@@ -162,26 +164,22 @@ class FormStyles:
 
     @staticmethod
     def line_edit() -> str:
-        """Style for QLineEdit with an `empty="true"` dynamic-property highlight.
+        """Style for QLineEdit (DESIGN input spec).
 
-        Fields marked empty (via setProperty) get an orange border until filled.
+        Required-but-empty fields are not highlighted: flagging them before the user
+        has typed anything reads as an error. The disabled primary action says what
+        is missing; validation errors are shown when the user acts.
         """
         c = PALETTE
         return f"""
         QLineEdit {{
             background-color: {c['bg_primary']};
-            border: 2px solid {c['border_default']};
-            border-radius: 4px;
-            padding: 6px 10px;
+            border: 1px solid {c['border_default']};
+            border-radius: 6px;
+            padding: 8px 12px;
             color: {c['text_primary']};
         }}
         QLineEdit:focus {{
-            border-color: {c['accent_primary']};
-        }}
-        QLineEdit[empty="true"] {{
-            border-color: #ff8c00;
-        }}
-        QLineEdit[empty="true"]:focus {{
             border-color: {c['accent_primary']};
         }}
         """

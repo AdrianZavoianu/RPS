@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import QDialog, QVBoxLayout
 from PyQt6.QtCore import Qt
 
 from gui.styles import COLORS
+from gui.window_chrome import install_window_chrome
 from gui.window_utils import enable_dark_title_bar
 from services.project_runtime import ProjectRuntime
 from .report_view import ReportView
@@ -32,6 +33,9 @@ class ReportWindow(QDialog):
         analysis_context: str = "NLTHA",
     ):
         super().__init__(parent)
+        # Claim the window before anything polishes it: the settings bar is the title
+        # row here, so the generic dialog title row must not be added.
+        self.setProperty("rpsDialogChrome", True)
         self.runtime = runtime
         self.result_set_id = result_set_id
         self.analysis_context = analysis_context
@@ -69,6 +73,10 @@ class ReportWindow(QDialog):
         logger.info(f"ReportWindow: ReportView created, size={self.report_view.size()}")
         self.report_view.set_result_set(self.result_set_id)
         layout.addWidget(self.report_view)
+        self.report_view.add_window_controls(
+            install_window_chrome(self, self.report_view.settings_bar, minimize=False),
+            self.windowTitle(),
+        )
         logger.info("ReportWindow: ReportView added to layout")
 
     def showEvent(self, event) -> None:

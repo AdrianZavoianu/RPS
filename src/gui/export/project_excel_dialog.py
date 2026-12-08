@@ -54,13 +54,6 @@ class ExportProjectExcelDialog(QDialog):
         layout.setSpacing(8)  # Reduced from 12 to 8
         layout.setContentsMargins(16, 8, 16, 16)  # Reduced top margin from 16 to 8
 
-        # Header
-        header = QLabel("Export Project to Excel")
-        header.setStyleSheet(
-            f"color: {COLORS['text']}; font-size: 24px; font-weight: 600; margin: 0px; padding: 0px; line-height: 1.0;"
-        )
-        layout.addWidget(header)
-
         # Info label
         info_label = QLabel(
             "Export complete project as Excel workbook (.xlsx) with human-readable sheets, "
@@ -73,7 +66,7 @@ class ExportProjectExcelDialog(QDialog):
         # Output location
         output_group = QGroupBox("Output Location")
         output_layout = QVBoxLayout()
-        output_layout.setContentsMargins(8, 8, 8, 8)
+        output_layout.setContentsMargins(0, 4, 0, 0)
         output_layout.setSpacing(8)
 
         # Folder selection
@@ -135,13 +128,13 @@ class ExportProjectExcelDialog(QDialog):
         button_layout = QHBoxLayout()
         button_layout.addStretch()
 
-        export_btn = create_styled_button("Export to Excel", "primary", "md")
-        export_btn.clicked.connect(self._start_export)
-        button_layout.addWidget(export_btn)
-
         cancel_btn = create_styled_button("Cancel", "secondary", "md")
         cancel_btn.clicked.connect(self.reject)
         button_layout.addWidget(cancel_btn)
+
+        export_btn = create_styled_button("Export to Excel", "primary", "md")
+        export_btn.clicked.connect(self._start_export)
+        button_layout.addWidget(export_btn)
 
         layout.addLayout(button_layout)
 

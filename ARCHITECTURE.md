@@ -143,6 +143,23 @@ Joint reactions (foundation FZ envelopes) have no dedicated table - they are cac
 story, load case, and signed Max/Min `U2 Plastic` displacement in millimetres.
 Beam hinges continue to use `R3 Plastic` rotations in radians.
 
+**Beam Pushover Hinges** retain `frame_unique_name`, step type, hinge, generated
+hinge, and relative distance on each `beam_rotations` record. The source frame
+identifier belongs to the result because beam labels can repeat across hosts
+and stories. Max/Min rows remain separate and signed; repeated samples within
+one hinge/step/case use the signed absolute maximum. The over-height cache uses
+absolute maxima across hinges and step types per beam label/story/case.
+Imports are scoped to an Elements/Pushover result category. Reimporting selected
+cases replaces their records within that category.
+Once a result set has scoped beam records, its tables, scatter views, and exports
+exclude older unscoped beam rows to avoid displaying both imports together.
+
+New databases include the nullable source identifier through model creation;
+existing project databases receive this additive column when first opened.
+Alembic revision `f3a9b6c2d801` tracks the same change for the development template.
+Previously discarded identifiers cannot be reconstructed: older rows show blank
+Unique Name values until the source workbook is imported into a fresh result set.
+
 **Brace Axial Hinges** are stored in `brace_axial_hinges`, independently of
 brace axial-force rows and the wall/beam hinge models. Brace (`D...`) rows retain
 the same hinge identity fields plus signed Max/Min `U1 Plastic` axial
@@ -422,6 +439,36 @@ its RPS re-export validates against the schema.
 - **3-panel layout**: Browser (25%) | Content (75%)
 - `ProjectDetailWindow` delegates to `window_view`, `event_handlers`, `view_loaders`, `dataset_loaders`, `import_actions`, `export_actions`, `project_data`
 
+### Window Chrome (`gui/window_chrome.py`)
+
+`MainWindow` and `ProjectDetailWindow` have no native caption; their header row is
+the caption and ends with minimize / maximize-restore / close (`WindowControls`).
+`install_window_chrome(window, header)` must run before the first show. Dialogs get
+a title row automatically (see below).
+
+- On the native Windows platform the window is `FramelessWindowHint`, then the caption
+  and thick-frame styles are restored and one pixel of DWM frame is extended, so
+  resizing, Aero Snap, animations, Alt+Space and the shadow stay native.
+- One application-wide `QAbstractNativeEventFilter` answers `WM_NCCALCSIZE` (whole
+  window is client; a maximized window is clipped to the monitor work area) and
+  `WM_NCHITTEST` (resize edges, then the header as `HTCAPTION` except over buttons
+  and other interactive children).
+- The buttons post `WM_SYSCOMMAND` like native caption buttons. Qt 6.11's
+  `showNormal()` cannot restore a frameless window that was maximized at its first
+  show, which both windows are.
+- Elsewhere (WSL/X11, the offscreen test platform) the native frame is kept and the
+  controls stay hidden.
+- Dialogs: `install_dialog_chrome_filter(app)` (called in `main.py`) installs an
+  application event filter that runs `install_dialog_chrome` on every `QDialog`
+  window (not `QFileDialog`) at its first `Polish` while still hidden. Qt creates a
+  dialog's native window before polishing it, so setting the frameless flag there
+  recreates the hidden window. The `DialogTitleBar` is an overlay, not a layout
+  item: the dialog layout's top margin moves below it, which also covers
+  `QMessageBox`. The `rpsDialogChrome` property marks a handled dialog; a dialog with
+  its own title row (`ReportWindow`) sets it and calls `install_window_chrome`
+  with `minimize=False`. A dialog not yet sized at `Polish` (one that measured its
+  content while being built) decides maximize at its first show.
+
 ### Semantic Icons (`gui/icons/`)
 
 - `registry.py` loads canonical IDs, reviewed paths, optical sizes, revisions and
@@ -659,13 +706,15 @@ Tests needing real workbooks skip when `test_input/` is absent, so the suite run
 - SQLite limits (no server-side processing)
 - Element results limited to piers
 - Time-series: global results only (element-level future)
-- `Element.unique_name` holds the label, not the ETABS numeric id - the source sheets carry
-  both, but the importer stores the label in each field, so the two match everywhere
+- `Element.unique_name` generally holds the label, not the ETABS numeric id;
+  beam, wall-shear, and brace-axial hinge results retain their source frame id separately.
 - Soil pressures drop Story and Global X/Y/Z at import (parsed, then discarded - no columns for them)
 - PDF report sections exist only for `SoilPressures_Min` / `VerticalDisplacements_Min`;
   joint drift and acceleration checkboxes render nothing (`report_section_loader.py`)
 - Joint accelerations and joint displacements import UX/UY only; UZ and the rotational
   components are ignored
+- Custom window chrome: no Windows 11 snap-layout flyout on the maximize button, and a
+  maximized window leaves no edge to reveal an auto-hide taskbar
 - `_load_joint_displacements_full()` reads fixed column positions, so pushover exports that
   carry an extra 'Step Number' column are read one column off (pre-existing, shared with
   vertical displacements)

@@ -18,6 +18,7 @@ from .comparison_builder import (
 from .maxmin_builder import build_drift_maxmin_dataset, build_generic_maxmin_dataset
 from .metadata import build_display_label
 from .rotation_builder import (
+    beam_rotation_scope,
     build_brace_axial_hinge_displacements_dataset,
     build_beam_rotations_dataset,
     build_column_rotations_dataset,
@@ -347,10 +348,7 @@ class ResultDataService:
             .outerjoin(ResultCategory, BeamRotation.result_category_id == ResultCategory.id)
             .filter(
                 Story.project_id == self.project_id,
-                or_(
-                    ResultCategory.result_set_id == result_set_id,
-                    ResultCategory.result_set_id.is_(None),
-                ),
+                beam_rotation_scope(result_set_id),
             )
             .order_by(Story.sort_order, Element.name, LoadCase.name)
             .all()
@@ -360,24 +358,28 @@ class ResultDataService:
             return None
 
         load_cases = sorted({lc.name for _, lc, *_, in records})
-        data_dict: Dict[Tuple[str, str, str, float], Dict[str, object]] = {}
+        data_dict: Dict[Tuple, Dict[str, object]] = {}
 
         for rotation, load_case, story, element, *_ in records:
             key = (
                 story.name,
                 element.name,
+                rotation.frame_unique_name or "",
+                rotation.step_type or "",
+                rotation.hinge or "",
                 rotation.generated_hinge or "",
-                rotation.rel_dist or 0.0,
+                rotation.rel_dist,
             )
             entry = data_dict.setdefault(
                 key,
                 {
                     "Story": story.name,
                     "Frame/Wall": element.name,
-                    "Unique Name": element.name,
+                    "Unique Name": rotation.frame_unique_name or "",
+                    "Step Type": rotation.step_type or "",
                     "Hinge": rotation.hinge or "",
                     "Generated Hinge": rotation.generated_hinge or "",
-                    "Rel Dist": rotation.rel_dist or 0.0,
+                    "Rel Dist": rotation.rel_dist,
                 },
             )
             entry[load_case.name] = rotation.r3_plastic * 100.0
@@ -387,7 +389,15 @@ class ResultDataService:
             return None
 
         # Reorder columns: metadata first, then load cases in sorted order, then summary
-        meta_cols = ["Story", "Frame/Wall", "Unique Name", "Hinge", "Generated Hinge", "Rel Dist"]
+        meta_cols = [
+            "Story",
+            "Frame/Wall",
+            "Unique Name",
+            "Step Type",
+            "Hinge",
+            "Generated Hinge",
+            "Rel Dist",
+        ]
         load_case_cols = [lc for lc in load_cases if lc in df.columns]
 
         if load_case_cols:

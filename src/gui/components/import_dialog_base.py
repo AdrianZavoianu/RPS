@@ -138,6 +138,7 @@ class ImportDialogBase(QDialog):
         group = QGroupBox("Progress")
         group.setStyleSheet(FormStyles.group_box())
         layout = QVBoxLayout(group)
+        layout.setContentsMargins(0, 4, 0, 0)
         layout.setSpacing(8)
 
         progress_bar = QProgressBar()
@@ -163,6 +164,7 @@ class ImportDialogBase(QDialog):
         group = QGroupBox(title)
         group.setStyleSheet(FormStyles.group_box())
         layout = QVBoxLayout(group)
+        layout.setContentsMargins(0, 4, 0, 0)
 
         # Select all / Clear buttons
         btn_row = QHBoxLayout()

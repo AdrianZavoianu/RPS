@@ -205,7 +205,7 @@ Follow DESIGN.md:
 
 - **"No such table"**: project DBs are created from the models via `create_all` on open; delete the broken DB under `data/projects/<slug>/` and re-import
 - **Import fails**: Check sheet names (case-sensitive): "Story Drifts", "Pier Forces", etc.
-- **Dark title bar**: Requires Windows 10+ (WSL shows light bar)
+- **Window title bar**: main and project windows draw their own caption in the header row, and every dialog gets a title row, on Windows (`gui/window_chrome.py`); under WSL/X11 they keep the native frame
 - **Cache issues**: Delete `src/**/__pycache__` and restart
 - **File in use errors**: Engine disposal handled automatically on window close
 

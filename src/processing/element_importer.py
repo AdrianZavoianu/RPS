@@ -423,6 +423,7 @@ class ElementImporter:
                         load_case_id=load_case.id,
                         result_category_id=self.result_category_id,
                         step_type=row.get("StepType"),
+                        frame_unique_name=str(row["Element"]),
                         hinge=row.get("Hinge"),
                         generated_hinge=row.get("GeneratedHinge"),
                         rel_dist=row.get("RelDist"),

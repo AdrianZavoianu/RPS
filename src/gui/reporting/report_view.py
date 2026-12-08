@@ -87,8 +87,8 @@ class ReportView(QWidget):
         layout.setSpacing(0)
 
         # Settings bar at top
-        settings_bar = self._create_settings_bar()
-        layout.addWidget(settings_bar)
+        self.settings_bar = self._create_settings_bar()
+        layout.addWidget(self.settings_bar)
 
         # Main splitter: checkbox tree (left) | preview area (right)
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -198,6 +198,28 @@ class ReportView(QWidget):
 
         return bar
 
+    def add_window_controls(self, controls: QWidget, title: str) -> None:
+        """Make the settings bar the host window's title row: title first, buttons last."""
+        if not getattr(controls, "chrome_active", False):
+            return
+        layout = self.settings_bar.layout()
+        title_label = QLabel(title)
+        title_label.setStyleSheet(
+            f"color: {COLORS['text']}; font-size: 14px; font-weight: 600; background: transparent;"
+        )
+        sep = QWidget()
+        sep.setFixedSize(1, 24)
+        sep.setStyleSheet(f"background-color: {COLORS['border']};")
+        layout.insertWidget(0, title_label)
+        layout.insertSpacing(1, 4)
+        layout.insertWidget(2, sep)
+        layout.insertSpacing(3, 4)
+        layout.addSpacing(4)
+        layout.addWidget(controls)
+        margins = layout.contentsMargins()
+        margins.setRight(8)
+        layout.setContentsMargins(margins)
+
     def _create_tree_container(self) -> QWidget:
         """Create the left panel with checkbox tree."""
         container = QWidget()
@@ -208,7 +230,8 @@ class ReportView(QWidget):
         )
 
         layout = QVBoxLayout(container)
-        layout.setContentsMargins(8, 8, 8, 8)
+        # Left edge matches the settings bar and the preview panel (16px)
+        layout.setContentsMargins(16, 8, 8, 8)
         layout.setSpacing(8)
 
         # Header

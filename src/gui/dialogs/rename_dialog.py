@@ -10,8 +10,7 @@ from PyQt6.QtWidgets import (
 )
 
 from gui.design_tokens import FormStyles, PALETTE
-from gui.styles import COLORS
-from gui.ui_helpers import create_styled_button, create_styled_label
+from gui.ui_helpers import create_styled_button
 
 
 class RenameDialog(QDialog):
@@ -36,10 +35,6 @@ class RenameDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 16, 20, 16)
         layout.setSpacing(12)
-
-        header = create_styled_label(title, "header")
-        header.setStyleSheet(f"color: {COLORS['text']}; font-size: 18px; font-weight: 600;")
-        layout.addWidget(header)
 
         prompt_label = QLabel(prompt)
         prompt_label.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 13px;")
@@ -69,7 +64,7 @@ class RenameDialog(QDialog):
         button_layout.setSpacing(8)
         button_layout.addStretch()
 
-        cancel_btn = create_styled_button("Cancel", "ghost", "sm")
+        cancel_btn = create_styled_button("Cancel", "secondary")
         cancel_btn.clicked.connect(self.reject)
         button_layout.addWidget(cancel_btn)
 

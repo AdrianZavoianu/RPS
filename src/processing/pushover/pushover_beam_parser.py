@@ -5,14 +5,13 @@ Parses pushover beam hinge rotations from Excel files.
 Based on the approach from Old_scripts/ETPS/ETPS_Library/ETPS_Responses.py (get_beams_hinges)
 """
 
-import pandas as pd
 from dataclasses import dataclass
+from math import isfinite
 from typing import List, Optional
-import logging
+
+import pandas as pd
 
 from processing.pushover.pushover_base_parser import BasePushoverParser
-
-logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -30,56 +29,72 @@ class PushoverBeamParser(BasePushoverParser):
 
     Based on ETPS_Responses.py approach:
     - Filters to pushover direction
-    - Groups by Frame/Wall, Unique Name, Output Case, Step Type
+    - Preserves host, hinge, and step type identity across output cases
     - Extracts R3 Plastic values per hinge location
     """
 
     PRIMARY_SHEET = "Hinge States"
+    IDENTITY_COLUMNS = [
+        "Frame/Wall",
+        "Unique Name",
+        "Step Type",
+        "Hinge",
+        "Generated Hinge",
+        "Story",
+    ]
 
     def _parse_direction(self, direction: str) -> PushoverBeamResults:
-        results = PushoverBeamResults(direction=direction)
-
-        try:
-            results.rotations = self._extract_beam_rotations(direction)
-        except Exception as e:
-            logger.warning(f"Failed to extract R3 Plastic rotations for {direction}: {e}")
-            results.rotations = None
-
-        return results
+        return PushoverBeamResults(
+            direction=direction, rotations=self._extract_beam_rotations(direction)
+        )
 
     def _extract_beam_rotations(self, direction: str) -> pd.DataFrame:
         """Extract beam rotations for specified direction.
 
-        Reads "Hinge States" sheet and calculates maximum rotation per
-        beam/hinge/case.
+        Retains signed rotations separately for each hinge and step type.
+        Repeated samples of the same identity use the signed absolute maximum.
 
         Returns:
-            DataFrame with columns: Frame/Wall, Unique Name, [Output Cases...]
+            Identity columns followed by Rel Dist and output case values in radians.
         """
         df = self._read_sheet(self.PRIMARY_SHEET)
-        df = df[["Frame/Wall", "Unique Name", "Output Case", "Step Type", "R3 Plastic"]]
+        required = self.IDENTITY_COLUMNS + ["Output Case", "R3 Plastic"]
+        missing = [column for column in required if column not in df.columns]
+        if missing:
+            raise ValueError(f"Hinge States is missing required columns: {', '.join(missing)}")
+        df = df[df["Frame/Wall"].astype(str).str.upper().str.startswith("B")].copy()
         df = self._filter_by_direction(df, direction)
-
-        # Preserve beam and hinge order from Excel
-        beam_order = df["Frame/Wall"].unique().tolist()
-        unique_name_order = df["Unique Name"].unique().tolist()
-
-        # Absolute max across step types (Max/Min) per beam/hinge/case
-        max_rotations = self._aggregate_max_abs(
-            df, ["Frame/Wall", "Unique Name", "Output Case"], "R3 Plastic"
+        if df[required].isna().any().any():
+            raise ValueError("Hinge States contains missing beam identity or rotation values")
+        df["R3 Plastic"] = pd.to_numeric(df["R3 Plastic"], errors="raise")
+        if not df["R3 Plastic"].map(isfinite).all():
+            raise ValueError("Hinge States contains non-finite R3 Plastic values")
+        df["Unique Name"] = df["Unique Name"].map(
+            lambda value: (
+                str(int(value)) if isinstance(value, float) and value.is_integer() else str(value)
+            )
         )
-
-        max_rotations = self._restore_order(max_rotations, "Frame/Wall", beam_order)
-        max_rotations["Unique Name"] = pd.Categorical(
-            max_rotations["Unique Name"], categories=unique_name_order, ordered=True
+        identity = self.IDENTITY_COLUMNS.copy()
+        if "Rel Dist" in df.columns:
+            df["Rel Dist"] = pd.to_numeric(df["Rel Dist"], errors="raise")
+            identity.append("Rel Dist")
+        if df.empty:
+            return pd.DataFrame(columns=identity)
+        grouped = df.groupby(identity + ["Output Case"], sort=False, dropna=False)["R3 Plastic"]
+        rotations = grouped.agg(lambda values: values.iloc[values.abs().argmax()])
+        result = (
+            rotations.unstack("Output Case")
+            .reindex(
+                index=rotations.index.droplevel("Output Case").drop_duplicates(),
+                columns=df["Output Case"].unique(),
+            )
+            .reset_index()
         )
-        max_rotations = max_rotations.sort_values(["Frame/Wall", "Unique Name"]).reset_index(
-            drop=True
-        )
-
-        return max_rotations
+        result.columns.name = None
+        return result
 
     def get_beams(self) -> List[str]:
         """Get list of all beams in the file."""
         df = self._read_sheet(self.PRIMARY_SHEET)
-        return sorted(df["Frame/Wall"].unique().tolist())
+        names = df["Frame/Wall"].astype(str)
+        return sorted(names[names.str.upper().str.startswith("B")].unique().tolist())

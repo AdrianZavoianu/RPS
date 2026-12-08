@@ -154,16 +154,6 @@ class ComprehensiveExportDialog(QDialog):
         layout.setSpacing(12)
         layout.setContentsMargins(16, 16, 16, 16)
 
-        # Header
-        header_text = (
-            f"Export {self.analysis_context} Results" if self.analysis_context else "Export Results"
-        )
-        header = QLabel(header_text)
-        header.setStyleSheet(
-            f"color: {COLORS['text']}; font-size: 24px; font-weight: 600; margin: 0px; padding: 0px; line-height: 1.0;"
-        )
-        layout.addWidget(header)
-
         # Info label
         total_types = (
             len(self.available_types["global"])
@@ -174,8 +164,7 @@ class ComprehensiveExportDialog(QDialog):
 
         context_name = self.analysis_context if self.analysis_context else "analysis"
         info_label = QLabel(
-            f"Found {total_sets} {context_name} result set(s) with {total_types} result type(s). "
-            f"All selected by default - uncheck to exclude."
+            f"{total_sets} {context_name} result set(s) with {total_types} result type(s)."
         )
         info_label.setWordWrap(True)
         info_label.setStyleSheet(f"color: {COLORS['muted']}; font-size: 13px; margin-bottom: 8px;")
@@ -191,13 +180,13 @@ class ComprehensiveExportDialog(QDialog):
 
         result_types_group = QGroupBox("Result Types to Export")
         result_types_layout = QVBoxLayout()
-        result_types_layout.setContentsMargins(8, 8, 8, 8)
+        result_types_layout.setContentsMargins(0, 4, 0, 0)
         result_types_layout.setSpacing(6)
 
         rt_actions = QHBoxLayout()
-        rt_all_btn = create_styled_button("All", "ghost", "sm")
+        rt_all_btn = create_styled_button("All", "secondary", "sm")
         rt_all_btn.clicked.connect(lambda: self._set_result_types_checked(True))
-        rt_none_btn = create_styled_button("None", "ghost", "sm")
+        rt_none_btn = create_styled_button("None", "secondary", "sm")
         rt_none_btn.clicked.connect(lambda: self._set_result_types_checked(False))
         rt_actions.addWidget(rt_all_btn)
         rt_actions.addWidget(rt_none_btn)
@@ -219,14 +208,14 @@ class ComprehensiveExportDialog(QDialog):
         # Result Sets selector (compact)
         result_sets_group = QGroupBox("Result Sets to Export")
         result_sets_layout = QVBoxLayout()
-        result_sets_layout.setContentsMargins(8, 8, 8, 8)
+        result_sets_layout.setContentsMargins(0, 4, 0, 0)
         result_sets_layout.setSpacing(4)
 
         # Quick actions for result sets
         rs_actions = QHBoxLayout()
-        rs_all_btn = create_styled_button("All", "ghost", "sm")
+        rs_all_btn = create_styled_button("All", "secondary", "sm")
         rs_all_btn.clicked.connect(lambda: self._set_result_sets_checked(True))
-        rs_none_btn = create_styled_button("None", "ghost", "sm")
+        rs_none_btn = create_styled_button("None", "secondary", "sm")
         rs_none_btn.clicked.connect(lambda: self._set_result_sets_checked(False))
         rs_actions.addWidget(rs_all_btn)
         rs_actions.addWidget(rs_none_btn)
@@ -243,7 +232,7 @@ class ComprehensiveExportDialog(QDialog):
         format_group = QGroupBox("Export Options")
         format_group.setObjectName("exportOptionsGroup")
         format_layout = QVBoxLayout()
-        format_layout.setContentsMargins(8, 8, 8, 8)
+        format_layout.setContentsMargins(0, 4, 0, 0)
         format_layout.setSpacing(8)
 
         # Excel format
@@ -281,7 +270,7 @@ class ComprehensiveExportDialog(QDialog):
         # Output location
         output_group = QGroupBox("Output Location")
         output_layout = QVBoxLayout()
-        output_layout.setContentsMargins(8, 8, 8, 8)
+        output_layout.setContentsMargins(0, 4, 0, 0)
         output_layout.setSpacing(8)
 
         # Folder selection
@@ -336,13 +325,13 @@ class ComprehensiveExportDialog(QDialog):
         button_layout = QHBoxLayout()
         button_layout.addStretch()
 
-        export_btn = create_styled_button("Export", "primary", "md")
-        export_btn.clicked.connect(self._start_export)
-        button_layout.addWidget(export_btn)
-
         cancel_btn = create_styled_button("Cancel", "secondary", "md")
         cancel_btn.clicked.connect(self.reject)
         button_layout.addWidget(cancel_btn)
+
+        export_btn = create_styled_button("Export", "primary", "md")
+        export_btn.clicked.connect(self._start_export)
+        button_layout.addWidget(export_btn)
 
         layout.addLayout(button_layout)
 
@@ -544,6 +533,10 @@ class ComprehensiveExportDialog(QDialog):
         checkbox_style = self._checkbox_style()
         for widget in self.findChildren(QCheckBox):
             widget.setStyleSheet(checkbox_style)
+        # The standalone option lines up with the format radios, not with list rows
+        self.combine_check.setStyleSheet(
+            checkbox_style + "QCheckBox::indicator { margin-left: 0px; }"
+        )
 
         # Apply progress bar styling
         self.progress_bar.setStyleSheet(FormStyles.progress_bar())

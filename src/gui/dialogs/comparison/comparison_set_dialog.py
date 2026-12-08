@@ -16,7 +16,7 @@ from PyQt6.QtCore import Qt
 
 from gui.design_tokens import FormStyles, PALETTE
 from gui.styles import COLORS
-from gui.ui_helpers import create_styled_button, create_styled_label
+from gui.ui_helpers import create_styled_button
 from services.data_access import DataAccessService
 
 
@@ -67,8 +67,8 @@ class ComparisonSetDialog(QDialog):
         self.setWindowTitle(title_text)
         self.setModal(True)
         # Wide-oriented like folder import
-        self.setMinimumSize(1200, 650)
-        self.resize(1400, 700)
+        self.setMinimumSize(900, 600)
+        self.resize(1040, 680)
 
         self.setStyleSheet(FormStyles.dialog())
         self._setup_ui()
@@ -79,16 +79,6 @@ class ComparisonSetDialog(QDialog):
         main_layout.setContentsMargins(16, 8, 16, 16)
         main_layout.setSpacing(12)
 
-        # Header with larger font
-        header_text = (
-            f"Edit Comparison Set: {self.comparison_set.name}"
-            if self.comparison_set
-            else "Create Comparison Set"
-        )
-        header = create_styled_label(header_text, "header")
-        header.setStyleSheet(f"color: {COLORS['text']}; font-size: 24px; font-weight: 600;")
-        main_layout.addWidget(header)
-
         # ============ TOP ROW: Name and Description ============
         config_row = QHBoxLayout()
         config_row.setSpacing(8)
@@ -97,7 +87,7 @@ class ComparisonSetDialog(QDialog):
         name_group = QGroupBox("Comparison Set Name")
         name_group.setStyleSheet(self._groupbox_style())
         name_layout = QVBoxLayout(name_group)
-        name_layout.setContentsMargins(8, 8, 8, 8)
+        name_layout.setContentsMargins(0, 4, 0, 0)
 
         self.name_input = QLineEdit()
         self.name_input.setPlaceholderText("e.g., COM1, COM2, DES-MCE-Comparison...")
@@ -111,7 +101,7 @@ class ComparisonSetDialog(QDialog):
         desc_group = QGroupBox("Description (optional)")
         desc_group.setStyleSheet(self._groupbox_style())
         desc_layout = QVBoxLayout(desc_group)
-        desc_layout.setContentsMargins(8, 8, 8, 8)
+        desc_layout.setContentsMargins(0, 4, 0, 0)
 
         self.desc_input = QLineEdit()
         self.desc_input.setPlaceholderText("e.g., Comparison of DES and MCE results...")
@@ -131,14 +121,14 @@ class ComparisonSetDialog(QDialog):
         result_sets_group = QGroupBox("Result Sets to Compare")
         result_sets_group.setStyleSheet(self._groupbox_style())
         result_sets_layout = QVBoxLayout()
-        result_sets_layout.setContentsMargins(8, 12, 8, 8)
+        result_sets_layout.setContentsMargins(0, 4, 0, 0)
         result_sets_layout.setSpacing(4)
 
         # Quick actions for result sets
         rs_actions_layout = QHBoxLayout()
-        select_all_rs_btn = create_styled_button("All", "ghost", "sm")
+        select_all_rs_btn = create_styled_button("All", "secondary", "sm")
         select_all_rs_btn.clicked.connect(self._select_all_result_sets)
-        deselect_all_rs_btn = create_styled_button("None", "ghost", "sm")
+        deselect_all_rs_btn = create_styled_button("None", "secondary", "sm")
         deselect_all_rs_btn.clicked.connect(self._deselect_all_result_sets)
         rs_actions_layout.addWidget(select_all_rs_btn)
         rs_actions_layout.addWidget(deselect_all_rs_btn)
@@ -182,14 +172,14 @@ class ComparisonSetDialog(QDialog):
         result_types_group = QGroupBox("Result Types to Include")
         result_types_group.setStyleSheet(self._groupbox_style())
         result_types_layout = QVBoxLayout()
-        result_types_layout.setContentsMargins(8, 12, 8, 8)
+        result_types_layout.setContentsMargins(0, 4, 0, 0)
         result_types_layout.setSpacing(4)
 
         # Quick actions for result types
         rt_actions_layout = QHBoxLayout()
-        select_all_rt_btn = create_styled_button("All", "ghost", "sm")
+        select_all_rt_btn = create_styled_button("All", "secondary", "sm")
         select_all_rt_btn.clicked.connect(self._select_all_result_types)
-        deselect_all_rt_btn = create_styled_button("None", "ghost", "sm")
+        deselect_all_rt_btn = create_styled_button("None", "secondary", "sm")
         deselect_all_rt_btn.clicked.connect(self._deselect_all_result_types)
         rt_actions_layout.addWidget(select_all_rt_btn)
         rt_actions_layout.addWidget(deselect_all_rt_btn)
@@ -293,7 +283,7 @@ class ComparisonSetDialog(QDialog):
         button_layout.setSpacing(12)
         button_layout.addStretch()
 
-        self.cancel_btn = create_styled_button("Cancel", "ghost")
+        self.cancel_btn = create_styled_button("Cancel", "secondary")
         self.cancel_btn.clicked.connect(self.reject)
         button_layout.addWidget(self.cancel_btn)
 

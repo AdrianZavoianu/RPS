@@ -12,11 +12,12 @@ from PyQt6.QtWidgets import (
     QDialog,
     QHBoxLayout,
     QLabel,
-    QPushButton,
     QTextEdit,
     QVBoxLayout,
 )
 
+from gui.styles import COLORS
+from gui.ui_helpers import create_styled_button
 from utils.logging_utils import get_log_file_path
 
 
@@ -36,21 +37,19 @@ class DiagnosticsDialog(QDialog):
         layout.setContentsMargins(16, 16, 16, 16)
         layout.setSpacing(12)
 
-        header = QLabel("Review recent log entries for troubleshooting.")
-        header.setWordWrap(True)
-        layout.addWidget(header)
-
         controls = QHBoxLayout()
+        controls.setSpacing(8)
 
-        self.refresh_btn = QPushButton("Refresh")
+        # Utility actions on the log, none of them the dialog's main action
+        self.refresh_btn = create_styled_button("Refresh", "secondary", "sm")
         self.refresh_btn.clicked.connect(self.refresh_logs)
         controls.addWidget(self.refresh_btn)
 
-        copy_btn = QPushButton("Copy Path")
+        copy_btn = create_styled_button("Copy Path", "secondary", "sm")
         copy_btn.clicked.connect(self.copy_log_path)
         controls.addWidget(copy_btn)
 
-        open_btn = QPushButton("Open Folder")
+        open_btn = create_styled_button("Open Folder", "secondary", "sm")
         open_btn.clicked.connect(self.open_log_folder)
         controls.addWidget(open_btn)
 
@@ -63,9 +62,15 @@ class DiagnosticsDialog(QDialog):
         self.log_view.setLineWrapMode(QTextEdit.LineWrapMode.NoWrap)
         layout.addWidget(self.log_view, stretch=1)
 
+        footer = QHBoxLayout()
         self.status_label = QLabel()
-        self.status_label.setAlignment(Qt.AlignmentFlag.AlignRight)
-        layout.addWidget(self.status_label)
+        self.status_label.setStyleSheet(f"color: {COLORS['muted']}; font-size: 12px;")
+        self.status_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        footer.addWidget(self.status_label, 1)
+        close_btn = create_styled_button("Close", "primary")
+        close_btn.clicked.connect(self.accept)
+        footer.addWidget(close_btn)
+        layout.addLayout(footer)
 
         self.refresh_logs()
 

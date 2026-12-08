@@ -14,7 +14,6 @@ from PyQt6.QtWidgets import (
     QFrame,
     QSizePolicy,
     QDialog,
-    QDialogButtonBox,
     QFormLayout,
     QLineEdit,
     QTextEdit,
@@ -28,9 +27,11 @@ from pathlib import Path
 
 from .import_dialog import ImportDialog
 from .window_utils import enable_dark_title_bar
+from .window_chrome import install_window_chrome
 from .project_detail import ProjectDetailWindow
 from .project_grid_widget import ProjectGridWidget
 from .styles import COLORS
+from .ui_helpers import create_styled_button
 from .dialogs.settings.diagnostics_dialog import DiagnosticsDialog
 from services.project_service import result_set_exists
 from .controllers.project_controller import ProjectController
@@ -101,7 +102,7 @@ class MainWindow(QMainWindow):
         header.setFrameShape(QFrame.Shape.NoFrame)
         header.setFixedHeight(80)  # Compact header
         header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(24, 8, 24, 8)
+        header_layout.setContentsMargins(24, 8, 12, 8)
         header_layout.setSpacing(16)
 
         # Branded logo on the left (colorized mask)
@@ -179,6 +180,9 @@ class MainWindow(QMainWindow):
             button.clicked.connect(handler)
             header_layout.addWidget(button)
             self.nav_buttons[title] = button
+
+        header_layout.addSpacing(8)
+        header_layout.addWidget(install_window_chrome(self, header))
 
         container_layout.addWidget(header, stretch=0)
 
@@ -670,12 +674,17 @@ class CreateProjectDialog(QDialog):
 
         layout.addLayout(form_layout)
 
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.accepted.connect(self._accept_if_valid)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
+        # Footer convention: Cancel (secondary), then the primary action on the right
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        cancel_btn = create_styled_button("Cancel", "secondary")
+        cancel_btn.clicked.connect(self.reject)
+        buttons.addWidget(cancel_btn)
+        create_btn = create_styled_button("Create Project", "primary")
+        create_btn.setDefault(True)
+        create_btn.clicked.connect(self._accept_if_valid)
+        buttons.addWidget(create_btn)
+        layout.addLayout(buttons)
 
     def _accept_if_valid(self):
         if not self.name_edit.text().strip():

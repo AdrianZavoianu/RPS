@@ -29,7 +29,7 @@ from PyQt6.QtWidgets import (
 
 from gui.styles import COLORS
 from gui.design_tokens import FormStyles
-from gui.ui_helpers import create_styled_button, create_styled_label
+from gui.ui_helpers import create_styled_button
 from processing.import_preparation import PrescanResult
 from services.project_service import (
     ProjectContext,
@@ -56,10 +56,10 @@ class FolderImportDialog(QDialog):
         result_types: Optional[Sequence[str]] = None,
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Import Data")
+        self.setWindowTitle("Import Project Data")
         # Much wider, less tall - horizontal layout optimization
-        self.setMinimumSize(1200, 700)
-        self.resize(1400, 750)
+        self.setMinimumSize(960, 640)
+        self.resize(1120, 720)
 
         self.context: Optional[ProjectContext] = context
         self.result_types = list(result_types) if result_types else None
@@ -87,11 +87,6 @@ class FolderImportDialog(QDialog):
         main_layout.setContentsMargins(16, 8, 16, 16)  # Reduced top margin from 24 to 8
         main_layout.setSpacing(12)  # Reduced from 16 to 12
 
-        # Header with larger font
-        header = create_styled_label("Import Project Data", "header")
-        header.setStyleSheet(f"color: {COLORS['text']}; font-size: 24px; font-weight: 600;")
-        main_layout.addWidget(header)
-
         # ============ TOP ROW: All Configuration in Horizontal Layout ============
         config_row = QHBoxLayout()
         config_row.setSpacing(8)  # Reduced from 12 to 8
@@ -100,7 +95,7 @@ class FolderImportDialog(QDialog):
         folder_group = QGroupBox("Folder Selection")
         folder_group.setStyleSheet(self._groupbox_style())
         folder_layout = QVBoxLayout(folder_group)
-        folder_layout.setContentsMargins(8, 8, 8, 8)  # Reduced from 12 to 8
+        folder_layout.setContentsMargins(0, 4, 0, 0)
 
         folder_input_layout = QHBoxLayout()
         self.folder_input = QLineEdit()
@@ -122,7 +117,7 @@ class FolderImportDialog(QDialog):
         project_group = QGroupBox("Project")
         project_group.setStyleSheet(self._groupbox_style())
         project_layout = QVBoxLayout(project_group)
-        project_layout.setContentsMargins(8, 8, 8, 8)  # Reduced from 12 to 8
+        project_layout.setContentsMargins(0, 4, 0, 0)
 
         self.project_input = QLineEdit()
         self.project_input.setPlaceholderText("Project name...")
@@ -135,10 +130,11 @@ class FolderImportDialog(QDialog):
         result_group = QGroupBox("Result Set")
         result_group.setStyleSheet(self._groupbox_style())
         result_layout = QVBoxLayout(result_group)
-        result_layout.setContentsMargins(8, 4, 8, 8)  # Reduced from 12 to 8
+        result_layout.setContentsMargins(0, 4, 0, 0)
 
         # Mode Toggle
         mode_layout = QHBoxLayout()
+        mode_layout.setSpacing(16)
         self.mode_group = QButtonGroup(self)
 
         self.rb_new = QRadioButton("Create New")
@@ -191,6 +187,7 @@ class FolderImportDialog(QDialog):
         files_group = QGroupBox("Files to Process")
         files_group.setStyleSheet(self._groupbox_style())
         files_layout = QVBoxLayout(files_group)
+        files_layout.setContentsMargins(0, 4, 0, 0)
 
         self.file_list = QListWidget()
         self.file_list.setStyleSheet(self._list_style())
@@ -201,16 +198,16 @@ class FolderImportDialog(QDialog):
         loadcases_group = QGroupBox("Load Cases")
         loadcases_group.setStyleSheet(self._groupbox_style())
         loadcases_layout = QVBoxLayout(loadcases_group)
-        loadcases_layout.setContentsMargins(8, 12, 8, 8)  # Reduced padding
+        loadcases_layout.setContentsMargins(0, 4, 0, 0)
 
         # Quick actions at top
         lc_actions_layout = QHBoxLayout()
-        self.select_all_lc_btn = create_styled_button("All", "ghost", "sm")
+        self.select_all_lc_btn = create_styled_button("All", "secondary", "sm")
         self.select_all_lc_btn.clicked.connect(self._select_all_load_cases)
         self.select_all_lc_btn.setEnabled(False)
         lc_actions_layout.addWidget(self.select_all_lc_btn)
 
-        self.select_none_lc_btn = create_styled_button("None", "ghost", "sm")
+        self.select_none_lc_btn = create_styled_button("None", "secondary", "sm")
         self.select_none_lc_btn.clicked.connect(self._select_none_load_cases)
         self.select_none_lc_btn.setEnabled(False)
         lc_actions_layout.addWidget(self.select_none_lc_btn)
@@ -237,6 +234,8 @@ class FolderImportDialog(QDialog):
         self.load_case_layout.setSpacing(0)
 
         self.load_case_placeholder = QLabel("No load cases detected.\nSelect files to scan.")
+
+        self.load_case_placeholder.setWordWrap(True)
         self.load_case_placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.load_case_placeholder.setStyleSheet(f"color: {COLORS['muted']}; padding: 20px;")
         self.load_case_layout.addWidget(self.load_case_placeholder)
@@ -259,7 +258,7 @@ class FolderImportDialog(QDialog):
         progress_group = QGroupBox("Import Progress")
         progress_group.setStyleSheet(self._groupbox_style())
         progress_layout = QVBoxLayout(progress_group)
-        progress_layout.setContentsMargins(8, 12, 8, 8)  # Reduced padding
+        progress_layout.setContentsMargins(0, 4, 0, 0)
 
         self.progress_label = QLabel("Ready to import")
         self.progress_label.setStyleSheet(f"color: {COLORS['muted']};")
@@ -286,14 +285,14 @@ class FolderImportDialog(QDialog):
         bottom_row.addStretch()
 
         # Buttons on right
+        cancel_btn = create_styled_button("Cancel", "secondary")
+        cancel_btn.clicked.connect(self.reject)
+        bottom_row.addWidget(cancel_btn)
+
         self.import_btn = create_styled_button("Start Import", "primary")
         self.import_btn.clicked.connect(self.start_import)
         self.import_btn.setEnabled(False)
         bottom_row.addWidget(self.import_btn)
-
-        cancel_btn = create_styled_button("Cancel", "ghost")
-        cancel_btn.clicked.connect(self.reject)
-        bottom_row.addWidget(cancel_btn)
 
         main_layout.addLayout(bottom_row)
 
@@ -539,6 +538,7 @@ class FolderImportDialog(QDialog):
 
         # Show placeholder
         self.load_case_placeholder = QLabel("No load cases detected.\nSelect files to scan.")
+        self.load_case_placeholder.setWordWrap(True)
         self.load_case_placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.load_case_placeholder.setStyleSheet(f"color: {COLORS['muted']}; padding: 20px;")
         self.load_case_layout.addWidget(self.load_case_placeholder)

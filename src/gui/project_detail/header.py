@@ -175,6 +175,17 @@ class ProjectHeader(QWidget):
         self.suite_header = suite
         self.layout().insertWidget(2, suite)
 
+    def add_window_controls(self, controls: QWidget) -> None:
+        """Place the window's minimize/maximize/close controls at the end of the row."""
+        if not controls.chrome_active:
+            return  # Native frame kept on this platform; nothing to place.
+        layout = self.layout()
+        layout.addWidget(self._create_separator())
+        layout.addWidget(controls)
+        margins = layout.contentsMargins()
+        margins.setRight(4)
+        layout.setContentsMargins(margins)
+
     def set_context(self, context: str) -> None:
         """Update tab/button visibility based on active context."""
         self._active_context = context

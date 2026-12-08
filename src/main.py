@@ -47,6 +47,7 @@ def main():
         return
 
     from gui.main_window import MainWindow
+    from gui.window_chrome import install_dialog_chrome_filter
     from database.session import init_catalog_db as init_db
 
     # Configure structured logging early so background threads use it
@@ -66,6 +67,9 @@ def main():
     except EditorBusy as error:
         QMessageBox.critical(None, "RPS data root in use", str(error))
         sys.exit(1)
+
+    # Dialogs and message boxes draw their own title row (gui/window_chrome.py)
+    install_dialog_chrome_filter(app)
 
     # Create and show main window
     window = MainWindow()

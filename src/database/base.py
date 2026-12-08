@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 from typing import Dict
-from sqlalchemy import create_engine, Engine
+from sqlalchemy import create_engine, Engine, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 from sqlalchemy.pool import NullPool
 
@@ -57,6 +57,19 @@ def _get_or_create_engine(db_path: Path) -> Engine:
         connect_args={"check_same_thread": False},
         poolclass=NullPool,  # No connection pooling - closes connections immediately
     )
+    try:
+        with engine.begin() as connection:
+            inspector = inspect(connection)
+            if inspector.has_table("beam_rotations"):
+                columns = {column["name"] for column in inspector.get_columns("beam_rotations")}
+                if "frame_unique_name" not in columns:
+                    connection.execute(
+                        text("ALTER TABLE beam_rotations ADD COLUMN frame_unique_name VARCHAR(100)")
+                    )
+                    logger.info("Added source beam identifiers to project schema: %s", db_path)
+    except Exception:
+        engine.dispose()
+        raise
     _project_engines[db_path_str] = engine
     return engine
 

@@ -266,7 +266,10 @@ class ExportService:
 
         # Special handling for BeamRotations - use wide format with all source rows
         if result_type.startswith("BeamRotations"):
-            return self._get_beam_rotations_wide_dataframe(result_set_id, is_pushover)
+            df = self._get_beam_rotations_wide_dataframe(result_set_id, is_pushover)
+            if df is not None and not df.empty:
+                return df
+            # If wide format dataframe is None/empty, fall through to cache-based export
 
         # Get all elements with data for this result type
         with self.context.session() as session:
@@ -313,12 +316,21 @@ class ExportService:
     def _get_beam_rotations_wide_dataframe(self, result_set_id: int, is_pushover: bool = False):
         """Get beam rotations in wide format matching ETDB_Functions.get_beams_plastic_hinges.
 
-        Format: Story | Frame/Wall | Unique Name | Step Type | Hinge | Hinge ID | Rel Dist | <LC1> | <LC2> | ... | Avg | Max | Min
+        Format: Story | Frame/Wall | Unique Name | Step Type | Hinge | Generated Hinge | Rel Dist | <LC1> | <LC2> | ... | Avg | Max | Min
         Preserves all source rows including both Max/Min step types and both Rel Dist 0/1.
         """
         import pandas as pd
-        from sqlalchemy import text
-        from database.models import BeamRotation, Element, Story, LoadCase, ResultCategory
+        from sqlalchemy import text, or_
+        from services.result_service.rotation_builder import beam_rotation_scope
+        from database.models import (
+            BeamRotation,
+            Element,
+            Story,
+            LoadCase,
+            ResultCategory,
+            ResultSet,
+            PushoverCase,
+        )
 
         with self.context.session() as session:
             # Check if step_type column exists (for backward compatibility with old DBs)
@@ -328,16 +340,60 @@ class ExportService:
             except Exception:
                 has_step_type = False
 
+            # Auto-detect if this is a Pushover result set
+            if not is_pushover:
+                rs = session.query(ResultSet).filter(ResultSet.id == result_set_id).first()
+                if rs and rs.analysis_type == "Pushover":
+                    is_pushover = True
+
             # Query all beam rotations for this result set, ordered by BeamRotation.id to preserve source order
             query = (
                 session.query(BeamRotation, Element, Story, LoadCase)
                 .join(Element, BeamRotation.element_id == Element.id)
                 .join(Story, BeamRotation.story_id == Story.id)
                 .join(LoadCase, BeamRotation.load_case_id == LoadCase.id)
-                .join(ResultCategory, BeamRotation.result_category_id == ResultCategory.id)
-                .filter(ResultCategory.result_set_id == result_set_id)
-                .order_by(BeamRotation.id)  # Use record ID to preserve insertion order
+                .outerjoin(ResultCategory, BeamRotation.result_category_id == ResultCategory.id)
             )
+
+            if is_pushover:
+                pushover_cases = (
+                    session.query(PushoverCase.name)
+                    .filter(PushoverCase.result_set_id == result_set_id)
+                    .all()
+                )
+                pushover_case_names = [name for (name,) in pushover_cases]
+                if pushover_case_names:
+                    query = query.filter(
+                        or_(
+                            ResultCategory.result_set_id == result_set_id,
+                            LoadCase.name.in_(pushover_case_names),
+                        )
+                    )
+                else:
+                    query = query.filter(
+                        or_(
+                            ResultCategory.result_set_id == result_set_id,
+                            ResultCategory.result_set_id.is_(None),
+                        )
+                    )
+            else:
+                has_categories = (
+                    session.query(ResultCategory.id)
+                    .filter(ResultCategory.result_set_id == result_set_id)
+                    .first()
+                    is not None
+                )
+                if has_categories:
+                    query = query.filter(ResultCategory.result_set_id == result_set_id)
+                else:
+                    query = query.filter(
+                        or_(
+                            ResultCategory.result_set_id == result_set_id,
+                            ResultCategory.result_set_id.is_(None),
+                        )
+                    )
+
+            query = query.filter(beam_rotation_scope(result_set_id)).order_by(BeamRotation.id)
 
             results = query.all()
             if not results:
@@ -366,9 +422,10 @@ class ExportService:
                 row_key = (
                     elem.id,
                     story.id,
+                    br.frame_unique_name or "",
                     br.hinge or "",
                     br.generated_hinge or "",
-                    br.rel_dist if br.rel_dist is not None else 0.0,
+                    br.rel_dist,
                     step_type_val,
                 )
 
@@ -377,11 +434,11 @@ class ExportService:
                     row_data[row_key] = {
                         "Story": story.name,
                         "Frame/Wall": elem.name,
-                        "Unique Name": br.generated_hinge or "",
+                        "Unique Name": br.frame_unique_name or "",
                         "Step Type": step_type_val,
                         "Hinge": br.hinge or "",
-                        "Hinge ID": br.generated_hinge or "",
-                        "Rel Dist": br.rel_dist if br.rel_dist is not None else 0.0,
+                        "Generated Hinge": br.generated_hinge or "",
+                        "Rel Dist": br.rel_dist,
                     }
 
                 row_data[row_key][lc.name] = br.r3_plastic
@@ -403,14 +460,14 @@ class ExportService:
                 "Unique Name",
                 "Step Type",
                 "Hinge",
-                "Hinge ID",
+                "Generated Hinge",
                 "Rel Dist",
             ]
             lc_cols = [c for c in load_cases if c in df.columns]
             df = df[[c for c in meta_cols if c in df.columns] + lc_cols]
 
-            # Add summary columns
-            if lc_cols:
+            # Add summary columns - only for NLTHA, not Pushover
+            if lc_cols and not is_pushover:
                 df["Avg"] = df[lc_cols].mean(axis=1)
                 df["Max"] = df[lc_cols].max(axis=1)
                 df["Min"] = df[lc_cols].min(axis=1)

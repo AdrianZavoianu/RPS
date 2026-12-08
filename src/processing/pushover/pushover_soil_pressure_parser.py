@@ -112,6 +112,9 @@ class PushoverSoilPressureParser(BasePushoverParser):
 
     def get_available_directions(self) -> List[str]:
         """Detect available pushover directions from output cases."""
+        if not self.validate_sheet_exists(self.PRIMARY_SHEET):
+            return []
+
         df = self._read_sheet(self.PRIMARY_SHEET)
 
         if "Output Case" not in df.columns:
@@ -129,6 +132,9 @@ class PushoverSoilPressureParser(BasePushoverParser):
 
     def get_output_cases(self, direction: str) -> List[str]:
         """Get list of output cases for a direction."""
+        if not self.validate_sheet_exists(self.PRIMARY_SHEET):
+            return []
+
         df = self._read_sheet(self.PRIMARY_SHEET)
 
         if "Output Case" not in df.columns:
@@ -139,6 +145,9 @@ class PushoverSoilPressureParser(BasePushoverParser):
 
     def get_foundation_elements(self) -> List[str]:
         """Get list of all foundation elements in the file (Unique Name)."""
+        if not self.validate_sheet_exists(self.PRIMARY_SHEET):
+            return []
+
         df = self._read_sheet(self.PRIMARY_SHEET)
 
         if "Unique Name" not in df.columns:
