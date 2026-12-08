@@ -21,6 +21,7 @@ def load_combined_responses(
     A type that fails to load is left out and named in the content title; with nothing loaded the
     content area says why.
     """
+    area.content_title.setText("Combined Responses")
     datasets: Dict[str, "MaxMinDataset"] = {}
     failed = []
     for result_type in ["Displacements", "Drifts", "Accelerations", "Forces"]:
@@ -53,4 +54,4 @@ def load_combined_responses(
         return
     if failed:
         missing = ", ".join(item.split(":", 1)[0] for item in failed)
-        area.content_title.setText(f"{area.content_title.text()} (failed to load: {missing})")
+        area.content_title.setText(f"Combined Responses (failed to load: {missing})")

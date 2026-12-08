@@ -89,17 +89,8 @@ class ComparisonPlotWidget(QWidget):
         return container._plot_widget
 
     def _add_legend_item(self, container, color: str, label: str):
-        """Add a legend item to the external legend with rounded card style."""
-        # Create rounded card-style legend item
+        """Add a legend item to the external legend."""
         legend_item = QWidget()
-        legend_item.setStyleSheet("""
-            QWidget {{
-                background-color: #161b22;
-                border: 1px solid #2c313a;
-                border-radius: 6px;
-                padding: 8px 12px;
-            }}
-        """)
 
         item_layout = QHBoxLayout(legend_item)
         item_layout.setContentsMargins(8, 0, 0, 0)  # Add left padding inside card

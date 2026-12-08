@@ -554,14 +554,14 @@ class ComprehensiveExportDialog(QDialog):
         base = FormStyles.group_box()
         extras = """
             /* Remove black background for Export Options group */
-            QGroupBox#exportOptionsGroup {{
+            QGroupBox#exportOptionsGroup {
                 background-color: transparent;
                 border: none;
-            }}
+            }
             QGroupBox#exportOptionsGroup QRadioButton,
-            QGroupBox#exportOptionsGroup QCheckBox {{
+            QGroupBox#exportOptionsGroup QCheckBox {
                 background-color: transparent;
-            }}
+            }
         """
         return base + extras
 

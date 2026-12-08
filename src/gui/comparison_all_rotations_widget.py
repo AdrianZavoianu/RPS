@@ -278,8 +278,8 @@ class ComparisonAllRotationsWidget(QWidget):
         # Set Y-axis range with padding
         self.plot_widget.setYRange(-0.5, num_stories - 0.5, padding=0)
 
-        # Set X-axis label
-        self.plot_widget.setLabel("bottom", "Rotation (%)")
+        # The caller sets the label for the quantity (rotation %, hinge displacement mm)
+        self.plot_widget.setLabel("bottom", self._x_label)
         self.plot_widget.setLabel("left", "Story")
 
         # Set X-axis range centered at 0 for symmetry
@@ -355,17 +355,8 @@ class ComparisonAllRotationsWidget(QWidget):
         return x_values, y_values, payloads
 
     def _add_legend_item(self, color: str, label: str):
-        """Add a legend item to the external legend with rounded card style."""
-        # Create rounded card-style legend item
+        """Add a legend item to the external legend."""
         legend_item = QWidget()
-        legend_item.setStyleSheet("""
-            QWidget {{
-                background-color: #161b22;
-                border: 1px solid #2c313a;
-                border-radius: 6px;
-                padding: 8px 12px;
-            }}
-        """)
 
         item_layout = QHBoxLayout(legend_item)
         item_layout.setContentsMargins(8, 0, 0, 0)  # Add left padding inside card
