@@ -59,6 +59,7 @@ __all__ = [
     "project_session_factory",
     # Context managers
     "session_scope",
+    "write_transaction",
     "thread_scoped_session",
     # Project database
     "get_project_session",
@@ -89,6 +90,29 @@ def session_scope(factory: SessionFactory) -> Iterator[Session]:
     """Context manager for commit/rollback semantics around a session factory."""
     session = factory()
     try:
+        yield session
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
+@contextmanager
+def write_transaction(factory: SessionFactory) -> Iterator[Session]:
+    """One explicit SQLite transaction in which `session.begin_nested()` savepoints nest.
+
+    pysqlite begins a transaction implicitly and only before DML, so a SAVEPOINT issued first
+    opens the transaction itself and its RELEASE commits it: those rows then survive an outer
+    rollback. Here the driver runs in autocommit mode for this connection (SQLAlchemy restores
+    the level when the connection is released) and the transaction is begun explicitly.
+    Commits on success, rolls back on error. Code inside must not call `session.commit()`.
+    """
+    session = factory()
+    try:
+        connection = session.connection(execution_options={"isolation_level": "AUTOCOMMIT"})
+        connection.exec_driver_sql("BEGIN")
         yield session
         session.commit()
     except Exception:
