@@ -598,3 +598,28 @@ commit per change, with the gate run in the foreground.
 - Left as found: `services/result_package.py:17` (contract code) still names the deleted
   `import_results` module in a comment.
 
+**S2** (2026-12-09, in progress), from `10dbe76`:
+- **R1** (`9cd3544`): Joint Displacements, Joint Reactions, Joint Accelerations, Joint Drifts
+  and Soil Pressures are read by header (`ExcelParser.read_fields`). All 48 reads of these
+  sheets across `test_input/` and `RPS_Data` return identical frames, except the two `Step
+  Number` workbooks (`711Vic_PushCurves_DES`, `TH02_Global`), which were read one column off.
+  No new import errors.
+- **R7** (`0006a58`): a package import is one transaction after the project row; failures
+  injected on the first drift insert and inside metadata leave only the project row.
+- **New finding, fixed** (`ed35c53`): existing-data detection never saw story-level results
+  (cache keys are `{case}_{direction}`), so the dialog offered no keep/replace for drifts,
+  accelerations, forces or floor displacements, and a re-import added a second set of rows.
+  Found while writing R8's retry test; an existing test had pinned the defect.
+- **R8** (`5885d7a`, `ab2804c`): the savepoint fact was reproduced (released savepoint
+  survives an outer rollback without an explicit `BEGIN`). **E1 ran and selected the
+  alternative**: on `RPS_Data/test_input/Results/INI` (5 workbooks, 14 MB database) with a
+  second process reading every second, pre-R8 failed 0/93 reads; the folder-wide transaction
+  5/61 (`database is locked`, 7.5 s each); one transaction per workbook still 3/82, inside the
+  22 MB workbook, because SQLite takes an exclusive lock when a transaction spills its 2 MiB
+  page cache. Per-workbook transactions with a 256 MiB cache ceiling on the import connection:
+  0/96 (max wait 0.81 s), and 0/119 on `Results/STR` (max 0.15 s). Shipped: one commit per
+  workbook, caches included; the cache ceiling is a deviation from the plan text, chosen on
+  this evidence. Per-workbook cache rebuilds cost about 8 % of import time (10.6 s against
+  3.0 s). `write_transaction` from `5885d7a` was removed again in `ab2804c`.
+- Gate at `ab2804c`: pytest 1,137 passed, 0 failed; flake8 0; black clean.
+
