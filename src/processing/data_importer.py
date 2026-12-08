@@ -2,7 +2,7 @@
 
 import logging
 from pathlib import Path
-from typing import Optional, List, Callable, TYPE_CHECKING, Set
+from typing import Callable, Dict, List, Optional, Set, TYPE_CHECKING
 
 from sqlalchemy.orm import Session
 
@@ -29,7 +29,12 @@ logger = logging.getLogger(__name__)
 
 
 class DataImporter(BaseImporter):
-    """Import structural analysis results from Excel into database."""
+    """Import one workbook's structural analysis results into the database.
+
+    ``allowed_load_cases_by_task`` limits each task to its load cases (a folder import passes
+    what each workbook supplies); a task it does not name imports nothing. None imports every
+    load case. ``foundation_joints`` is the folder's shared foundation joint list.
+    """
 
     def __init__(
         self,
@@ -41,6 +46,8 @@ class DataImporter(BaseImporter):
         session_factory: Optional[Callable[[], Session]] = None,
         file_summary: Optional["FilePrescanSummary"] = None,
         generate_cache: bool = True,
+        allowed_load_cases_by_task: Optional[Dict[str, Set[str]]] = None,
+        foundation_joints: Optional[List[str]] = None,
     ):
         """Initialize importer.
 
@@ -64,6 +71,8 @@ class DataImporter(BaseImporter):
         self._generate_cache_after_import = generate_cache
         self._project_id: Optional[int] = None
         self._import_tasks: tuple[ImportTask, ...] = DEFAULT_IMPORT_TASKS
+        self.allowed_load_cases_by_task = allowed_load_cases_by_task
+        self.foundation_joints = foundation_joints
 
     def _sheet_available(self, sheet_name: str) -> bool:
         """Check sheet availability using prescan data when available."""
@@ -147,7 +156,7 @@ class DataImporter(BaseImporter):
             tasks=self._import_tasks,
             should_import=self._should_import,
             sheet_available=self._sheet_available,
-            get_handler=lambda name: getattr(self, name, None),
+            run_task=self._run_task,
             phase_timer=self._phase_timer,
             session=session,
             project_id=project_id,
@@ -155,272 +164,63 @@ class DataImporter(BaseImporter):
             file_name=self.file_path.name,
         )
 
-    def _import_story_drifts(self, session, project_id: int) -> dict:
-        """Import story drift data."""
-        try:
-            from .global_importer import GlobalImporter
+    def _run_task(self, task: ImportTask, session, project_id: int) -> dict:
+        """Run one task's importer, limited to the task's allowed load cases."""
+        allowed: Optional[Set[str]] = None
+        if self.allowed_load_cases_by_task is not None:
+            allowed = self.allowed_load_cases_by_task.get(task.label, set())
+            if not allowed or not self._sheet_has_allowed_load_cases(task, allowed):
+                return {}
 
-            importer = GlobalImporter(
+        import_results = getattr(
+            self._build_importer(task, session, project_id, allowed), task.method
+        )
+        if task.importer == "foundation":
+            return import_results()  # FoundationImporter names the failing import itself
+        try:
+            return import_results()
+        except Exception as e:
+            raise ValueError(f"Error importing {task.label.lower()}: {e}")
+
+    def _build_importer(
+        self, task: ImportTask, session, project_id: int, allowed: Optional[Set[str]]
+    ):
+        if task.importer == "foundation":
+            from .foundation_importer import FoundationImporter
+
+            return FoundationImporter(
                 session=session,
                 parser=self.parser,
                 project_id=project_id,
-                result_category_id=self.result_category_id,
+                result_set_id=self.result_set_id,
+                allowed_load_cases=allowed,
+                foundation_joints=self.foundation_joints,
             )
-            return importer.import_story_drifts()
-        except Exception as e:
-            raise ValueError(f"Error importing story drifts: {e}")
-
-    def _import_story_accelerations(self, session, project_id: int) -> dict:
-        """Import story acceleration data from Diaphragm Accelerations sheet."""
-        try:
-            from .global_importer import GlobalImporter
-
-            importer = GlobalImporter(
-                session=session,
-                parser=self.parser,
-                project_id=project_id,
-                result_category_id=self.result_category_id,
-            )
-            return importer.import_story_accelerations()
-        except Exception as e:
-            raise ValueError(f"Error importing story accelerations: {e}")
-
-    def _import_story_forces(self, session, project_id: int) -> dict:
-        """Import story force data."""
-        try:
-            from .global_importer import GlobalImporter
-
-            importer = GlobalImporter(
-                session=session,
-                parser=self.parser,
-                project_id=project_id,
-                result_category_id=self.result_category_id,
-            )
-            return importer.import_story_forces()
-        except Exception as e:
-            raise ValueError(f"Error importing story forces: {e}")
-
-    def _import_floor_displacements(self, session, project_id: int) -> dict:
-        """Import floor-level displacements for the Global result section."""
-        try:
-            from .global_importer import GlobalImporter
-
-            importer = GlobalImporter(
-                session=session,
-                parser=self.parser,
-                project_id=project_id,
-                result_category_id=self.result_category_id,
-            )
-            return importer.import_joint_displacements()
-        except Exception as e:
-            raise ValueError(f"Error importing floor displacements: {e}")
-
-    def _import_pier_forces(self, session, project_id: int) -> dict:
-        """Import pier force data (element-level shear forces)."""
-        from .element_importer import ElementImporter
-
-        try:
-            importer = ElementImporter(
-                session=session,
-                parser=self.parser,
-                project_id=project_id,
-                result_category_id=self.result_category_id,
-            )
-            return importer.import_pier_forces()
-        except Exception as e:
-            raise ValueError(f"Error importing pier forces: {e}")
-
-    def _import_quad_rotations(self, session, project_id: int) -> dict:
-        """Import quad strain gauge rotation data (element-level rotations)."""
-        from .element_importer import ElementImporter
-
-        try:
-            importer = ElementImporter(
-                session=session,
-                parser=self.parser,
-                project_id=project_id,
-                result_category_id=self.result_category_id,
-            )
-            return importer.import_quad_rotations()
-        except Exception as e:
-            raise ValueError(f"Error importing quad rotations: {e}")
-
-    def _import_column_forces(self, session, project_id: int) -> dict:
-        """Import column force data (element-level shear forces)."""
-        from .element_importer import ElementImporter
-
-        try:
-            importer = ElementImporter(
-                session=session,
-                parser=self.parser,
-                project_id=project_id,
-                result_category_id=self.result_category_id,
-            )
-            return importer.import_column_forces()
-        except Exception as e:
-            raise ValueError(f"Error importing column forces: {e}")
-
-    def _import_column_axials(self, session, project_id: int) -> dict:
-        """Import column axial force data (minimum P values)."""
-        from .element_importer import ElementImporter
-
-        try:
-            importer = ElementImporter(
-                session=session,
-                parser=self.parser,
-                project_id=project_id,
-                result_category_id=self.result_category_id,
-            )
-            return importer.import_column_axials()
-        except Exception as e:
-            raise ValueError(f"Error importing column axials: {e}")
-
-    def _import_brace_axials(self, session, project_id: int) -> dict:
-        """Import brace axial force data (minimum and maximum P values)."""
-        from .element_importer import ElementImporter
-
-        try:
-            importer = ElementImporter(
-                session=session,
-                parser=self.parser,
-                project_id=project_id,
-                result_category_id=self.result_category_id,
-            )
-            return importer.import_brace_axials()
-        except Exception as e:
-            raise ValueError(f"Error importing brace axials: {e}")
-
-    def _import_column_rotations(self, session, project_id: int) -> dict:
-        """Import column rotation data from Fiber Hinge States (R2 and R3 rotations)."""
-        from .element_importer import ElementImporter
-
-        try:
-            importer = ElementImporter(
-                session=session,
-                parser=self.parser,
-                project_id=project_id,
-                result_category_id=self.result_category_id,
-            )
-            return importer.import_column_rotations()
-        except Exception as e:
-            raise ValueError(f"Error importing column rotations: {e}")
-
-    def _import_beam_rotations(self, session, project_id: int) -> dict:
-        """Import beam rotation data from Hinge States (R3 Plastic rotations)."""
-        from .element_importer import ElementImporter
-
-        try:
-            importer = ElementImporter(
-                session=session,
-                parser=self.parser,
-                project_id=project_id,
-                result_category_id=self.result_category_id,
-            )
-            return importer.import_beam_rotations()
-        except Exception as e:
-            raise ValueError(f"Error importing beam rotations: {e}")
-
-    def _import_wall_shear_hinges(self, session, project_id: int) -> dict:
-        """Import wall U2 plastic shear-hinge displacements."""
-        from .element_importer import ElementImporter
-
-        try:
-            importer = ElementImporter(
-                session=session,
-                parser=self.parser,
-                project_id=project_id,
-                result_category_id=self.result_category_id,
-            )
-            return importer.import_wall_shear_hinges()
-        except Exception as e:
-            raise ValueError(f"Error importing wall shear hinges: {e}")
-
-    def _import_brace_axial_hinges(self, session, project_id: int) -> dict:
-        """Import brace U1 plastic axial-hinge displacements."""
-        from .element_importer import ElementImporter
-
-        try:
-            importer = ElementImporter(
-                session=session,
-                parser=self.parser,
-                project_id=project_id,
-                result_category_id=self.result_category_id,
-            )
-            return importer.import_brace_axial_hinges()
-        except Exception as e:
-            raise ValueError(f"Error importing brace axial hinges: {e}")
-
-    def _import_soil_pressures(self, session, project_id: int) -> dict:
-        """Delegate soil pressure import to foundation importer."""
-        from .foundation_importer import FoundationImporter
-
-        importer = FoundationImporter(
+        if task.importer == "global":
+            from .global_importer import GlobalImporter as importer_class
+        elif task.importer == "element":
+            from .element_importer import ElementImporter as importer_class
+        else:
+            raise ValueError(f"Unknown importer {task.importer!r} for {task.label}")
+        return importer_class(
             session=session,
             parser=self.parser,
             project_id=project_id,
-            result_set_id=self.result_set_id,
+            result_category_id=self.result_category_id,
+            allowed_load_cases=allowed,
         )
-        return importer.import_soil_pressures()
 
-    def _import_vertical_displacements(self, session, project_id: int) -> dict:
-        """Delegate vertical displacement import to foundation importer."""
-        from .foundation_importer import FoundationImporter
-
-        importer = FoundationImporter(
-            session=session,
-            parser=self.parser,
-            project_id=project_id,
-            result_set_id=self.result_set_id,
+    def _sheet_has_allowed_load_cases(self, task: ImportTask, allowed: Set[str]) -> bool:
+        """Whether the prescan saw any allowed load case for the task (True without a prescan)."""
+        if not self.file_summary:
+            return True
+        sheet = task.load_case_sheet or next(
+            (name for name in task.sheets if self._sheet_available(name)), None
         )
-        return importer.import_vertical_displacements()
-
-    def _import_joint_reactions(self, session, project_id: int) -> dict:
-        """Delegate joint-reaction envelope import to the foundation importer."""
-        from .foundation_importer import FoundationImporter
-
-        importer = FoundationImporter(
-            session=session,
-            parser=self.parser,
-            project_id=project_id,
-            result_set_id=self.result_set_id,
-        )
-        return importer.import_joint_reactions()
-
-    def _import_joint_drifts(self, session, project_id: int) -> dict:
-        """Delegate joint drift import to foundation importer."""
-        from .foundation_importer import FoundationImporter
-
-        importer = FoundationImporter(
-            session=session,
-            parser=self.parser,
-            project_id=project_id,
-            result_set_id=self.result_set_id,
-        )
-        return importer.import_joint_drifts()
-
-    def _import_joint_displacements(self, session, project_id: int) -> dict:
-        """Delegate joint displacement import to foundation importer."""
-        from .foundation_importer import FoundationImporter
-
-        importer = FoundationImporter(
-            session=session,
-            parser=self.parser,
-            project_id=project_id,
-            result_set_id=self.result_set_id,
-        )
-        return importer.import_joint_displacements()
-
-    def _import_joint_accelerations(self, session, project_id: int) -> dict:
-        """Delegate joint acceleration import to foundation importer."""
-        from .foundation_importer import FoundationImporter
-
-        importer = FoundationImporter(
-            session=session,
-            parser=self.parser,
-            project_id=project_id,
-            result_set_id=self.result_set_id,
-        )
-        return importer.import_joint_accelerations()
+        sheet_cases = self.file_summary.load_cases_by_sheet.get(sheet)
+        if sheet_cases is None:
+            return True  # not scanned: let the importer read the sheet
+        return any(case in allowed for case in sheet_cases)
 
     def _generate_cache(self, session, project_id: int, result_set_id: int):
         """Generate wide-format cache tables for fast tabular display."""

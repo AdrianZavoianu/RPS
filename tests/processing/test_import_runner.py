@@ -39,17 +39,20 @@ class Harness:
     def _sheet_available(self, name: str) -> bool:
         return name in self.available
 
-    def handler(self, *_args, **_kwargs):
-        self.calls.append("handler")
+    def run_task(self, task, session, project_id):
+        self.calls.append(task.label)
         return {"drifts": 2, "errors": ["warn"]}
 
 
 def test_task_sheets_available_respects_require_all():
-    task_all = ImportTask(
-        label="All", handler="h", phase="p", sheets=("A", "B"), require_all_sheets=True
-    )
+    task_all = ImportTask(label="All", importer="global", method="m", phase="p", sheets=("A", "B"))
     task_any = ImportTask(
-        label="Any", handler="h", phase="p", sheets=("A", "B"), require_all_sheets=False
+        label="Any",
+        importer="global",
+        method="m",
+        phase="p",
+        sheets=("A", "B"),
+        require_all_sheets=False,
     )
 
     assert not task_sheets_available(task_all, lambda n: n == "A")
@@ -59,7 +62,7 @@ def test_task_sheets_available_respects_require_all():
 def test_run_import_tasks_merges_stats_and_timings():
     harness = Harness()
     harness.available = {"Sheet1"}
-    task = ImportTask(label="Demo", handler="handler", phase="demo", sheets=("Sheet1",))
+    task = ImportTask(label="Demo", importer="global", method="m", phase="demo", sheets=("Sheet1",))
     timer = DummyTimer()
     stats = {"errors": []}
 
@@ -67,7 +70,7 @@ def test_run_import_tasks_merges_stats_and_timings():
         tasks=[task],
         should_import=harness._should_import,
         sheet_available=harness._sheet_available,
-        get_handler=lambda name: getattr(harness, name, None),
+        run_task=harness.run_task,
         phase_timer=timer,
         session=None,
         project_id=1,
@@ -75,7 +78,7 @@ def test_run_import_tasks_merges_stats_and_timings():
         file_name="file.xlsx",
     )
 
-    assert harness.calls == ["handler"]
+    assert harness.calls == ["Demo"]
     assert stats["drifts"] == 2
     assert stats["errors"] == ["warn"]
     assert ("demo", {"task": "Demo"}) in timer.measured

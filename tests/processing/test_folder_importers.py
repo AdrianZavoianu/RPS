@@ -6,7 +6,8 @@ import types
 
 from processing.base_importer import BaseImporter
 from processing.folder_importer import EnhancedFolderImporter
-from processing.selective_data_importer import SelectiveDataImporter
+from processing.data_importer import DataImporter
+from processing.import_tasks import DEFAULT_IMPORT_TASKS
 
 
 class DummySession:
@@ -82,7 +83,7 @@ def test_enhanced_folder_importer_shares_aggregator(tmp_path, monkeypatch):
             }
 
     monkeypatch.setattr(
-        "processing.folder_importer.SelectiveDataImporter",
+        "processing.folder_importer.DataImporter",
         StubSelectiveImporter,
     )
     _patch_repositories(monkeypatch, "processing.folder_importer")
@@ -138,13 +139,20 @@ def test_enhanced_folder_importer_allows_load_cases_by_result_type_task(tmp_path
     assert allowed_by_task["Story Forces"] == {"LC1"}
 
 
-def test_selective_importer_missing_task_scope_does_not_fall_back_to_file_scope():
-    importer = SelectiveDataImporter.__new__(SelectiveDataImporter)
-    importer.allowed_load_cases = {"LC1"}
+def test_a_task_missing_from_the_load_case_scope_imports_nothing():
+    """A filtered import never falls back to the workbook's other tasks' load cases."""
+    tasks = {task.label: task for task in DEFAULT_IMPORT_TASKS}
+    built = []
+    importer = DataImporter.__new__(DataImporter)
     importer.allowed_load_cases_by_task = {"Story Forces": {"LC1"}}
+    importer.file_summary = None
+    importer._build_importer = lambda task, session, project_id, allowed: built.append(
+        (task.label, allowed)
+    ) or types.SimpleNamespace(**{task.method: lambda: {"forces": 1}})
 
-    assert importer._task_load_cases("Story Drifts") == set()
-    assert importer._task_load_cases("Story Forces") == {"LC1"}
+    assert importer._run_task(tasks["Story Drifts"], None, 1) == {}
+    assert importer._run_task(tasks["Story Forces"], None, 1) == {"forces": 1}
+    assert built == [("Story Forces", {"LC1"})]
 
 
 def test_enhanced_folder_importer_reads_nested_existing_resolution(tmp_path):

@@ -7,7 +7,6 @@ from pathlib import Path
 from processing.data_importer import DataImporter
 from processing.import_tasks import DEFAULT_IMPORT_TASKS, ImportTask
 from processing.import_stats import ImportStatsAggregator
-from processing.selective_data_importer import SelectiveDataImporter
 
 
 class DummyTimer:
@@ -41,15 +40,17 @@ class ImporterHarness:
     def _sheet_available(self, sheet_name: str) -> bool:
         return sheet_name in self.available
 
-    def _import_fake(self, session, project_id: int):
-        self.calls.append("fake")
+    def _run_task(self, task, session, project_id: int):
+        self.calls.append(task.label)
         return {"drifts": 2}
 
 
 def test_run_import_tasks_skips_when_sheet_missing():
     harness = ImporterHarness()
     harness._import_tasks = (
-        ImportTask(label="Fake", handler="_import_fake", phase="fake", sheets=("Story Drifts",)),
+        ImportTask(
+            label="Fake", importer="global", method="m", phase="fake", sheets=("Story Drifts",)
+        ),
     )
     harness.available = set()
     stats = {"drifts": 0, "errors": []}
@@ -64,7 +65,12 @@ def test_run_import_tasks_updates_stats_when_handler_runs():
     harness = ImporterHarness()
     harness._import_tasks = (
         ImportTask(
-            label="Fake", handler="_import_fake", phase="fake", sheets=(), require_all_sheets=False
+            label="Fake",
+            importer="global",
+            method="m",
+            phase="fake",
+            sheets=(),
+            require_all_sheets=False,
         ),
     )
     harness.available = {"anything"}
@@ -72,7 +78,7 @@ def test_run_import_tasks_updates_stats_when_handler_runs():
 
     harness._run_import_tasks(None, 1, stats)
 
-    assert harness.calls == ["fake"]
+    assert harness.calls == ["Fake"]
     assert stats["drifts"] == 2
 
 
@@ -89,20 +95,30 @@ def test_import_stats_aggregator_merges_numeric_and_errors():
     assert "errors" in data
 
 
-def test_floor_and_joint_displacements_use_distinct_handlers():
+def _reader(task):
+    return (task.importer, task.method)
+
+
+def test_floor_and_joint_displacements_use_distinct_readers():
     """The shared ETABS sheet must feed both global and per-joint imports."""
     tasks = {task.label: task for task in DEFAULT_IMPORT_TASKS}
 
-    assert tasks["Floors Displacements"].handler == "_import_floor_displacements"
-    assert tasks["Joint Displacements"].handler == "_import_joint_displacements"
-    assert tasks["Floors Displacements"].handler != tasks["Joint Displacements"].handler
+    assert _reader(tasks["Floors Displacements"]) == ("global", "import_joint_displacements")
+    assert _reader(tasks["Joint Displacements"]) == ("foundation", "import_joint_displacements")
 
 
-def test_default_handlers_exist_on_full_and_selective_importers():
-    """Every declared task remains callable in both import workflows."""
+def test_every_task_names_an_existing_importer_method():
+    from processing.element_importer import ElementImporter
+    from processing.foundation_importer import FoundationImporter
+    from processing.global_importer import GlobalImporter
+
+    importers = {
+        "global": GlobalImporter,
+        "element": ElementImporter,
+        "foundation": FoundationImporter,
+    }
     for task in DEFAULT_IMPORT_TASKS:
-        assert callable(getattr(DataImporter, task.handler, None)), task.label
-        assert callable(getattr(SelectiveDataImporter, task.handler, None)), task.label
+        assert callable(getattr(importers[task.importer], task.method, None)), task.label
 
 
 def test_shared_hinge_sheet_has_independent_beam_wall_and_brace_tasks():
@@ -111,9 +127,9 @@ def test_shared_hinge_sheet_has_independent_beam_wall_and_brace_tasks():
     assert tasks["Beam Rotations"].sheets == ("Hinge States",)
     assert tasks["Wall Shear Hinges"].sheets == ("Hinge States",)
     assert tasks["Brace Axial Hinges"].sheets == ("Hinge States",)
-    handlers = {
-        tasks["Beam Rotations"].handler,
-        tasks["Wall Shear Hinges"].handler,
-        tasks["Brace Axial Hinges"].handler,
+    readers = {
+        _reader(tasks["Beam Rotations"]),
+        _reader(tasks["Wall Shear Hinges"]),
+        _reader(tasks["Brace Axial Hinges"]),
     }
-    assert len(handlers) == 3
+    assert len(readers) == 3

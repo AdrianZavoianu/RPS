@@ -17,7 +17,7 @@ from database.models import GlobalResultsCache, LoadCase, Story, StoryDrift
 from database.repositories.story import StoryDriftDataRepository
 from processing import cache_builder
 from processing.folder_importer import EnhancedFolderImporter
-from processing.selective_data_importer import SelectiveDataImporter
+from processing.data_importer import DataImporter
 from services.project_service import ensure_project_context
 
 STORIES = ["L2", "L1"]
@@ -92,15 +92,24 @@ def seeded(isolated_application_storage, tmp_path):
 
 
 REPLACE_LC1 = {"LC1": {"Story Drifts": "replace"}}
+_run_task = DataImporter._run_task
+
+
+def _fail_story_drifts(message):
+    """A task runner whose Story Drifts reader fails; the other tasks run normally."""
+
+    def run_task(self, task, session, project_id):
+        if task.label == "Story Drifts":
+            raise RuntimeError(message)
+        return _run_task(self, task, session, project_id)
+
+    return run_task
 
 
 def test_failure_after_replacement_delete_keeps_old_rows(seeded, monkeypatch):
     context, before, replacement = seeded
 
-    def fail(self, session, project_id):
-        raise RuntimeError("injected reader failure")
-
-    monkeypatch.setattr(SelectiveDataImporter, "_import_story_drifts", fail)
+    monkeypatch.setattr(DataImporter, "_run_task", _fail_story_drifts("injected reader failure"))
     stats = _import(context, replacement, REPLACE_LC1)
 
     assert stats["files_processed"] == 0
@@ -141,11 +150,7 @@ def test_cache_failure_rolls_back_its_workbook(seeded, monkeypatch):
 def test_retry_after_failure_replaces_without_duplicates(seeded, monkeypatch):
     context, before, replacement = seeded
     with monkeypatch.context() as patch:
-        patch.setattr(
-            SelectiveDataImporter,
-            "_import_story_drifts",
-            lambda self, session, project_id: (_ for _ in ()).throw(RuntimeError("once")),
-        )
+        patch.setattr(DataImporter, "_run_task", _fail_story_drifts("once"))
         _import(context, replacement, REPLACE_LC1)
 
     stats = _import(context, replacement, REPLACE_LC1)
@@ -171,15 +176,15 @@ def test_failed_middle_workbook_leaves_the_others_imported(
         "workbooks",
         {"A.xlsx": {"LCA": 0.001}, "B.xlsx": {"LCB": 0.002}, "C.xlsx": {"LCC": 0.003}},
     )
-    original = SelectiveDataImporter._import_story_drifts
+    original = DataImporter._run_task
 
-    def fail_for_b(self, session, project_id):
-        stats = original(self, session, project_id)
-        if self.file_path.name == "B.xlsx":
+    def fail_for_b(self, task, session, project_id):
+        stats = original(self, task, session, project_id)
+        if task.label == "Story Drifts" and self.file_path.name == "B.xlsx":
             raise RuntimeError("injected failure in B")
         return stats
 
-    monkeypatch.setattr(SelectiveDataImporter, "_import_story_drifts", fail_for_b)
+    monkeypatch.setattr(DataImporter, "_run_task", fail_for_b)
     stats = _import(context, folder)
 
     assert stats["files_processed"] == 2

@@ -26,7 +26,7 @@ from .import_preparation import (
     PrescanResult,
     get_existing_load_cases_by_task_for_result_set,
 )
-from .selective_data_importer import SelectiveDataImporter
+from .data_importer import DataImporter
 from .base_importer import BaseFolderImporter
 from .import_stats import ImportStatsAggregator
 from .import_tasks import DEFAULT_IMPORT_TASKS, ImportTask
@@ -456,7 +456,7 @@ class EnhancedFolderImporter(BaseFolderImporter):
             task.label: set(skip_by_task.get(task.label, set())) for task in DEFAULT_IMPORT_TASKS
         }
 
-        last_importer: Optional[SelectiveDataImporter] = None
+        last_importer: Optional[DataImporter] = None
         for idx, file_path in enumerate(self.excel_files):
             file_name = file_path.name
             if file_name not in file_load_cases:
@@ -498,11 +498,10 @@ class EnhancedFolderImporter(BaseFolderImporter):
                     self._delete_replaced_data(
                         session, target, replace_by_task, allowed_load_cases_by_task
                     )
-                    importer = SelectiveDataImporter(
+                    importer = DataImporter(
                         file_path=str(file_path),
                         project_name=self.project_name,
                         result_set_name=self.result_set_name,
-                        allowed_load_cases=allowed_load_cases,
                         result_types=result_types_list,
                         session_factory=self._session_factory,
                         foundation_joints=self.foundation_joints,

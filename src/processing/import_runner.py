@@ -9,7 +9,7 @@ to keep orchestration consistent.
 from __future__ import annotations
 
 import logging
-from typing import Callable, Dict, Optional, Sequence
+from typing import Any, Callable, Dict, Optional, Sequence
 
 from .import_tasks import ImportTask
 
@@ -49,7 +49,7 @@ def run_import_tasks(
     tasks: Sequence[ImportTask],
     should_import: Callable[[str], bool],
     sheet_available: Callable[[str], bool],
-    get_handler: Callable[[str], Optional[Callable]],
+    run_task: Callable[[ImportTask, Any, int], Optional[Dict]],
     phase_timer,
     session,
     project_id: int,
@@ -67,15 +67,7 @@ def run_import_tasks(
             )
             continue
 
-        handler = get_handler(task.handler)
-        if handler is None:
-            logger.warning(
-                "Handler missing for task",
-                extra={"event": "import.task.missing", "task": task.label, "handler": task.handler},
-            )
-            continue
-
         with phase_timer.measure(task.phase, {"task": task.label}):
-            task_stats = handler(session, project_id)
+            task_stats = run_task(task, session, project_id)
 
         merge_task_stats(stats, task_stats)

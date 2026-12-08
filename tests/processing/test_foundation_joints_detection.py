@@ -508,19 +508,19 @@ def test_selective_import_resolves_foundation_joints_and_imports_once(
 ):
     from sqlalchemy.orm import sessionmaker
     from database.models import VerticalDisplacement
-    from processing.selective_data_importer import SelectiveDataImporter
+    from processing.data_importer import DataImporter
 
     path = _write_foundation_workbook(
         tmp_path / "foundation.xlsx", fou_rows=manual, fou_sheet="FOU"
     )
     sessions = sessionmaker(bind=in_memory_engine)
-    importer = SelectiveDataImporter(
+    importer = DataImporter(
         file_path=str(path),
         project_name="Foundation",
         result_set_name="DES",
         result_types=["Vertical Displacements"],
         session_factory=sessions,
-        allowed_load_cases={"EQ_X"},
+        allowed_load_cases_by_task={"Vertical Displacements": {"EQ_X"}},
         foundation_joints=shared,
         generate_cache=False,
     )
@@ -540,18 +540,18 @@ def test_reimporting_vertical_displacements_replaces_the_load_case(tmp_path, in_
     """Like soil pressures and the joint tables, a re-imported load case replaces its rows."""
     from sqlalchemy.orm import sessionmaker
     from database.models import VerticalDisplacement
-    from processing.selective_data_importer import SelectiveDataImporter
+    from processing.data_importer import DataImporter
 
     path = _write_foundation_workbook(tmp_path / "foundation.xlsx")
     sessions = sessionmaker(bind=in_memory_engine)
     for _ in range(2):
-        importer = SelectiveDataImporter(
+        importer = DataImporter(
             file_path=str(path),
             project_name="Foundation",
             result_set_name="DES",
             result_types=["Vertical Displacements"],
             session_factory=sessions,
-            allowed_load_cases={"EQ_X"},
+            allowed_load_cases_by_task={"Vertical Displacements": {"EQ_X"}},
             generate_cache=False,
         )
         try:
