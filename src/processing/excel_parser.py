@@ -111,6 +111,7 @@ class ExcelParser:
         self._available_sheets: Optional[List[str]] = None
         self._column_forces_df: Optional[pd.DataFrame] = None
         self._brace_forces_df: Optional[pd.DataFrame] = None
+        self._load_cases_only: Dict[str, Optional[List[str]]] = {}
 
     def _get_excel_file(self) -> pd.ExcelFile:
         if self._excel_file is None:
@@ -394,7 +395,17 @@ class ExcelParser:
         return self._joint_displacements_df.copy()
 
     def get_load_cases_only(self, sheet_name: str) -> Optional[List[str]]:
-        """Return load cases from a sheet using a lightweight single-column read."""
+        """Return load cases from a sheet using a lightweight single-column read.
+
+        Read once per sheet: the prescan asks for "Joint Displacements" twice (its own
+        target and Vertical Displacements), and each read parses the whole sheet (plan E3).
+        """
+        if sheet_name not in self._load_cases_only:
+            self._load_cases_only[sheet_name] = self._read_load_cases_only(sheet_name)
+        cases = self._load_cases_only[sheet_name]
+        return None if cases is None else list(cases)
+
+    def _read_load_cases_only(self, sheet_name: str) -> Optional[List[str]]:
         if not self.validate_sheet_exists(sheet_name):
             return []
 
