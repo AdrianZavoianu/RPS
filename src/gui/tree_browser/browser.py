@@ -206,12 +206,12 @@ class ResultsTreeBrowser(QWidget):
         """Populate tree with project structure.
 
         Args:
-            result_sets: List of ResultSet model instances
-            stories: List of Story model instances
-            elements: List of Element model instances (optional)
+            result_sets: ResultSetInfo DTOs (services.data_access)
+            stories: StoryInfo DTOs
+            elements: ElementInfo DTOs (optional)
             available_result_types: Dict mapping result_set_id to set of available result types (optional)
-            comparison_sets: List of ComparisonSet model instances (optional)
-            pushover_cases: Dict mapping result_set_id to list of PushoverCase instances (optional)
+            comparison_sets: ComparisonSetInfo DTOs (optional)
+            pushover_cases: Dict mapping result_set_id to list of PushoverCaseInfo DTOs (optional)
             time_series_load_cases: Dict mapping result_set_id to list of load case names (optional)
         """
         self.tree.clear()

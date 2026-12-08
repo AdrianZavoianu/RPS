@@ -10,11 +10,11 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QTreeWidgetItem
 
 if TYPE_CHECKING:
-    from database.models import ComparisonSet, Element
+    from services.data_access import ComparisonSetInfo, ElementInfo
 
 
 def shared_result_types(
-    comparison_set: "ComparisonSet",
+    comparison_set: "ComparisonSetInfo",
     available_types_by_set: Optional[Dict[int, Set[str]]] = None,
 ) -> List[str]:
     """Result types of the set that every member result set actually has data for.
@@ -44,8 +44,8 @@ def shared_result_types(
 
 def add_comparison_set(
     parent_item: QTreeWidgetItem,
-    comparison_set: "ComparisonSet",
-    elements: List["Element"],
+    comparison_set: "ComparisonSetInfo",
+    elements: List["ElementInfo"],
     available_types_by_set: Optional[Dict[int, Set[str]]] = None,
 ) -> None:
     """Add a comparison set with its hierarchy.
@@ -64,8 +64,8 @@ def add_comparison_set(
 
     Args:
         parent_item: Parent tree widget item
-        comparison_set: ComparisonSet model instance
-        elements: List of Element models from the project
+        comparison_set: ComparisonSetInfo DTO
+        elements: Element DTOs of the project
         available_types_by_set: Result types each result set has data for; used to
             hide sections a member result set cannot contribute to
     """
@@ -269,16 +269,16 @@ def _add_result_type_with_directions(
 
 def _add_walls_section(
     parent_item: QTreeWidgetItem,
-    comparison_set: "ComparisonSet",
-    elements: List["Element"],
+    comparison_set: "ComparisonSetInfo",
+    elements: List["ElementInfo"],
     result_types: List[str],
 ) -> None:
     """Add Walls section for comparison set.
 
     Args:
         parent_item: Parent tree widget item (Elements category)
-        comparison_set: ComparisonSet model instance
-        elements: List of Element models from the project
+        comparison_set: ComparisonSetInfo DTO
+        elements: Element DTOs of the project
     """
     walls_item = QTreeWidgetItem(parent_item)
     walls_item.setText(0, "Walls")
@@ -455,16 +455,16 @@ def _add_walls_section(
 
 def _add_columns_section(
     parent_item: QTreeWidgetItem,
-    comparison_set: "ComparisonSet",
-    elements: List["Element"],
+    comparison_set: "ComparisonSetInfo",
+    elements: List["ElementInfo"],
     result_types: List[str],
 ) -> None:
     """Add Columns section for comparison set.
 
     Args:
         parent_item: Parent tree widget item (Elements category)
-        comparison_set: ComparisonSet model instance
-        elements: List of Element models from the project
+        comparison_set: ComparisonSetInfo DTO
+        elements: Element DTOs of the project
     """
     columns_item = QTreeWidgetItem(parent_item)
     columns_item.setText(0, "Columns")
@@ -628,16 +628,16 @@ def _add_columns_section(
 
 def _add_beams_section(
     parent_item: QTreeWidgetItem,
-    comparison_set: "ComparisonSet",
-    elements: List["Element"],
+    comparison_set: "ComparisonSetInfo",
+    elements: List["ElementInfo"],
     result_types: List[str],
 ) -> None:
     """Add Beams section for comparison set.
 
     Args:
         parent_item: Parent tree widget item (Elements category)
-        comparison_set: ComparisonSet model instance
-        elements: List of Element models from the project
+        comparison_set: ComparisonSetInfo DTO
+        elements: Element DTOs of the project
     """
     beams_item = QTreeWidgetItem(parent_item)
     beams_item.setText(0, "Beams")
@@ -702,8 +702,8 @@ def _add_beams_section(
 
 def _add_braces_section(
     parent_item: QTreeWidgetItem,
-    comparison_set: "ComparisonSet",
-    elements: List["Element"],
+    comparison_set: "ComparisonSetInfo",
+    elements: List["ElementInfo"],
     result_types: List[str],
 ) -> None:
     """Add Braces section for comparison set."""
@@ -800,7 +800,7 @@ def _add_braces_section(
 
 def _add_joint_type(
     parent_item: QTreeWidgetItem,
-    comparison_set: "ComparisonSet",
+    comparison_set: "ComparisonSetInfo",
     result_type: str,
     display_name: str,
 ) -> None:
@@ -808,7 +808,7 @@ def _add_joint_type(
 
     Args:
         parent_item: Parent tree item (Joints category)
-        comparison_set: ComparisonSet model instance
+        comparison_set: ComparisonSetInfo DTO
         result_type: Result type key ('SoilPressures', 'VerticalDisplacements')
         display_name: Display name for the tree item
     """

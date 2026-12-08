@@ -298,7 +298,7 @@ class ReportView(QWidget):
 
     def _load_result_sets(self) -> None:
         """Load result sets into the dropdown based on analysis context."""
-        result_sets = self.runtime.repos.result_set.get_by_project(self.project_id)
+        result_sets = self.runtime.data_service.get_result_sets(self.project_id)
         logger.info(
             f"Reporting: Found {len(result_sets)} result sets for project {self.project_id}"
         )

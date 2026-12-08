@@ -55,7 +55,9 @@ Save/Cancel remains available. Clean windows close normally. See
 and coordinator-owned desktop qualification.
 
 ### Layering Rules
-- UI/widgets do not talk directly to repositories; services own data access
+- UI/widgets do not talk directly to repositories; services own data access. No module under
+  `src/gui` imports `database`; the tree and dialogs take the `services.data_access` DTOs
+  (`tests/gui/test_gui_data_boundary.py`)
 - Sessions via `database.session.project_session_factory` / `get_catalog_session`
 - Controller dependencies typed in `gui.controllers.types`
 - Export pipeline lives in `services/export/`
@@ -64,7 +66,8 @@ and coordinator-owned desktop qualification.
 ### Session Management
 - **GUI queries**: Route through `DataAccessService` with short-lived sessions via `_session_scope()`
 - **Worker threads**: Create `DataAccessService(session_factory)` in worker, not main thread
-- **Import dialogs**: Pass `session_factory` (callable), not session instance
+- **Import dialogs**: Pass `session_factory` (callable), not session instance; close a session
+  before opening a modal dialog
 - **Long-lived sessions**: `ProjectDetailWindow` uses one for UI responsiveness; call `session.expire_all()` after imports
 - **Worker outcomes**: an import or export worker that carries on past a failed item reports it in an `errors` list (`stats["errors"]`, the export worker's fourth `finished` argument). A non-empty list gives a warning (`utils.error_handling.format_failures`), and the dialog stays open.
 
@@ -111,7 +114,8 @@ carry the set's ("Pushover", "Global") category, element rows (walls, quads,
 columns, column shears, braces, beams) its ("Pushover", "Elements") category, and
 caches are built from those rows only, so two pushover sets that share case names
 stay apart. Rows imported before this (no category) remain visible until their set
-is re-imported (`result_set_scope` in `services/result_service/rotation_builder.py`).
+is re-imported (`result_set_scope` in `services/result_service/rotation_builder.py`; views,
+exports and the report's rotation sections all apply it).
 
 New databases include the nullable source identifier through model creation;
 existing project databases receive this additive column when first opened.

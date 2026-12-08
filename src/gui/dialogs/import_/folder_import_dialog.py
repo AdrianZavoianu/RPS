@@ -814,6 +814,8 @@ class FolderImportDialog(QDialog):
         self.progress_label.setText("Checking existing database records...")
         QApplication.processEvents()
 
+        # The session closes before the modal dialog: it must not hold the database while the
+        # user decides.
         session = context.session_factory()()
         try:
             conflicts = detect_existing_result_set_conflicts(
@@ -824,28 +826,25 @@ class FolderImportDialog(QDialog):
                 prescan_result=self._prescan_result,
                 result_types=self.result_types,
             )
-
-            if not conflicts:
-                self.log_output.append("- No existing database conflicts detected")
-                return {}
-
-            # Show conflict resolution dialog
-            self.log_output.append(
-                f"- Detected {len(conflicts)} load case(s) already in the database"
-            )
-            self.progress_label.setText("Waiting for user input...")
-            conflict_dialog = ExistingDataConflictDialog(conflicts, self)
-
-            if not conflict_dialog.exec():
-                return None  # User cancelled
-
-            resolution = conflict_dialog.get_resolution()
-            self.log_output.append("- Database conflicts resolved")
-            self.progress_label.setText("Starting import...")
-            return resolution
-
         finally:
             session.close()
+
+        if not conflicts:
+            self.log_output.append("- No existing database conflicts detected")
+            return {}
+
+        # Show conflict resolution dialog
+        self.log_output.append(f"- Detected {len(conflicts)} load case(s) already in the database")
+        self.progress_label.setText("Waiting for user input...")
+        conflict_dialog = ExistingDataConflictDialog(conflicts, self)
+
+        if not conflict_dialog.exec():
+            return None  # User cancelled
+
+        resolution = conflict_dialog.get_resolution()
+        self.log_output.append("- Database conflicts resolved")
+        self.progress_label.setText("Starting import...")
+        return resolution
 
     def _set_controls_enabled(self, enabled: bool) -> None:
         self.import_btn.setEnabled(enabled)
