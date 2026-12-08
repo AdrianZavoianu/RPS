@@ -1,9 +1,12 @@
 """Existing RPS brand assets. Semantic interface icons live in gui.icons."""
 
+from functools import lru_cache
 import logging
 import math
 from pathlib import Path
 import sys
+
+import numpy as np
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
@@ -25,6 +28,37 @@ def get_app_icon() -> QIcon:
         logger.error("%s; using the existing PNG brand mask", message)
         icon = QIcon(get_colored_icon_pixmap("RPS_icon", "#5a9daa", 64))
     return icon
+
+
+@lru_cache(maxsize=None)
+def colored_logo_image(color: str) -> QImage:
+    """The RPS logo mask in one colour, computed once per colour.
+
+    Every pixel with alpha > 0 takes the colour's RGB and keeps its alpha; fully transparent
+    pixels are left as they are. Callers must not modify the returned (shared) image.
+    """
+    target = QColor(color)
+    if not target.isValid():
+        raise ValueError(f"Invalid brand color: {color}")
+    path = ICONS_DIR / "RPS_Logo.png"
+    image = QImage(str(path))
+    if image.isNull():
+        message = f"Cannot load brand logo: {path}"
+        if not getattr(sys, "frozen", False):
+            raise IconError(message)
+        logger.error(message)
+        return QImage()
+    image = image.convertToFormat(QImage.Format.Format_ARGB32)
+    width, height, stride = image.width(), image.height(), image.bytesPerLine()
+    bits = image.constBits()
+    bits.setsize(image.sizeInBytes())
+    rows = np.frombuffer(bytes(bits), dtype=np.uint8).reshape(height, stride).copy()
+    # ARGB32 pixels are native-endian 0xAARRGGBB words, so a uint32 view is byte-order safe
+    pixels = rows[:, : width * 4].view(np.uint32)
+    rgb = np.uint32(target.rgb() & 0x00FFFFFF)
+    visible = (pixels >> 24) > 0
+    pixels[visible] = (pixels[visible] & np.uint32(0xFF000000)) | rgb
+    return QImage(rows.tobytes(), width, height, stride, QImage.Format.Format_ARGB32).copy()
 
 
 def set_app_icons(app: QApplication) -> None:

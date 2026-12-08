@@ -23,7 +23,6 @@ from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtWidgets import QMessageBox
 from datetime import datetime
-from pathlib import Path
 
 from .window_utils import enable_dark_title_bar
 from .window_chrome import install_window_chrome
@@ -31,6 +30,7 @@ from .project_detail import ProjectDetailWindow
 from .project_grid_widget import ProjectGridWidget
 from .styles import COLORS
 from .ui_helpers import create_styled_button
+from .icon_utils import colored_logo_image
 from .dialogs.settings.diagnostics_dialog import DiagnosticsDialog
 from .controllers.project_controller import ProjectController
 from utils.env import is_dev_mode
@@ -104,31 +104,15 @@ class MainWindow(QMainWindow):
         header_layout.setSpacing(16)
 
         # Branded logo on the left (colorized mask)
-        logo_path = (
-            Path(__file__).resolve().parent.parent.parent / "resources" / "icons" / "RPS_Logo.png"
-        )
         logo_label = QLabel()
         logo_label.setObjectName("headerLogo")
         logo_label.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         # Scale logo based on header height and keep aspect ratio (HiDPI safe)
         target_logo_height = 56  # Larger logo
 
-        # Load and colorize the logo mask
-        from PyQt6.QtGui import QImage, QColor
-
-        image = QImage(str(logo_path))
+        # The mask in a lighter teal; a frozen build without the asset falls back to text
+        image = colored_logo_image("#6b9dad")
         if not image.isNull():
-            # Colorize the mask with lighter blue color
-            logo_color = QColor("#6b9dad")  # Lighter teal/blue
-            image = image.convertToFormat(QImage.Format.Format_ARGB32)
-            for y in range(image.height()):
-                for x in range(image.width()):
-                    pixel = image.pixelColor(x, y)
-                    if pixel.alpha() > 0:
-                        new_color = QColor(logo_color)
-                        new_color.setAlpha(pixel.alpha())
-                        image.setPixelColor(x, y, new_color)
-
             pixmap = QPixmap.fromImage(image)
 
             # HiDPI-aware scaling: scale in device pixels and set DPR on pixmap

@@ -13,15 +13,12 @@ from PyQt6.QtGui import (
     QColor,
     QFont,
     QPen,
-    QPixmap,
-    QImage,
     QPageSize,
     QPageLayout,
     QPicture,
 )
 from PyQt6.QtPrintSupport import QPrinter, QPrintDialog
 
-from gui.icon_utils import ICONS_DIR
 from .constants import PRINT_COLORS, PLOT_COLORS, AVERAGE_COLOR
 from .pdf_section_drawers import PushoverSectionDrawer
 from .report_header_footer import ReportHeaderFooter
@@ -52,36 +49,12 @@ class PDFGenerator:
 
     def __init__(self, project_name: str):
         self.project_name = project_name
-        self._logo_pixmap = self._load_colorized_logo()
+        self._logo_pixmap = ReportHeaderFooter.print_logo()
         self._section_drawer = PushoverSectionDrawer(self._draw_placeholder)
         # Element and joint sections without a print drawer use the preview's drawer
         self._preview_builder = ReportPageBuilder(
             ReportHeaderFooter(), ReportTableRenderer(), ReportPlotRenderer()
         )
-
-    def _load_colorized_logo(self) -> QPixmap:
-        """Load logo mask and colorize it for print."""
-        logo_path = ICONS_DIR / "RPS_Logo.png"
-        if not logo_path.exists():
-            return QPixmap()
-
-        image = QImage(str(logo_path))
-        if image.isNull():
-            return QPixmap()
-
-        # Use dark teal color for print
-        logo_color = QColor("#1f5c6a")
-        image = image.convertToFormat(QImage.Format.Format_ARGB32)
-
-        for y in range(image.height()):
-            for x in range(image.width()):
-                pixel = image.pixelColor(x, y)
-                if pixel.alpha() > 0:
-                    new_color = QColor(logo_color)
-                    new_color.setAlpha(pixel.alpha())
-                    image.setPixelColor(x, y, new_color)
-
-        return QPixmap.fromImage(image)
 
     def generate(self, sections: list, output_path: str) -> None:
         """Generate PDF file from sections."""

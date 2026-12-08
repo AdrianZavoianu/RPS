@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from PyQt6.QtCore import Qt, QRectF
-from PyQt6.QtGui import QPainter, QColor, QFont, QPixmap, QPen, QImage
+from PyQt6.QtGui import QPainter, QColor, QFont, QPixmap, QPen
+
+from gui.icon_utils import colored_logo_image
 
 from .constants import PRINT_COLORS
+
+PRINT_LOGO_COLOR = "#1f5c6a"
 from .report_layout import HEADER_HEIGHT, FOOTER_HEIGHT
 
 
@@ -18,29 +20,9 @@ class ReportHeaderFooter:
         self._logo = logo if logo is not None else QPixmap()
 
     @staticmethod
-    def load_colorized_logo(logo_path: Path) -> QPixmap:
-        """Load logo mask and colorize it for print (dark color on light background)."""
-        if not logo_path.exists():
-            return QPixmap()
-
-        image = QImage(str(logo_path))
-        if image.isNull():
-            return QPixmap()
-
-        # Use dark teal color for print
-        logo_color = QColor("#1f5c6a")
-        image = image.convertToFormat(QImage.Format.Format_ARGB32)
-
-        # Colorize each pixel based on alpha
-        for y in range(image.height()):
-            for x in range(image.width()):
-                pixel = image.pixelColor(x, y)
-                if pixel.alpha() > 0:
-                    new_color = QColor(logo_color)
-                    new_color.setAlpha(pixel.alpha())
-                    image.setPixelColor(x, y, new_color)
-
-        return QPixmap.fromImage(image)
+    def print_logo() -> QPixmap:
+        """The logo in the print colour (dark teal on the white page)."""
+        return QPixmap.fromImage(colored_logo_image(PRINT_LOGO_COLOR))
 
     def draw_header(self, painter: QPainter, x: int, y: int, width: int, project_name: str) -> None:
         """Draw compact header with logo and project name."""

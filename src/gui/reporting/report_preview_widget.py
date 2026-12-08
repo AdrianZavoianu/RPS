@@ -8,7 +8,6 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPainter, QColor, QPen
 from PyQt6.QtWidgets import QLabel, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
-from gui.icon_utils import ICONS_DIR
 from gui.styles import COLORS
 from .report_header_footer import ReportHeaderFooter
 from .report_layout import A4_HEIGHT_PX, A4_WIDTH_PX, SECTION_GAP
@@ -29,9 +28,7 @@ class ReportPageWidget(QWidget):
         self.setFixedSize(A4_WIDTH_PX, A4_HEIGHT_PX)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
 
-        logo_path = ICONS_DIR / "RPS_Logo.png"
-        logo = ReportHeaderFooter.load_colorized_logo(logo_path)
-        header_footer = ReportHeaderFooter(logo)
+        header_footer = ReportHeaderFooter(ReportHeaderFooter.print_logo())
         table_renderer = ReportTableRenderer()
         plot_renderer = ReportPlotRenderer()
         self._page_builder = ReportPageBuilder(header_footer, table_renderer, plot_renderer)
