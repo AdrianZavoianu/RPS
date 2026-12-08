@@ -1,0 +1,549 @@
+# Refactor plan: whole codebase (`/refactor general`)
+
+Status: **planned, nothing implemented.** Written 2026-12-09 against `main` @ `49cb2dc`
+("Before refactor"). Produced by a `/partner-plan` run (two independent proposals, cross-critique,
+one reconciliation round; see [Partner record](#partner-record)). File and line references are
+valid at `49cb2dc` and shift once `ui/integration` is merged (stage S0).
+
+Evidence marks used below: **(R)** reproduced by running code against disposable data,
+**(V)** read in the source by the coordinator or by Codex, **(A)** reported by a read-only audit
+pass and to be re-read when the item is executed.
+
+## 0. How to execute this plan
+
+Runs on Windows in this repository with `pipenv`. Read `AGENTS.md`, `ARCHITECTURE.md`, this file,
+then only the modules a stage names.
+
+- Branch `refactor/general` from `main` after S0; one branch or lane per stage item; small
+  imperative commits; nothing is pushed or merged without the owner asking.
+- Gate at every commit (after S1 makes it green):
+
+  ```powershell
+  $env:QT_QPA_PLATFORM = "offscreen"
+  pipenv run pytest                       # baseline: 1,183 passed, 1 failed (hygiene, see R3)
+  pipenv run flake8                       # zero findings after S1
+  pipenv run black --check src tests
+  pipenv run python scripts/layering_audit.py --strict --disallow gui:database   # after S3
+  ```
+
+- A structural change (S5) starts with a committed characterization test that passes on the
+  untouched code. No characterization, no change.
+- A deletion follows the [deletion contract](#deletion-contract).
+- A stage that changes packaging or dependencies also passes the frozen-build smoke in §4.
+- Suitable for `/codex-team`: lanes are listed with owned paths; at most two at a time.
+
+## 1. Selected approach and rationale
+
+**Summary.** The layering is sound: there are no import cycles, `database`/`config`/`utils`
+import nothing upward, and GUI reads go through services. The work that pays is not a
+restructure. In order of leverage it is: (1) defects at the import boundary that can store wrong
+or partial engineering data; (2) roughly 4,000–5,000 lines with no production caller, plus the
+tests that only pin them; (3) failures that are swallowed or shown as success, against the
+fail-fast rule; (4) two measured, cheap performance problems; (5) a bounded set of clone
+families, each consolidated only behind a characterization test. Correctness and deletion come
+first because they are small, independently verifiable, and shrink everything after them.
+
+### Findings, ranked by leverage
+
+**R1. Bind result sheets by header, not by column position · impact high · effort S**
+- Where: `src/processing/excel_parser.py:349-365` (joint displacements; consumers at `:316`,
+  `:818`, `:870`), same pattern at `:649-657` (joint reactions FZ) and `:932-943` (joint
+  accelerations) (V); also `:722-740`, `:993-1006` (A).
+- Problem: columns are selected by index and renamed afterwards. A workbook with a `Step Number`
+  column shifts every value: with `Step Number=42, Ux/Uy/Uz=11/22/−33` the readers returned
+  horizontal `42/11` and vertical `+22` (R). `ARCHITECTURE.md` §13 lists it as a known limitation;
+  it flips the sign of a foundation displacement.
+- Change: select the required fields by header name, normalise the supported spellings, raise on
+  a missing or ambiguous field of a present sheet; keep the absent-sheet result, the magnitude
+  rule and the signed foundation minimum.
+- Risk/notes: future imports of affected workbooks produce different (correct) values. Existing
+  project databases imported from such workbooks keep the shifted values until re-imported; the
+  plan does not touch stored data. One regression per sheet with both layouts.
+
+**R2. Delete code with no production caller · impact med-high · effort S**
+- Where (each item is deleted only under the [deletion contract](#deletion-contract)):
+  - `src/gui/reporting/renderers/` (5 files, 1,149 lines; unreachable from `main`) (V). The
+    earlier decision to keep `renderers/plot_renderer._nice_ticks` separate is moot.
+  - `src/gui/helpers/` (273), `src/gui/components/import_dialog_base.py` (304),
+    `src/gui/dialogs/load_case/sheet_conflict_dialog.py` (392),
+    `load_case_selection_dialog.py` (360): tests only (V).
+  - `src/gui/results_plot_widget.py:302-431` (three plot methods never called) (V).
+  - `src/gui/project_detail/window.py:215-278` (16 of 19 forwarders), `dataset_loaders.py:10-144`
+    (20 of 23 wrappers), unused repository attributes and view aliases on the window,
+    `click_handlers.py` branches for item types no builder produces,
+    `maxmin_drifts_widget.py:618-704`, six unused `FormStyles` methods, the 13-site
+    `window.data_service or DataAccessService(...)` fallback (A).
+  - `src/processing/pushover/pushover_registry.py` (199; referenced only by two `__init__`
+    files and its own test) (V); the test-only part of `cache_builder_config.py` (427 total;
+    the four global configs resolved at `cache_builder.py:290-297` stay) (A);
+    `result_processor.py:917-1029`; `import_preparation.py:262-344`;
+    `folder_importer.py:217-223, 294-315, 831-869`; `_detect_conflicts_in_selection` (`:611`)
+    together with the `conflict_resolver`, `selection_provider` and `parent_widget` parameters
+    that no production caller passes (V).
+  - `src/services/import_results.py` (260) and `import_service.py:160-223`, after the four
+    storage-unit assertions at `tests/services/test_result_package.py:282-294` are ported to
+    the live JSON importer and `docs/RESULT_PACKAGE.md:16-19` is repointed (V).
+  - ≈290 lines of `services/export/service.py:489-729`, five `DataAccessService` methods (one
+    calls a repository method that does not exist), 12 repository methods, unused session
+    helpers, test-only utilities in `utils/` (A).
+  - `scripts/check_cache.py`, `check_load_cases.py` (cannot run: `sys.path` points at
+    `scripts/src`) and the three one-off `migrate_*` scripts (owner decision, 2026-12-09).
+- Problem: readers and every later change pay for code that cannot run; three of these modules
+  are advertised as patterns in `CLAUDE.md`/`ARCHITECTURE.md` and steer new work into dead ends.
+- Change: delete, with the tests that exercise only the deleted code and the re-exports; fix
+  the docs that describe them.
+- Risk/notes: the test count drops; each commit message lists deleted symbols and tests.
+
+**R3. A gate that can pass · impact med · effort S**
+- Where: `scripts/check_repo_hygiene.py:17-36` rejects `.worktrees`, so the suite is red wherever
+  lane worktrees exist (R); `pipenv run flake8` at the root reports 1,289 findings because it
+  lints the worktree copies, 199 without them (174 in `src tests`, 25 in `scripts`) (R);
+  `pyqt6-tools` (`Pipfile:21`) is unused and breaks `pip check` (R); `.gitignore:16,25` ignore
+  the tracked `Pipfile.lock` and `RPS.spec`; `pyproject.toml` configures isort and mypy, which
+  are not installed; no CI.
+- Change: exclude `.worktrees` in the hygiene script, flake8 and black; clear the lint findings
+  in path-owned batches after the deletions (add the real `QPainter`/`MaxMinDataset` imports for
+  the ten annotation-only F821s; keep side-effectful calls behind unused assignments); remove
+  `pyqt6-tools` so that the `Pipfile.lock` diff shows only the removed packages; drop the two
+  stale `.gitignore` entries and the unused isort/mypy configuration with its `CONTRIBUTING.md`
+  lines; add a `windows-latest` workflow running the gate (owner decision) and allow `.github`
+  in the hygiene script.
+- Risk/notes: every `Pipfile` entry is `"*"`; a lock regeneration that moves PyQt6, pandas or
+  SQLAlchemy is rejected.
+
+**R4. Result cache: invalidation and comparison order · impact high · effort S**
+- Where: `src/services/result_service/service.py:712-717` (`invalidate_all` skips
+  `_load_case_comparison_cache`), `:731-741` (`_key_matches` tests `list/tuple/set`, keys hold a
+  `frozenset`), `:586-595` (key uses `frozenset(result_set_ids)` while
+  `comparison_builder.py:149-156` computes last/first in list order) (V, order effect R);
+  `story_loader.py:16-22` never reloads stories (A).
+- Problem: after a re-import the "By load case" comparison can show old values; a comparison
+  requested as `[B, A]` after `[A, B]` returns the ratio of the first request.
+- Change: targeted invalidation stays (seven live call sites) and is fixed; both invalidators
+  clear the load-case comparison cache and reload stories; the comparison key is the ordered
+  tuple; `invalidate_joint_dataset` (no caller) goes under R2.
+- Risk/notes: `tests/services/test_result_cache_invalidation.py` uses tuple keys and passes
+  against the bug; rewrite it with real key shapes and add the reversed-selection regression.
+
+**R5. Fail loud · impact high · effort S–M**
+- Where: `src/config/result_config.py:471-473` and `src/processing/result_transformers.py:159-161`
+  return the Drifts entry for an unknown type (V); production reaches it for per-pier quad
+  rotations (A). Pushover `_parse_direction` methods turn any exception into `None`, which
+  importers skip (A). `pushover_global_import_dialog.py:788-826`,
+  `time_history_import_workers.py:117`, `gui/export/comprehensive_worker.py:200-203, 388-390,
+  544-547` report success or "no data" on failure (A). Both windows hide the status bar
+  (`project_detail/window.py:157`, `main_window.py:91`) that 111 `showMessage` calls write to
+  (V). `comparison_builder.py:120, 278, 433, 584` swallow exceptions without logging;
+  `project_service.py:163-187` shows a broken database as an empty project (A).
+- Change: an unknown result type raises and the missing quad mapping is added; a parser returns
+  `None` only for an absent sheet; import and export workers return an outcome with an `errors`
+  list, and a non-empty list gives a warning in a dialog that stays open; `ContentArea` gets one
+  inline message state used by every loader; comparison series keep partial results with the
+  existing banner, while an exception is logged with its traceback and shown as a failure for
+  that series.
+- Risk/notes: workbooks that "worked" may now report errors; run the `test_input/` folders
+  before merging and triage with the owner. `tests/config/test_result_config.py:34` pins the
+  fallback and changes deliberately.
+
+**R6. PDF report prints the sections the preview shows · impact high · effort S**
+- Where: `src/gui/reporting/pdf_generator.py:262-305` handles only Beam/Column rotations and
+  `SoilPressures_Min` (V); other element and joint sections reach the PDF as a title (R,
+  offscreen render); `report_checkbox_tree.py:365-374` offers six story-scoped joint types that
+  have no loader (A).
+- Change: route generic element and joint sections through the drawer the preview already has
+  (`report_page_builder.py:288-337`); stop offering types without a loader.
+- Risk/notes: the test asserts a body label and a plotted value below the heading; an ink count
+  passes on a title-only page.
+
+**R7. Package import is one project transaction · impact high · effort M**
+- Where: `src/services/import_service.py:107-118`; separate commits at
+  `import_metadata.py:93` and `import_database_json.py:382`; `BaseRepository.create` commits per
+  row (`src/database/repositories/base.py:20-25`) (V). A failure on the first drift insert of
+  the OPS pilot left 1 result set, 13 stories, 1 load case and 0 drifts (R).
+- Change: `create` becomes add + flush (the five `get_or_create` methods inherit it); the
+  operation that owns the write commits; `project_service.py:92` gains its commit; metadata and
+  payload share one session and commit once. Read scopes are untouched.
+- Risk/notes: validation still refuses before any write; a receipt-staging failure after a
+  successful commit still reports that the import succeeded (`docs/RESULT_PACKAGE.md:360`).
+  The 28 import call expressions do not change; one base method and one caller do.
+
+**R8. Folder replacement cannot lose existing results · impact high · effort L**
+- Where: `src/processing/folder_importer.py:659-723` deletes every replaced (task, load case)
+  for all files up front and `data_deleter.py:132` commits, before the file loop at `:732`;
+  handlers commit mid-file (`selective_data_importer.py` ×5, `element_importer.py` ×9,
+  `foundation_importer.py` ×6; also `cache.py:206`) (V). An injected reader failure removed the
+  existing drift, left its cached value and reported zero files (R).
+- Change: one enclosing project transaction per folder import; a savepoint per workbook holding
+  that workbook's deletes and inserts (ownership derived from `PrescanResult.file_load_cases`
+  in sorted order, the sheet-conflict winner and the keep/replace choice); a failed workbook
+  rolls back and independent files continue; caches rebuild once from the resulting state; a
+  cache failure rolls back the batch; inner commits on these paths are removed.
+- Risk/notes: SQLite savepoints need an explicit `BEGIN` on the connection (with plain
+  `Session.begin()` a released savepoint survived an outer rollback) (R). Nothing is published
+  until the end, see experiment E1. Ships before R15.
+
+**R9. Pushover rows belong to a result set · impact high · effort S–M**
+- Where: inserts without `result_category_id` at
+  `src/processing/pushover/pushover_global_importer.py:262-268, 301-307, 340-346` (V) and in the
+  column and column-shear importers (A); cache queries filter by load case only (`:486-494`) (V);
+  only the beam importer deletes before insert (`pushover_beam_importer.py:108-117`).
+- Problem: two pushover result sets with the same case names, or a re-import, mix rows.
+- Change: new imports write the category (existing nullable column, no schema change), cache
+  queries filter by it, imports delete before insert. Rows already stored without a category
+  stay visible until their result set is re-imported (owner decision, the rule the beam
+  importer follows).
+- Risk/notes: regression with two result sets sharing a case name, distinct sentinel values,
+  scoped and NULL rows, and a re-import.
+
+**R10. Display and GUI defects · impact med-high · effort S each**
+- `src/processing/result_transformers.py:20-49` strips the direction suffix anywhere and keeps
+  the last `_` token: `MCE_X_01_X` and `MCE_Y_01_X` both become `01` (R). Use `removesuffix`.
+- `src/gui/comparison_all_rotations_widget.py:282` labels hinge comparisons in mm "Rotation (%)"
+  (V); `combined_responses_widget.py:121-128` collapses `MCE_TH01`/`MCE_TH02` into one entry
+  (V); two legend style strings contain `{{ }}` without being f-strings; Combined Responses keeps
+  the previous title; `comparison_joint_scatter_widget.py:334-338` omits
+  `_inspector.begin_plot()` (A).
+- `src/services/reporting_data.py:37-70` omits the beam-rotation scope filter that views and
+  exports apply (A).
+- `src/gui/dialogs/import_/folder_import_dialog.py:820-841` holds a session across a modal
+  dialog; `src/gui/reporting/report_view.py:303` calls a repository directly;
+  `gui/tree_browser/comparison_builders.py:12` imports `database` for typing (V). Use
+  `DataAccessService`, close the session before the dialog opens, type against service data.
+- Each fix ships with a regression on the real widget or service.
+
+**R11. Schema initialisation once per engine · impact med · effort S · measured**
+- Where: `src/database/session.py:86-93` calls `create_all` on every session
+  (`base.py:126-128`) (V). `get_result_sets()` issues 33 statements on each of two successive
+  calls (R, measured independently twice).
+- Change: `create_all` runs in `_get_or_create_engine`; one cached `sessionmaker` per engine.
+- Measurement protocol: baseline `49cb2dc`; a disposable project database built from the
+  committed Typical DES fixture through the real importer; count statements with a
+  `before_cursor_execute` listener around `DataAccessService.get_result_sets()` and around
+  `load_project_data`; oracle: identical DTOs, plus dispose/reopen and failed-initialisation
+  checks; accept on the count (33 → the query itself); time (median of 5 after one warm-up) is
+  reported, and a gain is claimed only beyond the observed spread; cap 30 minutes; raw samples
+  to new files under `..\RPS_Data\refactor-general\` (outside the checkout, beside the icon
+  review evidence), never over an earlier measurement.
+
+**R12. Report logo coloured once · impact med · effort S · measured**
+- Where: `src/gui/reporting/report_header_footer.py:21-43` recolours a 1024×308 logo pixel by
+  pixel in Python on every preview page (V), about 1.2 s per call; copies at
+  `pdf_generator.py:59-81` and `main_window.py:120-132` (A).
+- Change: one cached helper used by all three.
+- Measurement protocol: baseline `49cb2dc`; time `ReportPreviewWidget.set_sections` with six
+  sections offscreen, median of 5 after one warm-up; oracle: the coloured logo is
+  pixel-identical; cap 15 minutes; raw samples to new files.
+
+**R13. Approved behaviour changes (owner decisions, 2026-12-09) · impact med · effort S each**
+- Folder import: Import stays disabled until at least one load case is ticked; the legacy
+  `FolderImporter` (`folder_importer.py:73-223`) and the `use_enhanced` switch
+  (`folder_import_dialog.py:707`, `folder_import_workers.py:86-159`) are deleted.
+- The Home-tab single-file import (`src/gui/import_dialog.py`, `main_window.py:239, 488-581`)
+  is removed.
+- The tree shows only sections with data: `tree_browser/browser.py:51-62` and
+  `comparison_builders.py:30-40` no longer treat missing availability as "has everything".
+  `tests/gui/test_tree_browser.py:342` pins the old rule and changes deliberately.
+- Pushover per-file CSV exports drop the Average/Maximum/Minimum columns so that they match the
+  Excel exports (`gui/export/comprehensive_worker.py:509, 521` omit `is_pushover`). This changes
+  an export layout.
+- `DiagnosticsDialog` gets an entry point (`main_window.py:93-96` exists but nothing calls it),
+  placed according to `DESIGN.md`.
+
+**R14. Tree builders: seven clone families · impact med · effort M**
+- Where: a similarity scan over the 47 builder functions (string literals normalised, ratio
+  ≥ 0.80) finds 6 clusters, 16 functions, 1,409 of 3,291 lines, plus joint drifts duplicating an
+  existing helper (R): brace axials (`nltha_builders.py:1026-1139` ≈ `pushover_builders.py:672-785`,
+  0.99); wall/brace hinges (`nltha_builders.py:555-639` ≈ `:1142-1226`); shears (five functions);
+  beam rotations; soil pressure / vertical displacement (three); comparison walls/columns
+  (`comparison_builders.py:270-453` ≈ `:456-626`); joint drifts (`nltha_builders.py:1383-1487`
+  vs the helper at `:1490-1552`).
+- Change: one family per change, limited to the subtree the family really shares (NLTHA shears
+  add a Max/Min leaf; pushover beam rotations show a placeholder for an empty list; comparison
+  walls and columns share only the V2/V3 subtree). Stop a family when the shared function would
+  branch through most of each original. Nothing beyond these seven.
+- Risk/notes: requires the committed tree-contract test first (§4). The 291-node fixture named
+  in `ARCHITECTURE.md` is outside the repository, has no labels or expansion state and covers 41
+  of 56 click types.
+
+**R15. One NLTHA importer · impact high · effort M**
+- Where: `src/processing/selective_data_importer.py:110-690` repeats the 19 handlers of
+  `data_importer.py:163-428` and re-implements `foundation_importer.py` because
+  `FoundationImporter` takes no `allowed_load_cases`; the copies have diverged (selective
+  vertical displacements skip the delete at `foundation_importer.py:107-113`); per-task metadata
+  lives in five label-keyed tables (`TARGET_SHEETS`, `import_tasks.py`, `data_deleter.py`,
+  `import_preparation.py`, `metadata_importer.py`) (A).
+- Change: `FoundationImporter(allowed_load_cases=…)`; one importer with an optional per-task
+  load-case filter (after R13 nothing else constructs `DataImporter`); `ImportTask` carries
+  sheet, handler and delete target, and the other tables derive from it.
+- Risk/notes: guarded by R8's failure-injection tests, `tests/processing/test_import_tasks.py`,
+  `test_folder_importers.py` and the row-level round trip; `data_deleter.py` has no tests, add
+  them first.
+
+**R16. Pushover orchestration leaves the GUI worker · impact med-high · effort M**
+- Where: `src/gui/dialogs/import_/pushover_global_import_workers.py:56-324` sequences ten
+  importers and `:353-581` builds seven parsers per file, each opening the workbook
+  (`pushover_base_parser.py:54`); 17 of the 29 gui→processing import edges (V).
+- Change: `scan_pushover_folder()` and `import_pushover_results()` in `processing/pushover/`,
+  one workbook open per file, one transaction per import; the workers shrink to thin wrappers.
+  Importer classes stay separate (preserved decision); they share one result-category helper,
+  one load-case helper and one cache-build helper on the base importer.
+- Risk/notes: only the soil-pressure step is tested; add an ordering test with stub importers
+  and characterization for the global, column and column-shear importers first.
+
+**R17. Export: one frame provider · impact med · effort M**
+- Where: dispatch exists four times (`gui/export/comprehensive_worker.py:92-198, 289-386,
+  463-542`, `services/export/service.py:130-165`); the beam-rotation wide frame is built three
+  times (`export/service.py:316-475`, `export/discovery.py:311-467`,
+  `result_service/service.py:336-414`); the availability query six times
+  (`data_access.py:720-778, 857-895`, `export/discovery.py:492-537`) (A).
+- Change: `ExportService` provides the frame for (result set, type); the worker is a loop plus
+  a sink; one `get_available_types(result_set_ids)`.
+- Risk/notes: `tests/integration/test_export_e2e_golden.py` imports no export module and guards
+  nothing (V). A characterization that executes the three worker modes comes first.
+
+**R18. Reporting: merge beam and column drawing within each stack · impact med · effort S–M**
+- Where: preview `report_plot_renderer.py:235-416` ≈ `:418-603` (0.96); PDF
+  `pdf_section_drawers.py:197-395` ≈ `:568-766` (0.95); the table drawers likewise (R).
+- Change: one parameterised function per stack for plots and one for tables, keeping axis
+  labels, placeholders and the generic preview plot that already delegates to the beam plot
+  (`report_plot_renderer.py:747`).
+- Risk/notes: no drawer has a test; characterize single-series, long-story-name and empty cases.
+
+**R19. Smaller consolidations · impact med · effort S–M each**
+- Comparison builders: three copies (`comparison_builder.py:22-182 / 183-339 / 340-495`);
+  `build_load_case_comparison(fetch_dataset=…)` at `:547` has the right shape. Element and joint
+  variants have no direct tests; add them first (A).
+- Loader families: `loaders/rotations.py:31-264`, `comparisons.py:26-290`, the four table loaders
+  in `foundation.py`, one parameterised function per family in the `STORY_JOINT_VIEWS` style (A).
+- Import dialogs: the load-case checklist is built four times; two dialogs write checkmark PNGs
+  to `%TEMP%` instead of using `FormStyles.checkbox()`; no dialog guards closing mid-import.
+  One `LoadCaseChecklist` widget and one reject guard, after R15 and R16 (A).
+- Scatter widgets keep their four classes and share the crosshair block, the legend card, the
+  result-set palette and the axis-label map (each exists three or four times) (A).
+- `processing/result_transformers.py` is display-time code whose only consumer is
+  `services/result_service/dataset_builder.py`; `TimeSeriesRepository` sits in
+  `processing/time_history_importer.py:198-320`. Move both to their consumers' side, which
+  removes the services→processing edges. `Query.get()` ×3 in `processing/pushover/` becomes
+  `session.get`.
+
+**R20. Packaging: alembic leaves the runtime bundle · impact low-med · effort S**
+- Where: `Pipfile` lists `alembic` under `[packages]` and `RPS.spec:23-35` bundles the folder
+  and hidden imports, though `src` never imports it (V).
+- Change: move `alembic` to dev-packages and out of `RPS.spec`.
+- Risk/notes: pytest cannot see a packaging break; the frozen-build smoke in §4 is the gate and
+  also settles experiment E2.
+
+**R21. Documentation that owns a changed fact · effort S, inside each stage**
+- `ARCHITECTURE.md` §5/§6 (transformers are display-time; no registry), §8 "Adding UI Views"
+  step 4, §10 counts, §12 caching claim, §13 limitations removed by R1 and R6; the table count
+  (32 per-project tables against 31 and 30 in the docs) (A); `CLAUDE.md`/`AGENTS.md` name
+  `dev_watch.py`, which does not exist, and `CLAUDE.md`'s build command contradicts `build.bat`.
+
+### Deletion contract
+
+An item is deleted only when all of these hold:
+
+1. It has no reference outside the proposed deletion in `src`, `scripts`, `RPS.spec` and the
+   frozen entry points, string literals included; or it is reachable only through a parameter
+   that no production caller passes, in which case the parameter, its callback path and the
+   package re-exports go in the same commit.
+2. The tests that reference it exercise nothing live. A mixed-purpose test is kept and trimmed.
+3. One commit per package area; the message lists the deleted symbols and the deleted tests.
+
+## 2. Stages and dependencies
+
+| Stage | Content | Depends on | Lanes (owned paths) |
+|---|---|---|---|
+| **S0** Baseline | Owner merges `ui/integration` into `main`; the baseline is re-run and recorded; findings touching the merged files are re-read; `.worktrees` excluded from hygiene, flake8, black (first part of R3) | owner | one |
+| **S1** Delete and gate | R2; the two removals of R13 (legacy folder importer, single-file import); then lint to zero, dev environment, CI (rest of R3); R20 | S0 | G: `src/gui/**` · P: `src/processing/**` · V: `src/services/**`, `src/database/**`, `src/utils/**`, `scripts/` · then tooling alone |
+| **S2** Import integrity | R1 ∥ R7, then R8, then R9; the processing half of R5 (parsers, `project_service` summary) | S1 | one lane: `src/processing/**`, `src/services/import*`, `src/services/project_service.py`, `src/database/**` |
+| **S3** Fail loud and defects | R4, the GUI/config half of R5, R6, R10, the rest of R13 | S1 | one lane: `src/gui/**`, `src/config/**`, `src/services/result_service/**`, `src/services/reporting_data.py` |
+| **S4** Measured performance | R11, R12; experiment E3 | S2 (R11 touches `database/`) | one |
+| **S5** Structural | R14 · R18 · R15 · R16 · R17 · R19 | S2 and S3; R15 after R8; R16 after R9; R17 after R13's CSV change; dialog part of R19 after R15 and R16 | T: `src/gui/tree_browser/**` · Rp: `src/gui/reporting/**` · I: `src/processing/*import*`, `import_tasks.py`, `data_deleter.py` · Pu: `src/processing/pushover/**`, `gui/dialogs/import_/pushover_*` · E: `src/services/export/**`, `src/gui/export/**`, `src/services/data_access.py` |
+
+In S1 the three deletion lanes run first; the two R13 removals span `src/gui` and
+`src/processing`, so they follow as single changes once those lanes have merged, and the tooling
+work comes last so that lint is cleared on the surviving code only. S2 and S3 have disjoint
+paths and can run as two lanes. In S5, suggested pairs are T + I, then Rp + Pu, then E + the
+R19 items. R21 travels with whichever stage changes the fact.
+
+## 3. Interfaces and data contracts
+
+**Unchanged.**
+- Database schema: no model, table, column, index or migration change. R9 writes an existing
+  nullable column.
+- Result package `rps.result-package.v0`: every key, including `version` and `producer.version`
+  = `2.7`, which the contract preserves independently of the application release
+  (`docs/RESULT_PACKAGE.md:150-152`). `ExportService.APP_VERSION` stays.
+- Import receipt `rps.import-receipt.v1`, including the outcome when the database commit
+  succeeds and staging then fails.
+- Excel export layouts, sheet names and file names; the `--verify-icons` CLI; persisted settings.
+- Tree item dictionaries, labels, flags, expansion and emitted signal tuples (R14).
+- The preserved decisions of the June/July pass: separate pushover importer classes and curve
+  parser, whole-table export serialization, dev-template-only alembic, the approved icon system.
+
+**Changed, approved by the owner on 2026-12-09.**
+- Pushover per-file CSV exports lose the Average/Maximum/Minimum columns.
+- Folder import requires at least one ticked load case; the single-file import is removed.
+- Tree sections without data are hidden.
+- Old pushover rows without a category stay visible until their result set is re-imported.
+
+**Changed as corrections.**
+- Imports of workbooks with a `Step Number` column store the correct columns (R1).
+- A failed package import leaves no partial project payload (R7); a failed workbook in a folder
+  import leaves its previous results in place (R8).
+- An unknown result type, a malformed present sheet and a failed worker step are errors (R5).
+
+**Internal interfaces introduced or changed.**
+- `BaseRepository.create` and the `get_or_create` methods add and flush; the owning operation
+  commits (R7).
+- Import/export outcome: a value with an `errors` list returned by workers (R5).
+- `ContentArea` inline message state (R5).
+- `scan_pushover_folder()`, `import_pushover_results()` (R16); `ExportService` frame provider and
+  `get_available_types(result_set_ids)` (R17); `LoadCaseChecklist` (R19).
+- GUI workers may call one processing entry point each; they do not sequence importers or own
+  transactions. `ARCHITECTURE.md` §1 states this rule (R16, R21).
+
+## 4. Acceptance criteria
+
+- **Every commit:** the gate in §0. A commit that lowers the test count names the deleted tests.
+- **S0:** baseline of the merged `main` recorded (tests, flake8, black); `pytest` no longer
+  fails on `.worktrees`.
+- **S1:** the import-reachability scan from `main` and the name scan report none of the deleted
+  symbols and no new orphan; `python -c "import gui.main_window"`; `pipenv run pip check` clean;
+  `Pipfile.lock` diff limited to removed packages; `pipenv run flake8` and `black --check`
+  clean; the CI job passes on the branch; frozen-build smoke: build from `RPS.spec` in a
+  disposable checkout (`build.bat:19` clears outputs), `RPS.exe --verify-icons <dir>`, open the
+  frozen app with an isolated catalog, import the OPS pilot workbook with a configured store
+  and inspect the receipt.
+- **S2:** R1: both layouts through the real reader give exact floor UX/UY, joint envelopes and
+  signed foundation UZ; absent sheet, missing field and ambiguous header tested separately.
+  R7: failure after metadata and on a result insert leaves pre-import rows only; refusal
+  messages, row counts, post-commit receipt behaviour and both producer round trips unchanged.
+  R8: seeded database, failures injected after the replacement delete, during insert and during
+  cache generation; reopen and compare old rows and cache; retry succeeds without duplicates;
+  workbook A succeeds, B fails, C succeeds. R9: the two-result-set isolation test.
+- **S3:** one failing-first regression per defect on the real widget or service; reversed warm
+  comparison selection; a loader with a raising service shows a visible message; PDF body label
+  and plotted value for each section type; the two `test_input/` folder imports succeed or the
+  newly visible errors are triaged with the owner.
+- **S4:** the protocols under R11 and R12; statement counts asserted in tests.
+- **S5:** the lane's characterization is identical before and after. Tree contract: sibling
+  order and path, text, complete `UserRole` data, flags, expansion, icon and emitted signal
+  tuple, for dense and sparse NLTHA, X-only/Y-only, empty elements, a Quad element, the
+  `_X/_Y` joint keys, pushover curves, mixed analysis types, time-series cases and comparisons;
+  perturbing one payload and one child order must fail it. Export: file names, sheets, ordered
+  columns and values for NLTHA, pushover and empty input in all three worker modes. Reporting:
+  the R18 cases. Then a manual click-through of the lane's surface on Windows.
+- **Not verified by this plan:** physical-monitor rendering, acceptance on a real engineering
+  project, frozen-build behaviour beyond the smoke, hosted-CI behaviour before the workflow is
+  pushed.
+
+## 5. Remaining uncertainties and experiments
+
+- **E1. One long write transaction against UI reads.** Question: does a folder import that
+  holds a single SQLite write transaction (R8; default rollback journal, no timeout configured)
+  block or fail reads from an open project window? Method: start a real folder import from
+  `test_input/` on the R8 branch and, from a second session, run `get_result_sets()` and one
+  dataset query every second until the import ends; record errors and wait times. Decision
+  rule: any `database is locked` error or a read blocked longer than 2 s switches R8 to its
+  alternative, an independent commit per workbook including that workbook's affected caches,
+  with the same failure-injection tests.
+- **E2. Receipts in a frozen build.** `exchange_receipt.py:113-115` reads `pyproject.toml`,
+  which `RPS.spec` does not bundle. Method: the frozen workbook import with a configured store
+  in S1. Decision rule: if staging fails, the version source is bundled or read from package
+  metadata in the same stage, with a frozen re-run.
+- **E3. Repeated workbook reads.** "Hinge States" is parsed three times per file and the
+  pushover scan opens each workbook seven times (A). Method: count workbook opens and sheet
+  parses per file with a counting wrapper and time a real folder import (median of 5). Decision
+  rule: act only if repeated reads exceed 10 % of the per-file import time; R16 removes the
+  pushover part regardless.
+- **Savepoints under pysqlite.** Reproduced in memory only; R8's first commit is the failing
+  test that proves outer rollback removes a released savepoint's rows with this engine setup.
+- **Existing data.** How many project databases were imported from `Step Number` workbooks, and
+  how many hold pushover rows without a category, is unknown; both are corrected by re-import.
+- **Audit-only items.** Everything marked (A) was traced by one read-only pass and is re-read
+  before it is changed; an item that does not hold is dropped, not adapted.
+- **Line references** move with the `ui/integration` merge.
+- **Instruction files.** The untracked `.claude/CLAUDE.md` ("rapid prototyping", tests
+  optional) contradicts the owner's global standards; this plan follows the global baseline.
+
+## 6. Rejected alternatives worth revisiting
+
+- **Declarative NodeSpec rewrite of the tree builders** (deferred in July): the variation is in
+  data (79 item types, 30 key shapes), so a table relocates it. Revisit only if the seven
+  families leave builders that still grow by copy.
+- **Routing tables** for `click_handlers.py` (56 branches) and `event_handlers.py:90-233` (36):
+  a separate decision once the tree contract test exists and R5 has settled loader feedback.
+- **One drawer set for preview and PDF:** a scale factor cannot reproduce both outputs today
+  (the preview omits the average curve and legend entry for one series, the PDF draws both;
+  story labels truncate to six and seven characters). Revisit when a rendering rule resolves
+  those differences.
+- **Commit-on-exit for `DataAccessService` scopes:** expires rows that loaders read after the
+  session closes (`data_access.py:676-690`), `DetachedInstanceError` reproduced.
+- **A service in front of every importer** to remove all gui→processing imports: a pass-through
+  layer; R16 moves the orchestration instead.
+- **Generic "add missing nullable column" repair** for the schema-evolution gap: deferred until
+  a concrete schema change needs it, with owner approval, supported starting databases and a
+  backup/restore procedure.
+- **Merging the four scatter widgets**, **migrating 179 `session.query` sites to `select()`**,
+  **typed `Mapped` columns**, **`typing.Dict` → builtins**: no defect removed for a large diff.
+- **`datetime.utcnow` ×25:** deprecated from Python 3.12; the project pins 3.11.3. When the
+  interpreter moves, keep naive UTC values so stored timestamps keep their format.
+- **Styling literals** (253 `setStyleSheet` calls, 214 lines with literal hex outside the token
+  files): real, low leverage; only inside files a stage already edits.
+- **Instruction-file restructure** (`PRD.md` → `PRODUCT.md`, `CLAUDE.md` reduced to
+  `@AGENTS.md`): a separate documentation task.
+
+## 7. Sources
+
+- The repository at `49cb2dcf5516410d864b474d1fd82861a0ae7fa9`; `AGENTS.md`, `ARCHITECTURE.md`,
+  `CLAUDE.md`, `docs/RESULT_PACKAGE.md`, `docs/RESULT_PACKAGE_PLAN.md`, `docs/TESTING_GUIDE.md`,
+  `pyproject.toml`, `Pipfile`, `RPS.spec`, `scripts/layering_audit.py`.
+- Commands run at that revision: `pipenv run pytest` (offscreen), `pipenv run flake8 src tests`,
+  `pipenv run flake8`, `pipenv run black --check src tests`, `pipenv run pip check`,
+  `pipenv run python scripts/layering_audit.py --show-files`, `git rev-list` against
+  `ui/integration`.
+- Read-only scans written for this plan (import reachability from `main`, unreferenced
+  definitions, function-similarity over the tree builders and the report drawers) and the
+  probes against in-memory or disposable SQLite databases described under each finding.
+- The June/July 2026 improvement pass, as recorded in commits `018559d`..`19b195f`.
+
+## Partner record
+
+- Mode: full run (independent proposals, reciprocal critiques, one reconciliation round of two
+  allowed), 2026-12-09.
+- Codex thread `01a25585-76ae-7861-82ca-dcd65cf69ca6`, model `gpt-6.2-astra`
+  (`~/.codex/config.toml`), reasoning effort `max`, read-only sandbox.
+- Run directory (session scratchpad, not durable):
+  `C:\Users\OEM\AppData\Local\Temp\claude\s\172149229027\scratchpad\partner-plan\rps-refactor-general\`
+  with the brief, both proposals, both critiques, the register and the reconciliation turn.
+- Baseline at `49cb2dc`: pytest 1,183 passed / 1 failed in 7m45s
+  (`tests/test_repo_hygiene.py::test_repo_hygiene_script_passes_for_current_tree`, caused by the
+  `.worktrees` folder); flake8 174 findings in `src tests`; black would reformat 1 file.
+
+| ID | Decision | Resolution | Basis |
+|---|---|---|---|
+| D1 | Form of dead-code deletion | accepted: the deletion contract in §1; no headline line count as a finding | `folder_importer.py:396-401` guards the helper behind a parameter no production caller passes; `cache_builder.py:290-297` shows config-string dispatch, so references are counted with string literals included |
+| D2 | Exporter identifier `2.7` | accepted: unchanged; Claude's item withdrawn | `docs/RESULT_PACKAGE.md:150-152` |
+| D3 | Mechanism for single-transaction imports | accepted: `create` adds and flushes, the owning operation commits, read scopes untouched | 28 import call expressions unchanged, one base method and one caller (`project_service.py:92`) change; the alternative leaves a committing `create` reachable inside imports |
+| D4 | Result-cache invalidation | accepted: targeted invalidators stay and are fixed; Claude's "single `invalidate_all`" withdrawn | live callers at `main_window.py:549`, `import_actions.py:26-131`, `management_actions.py:50`, `manage_results_dialog.py:505` |
+| D5 | Comparison cache key | accepted: ordered tuple | `service.py:586-595` against `comparison_builder.py:149-156`; order effect reproduced |
+| D6 | Comparison builder exceptions | accepted: partial results with the banner; exceptions logged and shown as failures | `comparison_view.py:276`; fail-fast rule |
+| D7 | Tree-builder scope | accepted: seven families, one change each, common subtree only, nothing beyond; Claude's "3.5k → 1.3k" and Codex's "two families" both withdrawn | similarity scan (6 clusters, 16 functions, 1,409 lines) and the divergences at `nltha_builders.py:451`, `pushover_builders.py:610`, `comparison_builders.py:366, 552` |
+| D8 | Reporting | accepted: PDF body fix, within-stack merges; shared preview/PDF drawer deferred; Claude's unification lane withdrawn | `report_plot_renderer.py:127` vs `pdf_generator.py:516`; `:384` vs `pdf_section_drawers.py:346` |
+| D9 | Rollback unit and order | experiment E1: workbook savepoints in one enclosing transaction, before the importer fold | `folder_importer.py:659-732`; ownership derivable from `PrescanResult.file_load_cases` (`import_preparation.py:25`); savepoint behaviour reproduced in memory |
+| D10 | Positional reads beyond displacements | accepted: all positional readers | `excel_parser.py:649-657, 932-943` |
+| D11 | Silent fallbacks as a stage | accepted | `result_config.py:471-473`, `result_transformers.py:159-161`, `window.py:157`, `main_window.py:91` |
+| D12 | Existing pushover rows without a category | user: stay visible until re-import | owner, 2026-12-09 |
+| D13 | Generic nullable-column repair | accepted: deferred | schema rule; no concrete column change pending |
+| D14 | Gate definition | accepted: root commands with `.worktrees` excluded; layering strict after the type-only import and the widget repository call are removed | 1,289 vs 199 flake8 findings; `comparison_builders.py:12`; `report_view.py:303` |
+| D15 | Verification of report and export changes | accepted: body label and value; three worker modes | `test_export_e2e_golden.py` imports no export module |
+| D16 | Packaging smoke | accepted: includes a frozen workbook import with a configured store | `main.py:24`; `exchange_receipt.py:113` |
+| D17 | Operator scripts | user: delete `check_cache.py`, `check_load_cases.py` and the three `migrate_*` scripts | owner, 2026-12-09 |
+| D18 | `ui/integration` | user: merge before the refactor | owner, 2026-12-09 |
+| D19 | Behaviour changes | user: all four approved (no case ticked = no import; hide empty sections; remove single-file import; pushover CSV columns) and the Diagnostics entry point | owner, 2026-12-09 |
+| D20 | `create_all` per session | accepted | 33 statements per call, measured independently twice |
+| D21 | Lock regeneration | accepted: lock diff limited to removed packages | `Pipfile` entries are `"*"` |
+| D22 | Test-only dialogs | accepted: deleted under the contract | their tests exercise only the unreachable classes |
+| D23 | CI | user: add the workflow | owner, 2026-12-09 |
