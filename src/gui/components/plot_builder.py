@@ -30,7 +30,6 @@ class PlotBuilder:
         """
         # Configure y-axis (stories)
         axis = self.plot.getAxis("left")
-        story_indices = list(range(len(stories)))
         axis.setTicks([[(i, name) for i, name in enumerate(stories)]])
 
         # Set labels - slightly larger than axis tick values (typically 10pt)

@@ -11,14 +11,12 @@ logger = logging.getLogger(__name__)
 
 def load_project_data(window):
     """Load project data and populate browser."""
-    from services.data_access import DataAccessService
-
     window.project_load_error = "Project loading has not completed"
     window.session.expire_all()
     window.result_service.invalidate_all()
     window.controller.reset_pushover_mapping()
     try:
-        data_service = window.data_service or DataAccessService(window.context.session)
+        data_service = window.data_service
         result_sets = data_service.get_result_sets(window.project_id)
 
         if result_sets and not window.controller.selection.result_set_id:

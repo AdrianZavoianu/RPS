@@ -23,125 +23,9 @@ def load_element_dataset(
     )
 
 
-def load_joint_dataset(window, result_type: str, result_set_id: int) -> None:
-    """Load and display joint-level results."""
-    view_loaders.load_joint_dataset(window, result_type, result_set_id, window.content_area)
-
-
 def load_maxmin_dataset(window, result_set_id: int, base_result_type: str = "Drifts"):
     """Load and display absolute Max/Min drift results."""
     view_loaders.load_maxmin_dataset(window, result_set_id, window.content_area, base_result_type)
-
-
-def load_element_maxmin_dataset(
-    window, element_id: int, result_set_id: int, base_result_type: str = "WallShears"
-):
-    """Load and display element-specific Max/Min results."""
-    view_loaders.load_element_maxmin_dataset(
-        window,
-        element_id,
-        result_set_id,
-        window.content_area,
-        base_result_type,
-    )
-
-
-def load_all_rotations(window, result_set_id: int):
-    """Load and display all quad rotations."""
-    view_loaders.load_all_rotations(window, result_set_id, window.content_area)
-
-
-def load_all_wall_shear_hinge_displacements(window, result_set_id: int):
-    """Load and display all wall shear-hinge displacements."""
-    view_loaders.load_all_wall_shear_hinge_displacements(window, result_set_id, window.content_area)
-
-
-def load_all_brace_axial_hinge_displacements(window, result_set_id: int):
-    """Load and display all brace axial-hinge displacements."""
-    view_loaders.load_all_brace_axial_hinge_displacements(
-        window, result_set_id, window.content_area
-    )
-
-
-def load_all_column_rotations(window, result_set_id: int):
-    """Load and display all column rotations."""
-    view_loaders.load_all_column_rotations(window, result_set_id, window.content_area)
-
-
-def load_all_beam_rotations(window, result_set_id: int):
-    """Load and display all beam rotations."""
-    view_loaders.load_all_beam_rotations(window, result_set_id, window.content_area)
-
-
-def load_all_brace_axials(window, result_set_id: int):
-    """Load and display all brace axial forces."""
-    view_loaders.load_all_brace_axials(window, result_set_id, window.content_area)
-
-
-def load_beam_rotations_table(window, result_set_id: int):
-    """Load and display beam rotations table."""
-    view_loaders.load_beam_rotations_table(window, result_set_id, window.content_area)
-
-
-def load_brace_axials_table(window, result_set_id: int):
-    """Load and display brace axial force table."""
-    view_loaders.load_brace_axials_table(window, result_set_id, window.content_area)
-
-
-def load_all_soil_pressures(window, result_set_id: int):
-    """Load and display all soil pressures as bar chart."""
-    view_loaders.load_all_soil_pressures(window, result_set_id, window.content_area)
-
-
-def load_soil_pressures_table(window, result_set_id: int):
-    """Load and display soil pressures table."""
-    view_loaders.load_soil_pressures_table(window, result_set_id, window.content_area)
-
-
-def load_all_vertical_displacements(window, result_set_id: int):
-    """Load and display all vertical displacements."""
-    view_loaders.load_all_vertical_displacements(window, result_set_id, window.content_area)
-
-
-def load_vertical_displacements_table(window, result_set_id: int):
-    """Load and display vertical displacements table."""
-    view_loaders.load_vertical_displacements_table(window, result_set_id, window.content_area)
-
-
-def load_pushover_curve(window, case_name: str):
-    """Load and display a pushover curve."""
-    view_loaders.load_pushover_curve(window, case_name, window.content_area)
-
-
-def load_all_pushover_curves(window, direction: str):
-    """Load and display all pushover curves for a given direction."""
-    view_loaders.load_all_pushover_curves(window, direction, window.content_area)
-
-
-def load_comparison_all_rotations(window, comparison_set):
-    """Load and display all quad rotations comparison."""
-    view_loaders.load_comparison_all_rotations(window, comparison_set, window.content_area)
-
-
-def load_comparison_all_wall_shear_hinge_displacements(window, comparison_set):
-    """Load and display the all-wall shear-hinge displacement comparison."""
-    view_loaders.load_comparison_all_wall_shear_hinge_displacements(
-        window, comparison_set, window.content_area
-    )
-
-
-def load_comparison_all_brace_axial_hinge_displacements(window, comparison_set):
-    """Load and display the all-brace axial-hinge displacement comparison."""
-    view_loaders.load_comparison_all_brace_axial_hinge_displacements(
-        window, comparison_set, window.content_area
-    )
-
-
-def load_comparison_joint_scatter(window, comparison_set, result_type: str):
-    """Load and display joint results comparison scatter plot."""
-    view_loaders.load_comparison_joint_scatter(
-        window, comparison_set, result_type, window.content_area
-    )
 
 
 # -------------------------------------------------------------------------
@@ -153,9 +37,8 @@ def create_comparison_set(window):
     """Open dialog to create a new comparison set."""
     from gui.dialogs.comparison.comparison_set_dialog import ComparisonSetDialog
     from PyQt6.QtWidgets import QMessageBox
-    from services.data_access import DataAccessService
 
-    data_service = window.data_service or DataAccessService(window.context.session)
+    data_service = window.data_service
     result_sets = data_service.get_result_sets(window.project_id)
 
     if len(result_sets) < 2:
@@ -210,10 +93,8 @@ def create_comparison_set(window):
 
 def get_available_result_types(window, result_sets):
     """Check which result types have data for each result set."""
-    from services.data_access import DataAccessService
-
     available_types = {}
-    data_service = window.data_service or DataAccessService(window.context.session)
+    data_service = window.data_service
 
     for result_set in result_sets:
         types_for_set = set()
@@ -243,27 +124,7 @@ def get_available_result_types(window, result_sets):
 __all__ = [
     "load_standard_dataset",
     "load_element_dataset",
-    "load_joint_dataset",
     "load_maxmin_dataset",
-    "load_element_maxmin_dataset",
-    "load_all_rotations",
-    "load_all_wall_shear_hinge_displacements",
-    "load_all_brace_axial_hinge_displacements",
-    "load_all_column_rotations",
-    "load_all_beam_rotations",
-    "load_all_brace_axials",
-    "load_beam_rotations_table",
-    "load_brace_axials_table",
-    "load_all_soil_pressures",
-    "load_soil_pressures_table",
-    "load_all_vertical_displacements",
-    "load_vertical_displacements_table",
-    "load_pushover_curve",
-    "load_all_pushover_curves",
-    "load_comparison_all_rotations",
-    "load_comparison_all_wall_shear_hinge_displacements",
-    "load_comparison_all_brace_axial_hinge_displacements",
-    "load_comparison_joint_scatter",
     "create_comparison_set",
     "get_available_result_types",
 ]

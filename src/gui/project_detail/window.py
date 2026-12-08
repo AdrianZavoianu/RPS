@@ -38,16 +38,7 @@ class ProjectDetailWindow(QMainWindow):
         self.session = runtime.session
         self.data_service = runtime.data_service
 
-        # Repositories (shared via runtime helper)
-        self.project_repo = runtime.repos.project
-        self.result_set_repo = runtime.repos.result_set
         self.cache_repo = runtime.repos.cache
-        self.story_repo = runtime.repos.story
-        self.load_case_repo = runtime.repos.load_case
-        self.abs_maxmin_repo = runtime.repos.abs_maxmin
-        self.element_repo = runtime.repos.element
-        self.element_cache_repo = runtime.repos.element_cache
-        self.joint_cache_repo = runtime.repos.joint_cache
 
         self.project = runtime.project
         self.project_id = self.project.id
@@ -135,13 +126,6 @@ class ProjectDetailWindow(QMainWindow):
         self.content_title = self._content_area.content_title
         self.standard_view = self._content_area.standard_view
         self.comparison_view = self._content_area.comparison_view
-        self.maxmin_widget = self._content_area.maxmin_widget
-        self.all_rotations_widget = self._content_area.all_rotations_widget
-        self.comparison_all_rotations_widget = self._content_area.comparison_all_rotations_widget
-        self.comparison_joint_scatter_widget = self._content_area.comparison_joint_scatter_widget
-        self.soil_pressure_plot_widget = self._content_area.soil_pressure_plot_widget
-        self.beam_rotations_table = self._content_area.beam_rotations_table
-        self.pushover_curve_view = self._content_area.pushover_curve_view
         self.story_selector = self._content_area.story_selector
         self.story_selector.currentIndexChanged.connect(self._on_story_selector_changed)
         splitter.addWidget(self._content_widget)
@@ -222,60 +206,8 @@ class ProjectDetailWindow(QMainWindow):
             self, element_id, result_type, direction, result_set_id
         )
 
-    def load_joint_dataset(self, result_type: str, result_set_id: int) -> None:
-        return dataset_loaders.load_joint_dataset(self, result_type, result_set_id)
-
     def load_maxmin_dataset(self, result_set_id: int, base_result_type: str = "Drifts"):
         return dataset_loaders.load_maxmin_dataset(self, result_set_id, base_result_type)
-
-    def load_element_maxmin_dataset(
-        self, element_id: int, result_set_id: int, base_result_type: str = "WallShears"
-    ):
-        return dataset_loaders.load_element_maxmin_dataset(
-            self, element_id, result_set_id, base_result_type
-        )
-
-    def load_all_rotations(self, result_set_id: int):
-        return dataset_loaders.load_all_rotations(self, result_set_id)
-
-    def load_all_column_rotations(self, result_set_id: int):
-        return dataset_loaders.load_all_column_rotations(self, result_set_id)
-
-    def load_all_beam_rotations(self, result_set_id: int):
-        return dataset_loaders.load_all_beam_rotations(self, result_set_id)
-
-    def load_all_brace_axials(self, result_set_id: int):
-        return dataset_loaders.load_all_brace_axials(self, result_set_id)
-
-    def load_beam_rotations_table(self, result_set_id: int):
-        return dataset_loaders.load_beam_rotations_table(self, result_set_id)
-
-    def load_brace_axials_table(self, result_set_id: int):
-        return dataset_loaders.load_brace_axials_table(self, result_set_id)
-
-    def load_all_soil_pressures(self, result_set_id: int):
-        return dataset_loaders.load_all_soil_pressures(self, result_set_id)
-
-    def load_soil_pressures_table(self, result_set_id: int):
-        return dataset_loaders.load_soil_pressures_table(self, result_set_id)
-
-    def load_all_vertical_displacements(self, result_set_id: int):
-        return dataset_loaders.load_all_vertical_displacements(self, result_set_id)
-
-    def load_vertical_displacements_table(self, result_set_id: int):
-        return dataset_loaders.load_vertical_displacements_table(self, result_set_id)
-
-    def load_pushover_curve(self, case_name: str):
-        return dataset_loaders.load_pushover_curve(self, case_name)
-
-    def load_all_pushover_curves(self, direction: str):
-        return dataset_loaders.load_all_pushover_curves(self, direction)
-
-    def load_comparison_all_rotations(self, comparison_set):
-        return dataset_loaders.load_comparison_all_rotations(self, comparison_set)
-
-    def load_comparison_joint_scatter(self, comparison_set, result_type: str):
-        return dataset_loaders.load_comparison_joint_scatter(self, comparison_set, result_type)
 
     def create_comparison_set(self):
         return dataset_loaders.create_comparison_set(self)
@@ -298,10 +230,6 @@ class ProjectDetailWindow(QMainWindow):
 
     def delete_comparison_set(self, comparison_set_id: int, name: str = ""):
         return management_actions.delete_comparison_set(self, comparison_set_id, name)
-
-    def _get_available_result_types(self, result_sets):
-        """Check which result types have data for each result set."""
-        return dataset_loaders.get_available_result_types(self, result_sets)
 
     def load_project_data(self):
         """Load project data and populate browser."""

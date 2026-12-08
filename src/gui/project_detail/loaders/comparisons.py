@@ -14,15 +14,6 @@ if TYPE_CHECKING:
     from ..content import ContentArea
 
 
-def _get_data_service(window: "ProjectDetailWindow"):
-    data_service = getattr(window, "data_service", None)
-    if data_service is None:
-        from services.data_access import DataAccessService
-
-        data_service = DataAccessService(window.context.session)
-    return data_service
-
-
 def load_comparison_all_rotations(
     window: "ProjectDetailWindow", comparison_set, area: "ContentArea"
 ) -> None:
@@ -30,7 +21,7 @@ def load_comparison_all_rotations(
     try:
         area.show_comparison_rotations()
         datasets = []
-        data_service = _get_data_service(window)
+        data_service = window.data_service
 
         for result_set_id in comparison_set.result_set_ids:
             result_set = data_service.get_result_set_by_id(result_set_id)
@@ -83,7 +74,7 @@ def load_comparison_all_wall_shear_hinge_displacements(
     try:
         area.show_comparison_rotations()
         datasets = []
-        data_service = _get_data_service(window)
+        data_service = window.data_service
 
         for result_set_id in comparison_set.result_set_ids:
             result_set = data_service.get_result_set_by_id(result_set_id)
@@ -137,7 +128,7 @@ def load_comparison_all_brace_axial_hinge_displacements(
     try:
         area.show_comparison_rotations()
         datasets = []
-        data_service = _get_data_service(window)
+        data_service = window.data_service
 
         for result_set_id in comparison_set.result_set_ids:
             result_set = data_service.get_result_set_by_id(result_set_id)
@@ -191,7 +182,7 @@ def load_comparison_all_column_rotations(
     try:
         area.show_comparison_rotations()
         datasets = []
-        data_service = _get_data_service(window)
+        data_service = window.data_service
 
         for result_set_id in comparison_set.result_set_ids:
             result_set = data_service.get_result_set_by_id(result_set_id)
@@ -244,7 +235,7 @@ def load_comparison_all_beam_rotations(
     try:
         area.show_comparison_rotations()
         datasets = []
-        data_service = _get_data_service(window)
+        data_service = window.data_service
 
         for result_set_id in comparison_set.result_set_ids:
             result_set = data_service.get_result_set_by_id(result_set_id)
@@ -323,7 +314,7 @@ def load_comparison_joint_scatter(
 
         area.show_comparison_scatter()
 
-        data_service = _get_data_service(window)
+        data_service = window.data_service
 
         class _ResultSetLookup:
             def __init__(self, service):

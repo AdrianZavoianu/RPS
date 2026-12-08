@@ -612,40 +612,6 @@ class MainWindow(QMainWindow):
             self._refresh_projects()
             self.statusBar().showMessage("Project imported successfully!", 5000)
 
-    def _on_refresh(self):
-        """Handle refresh action."""
-        self.statusBar().showMessage("Refreshing...", 2000)
-        self._refresh_projects()
-
-    def _on_database_info(self):
-        """Show database information."""
-        from services.project_service import get_database_paths
-
-        catalog_path, projects_dir = get_database_paths()
-
-        message = f"Catalog: {catalog_path} | " f"Projects root: {projects_dir}"
-        self.statusBar().showMessage(message, 7000)
-
-    def _on_about(self):
-        """Show about dialog."""
-        from PyQt6.QtWidgets import QMessageBox
-
-        QMessageBox.about(
-            self,
-            "About RPS",
-            "<h3>Results Processing System</h3>"
-            "<p>Version 0.1.0</p>"
-            "<p>A desktop application for processing structural "
-            "engineering results from ETABS/SAP2000.</p>"
-            "<p><b>Technology Stack:</b></p>"
-            "<ul>"
-            "<li>PyQt6 - UI Framework</li>"
-            "<li>PyQtGraph - Visualization</li>"
-            "<li>SQLite - Database</li>"
-            "<li>Pandas - Data Processing</li>"
-            "</ul>",
-        )
-
 
 class CreateProjectDialog(QDialog):
     """Dialog for capturing new project details."""

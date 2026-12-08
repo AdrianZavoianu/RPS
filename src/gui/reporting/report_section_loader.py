@@ -21,10 +21,6 @@ class ReportSectionLoader:
         self.analysis_context = analysis_context
         self._cache: dict[tuple, object] = {}
 
-    def clear_cache(self) -> None:
-        """Clear cached datasets."""
-        self._cache.clear()
-
     def needs_fetch(self, sections: Iterable[ReportSection]) -> bool:
         """Return True if any section is missing in the cache."""
         for section in sections:

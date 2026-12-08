@@ -144,7 +144,3 @@ class ReportPreviewWidget(QScrollArea):
             self._pages.append(page)
 
         self._layout.addStretch()
-
-    def clear_preview(self) -> None:
-        self._clear_pages()
-        self._show_empty_state()

@@ -41,8 +41,6 @@ def on_item_clicked(
         _handle_result_type(browser, data)
     elif item_type == "maxmin_results":
         _handle_maxmin_results(browser, data)
-    elif item_type == "element_maxmin_results":
-        _handle_element_maxmin_results(browser, data)
     elif item_type == "all_rotations":
         _handle_all_rotations(browser, data)
     elif item_type == "all_wall_shear_hinge_displacements":
@@ -133,8 +131,6 @@ def on_item_clicked(
         _handle_pushover_column_result(browser, data)
     elif item_type == "pushover_column_shear_result":
         _handle_pushover_column_shear_result(browser, data)
-    elif item_type == "pushover_beam_result":
-        _handle_pushover_beam_result(browser, data)
     elif item_type == "pushover_all_column_rotations":
         _handle_pushover_all_column_rotations(browser, data)
     elif item_type == "pushover_beam_rotations_plot":
@@ -174,15 +170,6 @@ def _handle_result_type(browser: "ResultsTreeBrowser", data: dict) -> None:
 
 def _handle_maxmin_results(browser: "ResultsTreeBrowser", data: dict) -> None:
     """Handle Max/Min results click."""
-    result_set_id = data.get("result_set_id")
-    category = data.get("category")
-    result_type = data.get("result_type")
-    element_id = data.get("element_id", 0)
-    browser.selection_changed.emit(result_set_id, category, result_type, "", element_id)
-
-
-def _handle_element_maxmin_results(browser: "ResultsTreeBrowser", data: dict) -> None:
-    """Handle element-specific Max/Min results click."""
     result_set_id = data.get("result_set_id")
     category = data.get("category")
     result_type = data.get("result_type")
@@ -454,21 +441,6 @@ def _handle_pushover_column_shear_result(browser: "ResultsTreeBrowser", data: di
         "Browser: pushover_column_shear_result clicked - result_type=%s, direction=%s, element_id=%s",
         result_type,
         direction,
-        element_id,
-    )
-    browser.selection_changed.emit(result_set_id, "Pushover", result_type, direction, element_id)
-
-
-def _handle_pushover_beam_result(browser: "ResultsTreeBrowser", data: dict) -> None:
-    """Handle pushover beam rotation result click."""
-    result_set_id = data.get("result_set_id")
-    result_type = data.get("result_type")
-    direction = data.get("direction")
-    element_id = data.get("element_id")
-
-    logger.debug(
-        "Browser: pushover_beam_result clicked - result_type=%s, element_id=%s",
-        result_type,
         element_id,
     )
     browser.selection_changed.emit(result_set_id, "Pushover", result_type, direction, element_id)

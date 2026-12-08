@@ -44,11 +44,7 @@ def on_browser_selection_changed(
     )
 
     # Automatically switch context based on result set's analysis type
-    from services.data_access import DataAccessService
-
-    data_service = getattr(window, "data_service", None)
-    if data_service is None:
-        data_service = DataAccessService(window.context.session)
+    data_service = window.data_service
 
     result_set = data_service.get_result_set_by_id(result_set_id) if result_set_id else None
     if result_set:
@@ -270,11 +266,7 @@ def on_comparison_selected(
     from . import view_loaders
 
     try:
-        data_service = getattr(window, "data_service", None)
-        if data_service is None:
-            from services.data_access import DataAccessService
-
-            data_service = DataAccessService(window.context.session)
+        data_service = window.data_service
 
         comparison_set = data_service.get_comparison_set_by_id(comparison_set_id)
 
@@ -396,11 +388,7 @@ def on_comparison_element_selected(
         direction: Direction (e.g., "V2", "V3") or None
     """
     try:
-        data_service = getattr(window, "data_service", None)
-        if data_service is None:
-            from services.data_access import DataAccessService
-
-            data_service = DataAccessService(window.context.session)
+        data_service = window.data_service
 
         comparison_set = data_service.get_comparison_set_by_id(comparison_set_id)
 

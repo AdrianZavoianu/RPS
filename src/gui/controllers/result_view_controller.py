@@ -2,17 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Optional, List, Tuple, Any
 
 from config.analysis_types import AnalysisType
 from .types import CacheRepositoryProtocol, ResultServiceProtocol
-
-
-@dataclass
-class LoadedDataset:
-    data: Any
-    mapping: Optional[dict]
 
 
 class ResultViewController:
@@ -66,17 +59,6 @@ class ResultViewController:
         is_pushover = self.should_apply_pushover_mapping()
         dataset = result_service.get_element_dataset(
             element_id, result_type, direction, result_set_id, is_pushover=is_pushover
-        )
-        mapping = self.get_pushover_mapping(result_set_id) if is_pushover else None
-        return dataset, mapping
-
-    def get_joint_view(
-        self, result_service: ResultServiceProtocol, result_type: str, result_set_id: int
-    ) -> Tuple[Any, Optional[dict]]:
-        """Fetch joint dataset and optional mapping."""
-        is_pushover = self.should_apply_pushover_mapping()
-        dataset = result_service.get_joint_dataset(
-            result_type, result_set_id, is_pushover=is_pushover
         )
         mapping = self.get_pushover_mapping(result_set_id) if is_pushover else None
         return dataset, mapping

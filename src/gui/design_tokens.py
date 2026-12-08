@@ -31,17 +31,6 @@ PALETTE: Final[Dict[str, str]] = {
     "info": "#3b82f6",
 }
 
-# Spacing scale (4px increments)
-SPACING: Final[Dict[str, int]] = {
-    "xxs": 4,
-    "xs": 8,
-    "sm": 12,
-    "md": 16,
-    "lg": 24,
-    "xl": 32,
-    "xxl": 48,
-}
-
 # Typography sizes (px)
 TYPOGRAPHY: Final[Dict[str, int]] = {
     "tiny": 12,
@@ -260,39 +249,6 @@ class FormStyles:
         """
 
     @staticmethod
-    def tab_widget() -> str:
-        """Style for QTabWidget."""
-        c = PALETTE
-        t = TYPOGRAPHY
-        return f"""
-        QTabWidget::pane {{
-            border: 1px solid {c['border_default']};
-            border-radius: 6px;
-            background-color: {c['bg_secondary']};
-            margin-top: -1px;
-        }}
-        QTabBar::tab {{
-            background-color: {c['bg_tertiary']};
-            color: {c['text_secondary']};
-            padding: 8px 16px;
-            border: 1px solid {c['border_default']};
-            border-bottom: none;
-            border-top-left-radius: 6px;
-            border-top-right-radius: 6px;
-            margin-right: 2px;
-            font-size: {t['body']}px;
-        }}
-        QTabBar::tab:selected {{
-            background-color: {c['bg_secondary']};
-            color: {c['text_primary']};
-            border-color: {c['border_default']};
-        }}
-        QTabBar::tab:hover:!selected {{
-            background-color: {c['bg_hover']};
-        }}
-        """
-
-    @staticmethod
     def tab_widget_minimal() -> str:
         """Style for minimal/underline QTabWidget (used in plot widgets)."""
         c = PALETTE
@@ -318,79 +274,3 @@ class FormStyles:
             color: {c['text_primary']};
         }}
         """
-
-    @staticmethod
-    def splitter() -> str:
-        """Style for QSplitter handles."""
-        c = PALETTE
-        return f"""
-        QSplitter::handle {{
-            background-color: {c['border_default']};
-        }}
-        QSplitter::handle:horizontal {{
-            width: 2px;
-        }}
-        QSplitter::handle:vertical {{
-            height: 2px;
-        }}
-        QSplitter::handle:hover {{
-            background-color: {c['accent_primary']};
-        }}
-        """
-
-    @staticmethod
-    def table_widget() -> str:
-        """Style for QTableWidget."""
-        c = PALETTE
-        t = TYPOGRAPHY
-        return f"""
-        QTableWidget {{
-            background-color: {c['bg_secondary']};
-            border: 1px solid {c['border_default']};
-            border-radius: 6px;
-            gridline-color: {c['border_subtle']};
-            color: {c['text_primary']};
-            font-size: {t['body']}px;
-        }}
-        QTableWidget::item {{
-            padding: 4px 8px;
-        }}
-        QTableWidget::item:selected {{
-            background-color: {c['accent_selected']};
-            color: {c['text_primary']};
-        }}
-        QHeaderView::section {{
-            background-color: {c['bg_tertiary']};
-            color: {c['text_secondary']};
-            padding: 6px 8px;
-            border: none;
-            border-bottom: 1px solid {c['border_default']};
-            font-weight: 500;
-        }}
-        """
-
-    @staticmethod
-    def header_label(size: str = "header") -> str:
-        """Style for header labels.
-
-        Args:
-            size: Typography size key ("header", "subheader", etc.)
-        """
-        c = PALETTE
-        t = TYPOGRAPHY
-        font_size = t.get(size, t["header"])
-        return f"color: {c['text_primary']}; font-size: {font_size}px; font-weight: 600;"
-
-    @staticmethod
-    def secondary_label() -> str:
-        """Style for secondary/description labels."""
-        c = PALETTE
-        t = TYPOGRAPHY
-        return f"color: {c['text_secondary']}; font-size: {t['small']}px;"
-
-    @staticmethod
-    def muted_label() -> str:
-        """Style for muted/help text labels."""
-        c = PALETTE
-        t = TYPOGRAPHY
-        return f"color: {c['text_muted']}; font-size: {t['tiny']}px; font-style: italic;"

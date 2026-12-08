@@ -25,10 +25,6 @@ class NumericTableWidgetItem(QTableWidgetItem):
         self._sort_value = sort_value
         self._original_color: Optional[QColor] = None
 
-    def set_sort_value(self, value: Any) -> None:
-        """Explicitly set underlying sort value."""
-        self._sort_value = value
-
     def get_sort_value(self) -> Any:
         """Return the sort key for this cell."""
         if self._sort_value is not None:
@@ -162,10 +158,6 @@ class ClickableTableWidget(QTableWidget):
         header = self.horizontalHeader()
         header.setSectionsClickable(True)
         header.sectionClicked.connect(self._on_header_section_clicked)
-
-    def set_header_sorting_enabled(self, enabled: bool) -> None:
-        """Enable or disable default header section click sorting."""
-        self._header_sorting_enabled = enabled
 
     def _on_header_section_clicked(self, logical_index: int) -> None:
         """Handle header click to sort table columns."""

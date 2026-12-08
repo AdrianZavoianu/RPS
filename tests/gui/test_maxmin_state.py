@@ -52,15 +52,3 @@ class TestTableRowState:
         state.drop_table(1)
         assert not state.is_row_selected(1, 0)
         assert state.is_row_selected(2, 0)
-
-    def test_clear_all(self):
-        state = MaxMinSelectionState()
-        state.items("X")["LC1"] = {}
-        state.selection("Y").add("LC2")
-        state.toggle_row(1, 0)
-
-        state.clear_all()
-
-        assert state.items("X") == {}
-        assert state.selection("Y") == set()
-        assert not state.is_row_selected(1, 0)
