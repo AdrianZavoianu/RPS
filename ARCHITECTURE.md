@@ -56,7 +56,7 @@ and coordinator-owned desktop qualification.
 
 ### Layering Rules
 - UI/widgets do not talk directly to repositories; services own data access
-- Sessions via `database.session.project_session_factory` / `catalog_session_factory`
+- Sessions via `database.session.project_session_factory` / `get_catalog_session`
 - Controller dependencies typed in `gui.controllers.types`
 - Export pipeline lives in `services/export/`
 - Result-package imports optionally stage `rps.import-receipt.v1` and workbook artifacts through `services/exchange_receipt.py`; CGK publishes them ([contract](docs/RESULT_PACKAGE.md#import-receipt-in-a-sip-project-store)).

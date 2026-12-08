@@ -34,8 +34,6 @@ if TYPE_CHECKING:
     from database.models import (
         ComparisonSet,
         Element,
-        LoadCase,
-        Project,
         PushoverCase,
         PushoverCurvePoint,
         ResultSet,
@@ -164,40 +162,6 @@ class StoryInfo:
             id=model.id,
             name=model.name,
             sort_order=getattr(model, "sort_order", 0),
-        )
-
-
-@dataclass
-class LoadCaseInfo:
-    """Lightweight load case information for UI."""
-
-    id: int
-    name: str
-    case_type: Optional[str] = None
-
-    @classmethod
-    def from_model(cls, model: "LoadCase") -> "LoadCaseInfo":
-        return cls(
-            id=model.id,
-            name=model.name,
-            case_type=getattr(model, "case_type", None),
-        )
-
-
-@dataclass
-class ProjectInfo:
-    """Lightweight project information for UI."""
-
-    id: int
-    name: str
-    description: Optional[str] = None
-
-    @classmethod
-    def from_model(cls, model: "Project") -> "ProjectInfo":
-        return cls(
-            id=model.id,
-            name=model.name,
-            description=getattr(model, "description", None),
         )
 
 
@@ -346,22 +310,6 @@ class DataAccessService:
     # =========================================================================
     # Projects
     # =========================================================================
-
-    def get_project_by_name(self, name: str) -> Optional[ProjectInfo]:
-        """Get a project by name within the project database.
-
-        Args:
-            name: Project name
-
-        Returns:
-            ProjectInfo or None if not found
-        """
-        from database.repositories import ProjectRepository
-
-        with self._session_scope() as session:
-            repo = ProjectRepository(session)
-            project = repo.get_by_name(name)
-            return ProjectInfo.from_model(project) if project else None
 
     # =========================================================================
     # Comparison Sets
@@ -583,23 +531,6 @@ class DataAccessService:
             element = repo.get_by_id(element_id)
             return ElementInfo.from_model(element) if element else None
 
-    def get_elements_by_type(self, project_id: int, element_type: str) -> List[ElementInfo]:
-        """Get all elements of a specific type for a project.
-
-        Args:
-            project_id: Project ID
-            element_type: Element type ("Wall", "Column", "Beam", "Quad")
-
-        Returns:
-            List of ElementInfo DTOs
-        """
-        from database.repositories import ElementRepository
-
-        with self._session_scope() as session:
-            repo = ElementRepository(session)
-            elements = repo.get_by_project_and_type(project_id, element_type)
-            return [ElementInfo.from_model(e) for e in elements]
-
     def get_elements(self, project_id: int) -> List[ElementInfo]:
         """Get all elements for a project."""
         from database.repositories import ElementRepository
@@ -632,22 +563,6 @@ class DataAccessService:
     # =========================================================================
     # Load Cases
     # =========================================================================
-
-    def get_load_cases(self, project_id: int) -> List[LoadCaseInfo]:
-        """Get all load cases for a project.
-
-        Args:
-            project_id: Project ID
-
-        Returns:
-            List of LoadCaseInfo DTOs
-        """
-        from database.repositories import LoadCaseRepository
-
-        with self._session_scope() as session:
-            repo = LoadCaseRepository(session)
-            load_cases = repo.get_by_project(project_id)
-            return [LoadCaseInfo.from_model(lc) for lc in load_cases]
 
     # =========================================================================
     # Time Series
@@ -695,23 +610,6 @@ class DataAccessService:
     # =========================================================================
     # Projects (Catalog)
     # =========================================================================
-
-    def check_project_name_exists(self, name: str) -> bool:
-        """Check if a project name already exists in the catalog.
-
-        Args:
-            name: Project name to check
-
-        Returns:
-            True if project with name exists
-        """
-        from database.catalog_repository import CatalogProjectRepository
-        from database.session import get_catalog_session
-
-        with get_catalog_session() as session:
-            repo = CatalogProjectRepository(session)
-            existing = repo.get_by_name(name)
-            return existing is not None
 
     # =========================================================================
     # Cache Type Discovery (for export dialogs, comparison dialogs, etc.)
@@ -814,26 +712,6 @@ class DataAccessService:
                 .all()
             )
             return [ResultSetInfo.from_model(rs) for rs in result_sets]
-
-    def get_result_set_by_name(self, project_id: int, name: str) -> Optional[ResultSetInfo]:
-        """Get a result set by name within a project.
-
-        Args:
-            project_id: Project ID
-            name: Result set name
-
-        Returns:
-            ResultSetInfo or None if not found
-        """
-        from database.models import ResultSet
-
-        with self._session_scope() as session:
-            rs = (
-                session.query(ResultSet)
-                .filter(ResultSet.project_id == project_id, ResultSet.name == name)
-                .first()
-            )
-            return ResultSetInfo.from_model(rs) if rs else None
 
     def get_global_cache_with_matrix(self, result_set_id: int) -> List[tuple]:
         """Get global cache entries with result matrices for report building.

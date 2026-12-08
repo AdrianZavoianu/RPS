@@ -103,14 +103,6 @@ def dispose_project_engine(db_path: Path | str) -> None:
         logger.warning("This might indicate the engine was already disposed or never created")
 
 
-def dispose_all_engines() -> None:
-    """Dispose all project engines (emergency cleanup)."""
-    for db_path, engine in list(_project_engines.items()):
-        engine.dispose()
-        logger.debug(f"Disposed engine: {db_path}")
-    _project_engines.clear()
-
-
 def get_project_db_path(slug: str) -> Path:
     """Get the database path for a project.
 
@@ -132,10 +124,3 @@ def init_project_db(db_path: Path) -> None:
         return
     engine = _get_or_create_engine(db_path)
     Base.metadata.create_all(bind=engine)
-
-
-def init_db() -> None:
-    """Backward-compatible initializer used by legacy startup code."""
-    from database.catalog_base import init_catalog_db
-
-    init_catalog_db()

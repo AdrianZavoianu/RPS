@@ -22,11 +22,6 @@ Usage:
     # For one-off operations in worker threads:
     with thread_scoped_session(db_path) as session:
         # ... do work ...
-
-    # For catalog database:
-    from database.session import catalog_session_scope
-    with catalog_session_scope() as session:
-        # ... do work ...
 """
 
 from __future__ import annotations
@@ -44,7 +39,6 @@ from .base import (
     init_project_db,
     get_project_db_path,
     dispose_project_engine,
-    dispose_all_engines,
     PROJECTS_DIR,
     DATA_DIR,
 )
@@ -63,17 +57,14 @@ __all__ = [
     # Session factories
     "SessionFactory",
     "project_session_factory",
-    "catalog_session_factory",
     # Context managers
     "session_scope",
     "thread_scoped_session",
-    "catalog_session_scope",
     # Project database
     "get_project_session",
     "init_project_db",
     "get_project_db_path",
     "dispose_project_engine",
-    "dispose_all_engines",
     "PROJECTS_DIR",
     "DATA_DIR",
     # Catalog database
@@ -93,41 +84,10 @@ def project_session_factory(db_path: Path) -> SessionFactory:
     return _factory
 
 
-def catalog_session_factory() -> SessionFactory:
-    """Return a session factory for the catalog database."""
-
-    def _factory() -> Session:
-        init_catalog_db()
-        return get_catalog_session()
-
-    return _factory
-
-
 @contextmanager
 def session_scope(factory: SessionFactory) -> Iterator[Session]:
     """Context manager for commit/rollback semantics around a session factory."""
     session = factory()
-    try:
-        yield session
-        session.commit()
-    except Exception:
-        session.rollback()
-        raise
-    finally:
-        session.close()
-
-
-@contextmanager
-def catalog_session_scope() -> Iterator[Session]:
-    """Context manager for catalog database operations.
-
-    Usage:
-        with catalog_session_scope() as session:
-            repo = CatalogProjectRepository(session)
-            projects = repo.get_all()
-    """
-    init_catalog_db()
-    session = get_catalog_session()
     try:
         yield session
         session.commit()

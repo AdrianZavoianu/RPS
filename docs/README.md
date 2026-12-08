@@ -51,5 +51,5 @@ or dependency change is required. Package `schema_version` remains
 ## Scripts
 
 Check and utility scripts are located in:
-- `scripts/` - Utility scripts (check_cache.py, check_excel_sheets.py, etc.)
+- `scripts/` - Utility scripts (check_excel_sheets.py, project_tools.py, etc.)
 - `tests/` - Test scripts (test_*.py files)

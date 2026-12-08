@@ -145,10 +145,6 @@ class ResultDataService:
         provider = self._dataset_providers[ResultCategory.JOINT]
         return provider.get(result_type, result_set_id, is_pushover=is_pushover)
 
-    def invalidate_joint_dataset(self, result_type: str, result_set_id: int) -> None:
-        provider = self._dataset_providers[ResultCategory.JOINT]
-        provider.invalidate(result_type, result_set_id)
-
     # ------------------------------------------------------------------
     # Max/min datasets
     # ------------------------------------------------------------------

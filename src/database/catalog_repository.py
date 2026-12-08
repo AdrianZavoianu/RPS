@@ -1,6 +1,5 @@
 """Catalog repository helpers."""
 
-from datetime import datetime
 from pathlib import Path
 from typing import Optional, List
 
@@ -32,12 +31,6 @@ class CatalogProjectRepository:
             description=description,
         )
         self.session.add(project)
-        self.session.commit()
-        self.session.refresh(project)
-        return project
-
-    def update_last_opened(self, project: CatalogProject) -> CatalogProject:
-        project.last_opened = datetime.utcnow()
         self.session.commit()
         self.session.refresh(project)
         return project
