@@ -170,6 +170,44 @@ class ExcelParser:
         except Exception as e:
             raise ValueError(f"Error reading sheet '{sheet_name}': {e}")
 
+    def read_fields(self, sheet_name: str, fields: List[str]) -> pd.DataFrame:
+        """Read the named fields of a present ETABS sheet, located by header.
+
+        Headers match ignoring case, spaces and punctuation (ETABS writes `Ux` and `UX`, and
+        `Drift  X` with two spaces), so extra columns such as `Step Number` cannot shift values.
+        The result has one column per field, named as in `fields`, in that order.
+
+        Raises:
+            ValueError: if a field has no column, or more than one column matches it.
+        """
+        try:
+            header_row = self._get_excel_file().parse(
+                sheet_name=sheet_name, skiprows=[0], header=None, nrows=1
+            )
+        except Exception as e:
+            raise ValueError(f"Error reading sheet '{sheet_name}': {e}") from e
+        headers = [self._normalize_header_name(value) for value in header_row.iloc[0].tolist()]
+
+        position_of: Dict[str, int] = {}
+        for field in fields:
+            matches = [
+                i
+                for i, header in enumerate(headers)
+                if header == self._normalize_header_name(field)
+            ]
+            if not matches:
+                raise ValueError(f"Sheet '{sheet_name}' has no '{field}' column")
+            if len(matches) > 1:
+                raise ValueError(f"Sheet '{sheet_name}': '{field}' matches more than one column")
+            position_of[field] = matches[0]
+
+        positions = sorted(position_of.values())
+        df = self.read_sheet(sheet_name, positions, skiprows=[0, 2])
+        # usecols returns sheet order; name each column by its field, then reorder
+        field_at = {position: field for field, position in position_of.items()}
+        df.columns = [field_at[position] for position in positions]
+        return df[list(fields)]
+
     def get_unique_values(self, df: pd.DataFrame, column_names: List[str]) -> Dict[str, List[Any]]:
         """Get unique values for specified columns.
 
@@ -349,21 +387,10 @@ class ExcelParser:
     def _load_joint_displacements_full(self) -> pd.DataFrame:
         """Load the Joint Displacements sheet (all needed columns) with simple caching."""
         if self._joint_displacements_df is None:
-            sheet = "Joint Displacements"
-            # Only pull columns we actually use (Story, Label, Unique Name, Output Case, Step Type, Ux, Uy, Uz)
-            columns = [0, 1, 2, 3, 5, 6, 7, 8]
-            df = self.read_sheet(sheet, columns, skiprows=[0, 2])
-            df.columns = [
-                "Story",
-                "Label",
-                "Unique Name",
-                "Output Case",
-                "Step Type",
-                "Ux",
-                "Uy",
-                "Uz",
-            ]
-            self._joint_displacements_df = df
+            self._joint_displacements_df = self.read_fields(
+                "Joint Displacements",
+                ["Story", "Label", "Unique Name", "Output Case", "Step Type", "Ux", "Uy", "Uz"],
+            )
         return self._joint_displacements_df.copy()
 
     def get_load_cases_only(self, sheet_name: str) -> Optional[List[str]]:
@@ -645,16 +672,9 @@ class ExcelParser:
         if not self.validate_sheet_exists(sheet):
             return pd.DataFrame(), [], []
 
-        # Story, Label, Unique Name, Output Case, Step Type, FZ
-        df = self.read_sheet(sheet, [0, 1, 2, 3, 5, 8], skiprows=[0, 2])
-        df.columns = [
-            "Story",
-            "Label",
-            "Unique Name",
-            "Output Case",
-            "Step Type",
-            "FZ",
-        ]
+        df = self.read_fields(
+            sheet, ["Story", "Label", "Unique Name", "Output Case", "Step Type", "FZ"]
+        )
         if df.empty:
             return pd.DataFrame(), [], []
 
@@ -716,28 +736,10 @@ class ExcelParser:
             Each unique name represents a foundation shell element with multiple joints.
             Returns aggregated data: one row per (Shell Object, Unique Name, Output Case) with minimum pressure.
         """
-        sheet = "Soil Pressures"
-        # Columns: Story, Shell Object, Unique Name, Shell Element, Joint, Output Case, Case Type, Step Type, Soil Pressure, Global X, Global Y, Global Z
-        # Indices:   0        1               2             3            4         5            6           7           8              9         10        11
-        columns = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
-
-        df = self.read_sheet(sheet, columns)
-
-        # Ensure expected column labels
-        df.columns = [
-            "Story",
-            "Shell Object",
-            "Unique Name",
-            "Shell Element",
-            "Joint",
-            "Output Case",
-            "Case Type",
-            "Step Type",
-            "Soil Pressure",
-            "Global X",
-            "Global Y",
-            "Global Z",
-        ]
+        df = self.read_fields(
+            "Soil Pressures",
+            ["Shell Object", "Unique Name", "Output Case", "Step Type", "Soil Pressure"],
+        )
 
         # Numeric safety
         df["Soil Pressure"] = pd.to_numeric(df["Soil Pressure"], errors="coerce")
@@ -927,20 +929,9 @@ class ExcelParser:
         if sheet is None:
             return pd.DataFrame(), [], []
 
-        # Columns: Story, Label, Unique Name, Output Case, Case Type, Step Type, UX, UY, UZ, ...
-        # Indices:   0      1         2            3           4          5       6   7   8
-        columns = [0, 1, 2, 3, 5, 6, 7]
-
-        df = self.read_sheet(sheet, columns, skiprows=[0, 2])
-        df.columns = [
-            "Story",
-            "Label",
-            "Unique Name",
-            "Output Case",
-            "Step Type",
-            "UX",
-            "UY",
-        ]
+        df = self.read_fields(
+            sheet, ["Story", "Label", "Unique Name", "Output Case", "Step Type", "UX", "UY"]
+        )
 
         df["Unique Name"] = df["Unique Name"].astype(str)
         df["Story"] = df["Story"].astype(str)
@@ -988,22 +979,20 @@ class ExcelParser:
         if not self.validate_sheet_exists(sheet):
             return pd.DataFrame(), [], []
 
-        # Columns: Story, Label, Unique Name, Output Case, Step Type, Disp X, Disp Y, Drift X, Drift Y
-        # Indices:   0      1         2           3           5         6       7        8        9
-        columns = [0, 1, 2, 3, 5, 6, 7, 8, 9]
-
-        df = self.read_sheet(sheet, columns, skiprows=[0, 2])
-        df.columns = [
-            "Story",
-            "Label",
-            "Unique Name",
-            "Output Case",
-            "Step Type",
-            "Disp X",
-            "Disp Y",
-            "Drift X",
-            "Drift Y",
-        ]
+        df = self.read_fields(
+            sheet,
+            [
+                "Story",
+                "Label",
+                "Unique Name",
+                "Output Case",
+                "Step Type",
+                "Disp X",
+                "Disp Y",
+                "Drift X",
+                "Drift Y",
+            ],
+        )
 
         df["Unique Name"] = df["Unique Name"].astype(str)
         df["Story"] = df["Story"].astype(str)

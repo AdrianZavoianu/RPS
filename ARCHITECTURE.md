@@ -653,9 +653,10 @@ Tests needing real workbooks skip when `test_input/` is absent, so the suite run
   components are ignored
 - Custom window chrome: no Windows 11 snap-layout flyout on the maximize button, and a
   maximized window leaves no edge to reveal an auto-hide taskbar
-- `_load_joint_displacements_full()` reads fixed column positions, so pushover exports that
-  carry an extra 'Step Number' column are read one column off (pre-existing, shared with
-  vertical displacements)
+- Project databases imported before 2026-12-09 from workbooks whose Joint Displacements,
+  Joint Reactions, Joint Accelerations, Joint Drifts or Soil Pressures sheet carries a
+  'Step Number' column hold values shifted by one column; re-import them. These sheets are now
+  read by header name (`ExcelParser.read_fields`); the other sheets are still read by position.
 
 ---
 
