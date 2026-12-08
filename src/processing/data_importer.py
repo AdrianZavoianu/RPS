@@ -62,7 +62,6 @@ class DataImporter(BaseImporter):
         )
         self._phase_timer = PhaseTimer({"file": self.file_path.name})
         self._generate_cache_after_import = generate_cache
-        self._cache_generated = False
         self._project_id: Optional[int] = None
         self._import_tasks: tuple[ImportTask, ...] = DEFAULT_IMPORT_TASKS
 
@@ -73,8 +72,12 @@ class DataImporter(BaseImporter):
         return sheet_available(sheet_name, self.parser.validate_sheet_exists)
 
     @timed
-    def import_all(self) -> dict:
+    def import_all(self, session: Optional[Session] = None) -> dict:
         """Import all available data from Excel file.
+
+        Args:
+            session: Session of a caller that owns the transaction (the folder import); when
+                omitted the importer opens, commits and closes its own.
 
         Returns:
             Dictionary with import statistics
@@ -90,7 +93,7 @@ class DataImporter(BaseImporter):
         )
 
         try:
-            with self.session_scope() as session:
+            with self.session_scope(session) as session:
                 meta_importer = MetadataImporter(
                     session=session,
                     project_name=self.project_name,
@@ -108,7 +111,6 @@ class DataImporter(BaseImporter):
                 if self._generate_cache_after_import:
                     with self._phase_timer.measure("cache_generation"):
                         self._generate_cache(session, project_id, self.result_set_id)
-                        self._cache_generated = True
 
         except Exception as e:
             stats.setdefault("errors", []).append(str(e))
@@ -431,11 +433,3 @@ class DataImporter(BaseImporter):
             result_category_id=self.result_category_id,
         )
         builder.generate_all()
-
-    def generate_cache_if_needed(self) -> None:
-        """Run cache generation once if deferred."""
-        if self._cache_generated or self._project_id is None or self.result_set_id is None:
-            return
-        with self.session_scope() as session:
-            self._generate_cache(session, self._project_id, self.result_set_id)
-            self._cache_generated = True

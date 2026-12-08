@@ -39,11 +39,11 @@ class BaseResultsCacheRepository(BaseRepository[ModelT]):
                 self.model.result_set_id == result_set_id,
                 self.model.result_type == result_type,
             )
-        ).delete(synchronize_session=False)
+        ).delete()
 
         if entries:
             self.session.bulk_insert_mappings(self.model, entries)
-        self.session.commit()
+        self.session.flush()
         return len(entries)
 
     def _get_display_entries(
@@ -203,12 +203,12 @@ class AbsoluteMaxMinDriftRepository(BaseRepository[AbsoluteMaxMinDrift]):
                         AbsoluteMaxMinDrift.result_set_id == result_set_id,
                     )
                 ).delete()
-                self.session.commit()  # Commit the deletion before inserting
+                self.session.flush()
 
         # Create new records
         records = [AbsoluteMaxMinDrift(**record) for record in drift_records]
         self.session.bulk_save_objects(records)
-        self.session.commit()
+        self.session.flush()
 
         return len(records)
 
@@ -254,7 +254,7 @@ class AbsoluteMaxMinDriftRepository(BaseRepository[AbsoluteMaxMinDrift]):
             )
             .delete()
         )
-        self.session.commit()
+        self.session.flush()
         return count
 
 

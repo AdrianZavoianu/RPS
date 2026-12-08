@@ -332,7 +332,7 @@ class SelectiveDataImporter(DataImporter):
                 )
 
             session.bulk_save_objects(soil_pressure_objects)
-            session.commit()
+            session.flush()
             stats["soil_pressures"] += len(soil_pressure_objects)
         except Exception as e:
             raise ValueError(f"Error importing soil pressures: {e}")
@@ -433,7 +433,7 @@ class SelectiveDataImporter(DataImporter):
             # Bulk insert
             with self._phase_timer.measure("vertical_displacements_db"):
                 session.bulk_save_objects(vert_disp_objects)
-                session.commit()
+                session.flush()
             stats["vertical_displacements"] += len(vert_disp_objects)
 
         except Exception as e:
@@ -511,7 +511,7 @@ class SelectiveDataImporter(DataImporter):
 
             with self._phase_timer.measure("joint_displacements_db"):
                 session.bulk_save_objects(joint_displacement_objects)
-                session.commit()
+                session.flush()
             stats["joint_displacements"] += len(joint_displacement_objects)
 
         except Exception as e:
@@ -600,7 +600,7 @@ class SelectiveDataImporter(DataImporter):
 
             with self._phase_timer.measure("joint_accelerations_db"):
                 session.bulk_save_objects(joint_acceleration_objects)
-                session.commit()
+                session.flush()
             stats["joint_accelerations"] += len(joint_acceleration_objects)
 
         except Exception as e:
@@ -681,7 +681,7 @@ class SelectiveDataImporter(DataImporter):
 
             with self._phase_timer.measure("joint_drifts_db"):
                 session.bulk_save_objects(joint_drift_objects)
-                session.commit()
+                session.flush()
             stats["joint_drifts"] += len(joint_drift_objects)
 
         except Exception as e:

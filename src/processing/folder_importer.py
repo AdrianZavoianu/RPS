@@ -3,17 +3,28 @@
 from __future__ import annotations
 
 import logging
-from time import perf_counter
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from database.repositories import LoadCaseRepository, StoryRepository
+from database.models import LoadCase
+from database.repositories import (
+    LoadCaseRepository,
+    ProjectRepository,
+    ResultCategoryRepository,
+    ResultSetRepository,
+    StoryRepository,
+)
+from database.session import session_scope
+
+from .data_deleter import LoadCaseDataDeleter
 
 from .import_preparation import (
     FilePrescanSummary,
     ImportPreparationService,
     PrescanResult,
+    get_existing_load_cases_by_task_for_result_set,
 )
 from .selective_data_importer import SelectiveDataImporter
 from .base_importer import BaseFolderImporter
@@ -23,6 +34,12 @@ from .import_runner import task_sheets_available
 from . import import_logging
 
 logger = logging.getLogger(__name__)
+
+# Page cache ceiling (KiB) for a workbook's write transaction. SQLite takes an EXCLUSIVE lock
+# when it spills dirty pages before commit, and the default 2 MiB spilled within one large
+# workbook, failing reads from an open project window with "database is locked" (plan R8, E1).
+# A ceiling, not an allocation; connection-local, so it ends with the session.
+WORKBOOK_CACHE_KIB = 262144
 
 TARGET_SHEETS: Dict[str, List[str]] = {
     "Story Drifts": ["Story Drifts"],
@@ -114,7 +131,6 @@ class EnhancedFolderImporter(BaseFolderImporter):
         self._file_summaries: Dict[str, FilePrescanSummary] = (
             prescan_result.file_summaries if prescan_result else {}
         )
-        self._cache_builder: Optional[SelectiveDataImporter] = None
 
     def import_all(self) -> Dict[str, Any]:
         """
@@ -220,26 +236,6 @@ class EnhancedFolderImporter(BaseFolderImporter):
         )
         self._file_summaries = result.file_summaries
         return result.file_load_cases, result.foundation_joints
-
-    def _finalize_cache_generation(self, stats: Dict[str, Any]) -> None:
-        """Run a single cache build after all selective imports finish."""
-        if not self._cache_builder:
-            return
-
-        self._report_progress(
-            "Building result caches...", len(self.excel_files), len(self.excel_files)
-        )
-        start = perf_counter()
-        self._cache_builder.generate_cache_if_needed()
-        duration = perf_counter() - start
-        stats["phase_timings"].append(
-            {
-                "phase": "cache_generation",
-                "file": "ALL_FILES",
-                "duration": duration,
-                "source": "finalize",
-            }
-        )
 
     @staticmethod
     def _load_cases_for_task(
@@ -357,14 +353,80 @@ class EnhancedFolderImporter(BaseFolderImporter):
 
         return all_load_cases, load_case_sources
 
+    def _resolve_existing_data(
+        self, session: Session, incoming_by_task: Dict[str, Set[str]]
+    ) -> Tuple[Optional[Tuple[int, int, int]], Dict[str, Set[str]], Dict[str, Set[str]]]:
+        """Split incoming (task, load case) pairs that already exist into keep and replace.
+
+        Returns the (project, result set, category) ids the deletions apply to (None for a new
+        project), the load cases to replace by task, and the load cases to skip by task.
+        """
+        replace_by_task: Dict[str, Set[str]] = {}
+        skip_by_task: Dict[str, Set[str]] = {}
+        project = ProjectRepository(session).get_by_name(self.project_name)
+        if not project or not self.existing_data_resolution:
+            return None, replace_by_task, skip_by_task
+
+        result_set = ResultSetRepository(session).get_or_create(project.id, self.result_set_name)
+        category = ResultCategoryRepository(session).get_or_create(
+            result_set.id, "Envelopes", "Global"
+        )
+        existing_by_task = get_existing_load_cases_by_task_for_result_set(
+            session, project.id, result_set.id
+        )
+        for task_label, incoming_cases in incoming_by_task.items():
+            for load_case in incoming_cases & existing_by_task.get(task_label, set()):
+                action = self._existing_data_action(load_case, task_label)
+                if action == "keep":
+                    skip_by_task.setdefault(task_label, set()).add(load_case)
+                elif action == "replace":
+                    replace_by_task.setdefault(task_label, set()).add(load_case)
+        return (project.id, result_set.id, category.id), replace_by_task, skip_by_task
+
+    @staticmethod
+    def _delete_replaced_data(
+        session: Session,
+        target: Optional[Tuple[int, int, int]],
+        replace_by_task: Dict[str, Set[str]],
+        allowed_load_cases_by_task: Dict[str, Set[str]],
+    ) -> None:
+        """Delete the existing rows this workbook replaces, in the workbook's transaction."""
+        if target is None:
+            return
+        project_id, result_set_id, category_id = target
+        for task_label, load_cases in allowed_load_cases_by_task.items():
+            to_replace = load_cases & replace_by_task.get(task_label, set())
+            if not to_replace:
+                continue
+            load_case_ids = [
+                load_case.id
+                for load_case in session.query(LoadCase).filter(
+                    LoadCase.project_id == project_id, LoadCase.name.in_(to_replace)
+                )
+            ]
+            if load_case_ids:
+                LoadCaseDataDeleter.delete_load_case_data(
+                    session,
+                    project_id,
+                    result_set_id,
+                    category_id,
+                    load_case_ids,
+                    task_labels=[task_label],
+                )
+
     def _import_with_selection_and_resolution(
         self,
         file_load_cases: Dict[str, Dict[str, List[str]]],
         selected_load_cases: Set[str],
         resolution: Dict[str, Dict[str, Optional[str]]],
     ) -> Dict[str, Any]:
-        """
-        Import files with load case selection and conflict resolution applied (sheet-aware).
+        """Import files with load case selection and conflict resolution applied (sheet-aware).
+
+        Each workbook commits on its own: one transaction holds the deletes of the results it
+        replaces, its inserts and the rebuilt caches, so a failed workbook (cache step
+        included) leaves the previous results in place and the other workbooks continue.
+        A single folder-wide transaction was measured to block reads from an open project
+        window ("database is locked") once it grew (plan R8, experiment E1).
         """
         stats = {
             "project": None,
@@ -377,89 +439,24 @@ class EnhancedFolderImporter(BaseFolderImporter):
             "phase_timings": [],
         }
         aggregator = ImportStatsAggregator()
-        result_set_id: Optional[int] = None
 
         incoming_by_task = self._collect_incoming_load_cases_by_task(
             file_load_cases,
             selected_load_cases,
             resolution,
         )
-        load_cases_to_skip_by_task: Dict[str, Set[str]] = {}
 
-        # Handle existing data resolution (deletions and skips)
-        session = self._session_factory()
-        try:
-            from processing.data_deleter import LoadCaseDataDeleter
-            from processing.import_preparation import get_existing_load_cases_by_task_for_result_set
-            from database.repositories import (
-                ProjectRepository,
-                ResultSetRepository,
-                ResultCategoryRepository,
+        with session_scope(self._session_factory) as session:
+            target, replace_by_task, skip_by_task = self._resolve_existing_data(
+                session, incoming_by_task
             )
-            from database.models import LoadCase
 
-            project_repo = ProjectRepository(session)
-            project = project_repo.get_by_name(self.project_name)
-
-            if project and self.existing_data_resolution:
-                result_repo = ResultSetRepository(session)
-                result_set = result_repo.get_or_create(project.id, self.result_set_name)
-                category_repo = ResultCategoryRepository(session)
-                result_category = category_repo.get_or_create(result_set.id, "Envelopes", "Global")
-
-                existing_by_task = get_existing_load_cases_by_task_for_result_set(
-                    session,
-                    project.id,
-                    result_set.id,
-                )
-
-                replace_by_task: Dict[str, Set[str]] = {}
-                for task_label, incoming_cases in incoming_by_task.items():
-                    existing_cases = existing_by_task.get(task_label, set())
-                    conflicting_cases = incoming_cases & existing_cases
-                    for load_case in conflicting_cases:
-                        action = self._existing_data_action(load_case, task_label)
-                        if action == "keep":
-                            load_cases_to_skip_by_task.setdefault(task_label, set()).add(load_case)
-                        elif action == "replace":
-                            replace_by_task.setdefault(task_label, set()).add(load_case)
-
-                for task_label, load_cases_to_replace in replace_by_task.items():
-                    load_cases = (
-                        session.query(LoadCase)
-                        .filter(
-                            LoadCase.project_id == project.id,
-                            LoadCase.name.in_(load_cases_to_replace),
-                        )
-                        .all()
-                    )
-                    lc_ids = [lc.id for lc in load_cases]
-
-                    if lc_ids:
-                        self._report_progress(
-                            "Cleaning up existing data for replacement...", 0, len(self.excel_files)
-                        )
-                        LoadCaseDataDeleter.delete_load_case_data(
-                            session,
-                            project.id,
-                            result_set.id,
-                            result_category.id,
-                            lc_ids,
-                            task_labels=[task_label],
-                        )
-        except Exception as e:
-            stats["errors"].append(f"Failed handling existing data resolution: {e}")
-            logger.exception("Failed handling existing data resolution")
-        finally:
-            session.close()
-
-        # Track which load cases have been imported per result type task
-        # Initialize with skipped load cases so they are ignored
+        # Skipped (kept) load cases count as already imported so no file takes them
         imported_load_cases_by_task: Dict[str, Set[str]] = {
-            task.label: set(load_cases_to_skip_by_task.get(task.label, set()))
-            for task in DEFAULT_IMPORT_TASKS
+            task.label: set(skip_by_task.get(task.label, set())) for task in DEFAULT_IMPORT_TASKS
         }
 
+        last_importer: Optional[SelectiveDataImporter] = None
         for idx, file_path in enumerate(self.excel_files):
             file_name = file_path.name
             if file_name not in file_load_cases:
@@ -482,7 +479,9 @@ class EnhancedFolderImporter(BaseFolderImporter):
 
             if not allowed_load_cases:
                 self._report_progress(
-                    f"  Skipping {file_name} (no allowed load cases)", idx, len(self.excel_files)
+                    f"  Skipping {file_name} (no allowed load cases)",
+                    idx,
+                    len(self.excel_files),
                 )
                 continue
 
@@ -492,37 +491,25 @@ class EnhancedFolderImporter(BaseFolderImporter):
                 len(self.excel_files),
             )
 
+            result_types_list = list(self.result_types) if self.result_types else None
             try:
-                result_types_list = list(self.result_types) if self.result_types else None
-                importer = SelectiveDataImporter(
-                    file_path=str(file_path),
-                    project_name=self.project_name,
-                    result_set_name=self.result_set_name,
-                    allowed_load_cases=allowed_load_cases,
-                    result_types=result_types_list,
-                    session_factory=self._session_factory,
-                    foundation_joints=self.foundation_joints,
-                    file_summary=self._file_summaries.get(file_name),
-                    generate_cache=False,
-                    allowed_load_cases_by_task=allowed_load_cases_by_task,
-                )
-                if self._cache_builder is None:
-                    self._cache_builder = importer
-                file_stats = importer.import_all()
-                if result_set_id is None and getattr(importer, "result_set_id", None):
-                    result_set_id = importer.result_set_id
-
-                stats["project"] = file_stats.get("project", stats["project"])
-                stats["files_processed"] += 1
-                aggregator.merge(file_stats)
-                aggregator.extend_errors(file_stats.get("errors") or [])
-                stats["phase_timings"].extend(file_stats.get("phase_timings") or [])
-
-                for task_label, task_load_cases in allowed_load_cases_by_task.items():
-                    imported_load_cases_by_task.setdefault(task_label, set()).update(
-                        task_load_cases
+                with session_scope(self._session_factory) as session:
+                    session.execute(text(f"PRAGMA cache_size = -{WORKBOOK_CACHE_KIB}"))
+                    self._delete_replaced_data(
+                        session, target, replace_by_task, allowed_load_cases_by_task
                     )
-
+                    importer = SelectiveDataImporter(
+                        file_path=str(file_path),
+                        project_name=self.project_name,
+                        result_set_name=self.result_set_name,
+                        allowed_load_cases=allowed_load_cases,
+                        result_types=result_types_list,
+                        session_factory=self._session_factory,
+                        foundation_joints=self.foundation_joints,
+                        file_summary=self._file_summaries.get(file_name),
+                        allowed_load_cases_by_task=allowed_load_cases_by_task,
+                    )
+                    file_stats = importer.import_all(session)
             except Exception as e:
                 stats["errors"].append(f"{file_name}: {str(e)}")
                 import_logging.log_import_failure(
@@ -532,29 +519,30 @@ class EnhancedFolderImporter(BaseFolderImporter):
                     file_name=file_name,
                     error=e,
                 )
+                continue
 
-        # Get final load case and story counts
-        if stats["project"]:
-            session = self._session_factory()
-            try:
-                project_repo = ProjectRepository(session)
-                project = project_repo.get_by_name(self.project_name)
-                if project:
-                    load_cases = LoadCaseRepository(session).get_by_project(project.id)
-                    stories = StoryRepository(session).get_by_project(project.id)
-                    stats["load_cases"] = len(load_cases)
-                    stats["stories"] = len(stories)
-            finally:
-                session.close()
+            last_importer = importer
+            stats["project"] = file_stats.get("project", stats["project"])
+            stats["files_processed"] += 1
+            aggregator.merge(file_stats)
+            aggregator.extend_errors(file_stats.get("errors") or [])
+            stats["phase_timings"].extend(file_stats.get("phase_timings") or [])
+
+            for task_label, task_load_cases in allowed_load_cases_by_task.items():
+                imported_load_cases_by_task.setdefault(task_label, set()).update(task_load_cases)
+
+        if last_importer is not None:
+            stats["result_set_id"] = last_importer.result_set_id
+            with session_scope(self._session_factory) as session:
+                project = ProjectRepository(session).get_by_name(self.project_name)
+                stats["load_cases"] = len(LoadCaseRepository(session).get_by_project(project.id))
+                stats["stories"] = len(StoryRepository(session).get_by_project(project.id))
 
         agg_data = aggregator.as_dict()
         agg_errors = agg_data.pop("errors", [])
         stats.update(agg_data)
-        if result_set_id is not None:
-            stats["result_set_id"] = result_set_id
         if agg_errors:
             stats["errors"].extend(agg_errors)
 
-        self._finalize_cache_generation(stats)
         self._report_progress("Import complete", len(self.excel_files), len(self.excel_files))
         return stats

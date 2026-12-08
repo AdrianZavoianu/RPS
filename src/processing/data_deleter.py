@@ -66,6 +66,7 @@ class LoadCaseDataDeleter:
     ) -> Dict[str, int]:
         """Delete all result rows for the given load case IDs.
 
+        The caller owns the transaction: nothing is committed or rolled back here.
         If task_labels is provided, deletion is scoped to those import result
         types only (for example, Story Drifts without Story Forces).
 
@@ -106,40 +107,32 @@ class LoadCaseDataDeleter:
             ("Joint Displacements", JointDisplacement, "JointDisplacement"),
         ]
 
-        try:
-            for task_label, model_class, name in category_models:
-                if not task_requested(task_label):
-                    continue
-                stmt = delete(model_class).where(
-                    model_class.result_category_id == result_category_id,
-                    model_class.load_case_id.in_(load_case_ids),
-                )
-                result = session.execute(stmt)
-                stats[name] = result.rowcount
-
-            for task_label, model_class, name in set_models:
-                if not task_requested(task_label):
-                    continue
-                # Need to use project_id and result_set_id along with load_case_id
-                stmt = delete(model_class).where(
-                    model_class.project_id == project_id,
-                    model_class.result_set_id == result_set_id,
-                    model_class.load_case_id.in_(load_case_ids),
-                )
-                result = session.execute(stmt)
-                stats[name] = result.rowcount
-
-            session.commit()
-
-            logger.info(
-                f"Deleted existing data for {len(load_case_ids)} load cases "
-                f"({', '.join(sorted(requested_tasks)) if requested_tasks else 'all result types'}): "
-                f"{', '.join(f'{k}={v}' for k, v in stats.items() if v > 0)}"
+        for task_label, model_class, name in category_models:
+            if not task_requested(task_label):
+                continue
+            stmt = delete(model_class).where(
+                model_class.result_category_id == result_category_id,
+                model_class.load_case_id.in_(load_case_ids),
             )
+            result = session.execute(stmt)
+            stats[name] = result.rowcount
 
-            return stats
+        for task_label, model_class, name in set_models:
+            if not task_requested(task_label):
+                continue
+            # Need to use project_id and result_set_id along with load_case_id
+            stmt = delete(model_class).where(
+                model_class.project_id == project_id,
+                model_class.result_set_id == result_set_id,
+                model_class.load_case_id.in_(load_case_ids),
+            )
+            result = session.execute(stmt)
+            stats[name] = result.rowcount
 
-        except Exception as e:
-            session.rollback()
-            logger.error(f"Failed to delete load case data: {e}")
-            raise
+        logger.info(
+            f"Deleted existing data for {len(load_case_ids)} load cases "
+            f"({', '.join(sorted(requested_tasks)) if requested_tasks else 'all result types'}): "
+            f"{', '.join(f'{k}={v}' for k, v in stats.items() if v > 0)}"
+        )
+
+        return stats

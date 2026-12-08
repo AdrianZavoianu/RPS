@@ -116,42 +116,6 @@ def test_data_importer_imports_element_and_foundation_and_generates_cache(tmp_pa
         session.close()
 
 
-def test_generate_cache_if_needed_invokes_when_pending(tmp_path):
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    SessionLocal = sessionmaker(bind=engine)
-
-    dummy_file = tmp_path / "fake.xlsx"
-    dummy_file.write_text("", encoding="utf-8")
-
-    cache_calls = []
-
-    def session_factory():
-        return SessionLocal()
-
-    importer = DataImporter(
-        file_path=str(dummy_file),
-        project_name="Tower",
-        result_set_name="DES",
-        result_types=["Pier Forces"],
-        session_factory=session_factory,
-        generate_cache=False,
-    )
-    importer.parser = StubParser()
-    importer._sheet_available = lambda _name: True
-    importer._generate_cache = lambda session, project_id, result_set_id: cache_calls.append(
-        (project_id, result_set_id)
-    )
-
-    stats = importer.import_all()
-    assert cache_calls == []  # deferred
-
-    importer.generate_cache_if_needed()
-    assert len(cache_calls) == 1
-    assert cache_calls[0][0] == stats["project_id"]
-    assert cache_calls[0][1] == stats["result_set_id"]
-
-
 def test_foundation_importer_merges_soil_pressures_by_load_case():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)

@@ -252,7 +252,16 @@ Registration: `TRANSFORMERS['Drifts_X'] = DriftTransformer()`
 2. Scan files → `ImportPreparationService` (parallel with ThreadPoolExecutor)
 3. User ticks load cases (Import stays disabled until at least one is ticked) → resolve conflicts
 4. Import → `EnhancedFolderImporter` → `ExcelParser` → `TRANSFORMERS`
-5. Build cache → `DataImporter._build_cache()`
+5. Build cache → `DataImporter._generate_cache()`
+
+Each workbook is one transaction: the deletes of the results it replaces ("replace" in the
+existing-data dialog), its inserts and the rebuilt caches of its result set commit together.
+A failed workbook, cache step included, rolls back alone, keeps the previous results and is
+reported in the stats; the remaining workbooks continue. Import helpers flush and never commit;
+`DataImporter.import_all(session)` runs in the caller's transaction. A folder-wide transaction
+and a 2 MiB page cache both blocked reads from an open project window once a transaction
+spilled (`database is locked`); the workbook connection therefore raises its page cache
+ceiling (`WORKBOOK_CACHE_KIB`), measured in plan R8 / experiment E1.
 
 The ETABS `Joint Displacements` sheet intentionally drives two independent tasks:
 `Floors Displacements` creates global story results, while `Joint Displacements`
@@ -618,7 +627,7 @@ Tests needing real workbooks skip when `test_input/` is absent, so the suite run
 ### Adding Import Sources
 1. Extend `BaseImporter`
 2. Implement `import_all()` method
-3. Use `session_scope()` for transactions
+3. Use `session_scope()` for transactions; helpers it calls flush and never commit
 
 ---
 
@@ -630,7 +639,7 @@ Tests needing real workbooks skip when `test_input/` is absent, so the suite run
 
 **Bulk Operations**:
 - `bulk_create()` for batch inserts
-- Session commits at end of import phase
+- One commit per workbook (folder import) or per package import
 
 **Lazy Loading**:
 - Browser doesn't query until node clicked

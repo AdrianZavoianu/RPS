@@ -66,7 +66,7 @@ class StoryDriftDataRepository(BaseRepository[StoryDrift]):
         if not drifts:
             return
         self.session.bulk_save_objects(drifts)
-        self.session.commit()
+        self.session.flush()
 
 
 class StoryAccelerationDataRepository(BaseRepository[StoryAcceleration]):
@@ -77,7 +77,7 @@ class StoryAccelerationDataRepository(BaseRepository[StoryAcceleration]):
         if not accelerations:
             return
         self.session.bulk_save_objects(accelerations)
-        self.session.commit()
+        self.session.flush()
 
 
 class StoryForceDataRepository(BaseRepository[StoryForce]):
@@ -88,7 +88,7 @@ class StoryForceDataRepository(BaseRepository[StoryForce]):
         if not forces:
             return
         self.session.bulk_save_objects(forces)
-        self.session.commit()
+        self.session.flush()
 
 
 class StoryDisplacementDataRepository(BaseRepository[StoryDisplacement]):
@@ -99,4 +99,4 @@ class StoryDisplacementDataRepository(BaseRepository[StoryDisplacement]):
         if not displacements:
             return
         self.session.bulk_save_objects(displacements)
-        self.session.commit()
+        self.session.flush()

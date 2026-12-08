@@ -85,7 +85,7 @@ class FoundationImporter:
                 soil_pressure_objects.append(soil_pressure)
 
             self.session.bulk_save_objects(soil_pressure_objects)
-            self.session.commit()
+            self.session.flush()
             stats["soil_pressures"] += len(soil_pressure_objects)
             return stats
         except Exception as e:
@@ -130,7 +130,7 @@ class FoundationImporter:
                 vert_disp_objects.append(vert_disp)
 
             self.session.bulk_save_objects(vert_disp_objects)
-            self.session.commit()
+            self.session.flush()
             stats["vertical_displacements"] += len(vert_disp_objects)
             return stats
         except Exception as e:
@@ -229,7 +229,7 @@ class FoundationImporter:
                     )
 
             self.session.bulk_save_objects(cache_rows)
-            self.session.commit()
+            self.session.flush()
             return stats
         except Exception as e:
             raise ValueError(f"Error importing joint reactions: {e}")
@@ -274,7 +274,7 @@ class FoundationImporter:
                 )
 
             self.session.bulk_save_objects(joint_displacement_objects)
-            self.session.commit()
+            self.session.flush()
             stats["joint_displacements"] += len(joint_displacement_objects)
             return stats
         except Exception as e:
@@ -320,7 +320,7 @@ class FoundationImporter:
                 )
 
             self.session.bulk_save_objects(joint_acceleration_objects)
-            self.session.commit()
+            self.session.flush()
             stats["joint_accelerations"] += len(joint_acceleration_objects)
             return stats
         except Exception as e:
@@ -368,7 +368,7 @@ class FoundationImporter:
                 joint_drift_objects.append(joint_drift)
 
             self.session.bulk_save_objects(joint_drift_objects)
-            self.session.commit()
+            self.session.flush()
             stats["joint_drifts"] += len(joint_drift_objects)
             return stats
         except Exception as e:

@@ -19,6 +19,9 @@ class DummySession:
     def close(self):
         pass
 
+    def execute(self, statement):
+        pass
+
     def query(self, *args, **kwargs):
         class DummyQuery:
             def filter(self, *args, **kwargs):
@@ -68,17 +71,15 @@ def test_enhanced_folder_importer_shares_aggregator(tmp_path, monkeypatch):
     class StubSelectiveImporter:
         def __init__(self, file_path, *args, **kwargs):
             self.file_path = file_path
+            self.result_set_id = 1
 
-        def import_all(self):
+        def import_all(self, session):
             return {
                 "project": "Tower",
                 "displacements": 4,
                 "errors": ["resolved"],
                 "phase_timings": [{"phase": "dummy", "duration": 0.1}],
             }
-
-        def generate_cache_if_needed(self):
-            pass
 
     monkeypatch.setattr(
         "processing.folder_importer.SelectiveDataImporter",
