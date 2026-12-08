@@ -689,7 +689,28 @@ commit per change, with the gate run in the foreground.
   - **Follow-up, not done:** `pushover_global_importer` caches `Push_X+Ecc+` as `Push-X+Ecc+`
     to dodge the old last-token split. It is redundant now, but removing it changes the keys
     new imports write while existing caches keep hyphens, so it waits for an owner decision.
+- **R6** (`5ecdd20`): the PDF prints every section the preview draws. Element types other than
+  beam and column rotations, and joint types other than soil pressures, were dropped from the
+  printed file; they now replay the preview's drawing through a `QPicture` scaled to the page
+  (divided by the printer-to-picture DPI ratio, otherwise 3x too large). The report tree offers
+  only the joint types the loader can build (`REPORTABLE_JOINT_TYPES`). The test reads the PDF
+  text back with QtPdf.
+- **R13** (`8947c72`, `7bde944`, `b9221f3`), the remaining owner-approved behaviour changes:
+  - Pushover per-file CSV exports carry the Excel exports' columns (`ExportOptions.is_pushover`
+    reaches the element, joint and standard dataset calls).
+  - The tree shows only sections with data. A set without an availability entry has none;
+    Global, Envelopes, Combined Responses and the pushover Global Results types are drawn only
+    when the set has their data. On the 711Vic DES import the tree is identical before and
+    after (1,053 items); only sets without data change. The two tests that pinned the
+    fallback changed deliberately.
+  - Diagnostics & Logs opens from a Troubleshooting section on the Doc page.
 - **Test-suite findings:**
+  - `tests/gui/test_sas_launch.py` receipt child: returning with `app` and `window` as locals
+    released `app` first, and the window's later destruction crashed the child at exit
+    (`0xC0000005`). Latent on `HEAD` (0 of 27 runs); the R13 tree made it fire in about a
+    third of runs. Deleting the window first: 0 of 12 (`e32c06a`). **Finding, not fixed:**
+    `rps_sas_launch.run` and `main.main` hold the window and app the same way; no crash has
+    been observed through them, but the order is the same.
   - `tests/gui/test_widgets.py` alone ends with a Qt access violation in about 1 run of 3 on
     clean `HEAD`, after its tests pass. Importing GUI modules at collection time, before
     `qt_app` exists, made the whole GUI chunk abort reliably; the new tests import inside the
@@ -705,4 +726,8 @@ commit per change, with the gate run in the foreground.
 - Gate at `9007b46`: pytest 1,185 passed (831 + 354), 0 failed; flake8 0; black clean.
 - Gate at `19341bb`: pytest 1,202 passed (835 + 367) plus the intermittent SAS launch exit
   crash above (passes alone and under load); flake8 0; black clean.
+- **Finding, not fixed:** the vertical displacements report table (preview and PDF) shows the
+  source `Average`/`Maximum` columns next to `Avg`/`Max`/`Min`.
+- Gate at `b9221f3`: pytest 1,210 passed (836 + 374), 0 failed; flake8 0; black clean. The
+  SAS launch module passed 12 three-way parallel runs after `e32c06a`.
 
