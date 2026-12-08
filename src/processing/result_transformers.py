@@ -18,34 +18,13 @@ class ResultTransformer(ABC):
         pass
 
     def clean_column_names(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Turn cache keys into load case names.
+
+        The cache keys a global value as f"{load_case}_{direction}", so only the trailing
+        direction suffix is removed: "MCE_X_01_X" -> "MCE_X_01". Element views show the
+        same full names.
         """
-        Clean and standardize column names.
-
-        Default implementation extracts load case name from columns like:
-        "160Wil_DES_Global_TH01_X" -> "TH01"
-        """
-        cleaned_columns = []
-        for col in df.columns:
-            # Remove direction suffix
-            col_without_suffix = col.replace(self.config.direction_suffix, "")
-            # Get the last part after splitting by underscore (load case name)
-            parts = col_without_suffix.split("_")
-            load_case_name = parts[-1] if parts else col_without_suffix
-            cleaned_columns.append(load_case_name)
-
-        # Check for duplicates and log warning
-        from collections import Counter
-
-        duplicates = [col for col, count in Counter(cleaned_columns).items() if count > 1]
-        if duplicates:
-            import logging
-
-            logger = logging.getLogger(__name__)
-            logger.warning(f"Duplicate column names after cleaning: {duplicates}")
-            logger.warning(f"Original columns: {list(df.columns)}")
-            logger.warning(f"Cleaned columns: {cleaned_columns}")
-
-        df.columns = cleaned_columns
+        df.columns = [col.removesuffix(self.config.direction_suffix) for col in df.columns]
         return df
 
     def add_statistics(self, df: pd.DataFrame) -> pd.DataFrame:

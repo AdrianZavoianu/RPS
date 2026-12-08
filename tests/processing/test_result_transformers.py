@@ -38,19 +38,35 @@ class TestGenericResultTransformer:
         assert "Story" not in result.columns
 
     def test_clean_column_names_extracts_load_case(self):
-        """Test that clean_column_names extracts load case name."""
+        """Cache keys are f"{load_case}_{direction}"; the load case name is kept whole."""
         transformer = GenericResultTransformer("Drifts")
 
-        df = pd.DataFrame(
-            {
-                "160Wil_DES_Global_TH01_X": [0.1, 0.2],
-                "160Wil_DES_Global_TH02_X": [0.15, 0.25],
-            }
-        )
+        df = pd.DataFrame({"TH01_X": [0.1, 0.2], "TH02_X": [0.15, 0.25]})
 
         result = transformer.clean_column_names(df)
 
         assert list(result.columns) == ["TH01", "TH02"]
+
+    def test_load_cases_sharing_a_last_token_stay_distinct(self):
+        """Regression (R10): "MCE_X_01" and "MCE_Y_01" both became "01"."""
+        transformer = GenericResultTransformer("Drifts")
+
+        df = pd.DataFrame({"MCE_X_01_X": [0.1], "MCE_Y_01_X": [0.2]})
+
+        result = transformer.clean_column_names(df)
+
+        assert list(result.columns) == ["MCE_X_01", "MCE_Y_01"]
+        assert result.loc[0, "MCE_Y_01"] == pytest.approx(0.2)
+
+    def test_only_the_trailing_direction_suffix_is_removed(self):
+        """A "_X" inside the load case name stays: "DES_X1_X" is load case "DES_X1"."""
+        transformer = GenericResultTransformer("Drifts")
+
+        df = pd.DataFrame({"DES_X1_X": [0.1]})
+
+        result = transformer.clean_column_names(df)
+
+        assert list(result.columns) == ["DES_X1"]
 
     def test_add_statistics_computes_avg_max_min(self):
         """Test that add_statistics adds computed columns."""
@@ -80,19 +96,17 @@ class TestGenericResultTransformer:
 
         df = pd.DataFrame(
             {
-                "160Wil_DES_TH01_X": [0.1, 0.2, 0.3],
-                "160Wil_DES_TH02_X": [0.15, 0.25, 0.35],
+                "TH01_X": [0.1, 0.2, 0.3],
+                "TH02_X": [0.15, 0.25, 0.35],
+                "TH01_Y": [9.0, 9.0, 9.0],
             }
         )
 
         result = transformer.transform(df)
 
-        # Should have cleaned names + statistics
-        assert "TH01" in result.columns
-        assert "TH02" in result.columns
-        assert "Avg" in result.columns
-        assert "Max" in result.columns
-        assert "Min" in result.columns
+        # The Y column is filtered out; X names are cleaned and statistics added
+        assert list(result.columns) == ["TH01", "TH02", "Avg", "Max", "Min"]
+        assert result.loc[0, "Max"] == pytest.approx(0.15)
 
 
 class TestQuadRotationTransformer:

@@ -55,6 +55,7 @@ class LoadCaseRepoStub:
 
 @pytest.fixture()
 def drifts_cache_entries():
+    # Keys as the cache builder writes them: f"{load_case}_{direction}"
     story_one = StoryStub(1, "Roof", 0)
     story_two = StoryStub(2, "GFL", 1)
 
@@ -62,9 +63,9 @@ def drifts_cache_entries():
         story_id=1,
         result_type="Drifts",
         results_matrix={
-            "DES_TH01_X": 0.001,
-            "DES_TH02_X": 0.002,
-            "DES_TH01_Y": 0.010,
+            "TH01_X": 0.001,
+            "TH02_X": 0.002,
+            "TH01_Y": 0.010,
         },
         story_sort_order=0,
     )
@@ -72,8 +73,8 @@ def drifts_cache_entries():
         story_id=2,
         result_type="Drifts",
         results_matrix={
-            "DES_TH01_X": 0.003,
-            "DES_TH02_X": 0.004,
+            "TH01_X": 0.003,
+            "TH02_X": 0.004,
         },
         story_sort_order=1,
     )
