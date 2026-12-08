@@ -368,14 +368,18 @@ import. When the outcome has errors, the dialog shows a warning and stays open.
 ### Export Process
 1. Generate single timestamp
 2. Iterate result sets and types
-3. Classify each type with `services.export.utils.classify_result_scope()` and
-   query the matching global, element, joint, or curve provider
+3. Ask `ExportService.get_export_frame(result_set_id, result_type, is_pushover)` for the
+   table (it classifies the type with `services.export.utils.classify_result_scope()`), or
+   `get_curve_frames(result_set_id)` for one table per pushover curve case
 4. Write files: `{result_set}_{type}_{timestamp}.xlsx`
 
-The scope classifier is shared by combined Excel, per-result-set Excel, CSV, and
-single-result exports. This keeps every configured/cache-backed family on the same
-route, including wall shear hinges, brace axial hinges, joint reactions, joint drifts, joint
-accelerations, and joint displacements. Pushover curves write one CSV per case.
+The frame provider is shared by combined Excel, per-result-set Excel, CSV, and
+single-result exports; the comprehensive export worker only names and writes the tables
+(`export_display_name()` drops `_Min` from joint types except joint reactions). This keeps
+every configured/cache-backed family on the same route, including wall shear hinges, brace
+axial hinges, joint reactions, joint drifts, joint accelerations, and joint displacements.
+Pushover curves write one CSV per case. In every mode a type without data, and a result set
+without curves, is listed as skipped; a type that fails is an error.
 Every path asks for pushover data in the Pushover tab (`ExportOptions.is_pushover`), so a
 pushover file has the same columns in Excel and CSV: no Avg/Max/Min, except the Max of
 global drifts, forces and displacements.

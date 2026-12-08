@@ -3,6 +3,10 @@
 Pins what each mode writes for global, element, joint and curve results: file and sheet names,
 contents, skipped items, failed items and the final message. The data layer is replaced at the
 services the worker reads through; GUI modules are imported inside the tests, after qt_app.
+
+Every mode treats a type without data, and a result set without curves, as skipped; before R17
+CSV mode failed a global type without data and the combined workbook said nothing about
+missing curves.
 """
 
 from __future__ import annotations
@@ -164,8 +168,8 @@ def test_combined_workbook(run_export):
     assert out["path"] == "<out>\\combined.xlsx" or out["path"] == "<out>/combined.xlsx"
     assert out["message"] == (
         "Successfully exported 6 sheets (2 result sets × 8 result types)!\n\n"
-        "Skipped 7 items (no data): DES_Forces_Y, DES_ColumnShears_V3, MCE_Forces_Y, "
-        "MCE_WallShears_V2, MCE_ColumnShears_V3 and 2 more..."
+        "Skipped 8 items (no data): DES_Forces_Y, DES_ColumnShears_V3, MCE_Forces_Y, "
+        "MCE_WallShears_V2, MCE_ColumnShears_V3 and 3 more..."
     )
     assert out["progress"] == ["Preparing combined export..."] + [
         f"Exporting {name} - {result_type}..." for name in ("DES", "MCE") for result_type in TYPES
@@ -178,7 +182,8 @@ def test_combined_workbook_without_data_fails_and_leaves_no_file(run_export):
     assert out["files"] == {}
     assert out["success"] is False and out["path"] == "" and out["errors"] == []
     assert out["message"] == (
-        "No data available for the selected result types / result sets.\nSkipped: MCE_Forces_Y"
+        "No data available for the selected result types / result sets.\n"
+        "Skipped: MCE_Forces_Y, MCE_Curves"
     )
 
 
@@ -223,17 +228,11 @@ def test_csv_files(run_export):
         "MCE_Pushover_Drifts_X_TS.csv": rows("MCE", "Drifts_X"),
     }
     assert out["success"] is True and out["path"] == "<out>"
-    # A global type without data is a failed item in CSV mode; elsewhere it is skipped
-    assert out["errors"] == [
-        "DES - Forces_Y: No Forces_Y data found for result set 1",
-        "DES - Accelerations_X: broken cache row",
-        "MCE - Forces_Y: No Forces_Y data found for result set 2",
-        "MCE - Accelerations_X: broken cache row",
-    ]
+    assert out["errors"] == ERRORS
     assert out["message"] == (
         "Successfully exported 6 CSV file(s)!\n\n"
-        "Skipped 6 items (no data): DES_ColumnShears_V3, MCE_WallShears_V2, "
-        "MCE_ColumnShears_V3, MCE_SoilPressures_Min, MCE_JointReactions_Max and 1 more..."
+        "Skipped 8 items (no data): DES_Forces_Y, DES_ColumnShears_V3, MCE_Forces_Y, "
+        "MCE_WallShears_V2, MCE_ColumnShears_V3 and 3 more..."
     )
     assert out["progress"] == ["Preparing export folder..."] + [
         f"Exporting {name} - {result_type}..." for name in ("DES", "MCE") for result_type in TYPES

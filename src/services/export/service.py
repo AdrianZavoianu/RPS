@@ -4,7 +4,7 @@ Provides export functionality for result data in Excel and CSV formats.
 """
 
 import logging
-from typing import Optional, Callable
+from typing import Callable, List, Optional, Tuple
 from pathlib import Path
 from dataclasses import dataclass
 import pandas as pd
@@ -87,6 +87,64 @@ class ExportService:
             df[numeric_cols] = df[numeric_cols] / multiplier
         return df
 
+    def get_export_frame(
+        self, result_set_id: int, result_type: str, is_pushover: bool = False
+    ) -> Optional[pd.DataFrame]:
+        """The table exported for one result type of one result set, or None without data.
+
+        `result_type` is a full key (`Drifts_X`, `WallShears_V2`, `SoilPressures_Min`); an
+        unknown global type raises ValueError. Curves have one table per case: see
+        `get_curve_frames`.
+        """
+        scope = classify_result_scope(result_type)
+        if scope == "curves":
+            raise ValueError("Pushover curves export one table per case: use get_curve_frames")
+        if scope == "element":
+            frame = self.get_element_export_dataframe(
+                result_type=result_type, result_set_id=result_set_id, is_pushover=is_pushover
+            )
+        elif scope == "joint":
+            dataset = self.result_service.get_joint_dataset(
+                result_type=result_type, result_set_id=result_set_id, is_pushover=is_pushover
+            )
+            frame = dataset.data if dataset is not None else None
+        else:
+            config = get_result_config(result_type)
+            dataset = self.result_service.get_standard_dataset(
+                result_type=extract_base_type(result_type),
+                direction=extract_direction(result_type, config),
+                result_set_id=result_set_id,
+                is_pushover=is_pushover,
+            )
+            frame = self.prepare_dataset_for_export(dataset, result_type)
+        if frame is None or frame.empty:
+            return None
+        return frame
+
+    def get_curve_frames(self, result_set_id: int) -> List[Tuple[str, pd.DataFrame]]:
+        """(case name, curve table) for each pushover case of the result set that has points."""
+        from services.data_access import DataAccessService
+
+        data_service = DataAccessService(self.context.session)
+        frames = []
+        for case in data_service.get_pushover_cases(result_set_id):
+            points = data_service.get_pushover_curve_data(case.id)
+            if not points:
+                continue
+            frames.append(
+                (
+                    case.name,
+                    pd.DataFrame(
+                        {
+                            "Step Number": [pt.step_number for pt in points],
+                            "Base Shear (kN)": [pt.base_shear for pt in points],
+                            "Displacement (mm)": [pt.displacement for pt in points],
+                        }
+                    ),
+                )
+            )
+        return frames
+
     @timed
     def export_result_type(
         self,
@@ -124,30 +182,9 @@ class ExportService:
             return
 
         with timer.measure("load_dataset"):
-            if scope == "element":
-                df_to_write = self.get_element_export_dataframe(
-                    result_type=options.result_type,
-                    result_set_id=options.result_set_id,
-                    is_pushover=options.is_pushover,
-                )
-            elif scope == "joint":
-                dataset = self.result_service.get_joint_dataset(
-                    result_type=options.result_type,
-                    result_set_id=options.result_set_id,
-                    is_pushover=options.is_pushover,
-                )
-                df_to_write = dataset.data if dataset is not None else None
-            else:
-                config = get_result_config(options.result_type)
-                direction = extract_direction(options.result_type, config)
-                base_type = extract_base_type(options.result_type)
-                dataset = self.result_service.get_standard_dataset(
-                    result_type=base_type,
-                    direction=direction,
-                    result_set_id=options.result_set_id,
-                    is_pushover=options.is_pushover,
-                )
-                df_to_write = self.prepare_dataset_for_export(dataset, options.result_type)
+            df_to_write = self.get_export_frame(
+                options.result_set_id, options.result_type, options.is_pushover
+            )
 
         if df_to_write is None or df_to_write.empty:
             raise ValueError(
