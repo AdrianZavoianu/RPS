@@ -598,7 +598,7 @@ commit per change, with the gate run in the foreground.
 - Left as found: `services/result_package.py:17` (contract code) still names the deleted
   `import_results` module in a comment.
 
-**S2** (2026-12-09, in progress), from `10dbe76`:
+**S2** (2026-12-09), `10dbe76..9d3647a`:
 - **R1** (`9cd3544`): Joint Displacements, Joint Reactions, Joint Accelerations, Joint Drifts
   and Soil Pressures are read by header (`ExcelParser.read_fields`). All 48 reads of these
   sheets across `test_input/` and `RPS_Data` return identical frames, except the two `Step
@@ -621,5 +621,26 @@ commit per change, with the gate run in the foreground.
   workbook, caches included; the cache ceiling is a deviation from the plan text, chosen on
   this evidence. Per-workbook cache rebuilds cost about 8 % of import time (10.6 s against
   3.0 s). `write_transaction` from `5885d7a` was removed again in `ab2804c`.
-- Gate at `ab2804c`: pytest 1,137 passed, 0 failed; flake8 0; black clean.
+- **R9** (`9915d20`): pushover story drifts, displacements and forces carry the set's
+  ("Pushover", "Global") category; column rotations and column shears its ("Pushover",
+  "Elements") category. Each import deletes its own rows of the selected cases first, and the
+  caches read only the set's rows. `beam_rotation_scope` became
+  `result_set_scope(model, ...)`; it now also scopes column rotations, which showed every
+  unscoped row in every set, and the pushover story export. The isolation test imports the
+  711Vic workbook into two sets (B scaled ×1000): 7 of its 9 checks fail before the change.
+  Wall, quad, brace and beam already scoped their rows; consolidating the helpers is R16.
+- **R5, processing half** (`9062217`, `9d3647a`): a pushover parser gives `None` only for an
+  absent sheet; a present but unreadable sheet raises with the file and sheet named. The
+  global importer parses every selected direction before adding a workbook's rows: before,
+  a Y-parse failure left that workbook's X rows to be committed (regression test). A project
+  database that cannot be read, or holds no project record, gives a summary with an `error`.
+  The card shows the error instead of zero counts, and export metadata refuses the project.
+  **`test_input/` triage:** every workbook under `test_input/` and `RPS_Data` was run through
+  the nine parsers. The only new raises are the synthetic
+  `tests/resources/pushover/sample_push.xlsx`, which tests read with pandas and not the
+  parsers, and an NLTHA workbook (`160Wil_DES_Global`) fed to the pushover global parser,
+  which the importer never does. No real pushover workbook changes outcome. Not run: the
+  summary against the owner's real project catalog, because opening those databases runs
+  the schema initialisation on them.
+- Gate at `9d3647a`: pytest 1,171 passed (827 + 344), 0 failed; flake8 0; black clean.
 
