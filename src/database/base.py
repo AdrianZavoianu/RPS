@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Dict
+from typing import Dict, Set
 from sqlalchemy import create_engine, Engine, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 from sqlalchemy.pool import NullPool
@@ -24,6 +24,9 @@ Base = declarative_base()
 
 # Track engines per database path for proper disposal
 _project_engines: Dict[str, Engine] = {}
+# One sessionmaker per engine, and the engines whose schema create_all has completed
+_session_makers: Dict[str, sessionmaker] = {}
+_initialised: Set[str] = set()
 
 
 def _normalize_db_path(db_path: Path) -> str:
@@ -93,6 +96,8 @@ def dispose_project_engine(db_path: Path | str) -> None:
     logger.debug(f"Attempting to dispose engine for: {db_path_str}")
     logger.debug(f"Current engines in registry: {list(_project_engines.keys())}")
 
+    _session_makers.pop(db_path_str, None)
+    _initialised.discard(db_path_str)
     if db_path_str in _project_engines:
         engine = _project_engines.pop(db_path_str)
         # Force dispose all connections
@@ -114,13 +119,24 @@ def get_project_db_path(slug: str) -> Path:
 
 def get_project_session(db_path: Path) -> Session:
     engine = _get_or_create_engine(db_path)
-    SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-    return SessionLocal()
+    key = _normalize_db_path(db_path)
+    if key not in _session_makers:
+        _session_makers[key] = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    return _session_makers[key]()
 
 
 def init_project_db(db_path: Path) -> None:
+    """Create missing tables, once per engine (every session factory call lands here).
+
+    A failed ``create_all`` leaves the engine unmarked, so the next call tries again;
+    disposing the engine forgets it, so a reopened database is checked again.
+    """
     if paths().existing_only:
         existing_database(db_path)
         return
     engine = _get_or_create_engine(db_path)
+    key = _normalize_db_path(db_path)
+    if key in _initialised:
+        return
     Base.metadata.create_all(bind=engine)
+    _initialised.add(key)

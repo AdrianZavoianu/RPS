@@ -187,7 +187,7 @@ def dispose_project_engine(db_path: Path) -> None:
 **Key**: `NullPool` = connections close immediately (critical for SQLite on Windows)
 
 ### Schema Creation vs Migrations
-- Runtime DBs (catalog + per-project) are created from the models via `Base.metadata.create_all` when opened - the models are the source of truth.
+- Runtime DBs (catalog + per-project) are created from the models via `Base.metadata.create_all` when opened - the models are the source of truth. A project database runs it once per engine (`init_project_db`), not on every session; disposing the engine resets that, and a failed run is retried on the next session.
 - Alembic maintains only the dev template `data/migration_schema.db` (gitignored) as schema history; run `alembic upgrade head` + `alembic check` after model changes.
 - Existing per-project DBs pick up new *tables* automatically via `create_all`, but column changes do not propagate (one-off scripts under `scripts/` have been used for that).
 
