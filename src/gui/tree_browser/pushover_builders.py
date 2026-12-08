@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import QTreeWidgetItem
 
 from typing import TYPE_CHECKING, List
 
+from gui.tree_browser.element_builders import add_brace_axials_section
 from gui.tree_browser.joint_reactions_builders import add_joint_reactions_section
 
 if TYPE_CHECKING:
@@ -673,123 +674,9 @@ def add_pushover_braces_section(
     braces_parent.setExpanded(False)
 
     brace_elements = [elem for elem in browser.elements if elem.element_type == "Brace"]
-    add_pushover_brace_axials_section(browser, braces_parent, result_set_id, brace_elements)
-
-
-def add_pushover_brace_axials_section(
-    browser: "ResultsTreeBrowser",
-    parent_item: QTreeWidgetItem,
-    result_set_id: int,
-    brace_elements: List,
-) -> None:
-    """Add pushover brace axial force plot, table, and per-brace views."""
-    axials_parent = QTreeWidgetItem(parent_item)
-    axials_parent.setText(0, "Axial Forces")
-    axials_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_brace_result_type_parent",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "BraceAxials",
-        },
+    add_brace_axials_section(
+        browser, braces_parent, result_set_id, brace_elements, category="Pushover"
     )
-    axials_parent.setExpanded(False)
-
-    plot_item = QTreeWidgetItem(axials_parent)
-    plot_item.setText(0, "Plot")
-    plot_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "brace_axials_plot",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "AllBraceAxials",
-            "element_id": -1,
-        },
-    )
-
-    table_item = QTreeWidgetItem(axials_parent)
-    table_item.setText(0, "Table")
-    table_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "brace_axials_table",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "BraceAxialsTable",
-            "element_id": -1,
-        },
-    )
-
-    if not brace_elements:
-        placeholder = QTreeWidgetItem(axials_parent)
-        placeholder.setText(0, "No braces found")
-        placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
-        return
-
-    for element in brace_elements:
-        brace_item = QTreeWidgetItem(axials_parent)
-        brace_item.setText(0, element.name)
-        brace_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "element_parent",
-                "result_set_id": result_set_id,
-                "category": "Pushover",
-                "element_id": element.id,
-                "element_name": element.name,
-            },
-        )
-        brace_item.setExpanded(False)
-
-        min_item = QTreeWidgetItem(brace_item)
-        min_item.setText(0, "Min")
-        min_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "result_type",
-                "result_set_id": result_set_id,
-                "category": "Pushover",
-                "result_type": "BraceAxials",
-                "direction": "Min",
-                "element_id": element.id,
-            },
-        )
-
-        max_item = QTreeWidgetItem(brace_item)
-        max_item.setText(0, "Max")
-        max_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "result_type",
-                "result_set_id": result_set_id,
-                "category": "Pushover",
-                "result_type": "BraceAxials",
-                "direction": "Max",
-                "element_id": element.id,
-            },
-        )
-
-        maxmin_item = QTreeWidgetItem(brace_item)
-        maxmin_item.setText(0, "Max/Min")
-        maxmin_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "maxmin_results",
-                "result_set_id": result_set_id,
-                "category": "Pushover",
-                "result_type": "MaxMinBraceAxials",
-                "element_id": element.id,
-            },
-        )
 
 
 def add_pushover_joint_displacements_section(
