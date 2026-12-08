@@ -257,6 +257,62 @@ def _add_result_type_with_directions(
     )
 
 
+def _add_shears_subtree(
+    parent_item: QTreeWidgetItem,
+    comparison_set: "ComparisonSetInfo",
+    element_type: str,
+    result_type: str,
+    elements: List["ElementInfo"],
+) -> None:
+    """Shears > element > V2 / V3, shared by the comparison Walls and Columns sections."""
+    shears_item = QTreeWidgetItem(parent_item)
+    shears_item.setText(0, "Shears")
+    shears_item.setData(
+        0,
+        Qt.ItemDataRole.UserRole,
+        {
+            "type": "comparison_element_result_parent",
+            "comparison_set_id": comparison_set.id,
+            "element_type": element_type,
+            "result_type": result_type,
+        },
+    )
+    shears_item.setExpanded(False)
+
+    for element in elements:
+        element_parent = QTreeWidgetItem(shears_item)
+        element_parent.setText(0, f"{element.name}")
+        element_parent.setData(
+            0,
+            Qt.ItemDataRole.UserRole,
+            {
+                "type": "comparison_element_parent",
+                "comparison_set_id": comparison_set.id,
+                "element_type": element_type,
+                "result_type": result_type,
+                "element_id": element.id,
+            },
+        )
+        element_parent.setExpanded(False)
+
+        for direction in ("V2", "V3"):
+            leaf = QTreeWidgetItem(element_parent)
+            leaf.setText(0, direction)
+            leaf.setData(
+                0,
+                Qt.ItemDataRole.UserRole,
+                {
+                    "type": "comparison_element_result",
+                    "comparison_set_id": comparison_set.id,
+                    "element_type": element_type,
+                    "result_type": result_type,
+                    "element_id": element.id,
+                    "element_name": element.name,
+                    "direction": direction,
+                },
+            )
+
+
 def _add_walls_section(
     parent_item: QTreeWidgetItem,
     comparison_set: "ComparisonSetInfo",
@@ -288,70 +344,7 @@ def _add_walls_section(
     quad_elements = [elem for elem in elements if elem.element_type == "Quad"]
 
     if "WallShears" in result_types:
-        shears_item = QTreeWidgetItem(walls_item)
-        shears_item.setText(0, "Shears")
-        shears_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "comparison_element_result_parent",
-                "comparison_set_id": comparison_set.id,
-                "element_type": "Walls",
-                "result_type": "WallShears",
-            },
-        )
-        shears_item.setExpanded(False)
-
-        # Add individual wall elements with directions
-        for element in wall_elements:
-            element_parent = QTreeWidgetItem(shears_item)
-            element_parent.setText(0, f"{element.name}")
-            element_parent.setData(
-                0,
-                Qt.ItemDataRole.UserRole,
-                {
-                    "type": "comparison_element_parent",
-                    "comparison_set_id": comparison_set.id,
-                    "element_type": "Walls",
-                    "result_type": "WallShears",
-                    "element_id": element.id,
-                },
-            )
-            element_parent.setExpanded(False)
-
-            # V2 Direction
-            v2_item = QTreeWidgetItem(element_parent)
-            v2_item.setText(0, "V2")
-            v2_item.setData(
-                0,
-                Qt.ItemDataRole.UserRole,
-                {
-                    "type": "comparison_element_result",
-                    "comparison_set_id": comparison_set.id,
-                    "element_type": "Walls",
-                    "result_type": "WallShears",
-                    "element_id": element.id,
-                    "element_name": element.name,
-                    "direction": "V2",
-                },
-            )
-
-            # V3 Direction
-            v3_item = QTreeWidgetItem(element_parent)
-            v3_item.setText(0, "V3")
-            v3_item.setData(
-                0,
-                Qt.ItemDataRole.UserRole,
-                {
-                    "type": "comparison_element_result",
-                    "comparison_set_id": comparison_set.id,
-                    "element_type": "Walls",
-                    "result_type": "WallShears",
-                    "element_id": element.id,
-                    "element_name": element.name,
-                    "direction": "V3",
-                },
-            )
+        _add_shears_subtree(walls_item, comparison_set, "Walls", "WallShears", wall_elements)
 
     if "WallShearHinges" in result_types:
         hinges_item = QTreeWidgetItem(walls_item)
@@ -472,72 +465,10 @@ def _add_columns_section(
     # Get column elements
     column_elements = [elem for elem in elements if elem.element_type == "Column"]
 
-    # Add column result types
     if "ColumnShears" in result_types:
-        shears_item = QTreeWidgetItem(columns_item)
-        shears_item.setText(0, "Shears")
-        shears_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "comparison_element_result_parent",
-                "comparison_set_id": comparison_set.id,
-                "element_type": "Columns",
-                "result_type": "ColumnShears",
-            },
+        _add_shears_subtree(
+            columns_item, comparison_set, "Columns", "ColumnShears", column_elements
         )
-        shears_item.setExpanded(False)
-
-        # Add individual column elements with directions
-        for element in column_elements:
-            element_parent = QTreeWidgetItem(shears_item)
-            element_parent.setText(0, f"{element.name}")
-            element_parent.setData(
-                0,
-                Qt.ItemDataRole.UserRole,
-                {
-                    "type": "comparison_element_parent",
-                    "comparison_set_id": comparison_set.id,
-                    "element_type": "Columns",
-                    "result_type": "ColumnShears",
-                    "element_id": element.id,
-                },
-            )
-            element_parent.setExpanded(False)
-
-            # V2 Direction
-            v2_item = QTreeWidgetItem(element_parent)
-            v2_item.setText(0, "V2")
-            v2_item.setData(
-                0,
-                Qt.ItemDataRole.UserRole,
-                {
-                    "type": "comparison_element_result",
-                    "comparison_set_id": comparison_set.id,
-                    "element_type": "Columns",
-                    "result_type": "ColumnShears",
-                    "element_id": element.id,
-                    "element_name": element.name,
-                    "direction": "V2",
-                },
-            )
-
-            # V3 Direction
-            v3_item = QTreeWidgetItem(element_parent)
-            v3_item.setText(0, "V3")
-            v3_item.setData(
-                0,
-                Qt.ItemDataRole.UserRole,
-                {
-                    "type": "comparison_element_result",
-                    "comparison_set_id": comparison_set.id,
-                    "element_type": "Columns",
-                    "result_type": "ColumnShears",
-                    "element_id": element.id,
-                    "element_name": element.name,
-                    "direction": "V3",
-                },
-            )
 
     if "ColumnAxials" in result_types:
         axials_item = QTreeWidgetItem(columns_item)
