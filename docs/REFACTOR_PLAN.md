@@ -644,3 +644,32 @@ commit per change, with the gate run in the foreground.
   the schema initialisation on them.
 - Gate at `9d3647a`: pytest 1,171 passed (827 + 344), 0 failed; flake8 0; black clean.
 
+**S3** (2026-12-09, in progress), from `40f4f7d`:
+- **R4** (`5ddc98a`): comparison keys hold the ordered tuple of result set ids, both
+  invalidators clear the load-case comparison cache and reload stories, and the targeted one
+  matches only the id tuple (the old matcher also dropped keys whose element id equalled the
+  set id). The tests import two sets through the real folder importer and go through the
+  project runtime: reversed selection, re-import with each invalidator, story reload, and an
+  unrelated comparison surviving. All five fail before the change.
+- **R5, config half** (`b9de8fc`): `get_config` and `get_transformer` raise on an unknown key.
+  The production fallback was per-pier quad rotations: the tree asks for direction "Rotation",
+  and the cache holds `QuadRotations_Pier`. Fixed with a `Pier` variant, and by looking up the
+  element config through the cache type the provider resolved. `MinAxialTransformer`, never
+  requested and itself resolved to Drifts, is removed. On a scratch project imported from both
+  NLTHA `test_input/` folders, 995 tree-shaped requests raise nothing.
+- **R5, workers and comparisons** (`9007b46`): the export worker separates failed items from
+  "no data" and reports them; the pushover import runs each importer through `_run_importer`,
+  so a failure becomes an error item instead of aborting the families after it unrefreshed;
+  the time-history import fails instead of skipping a file whose prescan fails; comparison
+  builders log the traceback of a failed set. A non-empty errors list gives a warning, and
+  the dialog stays open.
+- **Test-suite finding:** `tests/gui/test_widgets.py` alone ends with a Qt access violation in
+  about 1 run of 3 on clean `HEAD`, after its tests pass. Importing GUI modules at
+  collection time, before `qt_app` exists, made the whole GUI chunk abort reliably; the new
+  tests import inside the test functions instead.
+- **Finding, not fixed:** the pushover joint displacement tree items
+  (`pushover_joint_displacement_result`) have no click handler. On the 711Vic workbook,
+  `PushoverJointParser` returns empty frames, because its `[_/]X[+-]` pattern does not match
+  "Push Modal X", so the section never appears today.
+- Gate at `9007b46`: pytest 1,185 passed (831 + 354), 0 failed; flake8 0; black clean.
+
