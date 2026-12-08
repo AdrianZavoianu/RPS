@@ -644,7 +644,7 @@ commit per change, with the gate run in the foreground.
   the schema initialisation on them.
 - Gate at `9d3647a`: pytest 1,171 passed (827 + 344), 0 failed; flake8 0; black clean.
 
-**S3** (2026-12-09, in progress), from `40f4f7d`:
+**S3** (2026-12-09), `40f4f7d..d6930fc`:
 - **R4** (`5ddc98a`): comparison keys hold the ordered tuple of result set ids, both
   invalidators clear the load-case comparison cache and reload stories, and the targeted one
   matches only the id tuple (the old matcher also dropped keys whose element id equalled the
@@ -685,7 +685,9 @@ commit per change, with the gate run in the foreground.
   - Layering: the folder import closes its session before the conflict dialog, the report view
     reads result sets through `DataAccessService`, and no GUI module imports `database`
     (enforced by a test). `ProjectDetailWindow` still hands `runtime.repos.cache` to its
-    controllers behind a Protocol; left for the layering audit.
+    controllers behind a Protocol. Closed in `d6930fc`: the pushover mapping reads
+    `DataAccessService.get_global_load_cases` (a session per call), and a test keeps `src/gui`
+    off `runtime.repos`. `layering_audit.py --strict --disallow gui:database` exits 0.
   - **Follow-up, not done:** `pushover_global_importer` caches `Push_X+Ecc+` as `Push-X+Ecc+`
     to dodge the old last-token split. It is redundant now, but removing it changes the keys
     new imports write while existing caches keep hyphens, so it waits for an owner decision.
@@ -730,4 +732,6 @@ commit per change, with the gate run in the foreground.
   source `Average`/`Maximum` columns next to `Avg`/`Max`/`Min`.
 - Gate at `b9221f3`: pytest 1,210 passed (836 + 374), 0 failed; flake8 0; black clean. The
   SAS launch module passed 12 three-way parallel runs after `e32c06a`.
+- Gate at `d6930fc` (end of S3): pytest 1,212 passed (837 + 375), 0 failed; flake8 0; black
+  clean; strict layering audit clean.
 
