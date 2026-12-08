@@ -363,6 +363,9 @@ The scope classifier is shared by combined Excel, per-result-set Excel, CSV, and
 single-result exports. This keeps every configured/cache-backed family on the same
 route, including wall shear hinges, brace axial hinges, joint reactions, joint drifts, joint
 accelerations, and joint displacements. Pushover curves write one CSV per case.
+Every path asks for pushover data in the Pushover tab (`ExportOptions.is_pushover`), so a
+pushover file has the same columns in Excel and CSV: no Avg/Max/Min, except the Max of
+global drifts, forces and displacements.
 
 Full-project workbooks write global, element, and joint cache result sheets for
 every selected result set. Multiple-set sheets are prefixed with the result-set

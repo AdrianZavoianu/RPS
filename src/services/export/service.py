@@ -32,6 +32,9 @@ class ExportOptions:
     result_type: str  # e.g., "Drifts_X", "QuadRotations"
     output_path: Path
     format: str = "excel"  # "excel" or "csv"
+    # Pushover datasets carry no Avg/Max/Min columns (global drifts, forces and displacements
+    # keep a Max), as in the Excel exports
+    is_pushover: bool = False
 
 
 @dataclass
@@ -125,11 +128,13 @@ class ExportService:
                 df_to_write = self.get_element_export_dataframe(
                     result_type=options.result_type,
                     result_set_id=options.result_set_id,
+                    is_pushover=options.is_pushover,
                 )
             elif scope == "joint":
                 dataset = self.result_service.get_joint_dataset(
                     result_type=options.result_type,
                     result_set_id=options.result_set_id,
+                    is_pushover=options.is_pushover,
                 )
                 df_to_write = dataset.data if dataset is not None else None
             else:
@@ -140,6 +145,7 @@ class ExportService:
                     result_type=base_type,
                     direction=direction,
                     result_set_id=options.result_set_id,
+                    is_pushover=options.is_pushover,
                 )
                 df_to_write = self.prepare_dataset_for_export(dataset, options.result_type)
 

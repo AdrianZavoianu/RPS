@@ -443,6 +443,7 @@ class ComprehensiveExportWorker(QThread):
         import pandas as pd
 
         export_service = ExportService(self.context, self.result_service)
+        is_pushover = self.analysis_context == "Pushover"
 
         # Calculate total operations
         total_operations = len(self.result_types) * len(self.result_set_ids)
@@ -512,7 +513,9 @@ class ComprehensiveExportWorker(QThread):
 
                     if is_element:
                         df = export_service.get_element_export_dataframe(
-                            result_type=result_type, result_set_id=result_set_id
+                            result_type=result_type,
+                            result_set_id=result_set_id,
+                            is_pushover=is_pushover,
                         )
 
                         if df is None or df.empty:
@@ -524,7 +527,9 @@ class ComprehensiveExportWorker(QThread):
 
                     elif is_joint:
                         dataset = self.result_service.get_joint_dataset(
-                            result_type=result_type, result_set_id=result_set_id
+                            result_type=result_type,
+                            result_set_id=result_set_id,
+                            is_pushover=is_pushover,
                         )
 
                         if dataset is None or dataset.data is None or dataset.data.empty:
@@ -541,6 +546,7 @@ class ComprehensiveExportWorker(QThread):
                             result_type=result_type,
                             output_path=output_path,
                             format="csv",
+                            is_pushover=is_pushover,
                         )
 
                         export_service.export_result_type(options)

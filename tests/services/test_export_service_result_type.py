@@ -12,7 +12,9 @@ class _ResultServiceStub:
     def __init__(self, df: pd.DataFrame):
         self._df = df
 
-    def get_standard_dataset(self, result_type: str, direction: str, result_set_id: int):
+    def get_standard_dataset(
+        self, result_type: str, direction: str, result_set_id: int, is_pushover: bool = False
+    ):
         # Return static dataset regardless of params for the test
         return _Dataset(self._df)
 
@@ -51,8 +53,9 @@ def test_export_result_type_routes_element_and_joint_results(tmp_path, monkeypat
         def get_standard_dataset(self, **kwargs):
             raise AssertionError("element/joint results must not use the global provider")
 
-        def get_joint_dataset(self, result_type, result_set_id):
+        def get_joint_dataset(self, result_type, result_set_id, is_pushover=False):
             assert result_type == "JointReactions_Max"
+            assert is_pushover is False
             assert result_set_id == 1
             return _Dataset(df)
 
@@ -60,7 +63,7 @@ def test_export_result_type_routes_element_and_joint_results(tmp_path, monkeypat
     monkeypatch.setattr(
         svc,
         "get_element_export_dataframe",
-        lambda result_type, result_set_id: (
+        lambda result_type, result_set_id, is_pushover=False: (
             df if result_type == "WallShearHinges_Displacement" and result_set_id == 1 else None
         ),
     )
