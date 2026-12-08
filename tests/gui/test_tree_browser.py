@@ -643,3 +643,35 @@ def test_only_the_global_types_with_data_are_listed(qt_app):
     assert "Story Forces" in lines
     assert "Story Drifts" not in lines
     assert "Floor Displacements" not in lines
+
+
+def test_pushover_beam_rotations_without_beams_show_a_placeholder(qt_app):
+    """Cached pushover beam rotations with no beam elements: a disabled placeholder, no views."""
+    from PyQt6.QtCore import Qt
+
+    from gui.tree_browser import ResultsTreeBrowser
+
+    browser = ResultsTreeBrowser(project_id=1)
+    browser.populate_tree(
+        [MockResultSet(2, "PUSH", "Pushover")],
+        [],
+        [],
+        available_result_types={2: {"BeamRotations"}},
+    )
+
+    matches = browser.tree.findItems(
+        "Rotations (R3 Plastic)", Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchRecursive
+    )
+    assert len(matches) == 1
+    section = matches[0]
+    assert section.parent().text(0) == "Beams"
+    assert section.data(0, Qt.ItemDataRole.UserRole) == {
+        "type": "pushover_beam_result_type_parent",
+        "result_set_id": 2,
+        "category": "Pushover",
+        "result_type": "BeamRotations",
+    }
+    assert section.childCount() == 1
+    placeholder = section.child(0)
+    assert placeholder.text(0) == "No beams found"
+    assert placeholder.flags() == Qt.ItemFlag.NoItemFlags

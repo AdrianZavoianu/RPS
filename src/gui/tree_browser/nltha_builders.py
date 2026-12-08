@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, List
 
 from gui.tree_browser.element_builders import (
+    add_beam_rotations_section,
     add_brace_axials_section,
     add_directional_section,
     add_foundation_section,
@@ -820,58 +821,6 @@ def add_braces_section(
         add_hinge_displacements_section(
             browser, braces_parent, result_set_id, brace_elements, "BraceAxialHinges"
         )
-
-
-def add_beam_rotations_section(
-    browser: "ResultsTreeBrowser",
-    parent_item: QTreeWidgetItem,
-    result_set_id: int,
-    beam_elements: List,
-) -> None:
-    """Add Beam Rotations subsection with Plot and Table views (like Soil Pressures)."""
-    rotations_parent = QTreeWidgetItem(parent_item)
-    rotations_parent.setText(0, "R3 Plastic Rotations")
-    rotations_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "beam_result_type_parent",
-            "result_set_id": result_set_id,
-            "category": "Envelopes",
-            "result_type": "BeamRotations",
-        },
-    )
-    rotations_parent.setExpanded(False)
-
-    # Plot view
-    plot_item = QTreeWidgetItem(rotations_parent)
-    plot_item.setText(0, "Plot")
-    plot_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "beam_rotations_plot",
-            "result_set_id": result_set_id,
-            "category": "Envelopes",
-            "result_type": "AllBeamRotations",
-            "element_id": -1,
-        },
-    )
-
-    # Table view
-    table_item = QTreeWidgetItem(rotations_parent)
-    table_item.setText(0, "Table")
-    table_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "beam_rotations_table",
-            "result_set_id": result_set_id,
-            "category": "Envelopes",
-            "result_type": "BeamRotationsTable",
-            "element_id": -1,
-        },
-    )
 
 
 def add_joint_drifts_section(

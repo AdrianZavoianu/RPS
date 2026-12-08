@@ -308,3 +308,59 @@ def add_foundation_section(
                 "result_type": result_type,
             },
         )
+
+
+def add_beam_rotations_section(
+    browser: "ResultsTreeBrowser",
+    parent_item: QTreeWidgetItem,
+    result_set_id: int,
+    beam_elements: List,
+    category: str = "Envelopes",
+) -> None:
+    """Beam R3 plastic rotations: Plot and Table over all beams.
+
+    Pushover names the section differently, shows a placeholder when there are no beams and
+    keys both views by ``BeamRotations`` without an element id.
+    """
+    pushover = category == "Pushover"
+    prefix = "pushover_" if pushover else ""
+    rotations_parent = QTreeWidgetItem(parent_item)
+    rotations_parent.setText(0, "Rotations (R3 Plastic)" if pushover else "R3 Plastic Rotations")
+    rotations_parent.setData(
+        0,
+        Qt.ItemDataRole.UserRole,
+        {
+            "type": f"{prefix}beam_result_type_parent",
+            "result_set_id": result_set_id,
+            "category": category,
+            "result_type": "BeamRotations",
+        },
+    )
+    rotations_parent.setExpanded(False)
+
+    if pushover and not beam_elements:
+        placeholder = QTreeWidgetItem(rotations_parent)
+        placeholder.setText(0, "No beams found")
+        placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
+        return
+
+    for text, view, nltha_result_type in (
+        ("Plot", "plot", "AllBeamRotations"),
+        ("Table", "table", "BeamRotationsTable"),
+    ):
+        if pushover:
+            keys = {"result_type": "BeamRotations"}
+        else:
+            keys = {"result_type": nltha_result_type, "element_id": -1}
+        item = QTreeWidgetItem(rotations_parent)
+        item.setText(0, text)
+        item.setData(
+            0,
+            Qt.ItemDataRole.UserRole,
+            {
+                "type": f"{prefix}beam_rotations_{view}",
+                "result_set_id": result_set_id,
+                "category": category,
+                **keys,
+            },
+        )
