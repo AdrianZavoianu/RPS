@@ -25,6 +25,8 @@ class ExportMetadataBuilder:
         """
         catalog_project = self._get_catalog_project()
         summary = get_project_summary(self.context)
+        if summary.error:
+            raise ValueError(summary.error)
 
         session = self.context.session()
         try:

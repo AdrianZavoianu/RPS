@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Optional, List
+import logging
 import shutil
 
 from database.session import (
@@ -21,6 +22,8 @@ from database.catalog_repository import CatalogProjectRepository
 from database.repositories import ProjectRepository, ResultSetRepository
 from utils.slug import slugify
 from config.runtime_paths import paths
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -44,6 +47,8 @@ class ProjectSummary:
     load_cases: int = 0
     stories: int = 0
     result_sets: int = 0
+    # Why the project database could not be read; the counts are then meaningless
+    error: Optional[str] = None
 
 
 def verify_receipt_selection(context: ProjectContext, project: dict, result_set: dict) -> None:
@@ -174,39 +179,31 @@ def list_project_contexts() -> List[ProjectContext]:
 
 
 def get_project_summary(context: ProjectContext) -> ProjectSummary:
-    """Return counts for load cases/stories/result sets for a project context."""
-    from sqlalchemy.exc import OperationalError
+    """Counts of load cases, stories and result sets for a project context.
 
-    # Ensure the database is initialized with proper schema
+    A database that cannot be opened or holds no record of the project gives a summary with
+    `error` set, so it is not shown as an empty project.
+    """
     try:
         init_project_db(context.db_path)
-    except Exception:
-        # If initialization fails, return empty summary
-        return ProjectSummary(context=context)
-
-    session = context.session()
-    try:
-        project_repo = ProjectRepository(session)
-        project = project_repo.get_by_name(context.name)
-        if not project:
-            return ProjectSummary(context=context)
-
-        load_case_count = len(project.load_cases)
-        story_count = len(project.stories)
-        result_set_count = len(project.result_sets)
-
-        return ProjectSummary(
-            context=context,
-            load_cases=load_case_count,
-            stories=story_count,
-            result_sets=result_set_count,
-        )
-    except OperationalError:
-        # If the database has issues (missing tables, corrupted, etc.)
-        # Return empty summary rather than crashing
-        return ProjectSummary(context=context)
-    finally:
-        session.close()
+        session = context.session()
+        try:
+            project = ProjectRepository(session).get_by_name(context.name)
+            if not project:
+                return ProjectSummary(
+                    context=context, error=f"{context.db_path.name} holds no project record"
+                )
+            return ProjectSummary(
+                context=context,
+                load_cases=len(project.load_cases),
+                stories=len(project.stories),
+                result_sets=len(project.result_sets),
+            )
+        finally:
+            session.close()
+    except Exception as exc:
+        logger.exception("Could not read project database %s", context.db_path)
+        return ProjectSummary(context=context, error=f"Cannot read {context.db_path.name}: {exc}")
 
 
 def list_project_summaries() -> List[ProjectSummary]:

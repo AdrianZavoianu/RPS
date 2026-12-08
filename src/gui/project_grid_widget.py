@@ -165,10 +165,21 @@ class ProjectGridWidget(QWidget):
         stats_layout.setContentsMargins(0, 0, 0, 0)
         stats_layout.setSpacing(8)
 
-        stats = [
-            ("Load cases", data.get("load_cases", 0)),
-            ("Stories", data.get("stories", 0)),
-        ]
+        error = data.get("error")
+        stats = (
+            []
+            if error
+            else [
+                ("Load cases", data.get("load_cases", 0)),
+                ("Stories", data.get("stories", 0)),
+            ]
+        )
+        if error:
+            error_label = QLabel(error)
+            error_label.setObjectName("cardError")
+            error_label.setWordWrap(True)
+            error_label.setToolTip(error)
+            stats_layout.addWidget(error_label)
 
         for label, value in stats:
             row = QHBoxLayout()

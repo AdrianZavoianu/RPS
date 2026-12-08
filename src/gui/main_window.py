@@ -345,6 +345,7 @@ class MainWindow(QMainWindow):
                 "description": context.description,
                 "load_cases": summary.load_cases,
                 "stories": summary.stories,
+                "error": summary.error,
                 "created_at": context.created_at,
                 "_formatted_created": self._format_date(context.created_at),
             }

@@ -166,6 +166,10 @@ QMainWindow {{
     line-height: 1.5;
 }}
 
+#cardError {{
+    color: {COLORS['danger']};
+}}
+
 #cardPrimaryAction {{
     background-color: transparent;
     color: {COLORS['accent']};
