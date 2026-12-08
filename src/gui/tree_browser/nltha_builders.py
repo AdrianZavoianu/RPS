@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import QTreeWidgetItem
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, List
 
-from gui.tree_browser.element_builders import add_brace_axials_section
+from gui.tree_browser.element_builders import add_brace_axials_section, add_directional_section
 from gui.tree_browser.joint_reactions_builders import add_joint_reactions_section
 
 if TYPE_CHECKING:
@@ -392,7 +392,7 @@ def add_walls_section(
     quad_elements = [elem for elem in browser.elements if elem.element_type == "Quad"]
 
     if has_shears:
-        add_shears_section(browser, walls_parent, result_set_id, wall_elements)
+        add_directional_section(browser, walls_parent, result_set_id, wall_elements, "WallShears")
 
     if has_quad_rotations:
         add_quad_rotations_section(browser, walls_parent, result_set_id, quad_elements)
@@ -400,97 +400,6 @@ def add_walls_section(
     if has_shear_hinges:
         add_hinge_displacements_section(
             browser, walls_parent, result_set_id, wall_elements, "WallShearHinges"
-        )
-
-
-def add_shears_section(
-    browser: "ResultsTreeBrowser",
-    parent_item: QTreeWidgetItem,
-    result_set_id: int,
-    wall_elements: List,
-) -> None:
-    """Add Shears subsection with piers."""
-    shears_parent = QTreeWidgetItem(parent_item)
-    shears_parent.setText(0, "Shears")
-    shears_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "wall_result_type_parent",
-            "result_set_id": result_set_id,
-            "category": "Envelopes",
-            "result_type": "WallShears",
-        },
-    )
-    shears_parent.setExpanded(True)
-
-    if not wall_elements:
-        placeholder = QTreeWidgetItem(shears_parent)
-        placeholder.setText(0, "No piers/walls found")
-        placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
-        return
-
-    for element in wall_elements:
-        pier_item = QTreeWidgetItem(shears_parent)
-        pier_item.setText(0, f"{element.name}")
-        pier_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "element_parent",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "element_id": element.id,
-                "element_name": element.name,
-            },
-        )
-        pier_item.setExpanded(True)
-
-        # V2 Direction
-        v2_item = QTreeWidgetItem(pier_item)
-        v2_item.setText(0, "V2")
-        v2_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "result_type",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "result_type": "WallShears",
-                "direction": "V2",
-                "element_id": element.id,
-            },
-        )
-
-        # V3 Direction
-        v3_item = QTreeWidgetItem(pier_item)
-        v3_item.setText(0, "V3")
-        v3_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "result_type",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "result_type": "WallShears",
-                "direction": "V3",
-                "element_id": element.id,
-            },
-        )
-
-        # Max/Min
-        maxmin_item = QTreeWidgetItem(pier_item)
-        maxmin_item.setText(0, "Max/Min")
-        maxmin_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "maxmin_results",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "result_type": "MaxMinWallShears",
-                "element_id": element.id,
-            },
         )
 
 
@@ -729,195 +638,17 @@ def add_columns_section(
     column_elements = [elem for elem in browser.elements if elem.element_type == "Column"]
 
     if has_shears:
-        add_column_shears_section(browser, columns_parent, result_set_id, column_elements)
+        add_directional_section(
+            browser, columns_parent, result_set_id, column_elements, "ColumnShears"
+        )
 
     if has_axials:
-        add_column_axials_section(browser, columns_parent, result_set_id, column_elements)
+        add_directional_section(
+            browser, columns_parent, result_set_id, column_elements, "ColumnAxials"
+        )
 
     if has_rotations:
         add_column_rotations_section(browser, columns_parent, result_set_id, column_elements)
-
-
-def add_column_shears_section(
-    browser: "ResultsTreeBrowser",
-    parent_item: QTreeWidgetItem,
-    result_set_id: int,
-    column_elements: List,
-) -> None:
-    """Add Column Shears subsection."""
-    shears_parent = QTreeWidgetItem(parent_item)
-    shears_parent.setText(0, "Shears")
-    shears_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "column_result_type_parent",
-            "result_set_id": result_set_id,
-            "category": "Envelopes",
-            "result_type": "ColumnShears",
-        },
-    )
-    shears_parent.setExpanded(True)
-
-    if not column_elements:
-        placeholder = QTreeWidgetItem(shears_parent)
-        placeholder.setText(0, "No columns found")
-        placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
-        return
-
-    for element in column_elements:
-        col_item = QTreeWidgetItem(shears_parent)
-        col_item.setText(0, f"{element.name}")
-        col_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "element_parent",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "element_id": element.id,
-                "element_name": element.name,
-            },
-        )
-        col_item.setExpanded(True)
-
-        # V2 Direction
-        v2_item = QTreeWidgetItem(col_item)
-        v2_item.setText(0, "V2")
-        v2_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "result_type",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "result_type": "ColumnShears",
-                "direction": "V2",
-                "element_id": element.id,
-            },
-        )
-
-        # V3 Direction
-        v3_item = QTreeWidgetItem(col_item)
-        v3_item.setText(0, "V3")
-        v3_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "result_type",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "result_type": "ColumnShears",
-                "direction": "V3",
-                "element_id": element.id,
-            },
-        )
-
-        # Max/Min
-        maxmin_item = QTreeWidgetItem(col_item)
-        maxmin_item.setText(0, "Max/Min")
-        maxmin_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "maxmin_results",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "result_type": "MaxMinColumnShears",
-                "element_id": element.id,
-            },
-        )
-
-
-def add_column_axials_section(
-    browser: "ResultsTreeBrowser",
-    parent_item: QTreeWidgetItem,
-    result_set_id: int,
-    column_elements: List,
-) -> None:
-    """Add Column Axials subsection with Min/Max/MinMax views."""
-    axials_parent = QTreeWidgetItem(parent_item)
-    axials_parent.setText(0, "Axials")
-    axials_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "column_result_type_parent",
-            "result_set_id": result_set_id,
-            "category": "Envelopes",
-            "result_type": "ColumnAxials",
-        },
-    )
-    axials_parent.setExpanded(True)
-
-    if not column_elements:
-        placeholder = QTreeWidgetItem(axials_parent)
-        placeholder.setText(0, "No columns found")
-        placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
-        return
-
-    for element in column_elements:
-        col_item = QTreeWidgetItem(axials_parent)
-        col_item.setText(0, f"{element.name}")
-        col_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "element_parent",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "element_id": element.id,
-                "element_name": element.name,
-            },
-        )
-        col_item.setExpanded(True)
-
-        # Min Axial (compression)
-        min_item = QTreeWidgetItem(col_item)
-        min_item.setText(0, "Min")
-        min_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "result_type",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "result_type": "ColumnAxials",
-                "direction": "Min",
-                "element_id": element.id,
-            },
-        )
-
-        # Max Axial (tension)
-        max_item = QTreeWidgetItem(col_item)
-        max_item.setText(0, "Max")
-        max_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "result_type",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "result_type": "ColumnAxials",
-                "direction": "Max",
-                "element_id": element.id,
-            },
-        )
-
-        # Max/Min envelope view
-        maxmin_item = QTreeWidgetItem(col_item)
-        maxmin_item.setText(0, "Max/Min")
-        maxmin_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "maxmin_results",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "result_type": "MaxMinColumnAxials",
-                "element_id": element.id,
-            },
-        )
 
 
 def add_column_rotations_section(

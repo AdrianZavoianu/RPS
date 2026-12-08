@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QTreeWidgetItem
 
 from typing import TYPE_CHECKING, List
 
-from gui.tree_browser.element_builders import add_brace_axials_section
+from gui.tree_browser.element_builders import add_brace_axials_section, add_directional_section
 from gui.tree_browser.joint_reactions_builders import add_joint_reactions_section
 
 if TYPE_CHECKING:
@@ -236,83 +236,12 @@ def add_pushover_walls_section(
     quad_elements = [elem for elem in browser.elements if elem.element_type == "Quad"]
 
     if has_wall_shears:
-        add_pushover_shears_section(browser, walls_parent, result_set_id, wall_elements)
+        add_directional_section(
+            browser, walls_parent, result_set_id, wall_elements, "WallShears", "Pushover"
+        )
 
     if has_quad_rotations:
         add_pushover_quad_rotations_section(browser, walls_parent, result_set_id, quad_elements)
-
-
-def add_pushover_shears_section(
-    browser: "ResultsTreeBrowser",
-    parent_item: QTreeWidgetItem,
-    result_set_id: int,
-    wall_elements: List,
-) -> None:
-    """Add Shears subsection under Walls for pushover piers."""
-    shears_parent = QTreeWidgetItem(parent_item)
-    shears_parent.setText(0, "Shears")
-    shears_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_wall_result_type_parent",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "WallShears",
-        },
-    )
-    shears_parent.setExpanded(True)
-
-    if not wall_elements:
-        placeholder = QTreeWidgetItem(shears_parent)
-        placeholder.setText(0, "No piers/walls found")
-        placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
-        return
-
-    for element in wall_elements:
-        pier_item = QTreeWidgetItem(shears_parent)
-        pier_item.setText(0, f"{element.name}")
-        pier_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "pushover_wall_element",
-                "result_set_id": result_set_id,
-                "element_id": element.id,
-                "element_name": element.name,
-            },
-        )
-        pier_item.setExpanded(True)
-
-        # V2 Direction
-        v2_item = QTreeWidgetItem(pier_item)
-        v2_item.setText(0, "V2")
-        v2_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "pushover_wall_result",
-                "result_set_id": result_set_id,
-                "result_type": "WallShears",
-                "direction": "V2",
-                "element_id": element.id,
-            },
-        )
-
-        # V3 Direction
-        v3_item = QTreeWidgetItem(pier_item)
-        v3_item.setText(0, "V3")
-        v3_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "pushover_wall_result",
-                "result_set_id": result_set_id,
-                "result_type": "WallShears",
-                "direction": "V3",
-                "element_id": element.id,
-            },
-        )
 
 
 def add_pushover_quad_rotations_section(
@@ -399,84 +328,13 @@ def add_pushover_columns_section(
     column_elements = [elem for elem in browser.elements if elem.element_type == "Column"]
 
     if has_column_shears:
-        add_pushover_column_shears_section(browser, columns_parent, result_set_id, column_elements)
+        add_directional_section(
+            browser, columns_parent, result_set_id, column_elements, "ColumnShears", "Pushover"
+        )
 
     if has_column_rotations:
         add_pushover_column_rotations_section(
             browser, columns_parent, result_set_id, column_elements
-        )
-
-
-def add_pushover_column_shears_section(
-    browser: "ResultsTreeBrowser",
-    parent_item: QTreeWidgetItem,
-    result_set_id: int,
-    column_elements: List,
-) -> None:
-    """Add Column Shears subsection with columns."""
-    shears_parent = QTreeWidgetItem(parent_item)
-    shears_parent.setText(0, "Shears")
-    shears_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_column_result_type_parent",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "ColumnShears",
-        },
-    )
-    shears_parent.setExpanded(True)
-
-    if not column_elements:
-        placeholder = QTreeWidgetItem(shears_parent)
-        placeholder.setText(0, "No columns found")
-        placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
-        return
-
-    for element in column_elements:
-        column_item = QTreeWidgetItem(shears_parent)
-        column_item.setText(0, f"{element.name}")
-        column_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "pushover_column_element",
-                "result_set_id": result_set_id,
-                "element_id": element.id,
-                "element_name": element.name,
-            },
-        )
-        column_item.setExpanded(True)
-
-        # V2 Direction
-        v2_item = QTreeWidgetItem(column_item)
-        v2_item.setText(0, "V2")
-        v2_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "pushover_column_shear_result",
-                "result_set_id": result_set_id,
-                "result_type": "ColumnShears",
-                "direction": "V2",
-                "element_id": element.id,
-            },
-        )
-
-        # V3 Direction
-        v3_item = QTreeWidgetItem(column_item)
-        v3_item.setText(0, "V3")
-        v3_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "pushover_column_shear_result",
-                "result_set_id": result_set_id,
-                "result_type": "ColumnShears",
-                "direction": "V3",
-                "element_id": element.id,
-            },
         )
 
 

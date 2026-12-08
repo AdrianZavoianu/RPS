@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, List
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, List, Optional, Tuple
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QTreeWidgetItem
@@ -130,6 +131,127 @@ def add_brace_axials_section(
                 "result_set_id": result_set_id,
                 "category": category,
                 "result_type": "MaxMinBraceAxials",
+                "element_id": element.id,
+            },
+        )
+
+
+@dataclass(frozen=True)
+class DirectionalFamily:
+    """A per-element subtree whose leaves are directions (V2/V3, Min/Max)."""
+
+    label: str
+    parent_type: str
+    empty_text: str
+    directions: Tuple[str, ...]
+    # Pushover element and leaf node types; None where the family has no pushover view
+    pushover_types: Optional[Tuple[str, str]] = None
+
+
+DIRECTIONAL_FAMILIES = {
+    "WallShears": DirectionalFamily(
+        "Shears",
+        "wall_result_type_parent",
+        "No piers/walls found",
+        ("V2", "V3"),
+        ("pushover_wall_element", "pushover_wall_result"),
+    ),
+    "ColumnShears": DirectionalFamily(
+        "Shears",
+        "column_result_type_parent",
+        "No columns found",
+        ("V2", "V3"),
+        ("pushover_column_element", "pushover_column_shear_result"),
+    ),
+    "ColumnAxials": DirectionalFamily(
+        "Axials", "column_result_type_parent", "No columns found", ("Min", "Max")
+    ),
+}
+
+
+def add_directional_section(
+    browser: "ResultsTreeBrowser",
+    parent_item: QTreeWidgetItem,
+    result_set_id: int,
+    elements: List,
+    result_type: str,
+    category: str = "Envelopes",
+) -> None:
+    """One node per element with a leaf per direction.
+
+    NLTHA envelopes add a Max/Min leaf and carry the category on every node; pushover nodes
+    use the family's pushover types and carry the category on the parent only.
+    """
+    family = DIRECTIONAL_FAMILIES[result_type]
+    pushover = category == "Pushover"
+    parent = QTreeWidgetItem(parent_item)
+    parent.setText(0, family.label)
+    parent.setData(
+        0,
+        Qt.ItemDataRole.UserRole,
+        {
+            "type": f"pushover_{family.parent_type}" if pushover else family.parent_type,
+            "result_set_id": result_set_id,
+            "category": category,
+            "result_type": result_type,
+        },
+    )
+    parent.setExpanded(True)
+
+    if not elements:
+        placeholder = QTreeWidgetItem(parent)
+        placeholder.setText(0, family.empty_text)
+        placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
+        return
+
+    element_type, leaf_type = (
+        family.pushover_types if pushover else ("element_parent", "result_type")
+    )
+    node_category = {} if pushover else {"category": category}
+    for element in elements:
+        element_item = QTreeWidgetItem(parent)
+        element_item.setText(0, f"{element.name}")
+        element_item.setData(
+            0,
+            Qt.ItemDataRole.UserRole,
+            {
+                "type": element_type,
+                "result_set_id": result_set_id,
+                **node_category,
+                "element_id": element.id,
+                "element_name": element.name,
+            },
+        )
+        element_item.setExpanded(True)
+
+        for direction in family.directions:
+            leaf = QTreeWidgetItem(element_item)
+            leaf.setText(0, direction)
+            leaf.setData(
+                0,
+                Qt.ItemDataRole.UserRole,
+                {
+                    "type": leaf_type,
+                    "result_set_id": result_set_id,
+                    **node_category,
+                    "result_type": result_type,
+                    "direction": direction,
+                    "element_id": element.id,
+                },
+            )
+
+        if pushover:
+            continue
+        maxmin_item = QTreeWidgetItem(element_item)
+        maxmin_item.setText(0, "Max/Min")
+        maxmin_item.setData(
+            0,
+            Qt.ItemDataRole.UserRole,
+            {
+                "type": "maxmin_results",
+                "result_set_id": result_set_id,
+                "category": category,
+                "result_type": f"MaxMin{result_type}",
                 "element_id": element.id,
             },
         )
