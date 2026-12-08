@@ -8,6 +8,27 @@ from typing import Callable, Optional
 from sqlalchemy.orm import Session
 
 
+def _scoped_rotation_records(session: Session, model, project_id: int, result_set_id: int):
+    """Rotation rows of one result set, with the scope rule the views and exports use.
+
+    Rows without a category (pushover imports before plan R9) count only while the result set
+    has no scoped rows of this type.
+    """
+    from database.models import Element, LoadCase, ResultCategory, Story
+    from services.result_service.rotation_builder import result_set_scope
+
+    return (
+        session.query(model, LoadCase, Story, Element)
+        .join(LoadCase, model.load_case_id == LoadCase.id)
+        .join(Story, model.story_id == Story.id)
+        .join(Element, model.element_id == Element.id)
+        .outerjoin(ResultCategory, model.result_category_id == ResultCategory.id)
+        .filter(Story.project_id == project_id, result_set_scope(model, result_set_id))
+        .order_by(Story.sort_order, Element.name, LoadCase.name)
+        .all()
+    )
+
+
 class ReportingDataService:
     """Provide report-focused data retrieval using short-lived sessions."""
 
@@ -30,44 +51,10 @@ class ReportingDataService:
     ) -> Optional[dict]:
         """Fetch beam rotation data for reporting."""
         import pandas as pd
-        from sqlalchemy import or_
-        from database.models import BeamRotation, LoadCase, Story, Element, ResultCategory
+        from database.models import BeamRotation
 
         with self._session_scope() as session:
-            base_query = (
-                session.query(BeamRotation, LoadCase, Story, Element)
-                .join(LoadCase, BeamRotation.load_case_id == LoadCase.id)
-                .join(Story, BeamRotation.story_id == Story.id)
-                .join(Element, BeamRotation.element_id == Element.id)
-            )
-
-            if analysis_context == "Pushover":
-                records = (
-                    base_query.outerjoin(
-                        ResultCategory, BeamRotation.result_category_id == ResultCategory.id
-                    )
-                    .filter(
-                        Story.project_id == project_id,
-                        or_(
-                            ResultCategory.result_set_id == result_set_id,
-                            ResultCategory.result_set_id.is_(None),
-                        ),
-                    )
-                    .order_by(Story.sort_order, Element.name, LoadCase.name)
-                    .all()
-                )
-            else:
-                records = (
-                    base_query.join(
-                        ResultCategory, BeamRotation.result_category_id == ResultCategory.id
-                    )
-                    .filter(
-                        Story.project_id == project_id,
-                        ResultCategory.result_set_id == result_set_id,
-                    )
-                    .order_by(Story.sort_order, Element.name, LoadCase.name)
-                    .all()
-                )
+            records = _scoped_rotation_records(session, BeamRotation, project_id, result_set_id)
 
         if not records:
             return None
@@ -148,44 +135,10 @@ class ReportingDataService:
     ) -> Optional[dict]:
         """Fetch column rotation data for reporting."""
         import pandas as pd
-        from sqlalchemy import or_
-        from database.models import ColumnRotation, LoadCase, Story, Element, ResultCategory
+        from database.models import ColumnRotation
 
         with self._session_scope() as session:
-            base_query = (
-                session.query(ColumnRotation, LoadCase, Story, Element)
-                .join(LoadCase, ColumnRotation.load_case_id == LoadCase.id)
-                .join(Story, ColumnRotation.story_id == Story.id)
-                .join(Element, ColumnRotation.element_id == Element.id)
-            )
-
-            if analysis_context == "Pushover":
-                records = (
-                    base_query.outerjoin(
-                        ResultCategory, ColumnRotation.result_category_id == ResultCategory.id
-                    )
-                    .filter(
-                        Story.project_id == project_id,
-                        or_(
-                            ResultCategory.result_set_id == result_set_id,
-                            ResultCategory.result_set_id.is_(None),
-                        ),
-                    )
-                    .order_by(Story.sort_order, Element.name, LoadCase.name)
-                    .all()
-                )
-            else:
-                records = (
-                    base_query.join(
-                        ResultCategory, ColumnRotation.result_category_id == ResultCategory.id
-                    )
-                    .filter(
-                        Story.project_id == project_id,
-                        ResultCategory.result_set_id == result_set_id,
-                    )
-                    .order_by(Story.sort_order, Element.name, LoadCase.name)
-                    .all()
-                )
+            records = _scoped_rotation_records(session, ColumnRotation, project_id, result_set_id)
 
         if not records:
             return None
