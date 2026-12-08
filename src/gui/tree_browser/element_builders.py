@@ -1,4 +1,4 @@
-"""Element subtrees shared by the NLTHA and pushover result sets."""
+"""Element and foundation subtrees shared by the NLTHA and pushover result sets."""
 
 from __future__ import annotations
 
@@ -253,5 +253,58 @@ def add_directional_section(
                 "category": category,
                 "result_type": f"MaxMin{result_type}",
                 "element_id": element.id,
+            },
+        )
+
+
+# Foundation views: label and node-type stem per cached base type
+FOUNDATION_VIEWS = {
+    "SoilPressures": ("Soil Pressures", "soil_pressure"),
+    "VerticalDisplacements": ("Vertical Displacements", "vertical_displacement"),
+}
+
+
+def add_foundation_section(
+    browser: "ResultsTreeBrowser",
+    parent_item: QTreeWidgetItem,
+    result_set_id: int,
+    base_type: str,
+    category: str = "Envelopes",
+) -> None:
+    """Minimum soil pressures or vertical displacements: Plot and Table, when cached."""
+    if not browser._has_data_for(result_set_id, f"{base_type}_Min"):
+        return
+    label, stem = FOUNDATION_VIEWS[base_type]
+    pushover = category == "Pushover"
+    prefix = "pushover_" if pushover else ""
+
+    parent = QTreeWidgetItem(parent_item)
+    parent.setText(0, f"{label} (Min)")
+    if pushover:
+        parent_data = {"type": f"pushover_{stem}_parent", "result_set_id": result_set_id}
+    else:
+        parent_data = {
+            "type": "joint_result_type_parent",
+            "result_set_id": result_set_id,
+            "category": category,
+            "result_type": base_type,
+        }
+    parent.setData(0, Qt.ItemDataRole.UserRole, parent_data)
+    parent.setExpanded(False)
+
+    for text, view, result_type in (
+        ("Plot", "plot", f"All{base_type}"),
+        ("Table", "table", f"{base_type}Table"),
+    ):
+        item = QTreeWidgetItem(parent)
+        item.setText(0, text)
+        item.setData(
+            0,
+            Qt.ItemDataRole.UserRole,
+            {
+                "type": f"{prefix}{stem}_{view}",
+                "result_set_id": result_set_id,
+                "category": category,
+                "result_type": result_type,
             },
         )

@@ -8,7 +8,11 @@ from PyQt6.QtWidgets import QTreeWidgetItem
 
 from typing import TYPE_CHECKING, List
 
-from gui.tree_browser.element_builders import add_brace_axials_section, add_directional_section
+from gui.tree_browser.element_builders import (
+    add_brace_axials_section,
+    add_directional_section,
+    add_foundation_section,
+)
 from gui.tree_browser.joint_reactions_builders import add_joint_reactions_section
 
 if TYPE_CHECKING:
@@ -103,8 +107,8 @@ def add_pushover_result_set(
     joints_item.setExpanded(True)
 
     add_pushover_joint_displacements_section(browser, joints_item, result_set.id)
-    add_pushover_soil_pressures_section(browser, joints_item, result_set.id)
-    add_pushover_vertical_displacements_section(browser, joints_item, result_set.id)
+    add_foundation_section(browser, joints_item, result_set.id, "SoilPressures", "Pushover")
+    add_foundation_section(browser, joints_item, result_set.id, "VerticalDisplacements", "Pushover")
     add_joint_reactions_section(browser, joints_item, result_set.id, category="Pushover")
 
     if joints_item.childCount() == 0:
@@ -594,99 +598,5 @@ def add_pushover_joint_displacements_section(
             "result_set_id": result_set_id,
             "result_type": "JointDisplacements_Uz",
             "direction": "Uz",
-        },
-    )
-
-
-def add_pushover_soil_pressures_section(
-    browser: "ResultsTreeBrowser", parent_item: QTreeWidgetItem, result_set_id: int
-) -> None:
-    """Add Soil Pressures section for pushover foundation results."""
-    has_soil_pressures = browser._has_data_for(result_set_id, "SoilPressures_Min")
-
-    if not has_soil_pressures:
-        return
-
-    soil_parent = QTreeWidgetItem(parent_item)
-    soil_parent.setText(0, "Soil Pressures (Min)")
-    soil_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {"type": "pushover_soil_pressure_parent", "result_set_id": result_set_id},
-    )
-    soil_parent.setExpanded(False)
-
-    # Plot tab
-    plot_item = QTreeWidgetItem(soil_parent)
-    plot_item.setText(0, "Plot")
-    plot_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_soil_pressure_plot",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "AllSoilPressures",
-        },
-    )
-
-    # Table tab
-    table_item = QTreeWidgetItem(soil_parent)
-    table_item.setText(0, "Table")
-    table_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_soil_pressure_table",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "SoilPressuresTable",
-        },
-    )
-
-
-def add_pushover_vertical_displacements_section(
-    browser: "ResultsTreeBrowser", parent_item: QTreeWidgetItem, result_set_id: int
-) -> None:
-    """Add Vertical Displacements section for pushover foundation results."""
-    has_vert_displacements = browser._has_data_for(result_set_id, "VerticalDisplacements_Min")
-
-    if not has_vert_displacements:
-        return
-
-    vert_disp_parent = QTreeWidgetItem(parent_item)
-    vert_disp_parent.setText(0, "Vertical Displacements (Min)")
-    vert_disp_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {"type": "pushover_vertical_displacement_parent", "result_set_id": result_set_id},
-    )
-    vert_disp_parent.setExpanded(False)
-
-    # Plot tab
-    plot_item = QTreeWidgetItem(vert_disp_parent)
-    plot_item.setText(0, "Plot")
-    plot_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_vertical_displacement_plot",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "AllVerticalDisplacements",
-        },
-    )
-
-    # Table tab
-    table_item = QTreeWidgetItem(vert_disp_parent)
-    table_item.setText(0, "Table")
-    table_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_vertical_displacement_table",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "VerticalDisplacementsTable",
         },
     )

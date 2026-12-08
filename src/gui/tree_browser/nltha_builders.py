@@ -10,7 +10,11 @@ from PyQt6.QtWidgets import QTreeWidgetItem
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, List
 
-from gui.tree_browser.element_builders import add_brace_axials_section, add_directional_section
+from gui.tree_browser.element_builders import (
+    add_brace_axials_section,
+    add_directional_section,
+    add_foundation_section,
+)
 from gui.tree_browser.joint_reactions_builders import add_joint_reactions_section
 
 if TYPE_CHECKING:
@@ -121,8 +125,8 @@ def add_envelopes_section(
     )
     joints_item.setExpanded(True)
 
-    add_soil_pressures_section(browser, joints_item, result_set.id)
-    add_vertical_displacements_section(browser, joints_item, result_set.id)
+    add_foundation_section(browser, joints_item, result_set.id, "SoilPressures")
+    add_foundation_section(browser, joints_item, result_set.id, "VerticalDisplacements")
     add_joint_reactions_section(browser, joints_item, result_set.id, category="Envelopes")
     add_joint_drifts_section(browser, joints_item, result_set.id)
     add_joint_accelerations_section(browser, joints_item, result_set.id)
@@ -866,108 +870,6 @@ def add_beam_rotations_section(
             "category": "Envelopes",
             "result_type": "BeamRotationsTable",
             "element_id": -1,
-        },
-    )
-
-
-def add_soil_pressures_section(
-    browser: "ResultsTreeBrowser", parent_item: QTreeWidgetItem, result_set_id: int
-) -> None:
-    """Add Soil Pressures section with plot and table views."""
-    # Check for SoilPressures_Min (the actual cached type)
-    if not browser._has_data_for(result_set_id, "SoilPressures_Min"):
-        return
-
-    soil_pressures_parent = QTreeWidgetItem(parent_item)
-    soil_pressures_parent.setText(0, "Soil Pressures (Min)")
-    soil_pressures_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "joint_result_type_parent",
-            "result_set_id": result_set_id,
-            "category": "Envelopes",
-            "result_type": "SoilPressures",
-        },
-    )
-    soil_pressures_parent.setExpanded(False)
-
-    # Plot view
-    plot_item = QTreeWidgetItem(soil_pressures_parent)
-    plot_item.setText(0, "Plot")
-    plot_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "soil_pressure_plot",
-            "result_set_id": result_set_id,
-            "category": "Envelopes",
-            "result_type": "AllSoilPressures",
-        },
-    )
-
-    # Table view
-    table_item = QTreeWidgetItem(soil_pressures_parent)
-    table_item.setText(0, "Table")
-    table_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "soil_pressure_table",
-            "result_set_id": result_set_id,
-            "category": "Envelopes",
-            "result_type": "SoilPressuresTable",
-        },
-    )
-
-
-def add_vertical_displacements_section(
-    browser: "ResultsTreeBrowser", parent_item: QTreeWidgetItem, result_set_id: int
-) -> None:
-    """Add Vertical Displacements section with plot and table views."""
-    # Check for VerticalDisplacements_Min (the actual cached type)
-    if not browser._has_data_for(result_set_id, "VerticalDisplacements_Min"):
-        return
-
-    vert_disp_parent = QTreeWidgetItem(parent_item)
-    vert_disp_parent.setText(0, "Vertical Displacements (Min)")
-    vert_disp_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "joint_result_type_parent",
-            "result_set_id": result_set_id,
-            "category": "Envelopes",
-            "result_type": "VerticalDisplacements",
-        },
-    )
-    vert_disp_parent.setExpanded(False)
-
-    # Plot view
-    plot_item = QTreeWidgetItem(vert_disp_parent)
-    plot_item.setText(0, "Plot")
-    plot_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "vertical_displacement_plot",
-            "result_set_id": result_set_id,
-            "category": "Envelopes",
-            "result_type": "AllVerticalDisplacements",
-        },
-    )
-
-    # Table view
-    table_item = QTreeWidgetItem(vert_disp_parent)
-    table_item.setText(0, "Table")
-    table_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "vertical_displacement_table",
-            "result_set_id": result_set_id,
-            "category": "Envelopes",
-            "result_type": "VerticalDisplacementsTable",
         },
     )
 
