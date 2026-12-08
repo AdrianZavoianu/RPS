@@ -62,9 +62,16 @@ def add_pushover_result_set(
     )
     global_item.setExpanded(True)
 
-    add_pushover_global_result_type(browser, global_item, "Story Drifts", result_set.id)
-    add_pushover_global_result_type(browser, global_item, "Story Forces", result_set.id)
-    add_pushover_global_result_type(browser, global_item, "Floor Displacements", result_set.id)
+    for label, cache_type in (
+        ("Story Drifts", "Drifts"),
+        ("Story Forces", "Forces"),
+        ("Floor Displacements", "Displacements"),
+    ):
+        if browser._has_data_for(result_set.id, cache_type):
+            add_pushover_global_result_type(browser, global_item, label, result_set.id)
+
+    if global_item.childCount() == 0:
+        result_set_item.removeChild(global_item)
 
     # Elements category
     elements_item = QTreeWidgetItem(result_set_item)

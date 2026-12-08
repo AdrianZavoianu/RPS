@@ -179,6 +179,11 @@ class TestPushoverBuilders:
         assert "Push_DES" in result_set_item.text(0)
 
 
+def _everything(comparison_set):
+    """Availability in which every member result set has every stored type."""
+    return {rs_id: set(comparison_set.result_types) for rs_id in comparison_set.result_set_ids}
+
+
 class TestComparisonBuilders:
     """Tests for Comparison section builders."""
 
@@ -218,7 +223,9 @@ class TestComparisonBuilders:
         )
         elements = []
 
-        comparison_builders.add_comparison_set(parent, comparison_set, elements)
+        comparison_builders.add_comparison_set(
+            parent, comparison_set, elements, _everything(comparison_set)
+        )
 
         # Should have created a comparison set item with Joints section
         assert parent.childCount() == 1
@@ -252,6 +259,7 @@ class TestComparisonBuilders:
             parent,
             comparison_set,
             [MockElement(12, "W12", "Wall")],
+            _everything(comparison_set),
         )
 
         comparison_item = parent.child(0)
@@ -302,6 +310,7 @@ class TestComparisonBuilders:
             parent,
             comparison_set,
             [MockElement(22, "D2", "Brace")],
+            _everything(comparison_set),
         )
 
         comparison_item = parent.child(0)
@@ -339,25 +348,19 @@ class TestComparisonBuilders:
 
         assert shared == ["Drifts", "Forces"]
 
-    def test_shared_result_types_falls_back_without_availability(self):
-        """Without availability info the stored types are used unchanged."""
+    def test_shared_result_types_need_availability(self):
+        """Without availability nothing is known to have data, so no type is shared (R13)."""
         from gui.tree_browser import comparison_builders
 
         comparison_set = MockComparisonSet(
             id=1, name="COM1", result_set_ids=[1, 2], result_types=["Drifts", "Forces"]
         )
 
-        assert comparison_builders.shared_result_types(comparison_set, None) == [
-            "Drifts",
-            "Forces",
-        ]
-        assert comparison_builders.shared_result_types(comparison_set, {}) == [
-            "Drifts",
-            "Forces",
-        ]
+        assert comparison_builders.shared_result_types(comparison_set, None) == []
+        assert comparison_builders.shared_result_types(comparison_set, {}) == []
 
-    def test_shared_result_types_ignores_result_sets_without_info(self):
-        """Result sets we know nothing about must not wipe out every type."""
+    def test_a_result_set_without_info_has_no_shared_types(self):
+        """A member set with no availability entry has no data, so it shares nothing (R13)."""
         from gui.tree_browser import comparison_builders
 
         comparison_set = MockComparisonSet(
@@ -365,7 +368,7 @@ class TestComparisonBuilders:
         )
         available = {1: {"Drifts"}}  # nothing known about result set 2
 
-        assert comparison_builders.shared_result_types(comparison_set, available) == ["Drifts"]
+        assert comparison_builders.shared_result_types(comparison_set, available) == []
 
     def test_section_is_skipped_when_a_result_set_lacks_the_data(self):
         """Joints section is not built when one result set has no joint data."""
@@ -595,3 +598,48 @@ class TestBrowserIntegration:
 
         # Tree should have items
         assert browser.tree.topLevelItemCount() > 0
+
+
+def _tree_lines(browser):
+    def walk(item, depth, out):
+        out.append("  " * depth + item.text(0))
+        for index in range(item.childCount()):
+            walk(item.child(index), depth + 1, out)
+        return out
+
+    lines = []
+    for index in range(browser.tree.topLevelItemCount()):
+        walk(browser.tree.topLevelItem(index), 0, lines)
+    return lines
+
+
+def test_result_sets_without_data_show_no_sections(qt_app):
+    """Owner decision (R13): the tree shows only sections with data."""
+    from gui.tree_browser import ResultsTreeBrowser
+
+    browser = ResultsTreeBrowser(project_id=1)
+    browser.populate_tree(
+        [MockResultSet(1, "DES", "NLTHA"), MockResultSet(2, "PUSH", "Pushover")],
+        [],
+        [],
+        available_result_types={1: set(), 2: set()},
+    )
+
+    lines = _tree_lines(browser)
+    assert "  DES" in lines and "  PUSH" in lines
+    for section in ("Envelopes", "Global", "Combined Responses", "Global Results"):
+        assert all(line.strip() != section for line in lines), section
+
+
+def test_only_the_global_types_with_data_are_listed(qt_app):
+    from gui.tree_browser import ResultsTreeBrowser
+
+    browser = ResultsTreeBrowser(project_id=1)
+    browser.populate_tree(
+        [MockResultSet(2, "PUSH", "Pushover")], [], [], available_result_types={2: {"Forces"}}
+    )
+
+    lines = [line.strip() for line in _tree_lines(browser)]
+    assert "Story Forces" in lines
+    assert "Story Drifts" not in lines
+    assert "Floor Displacements" not in lines

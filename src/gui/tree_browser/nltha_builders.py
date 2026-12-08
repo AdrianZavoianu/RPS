@@ -41,6 +41,33 @@ def add_result_set(
     )
     result_set_item.setExpanded(expand_first_path)
 
+    add_envelopes_section(browser, result_set_item, result_set, expand_first_path)
+
+    # Time-Series category (only show if data exists)
+    if browser._has_time_series_data(result_set.id):
+        timeseries_item = QTreeWidgetItem(result_set_item)
+        timeseries_item.setText(0, "Time-Series")
+        timeseries_item.setData(
+            0,
+            Qt.ItemDataRole.UserRole,
+            {"type": "category", "result_set_id": result_set.id, "category": "Time-Series"},
+        )
+        timeseries_item.setExpanded(False)
+
+        # Add Time-Series Global section
+        add_time_series_global_section(browser, timeseries_item, result_set.id)
+
+
+GLOBAL_ENVELOPE_TYPES = ("Drifts", "Accelerations", "Forces", "Displacements")
+
+
+def add_envelopes_section(
+    browser: "ResultsTreeBrowser",
+    result_set_item: QTreeWidgetItem,
+    result_set,
+    expand_first_path: bool,
+) -> None:
+    """Envelopes > Global, Elements and Joints of an NLTHA result set."""
     # Envelopes category
     envelopes_item = QTreeWidgetItem(result_set_item)
     envelopes_item.setText(0, "Envelopes")
@@ -51,6 +78,68 @@ def add_result_set(
     )
     envelopes_item.setExpanded(expand_first_path)
 
+    if any(browser._has_data_for(result_set.id, t) for t in GLOBAL_ENVELOPE_TYPES):
+        add_global_section(browser, envelopes_item, result_set, expand_first_path)
+
+    # Elements category
+    elements_item = QTreeWidgetItem(envelopes_item)
+    elements_item.setText(0, "Elements")
+    elements_item.setData(
+        0,
+        Qt.ItemDataRole.UserRole,
+        {
+            "type": "category_type",
+            "result_set_id": result_set.id,
+            "category": "Envelopes",
+            "category_type": "Elements",
+        },
+    )
+    elements_item.setExpanded(True)
+
+    add_walls_section(browser, elements_item, result_set.id)
+    add_columns_section(browser, elements_item, result_set.id)
+    add_braces_section(browser, elements_item, result_set.id)
+    add_beams_section(browser, elements_item, result_set.id)
+
+    if elements_item.childCount() == 0:
+        envelopes_item.removeChild(elements_item)
+
+    # Joints category
+    joints_item = QTreeWidgetItem(envelopes_item)
+    joints_item.setText(0, "Joints")
+    joints_item.setData(
+        0,
+        Qt.ItemDataRole.UserRole,
+        {
+            "type": "category_type",
+            "result_set_id": result_set.id,
+            "category": "Envelopes",
+            "category_type": "Joints",
+        },
+    )
+    joints_item.setExpanded(True)
+
+    add_soil_pressures_section(browser, joints_item, result_set.id)
+    add_vertical_displacements_section(browser, joints_item, result_set.id)
+    add_joint_reactions_section(browser, joints_item, result_set.id, category="Envelopes")
+    add_joint_drifts_section(browser, joints_item, result_set.id)
+    add_joint_accelerations_section(browser, joints_item, result_set.id)
+    add_joint_displacements_section(browser, joints_item, result_set.id)
+
+    if joints_item.childCount() == 0:
+        envelopes_item.removeChild(joints_item)
+
+    if envelopes_item.childCount() == 0:
+        result_set_item.removeChild(envelopes_item)
+
+
+def add_global_section(
+    browser: "ResultsTreeBrowser",
+    envelopes_item: QTreeWidgetItem,
+    result_set,
+    expand_first_path: bool,
+) -> None:
+    """Global story results and Combined Responses."""
     # Global Results
     global_item = QTreeWidgetItem(envelopes_item)
     global_item.setText(0, "Global")
@@ -113,7 +202,8 @@ def add_result_set(
             expand_first_path=False,
         )
 
-    # Combined Responses
+    # Combined Responses: drawn from whichever global types the set has
+    combined_item = QTreeWidgetItem(global_item)
     combined_item = QTreeWidgetItem(global_item)
     combined_item.setText(0, "Combined Responses")
     combined_item.setData(
@@ -127,68 +217,6 @@ def add_result_set(
             "direction": "",
         },
     )
-
-    # Elements category
-    elements_item = QTreeWidgetItem(envelopes_item)
-    elements_item.setText(0, "Elements")
-    elements_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "category_type",
-            "result_set_id": result_set.id,
-            "category": "Envelopes",
-            "category_type": "Elements",
-        },
-    )
-    elements_item.setExpanded(True)
-
-    add_walls_section(browser, elements_item, result_set.id)
-    add_columns_section(browser, elements_item, result_set.id)
-    add_braces_section(browser, elements_item, result_set.id)
-    add_beams_section(browser, elements_item, result_set.id)
-
-    if elements_item.childCount() == 0:
-        envelopes_item.removeChild(elements_item)
-
-    # Joints category
-    joints_item = QTreeWidgetItem(envelopes_item)
-    joints_item.setText(0, "Joints")
-    joints_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "category_type",
-            "result_set_id": result_set.id,
-            "category": "Envelopes",
-            "category_type": "Joints",
-        },
-    )
-    joints_item.setExpanded(True)
-
-    add_soil_pressures_section(browser, joints_item, result_set.id)
-    add_vertical_displacements_section(browser, joints_item, result_set.id)
-    add_joint_reactions_section(browser, joints_item, result_set.id, category="Envelopes")
-    add_joint_drifts_section(browser, joints_item, result_set.id)
-    add_joint_accelerations_section(browser, joints_item, result_set.id)
-    add_joint_displacements_section(browser, joints_item, result_set.id)
-
-    if joints_item.childCount() == 0:
-        envelopes_item.removeChild(joints_item)
-
-    # Time-Series category (only show if data exists)
-    if browser._has_time_series_data(result_set.id):
-        timeseries_item = QTreeWidgetItem(result_set_item)
-        timeseries_item.setText(0, "Time-Series")
-        timeseries_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {"type": "category", "result_set_id": result_set.id, "category": "Time-Series"},
-        )
-        timeseries_item.setExpanded(False)
-
-        # Add Time-Series Global section
-        add_time_series_global_section(browser, timeseries_item, result_set.id)
 
 
 def add_drifts_section(

@@ -21,25 +21,15 @@ def shared_result_types(
 
     A comparison is only meaningful when all sides carry the result type, so a
     type stored on the comparison set but missing from one of its result sets is
-    dropped here rather than rendered as an empty section.
-
-    Falls back to the stored list when no availability information is supplied
-    (same backward-compatible convention as ``_has_data_for``).
+    dropped here rather than rendered as an empty section. A result set without
+    availability information has no data (owner decision, plan R13).
     """
-    stored = list(comparison_set.result_types or [])
-    if not available_types_by_set:
-        return stored
-
+    available_types_by_set = available_types_by_set or {}
     result_set_ids = comparison_set.result_set_ids or []
-    known = [
-        available_types_by_set[rs_id]
-        for rs_id in result_set_ids
-        if available_types_by_set.get(rs_id)
-    ]
-    if not known:
-        return stored
-
-    return [rt for rt in stored if all(rt in types for types in known)]
+    if not result_set_ids:
+        return []
+    per_set = [available_types_by_set.get(rs_id, set()) for rs_id in result_set_ids]
+    return [rt for rt in comparison_set.result_types or [] if all(rt in t for t in per_set)]
 
 
 def add_comparison_set(

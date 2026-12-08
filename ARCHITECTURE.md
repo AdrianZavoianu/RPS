@@ -586,6 +586,11 @@ Results
       └─ Global/Elements/Joints → ComparisonResultView
 ```
 
+The tree shows only sections with data: a branch whose result type is not in the set's
+`available_result_types` (built from the caches) is not drawn, and a header left without
+children is removed. A set with no availability entry has no data. Pushover sets keep the
+"No X curves imported yet" placeholders, which point to the required import order.
+
 ### PDF Reports (`gui/reporting/`)
 - `ReportWindow` - Modal dialog with checkbox tree + A4 preview
 - `PDFGenerator` - High-quality PDF at 300 DPI

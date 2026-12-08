@@ -49,17 +49,11 @@ class ResultsTreeBrowser(QWidget):
         self.setup_ui()
 
     def _has_data_for(self, result_set_id: int, result_type: str) -> bool:
-        """Check if data exists for a given result type in a result set."""
-        if not self.available_result_types:
-            return True  # If no info provided, show all (backward compatibility)
+        """Whether the result set has data for the type; without availability it has none.
 
-        result_types_for_set = self.available_result_types.get(result_set_id, set())
-
-        # If no info for this result set, show all (backward compatibility)
-        if not result_types_for_set:
-            return True
-
-        return result_type in result_types_for_set
+        The tree shows only sections with data (owner decision, plan R13).
+        """
+        return result_type in self.available_result_types.get(result_set_id, set())
 
     def _has_time_series_data(self, result_set_id: int) -> bool:
         """Check if time series data exists for a result set."""
