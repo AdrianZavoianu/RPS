@@ -142,13 +142,10 @@ class ReportPageBuilder:
             and hasattr(section, "element_data")
             and section.element_data is not None
         ):
-            if section.result_type == "BeamRotations":
-                self._draw_beam_rotations_section(
-                    painter, x, current_y, width, total_height - title_h - title_gap, section
-                )
-            elif section.result_type == "ColumnRotations":
-                self._draw_column_rotations_section(
-                    painter, x, current_y, width, total_height - title_h - title_gap, section
+            if section.result_type in ("BeamRotations", "ColumnRotations"):
+                kind = "beam" if section.result_type == "BeamRotations" else "column"
+                self._draw_rotations_section(
+                    kind, painter, x, current_y, width, total_height - title_h - title_gap, section
                 )
             else:
                 self._draw_generic_element_section(
@@ -197,8 +194,9 @@ class ReportPageBuilder:
                 painter, x, current_y, width, remaining, section, is_pushover
             )
 
-    def _draw_beam_rotations_section(
+    def _draw_rotations_section(
         self,
+        kind: str,
         painter: QPainter,
         x: int,
         y: int,
@@ -206,7 +204,7 @@ class ReportPageBuilder:
         available_height: int,
         section,
     ) -> None:
-        """Draw beam rotations section with top 10 table and scatter plot of all data."""
+        """Draw a beam or column rotations section: top 10 table and scatter plot of all data."""
         element_data = section.element_data
         top_10_df = element_data["top_10"]
         load_cases = element_data["load_cases"]
@@ -215,46 +213,16 @@ class ReportPageBuilder:
         plot_data_min = element_data.get("plot_data_min", [])
 
         # Table for top 10 elements (by absolute average)
-        table_h = self._table_renderer.draw_beam_rotations_table(
-            painter, x, y, width, top_10_df, load_cases
+        table_h = self._table_renderer.draw_rotations_table(
+            kind, painter, x, y, width, top_10_df, load_cases
         )
         current_y = y + table_h + 8
 
         # Plot for all data (scatter) - pass both Max and Min data separately
         remaining = available_height - table_h - 12
         if remaining > 60:
-            self._plot_renderer.draw_beam_rotations_plot(
-                painter, x, current_y, width, remaining, plot_data_max, plot_data_min, stories
-            )
-
-    def _draw_column_rotations_section(
-        self,
-        painter: QPainter,
-        x: int,
-        y: int,
-        width: int,
-        available_height: int,
-        section,
-    ) -> None:
-        """Draw column rotations section with top 10 table and scatter plot of all data."""
-        element_data = section.element_data
-        top_10_df = element_data["top_10"]
-        load_cases = element_data["load_cases"]
-        stories = element_data.get("stories", [])
-        plot_data_max = element_data.get("plot_data_max", [])
-        plot_data_min = element_data.get("plot_data_min", [])
-
-        # Table for top 10 elements (by absolute average)
-        table_h = self._table_renderer.draw_column_rotations_table(
-            painter, x, y, width, top_10_df, load_cases
-        )
-        current_y = y + table_h + 8
-
-        # Plot for all data (scatter) - pass both Max and Min data separately
-        remaining = available_height - table_h - 12
-        if remaining > 60:
-            self._plot_renderer.draw_column_rotations_plot(
-                painter, x, current_y, width, remaining, plot_data_max, plot_data_min, stories
+            self._plot_renderer.draw_rotations_plot(
+                kind, painter, x, current_y, width, remaining, plot_data_max, plot_data_min, stories
             )
 
     def _draw_soil_pressures_section(

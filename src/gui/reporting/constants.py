@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from typing import Tuple
+
 # Colors for print (light background)
 PRINT_COLORS = {
     "text": "#1f2937",
@@ -31,3 +34,20 @@ PLOT_COLORS = (
 
 # Average line color - strong orange-red for light backgrounds
 AVERAGE_COLOR = "#c2410c"
+
+
+@dataclass(frozen=True)
+class RotationKind:
+    """What the beam and column rotation sections differ in, in both the preview and the PDF."""
+
+    header: str  # table header of the element column
+    name_column: str  # dataframe column holding the element name
+    tag_column: str  # dataframe column (and header) of the hinge or the direction
+    x_label: str
+    jitter_seeds: Tuple[int, int]  # numpy seeds for the Max and the Min scatter jitter
+
+
+ROTATION_KINDS = {
+    "beam": RotationKind("Beam", "Frame/Wall", "Hinge", "Beam Rotation [%]", (42, 43)),
+    "column": RotationKind("Column", "Column", "Dir", "Column Rotation [%]", (44, 45)),
+}

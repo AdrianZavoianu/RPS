@@ -163,8 +163,7 @@ def _record_preview(kind: str, element_data: dict) -> list:
 
     builder = ReportPageBuilder(ReportHeaderFooter(), ReportTableRenderer(), ReportPlotRenderer())
     painter = RecordingPainter()
-    draw = getattr(builder, f"_draw_{kind}_rotations_section")
-    draw(painter, 20, 40, 485, 330, _section(element_data))
+    builder._draw_rotations_section(kind, painter, 20, 40, 485, 330, _section(element_data))
     return painter.calls
 
 

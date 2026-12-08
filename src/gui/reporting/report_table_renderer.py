@@ -6,7 +6,10 @@ import pandas as pd
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPainter, QColor, QFont, QPen
 
-from .constants import PRINT_COLORS
+from .constants import PRINT_COLORS, ROTATION_KINDS
+
+# Width and character limit of the hinge (beam) or direction (column) column
+_PREVIEW_TAG_LAYOUT = {"beam": (28, 4), "column": (22, 3)}
 
 
 def joint_row_label(df, row_i: int, max_chars: int = 8) -> str:
@@ -108,10 +111,10 @@ class ReportTableRenderer:
 
         return total_h
 
-    def draw_beam_rotations_table(
-        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list
+    def draw_rotations_table(
+        self, kind: str, painter: QPainter, x: int, y: int, width: int, df, load_cases: list
     ) -> int:
-        """Draw beam rotations table showing top 10 elements by absolute average.
+        """Draw a beam or column rotations table: the top 10 elements by absolute average.
 
         Returns height used.
         """
@@ -122,7 +125,8 @@ class ReportTableRenderer:
         if max_rows == 0:
             return 0
 
-        # Columns: Frame/Wall | Story | Hinge | ALL Load Cases | Avg | Max | Min
+        # Columns: element | Story | hinge or direction | ALL Load Cases | Avg | Max | Min
+        spec = ROTATION_KINDS[kind]
         displayed_load_cases = load_cases
         num_load_cases = len(displayed_load_cases)
 
@@ -131,13 +135,13 @@ class ReportTableRenderer:
         num_summary = len(summary_cols)
 
         # Calculate column widths to fit within available width
-        elem_w = 36
+        name_w = 36
         story_w = 36
-        hinge_w = 28
+        tag_w, tag_chars = _PREVIEW_TAG_LAYOUT[kind]
         summary_w = 30  # For Avg, Max, Min columns
 
         # Calculate load case column width - ensure everything fits within width
-        fixed_cols_w = elem_w + story_w + hinge_w + (summary_w * num_summary)
+        fixed_cols_w = name_w + story_w + tag_w + (summary_w * num_summary)
         remaining_w = width - fixed_cols_w
         lc_w = max(24, remaining_w // num_load_cases) if num_load_cases > 0 else 24
 
@@ -150,12 +154,12 @@ class ReportTableRenderer:
         painter.setFont(QFont("Segoe UI", 5, QFont.Weight.DemiBold))
 
         cx = x
-        painter.drawText(cx, y, elem_w, header_h, Qt.AlignmentFlag.AlignCenter, "Beam")
-        cx += elem_w
+        painter.drawText(cx, y, name_w, header_h, Qt.AlignmentFlag.AlignCenter, spec.header)
+        cx += name_w
         painter.drawText(cx, y, story_w, header_h, Qt.AlignmentFlag.AlignCenter, "Story")
         cx += story_w
-        painter.drawText(cx, y, hinge_w, header_h, Qt.AlignmentFlag.AlignCenter, "Hinge")
-        cx += hinge_w
+        painter.drawText(cx, y, tag_w, header_h, Qt.AlignmentFlag.AlignCenter, spec.tag_column)
+        cx += tag_w
         for lc in displayed_load_cases:
             label = str(lc)[:4]  # Truncate to 4 chars
             painter.drawText(cx, y, lc_w, header_h, Qt.AlignmentFlag.AlignCenter, label)
@@ -178,19 +182,25 @@ class ReportTableRenderer:
             cx = x
 
             # Element name
-            elem_name = str(df["Frame/Wall"].iloc[row_i])[:5] if "Frame/Wall" in df.columns else ""
-            painter.drawText(cx, ry, elem_w, row_h, Qt.AlignmentFlag.AlignCenter, elem_name)
-            cx += elem_w
+            name = (
+                str(df[spec.name_column].iloc[row_i])[:5] if spec.name_column in df.columns else ""
+            )
+            painter.drawText(cx, ry, name_w, row_h, Qt.AlignmentFlag.AlignCenter, name)
+            cx += name_w
 
             # Story
             story = str(df["Story"].iloc[row_i])[:5] if "Story" in df.columns else ""
             painter.drawText(cx, ry, story_w, row_h, Qt.AlignmentFlag.AlignCenter, story)
             cx += story_w
 
-            # Hinge
-            hinge = str(df["Hinge"].iloc[row_i])[:4] if "Hinge" in df.columns else ""
-            painter.drawText(cx, ry, hinge_w, row_h, Qt.AlignmentFlag.AlignCenter, hinge)
-            cx += hinge_w
+            # Hinge or direction
+            tag = (
+                str(df[spec.tag_column].iloc[row_i])[:tag_chars]
+                if spec.tag_column in df.columns
+                else ""
+            )
+            painter.drawText(cx, ry, tag_w, row_h, Qt.AlignmentFlag.AlignCenter, tag)
+            cx += tag_w
 
             # Load case values
             for lc in displayed_load_cases:
@@ -218,142 +228,11 @@ class ReportTableRenderer:
         painter.drawRect(x, y, actual_table_w, total_h)
 
         # Vertical lines
-        cx = x + elem_w
+        cx = x + name_w
         painter.drawLine(cx, y, cx, y + total_h)
         cx += story_w
         painter.drawLine(cx, y, cx, y + total_h)
-        cx += hinge_w
-        painter.drawLine(cx, y, cx, y + total_h)
-        for _ in displayed_load_cases:
-            cx += lc_w
-            painter.drawLine(cx, y, cx, y + total_h)
-        # Summary column separators
-        for _ in range(num_summary - 1):  # -1 because last line is the border
-            cx += summary_w
-            painter.drawLine(cx, y, cx, y + total_h)
-
-        # Horizontal lines
-        for i in range(max_rows + 1):
-            ly = y + header_h + i * row_h
-            painter.drawLine(x, ly, x + actual_table_w, ly)
-
-        return total_h
-
-    def draw_column_rotations_table(
-        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list
-    ) -> int:
-        """Draw column rotations table showing top 10 elements by absolute average.
-
-        Returns height used.
-        """
-        row_h = 14
-        header_h = 16
-        max_rows = min(len(df), 10)
-
-        if max_rows == 0:
-            return 0
-
-        # Columns: Column | Story | Dir | ALL Load Cases | Avg | Max | Min
-        displayed_load_cases = load_cases
-        num_load_cases = len(displayed_load_cases)
-
-        # Determine which summary columns are present
-        summary_cols = [c for c in ["Avg", "Max", "Min"] if c in df.columns]
-        num_summary = len(summary_cols)
-
-        # Calculate column widths to fit within available width
-        col_w = 36
-        story_w = 36
-        dir_w = 22
-        summary_w = 30  # For Avg, Max, Min columns
-
-        # Calculate load case column width - ensure everything fits within width
-        fixed_cols_w = col_w + story_w + dir_w + (summary_w * num_summary)
-        remaining_w = width - fixed_cols_w
-        lc_w = max(24, remaining_w // num_load_cases) if num_load_cases > 0 else 24
-
-        # Recalculate actual table width used
-        actual_table_w = fixed_cols_w + (lc_w * num_load_cases)
-
-        # Header
-        painter.fillRect(x, y, width, header_h, QColor(PRINT_COLORS["header_bg"]))
-        painter.setPen(QColor(PRINT_COLORS["text"]))
-        painter.setFont(QFont("Segoe UI", 5, QFont.Weight.DemiBold))
-
-        cx = x
-        painter.drawText(cx, y, col_w, header_h, Qt.AlignmentFlag.AlignCenter, "Column")
-        cx += col_w
-        painter.drawText(cx, y, story_w, header_h, Qt.AlignmentFlag.AlignCenter, "Story")
-        cx += story_w
-        painter.drawText(cx, y, dir_w, header_h, Qt.AlignmentFlag.AlignCenter, "Dir")
-        cx += dir_w
-        for lc in displayed_load_cases:
-            label = str(lc)[:4]  # Truncate to 4 chars
-            painter.drawText(cx, y, lc_w, header_h, Qt.AlignmentFlag.AlignCenter, label)
-            cx += lc_w
-
-        # Draw dynamic summary columns
-        for col in summary_cols:
-            painter.drawText(cx, y, summary_w, header_h, Qt.AlignmentFlag.AlignCenter, col)
-            cx += summary_w
-
-        # Rows
-        painter.setFont(QFont("Segoe UI", 5))
-        for row_i in range(max_rows):
-            ry = y + header_h + row_i * row_h
-
-            if row_i % 2 == 1:
-                painter.fillRect(x, ry, width, row_h, QColor(PRINT_COLORS["row_alt"]))
-
-            painter.setPen(QColor(PRINT_COLORS["text"]))
-            cx = x
-
-            # Column name
-            col_name = str(df["Column"].iloc[row_i])[:5] if "Column" in df.columns else ""
-            painter.drawText(cx, ry, col_w, row_h, Qt.AlignmentFlag.AlignCenter, col_name)
-            cx += col_w
-
-            # Story
-            story = str(df["Story"].iloc[row_i])[:5] if "Story" in df.columns else ""
-            painter.drawText(cx, ry, story_w, row_h, Qt.AlignmentFlag.AlignCenter, story)
-            cx += story_w
-
-            # Direction (R2/R3)
-            direction = str(df["Dir"].iloc[row_i])[:3] if "Dir" in df.columns else ""
-            painter.drawText(cx, ry, dir_w, row_h, Qt.AlignmentFlag.AlignCenter, direction)
-            cx += dir_w
-
-            # Load case values
-            for lc in displayed_load_cases:
-                val = df[lc].iloc[row_i] if lc in df.columns else 0
-                if pd.isna(val):
-                    txt = "-"
-                else:
-                    txt = f"{val:.2f}"
-                painter.drawText(cx, ry, lc_w, row_h, Qt.AlignmentFlag.AlignCenter, txt)
-                cx += lc_w
-
-            # Summary columns
-            for col in summary_cols:
-                val = df[col].iloc[row_i] if col in df.columns else 0
-                if pd.isna(val):
-                    txt = "-"
-                else:
-                    txt = f"{val:.2f}"
-                painter.drawText(cx, ry, summary_w, row_h, Qt.AlignmentFlag.AlignCenter, txt)
-                cx += summary_w
-
-        # Border and grid - use actual_table_w to stay within bounds
-        total_h = header_h + max_rows * row_h
-        painter.setPen(QPen(QColor(PRINT_COLORS["border"]), 1))
-        painter.drawRect(x, y, actual_table_w, total_h)
-
-        # Vertical lines
-        cx = x + col_w
-        painter.drawLine(cx, y, cx, y + total_h)
-        cx += story_w
-        painter.drawLine(cx, y, cx, y + total_h)
-        cx += dir_w
+        cx += tag_w
         painter.drawLine(cx, y, cx, y + total_h)
         for _ in displayed_load_cases:
             cx += lc_w
