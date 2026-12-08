@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 
 from PyQt6.QtWidgets import QDialog, QVBoxLayout
-from PyQt6.QtCore import Qt
 
 from gui.styles import COLORS
 from gui.window_chrome import install_window_chrome

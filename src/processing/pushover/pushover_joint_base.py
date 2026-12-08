@@ -10,7 +10,6 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Set, Any
 
-import pandas as pd
 from sqlalchemy.orm import Session
 
 from database.models import (
@@ -107,7 +106,7 @@ class BasePushoverJointImporter(ABC):
 
             return stats
 
-        except Exception as e:
+        except Exception:
             self.session.rollback()
             logger.exception(f"{self.__class__.__name__} import failed")
             raise

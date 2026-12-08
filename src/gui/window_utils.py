@@ -4,7 +4,6 @@ Utility functions for window styling and platform-specific features.
 
 import logging
 import sys
-from PyQt6.QtCore import Qt
 
 logger = logging.getLogger(__name__)
 

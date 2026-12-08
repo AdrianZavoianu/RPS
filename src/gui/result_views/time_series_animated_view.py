@@ -10,22 +10,11 @@ import logging
 import math
 from dataclasses import dataclass
 from types import MethodType
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional
 
 import numpy as np
 from PyQt6.QtCore import QSize, Qt, QTimer
-from PyQt6.QtWidgets import (
-    QWidget,
-    QVBoxLayout,
-    QHBoxLayout,
-    QGridLayout,
-    QLabel,
-    QPushButton,
-    QSlider,
-    QFrame,
-    QSizePolicy,
-)
-from PyQt6.QtGui import QColor
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSlider, QFrame
 import pyqtgraph as pg
 
 from gui.styles import COLORS

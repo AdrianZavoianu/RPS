@@ -13,7 +13,6 @@ import pandas as pd
 from sqlalchemy.orm import Session
 
 from database.models import (
-    Project,
     ResultSet,
     Story,
     LoadCase,
@@ -179,7 +178,7 @@ class PushoverGlobalImporter:
             # Flush all pending records before building cache
             self._log_progress("Flushing data...", 90, 100)
             self.session.flush()
-            logger.info(f"Flushed all records to database")
+            logger.info("Flushed all records to database")
 
             # Build cache
             self._log_progress("Building cache...", 95, 100)
@@ -190,7 +189,7 @@ class PushoverGlobalImporter:
 
             return stats
 
-        except Exception as e:
+        except Exception:
             self.session.rollback()
             logger.exception("Pushover global import failed")
             raise
@@ -362,7 +361,7 @@ class PushoverGlobalImporter:
             result_set = ResultSet(
                 project_id=self.project_id,
                 name=self.result_set_name,
-                description=f"Pushover global results",
+                description="Pushover global results",
                 analysis_type="Pushover",
             )
             self.session.add(result_set)

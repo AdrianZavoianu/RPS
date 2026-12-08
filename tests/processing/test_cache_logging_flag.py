@@ -1,7 +1,6 @@
 """Ensure cache debug flag wiring does not break default behavior."""
 
 import importlib
-import os
 
 
 def test_cache_debug_flag_import(monkeypatch):

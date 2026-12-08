@@ -11,14 +11,7 @@ from typing import Any, Dict, Set
 
 import pandas as pd
 
-from database.models import (
-    BraceAxial,
-    Element,
-    ElementResultsCache,
-    LoadCase,
-    ResultCategory,
-    Story,
-)
+from database.models import BraceAxial, Element, ElementResultsCache, LoadCase, ResultCategory
 from processing.pushover.pushover_base_importer import BasePushoverImporter
 from processing.pushover.pushover_brace_parser import PushoverBraceParser
 

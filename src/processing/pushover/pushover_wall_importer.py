@@ -10,13 +10,12 @@ Note: This importer handles two element types:
 """
 
 import logging
-from typing import Dict, List, Set, Any
+from typing import Dict, Set, Any
 
 import pandas as pd
 
 from database.models import (
     Element,
-    Story,
     LoadCase,
     WallShear,
     QuadRotation,

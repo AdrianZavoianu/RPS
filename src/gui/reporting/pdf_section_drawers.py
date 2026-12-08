@@ -6,7 +6,7 @@ from typing import Callable
 
 import numpy as np
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor, QFont, QPen
+from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 
 from .constants import PRINT_COLORS
 from .paint_primitives import nice_ticks

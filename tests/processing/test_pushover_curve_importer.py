@@ -2,7 +2,7 @@
 
 import pytest
 from pathlib import Path
-from unittest.mock import MagicMock, patch, PropertyMock
+from unittest.mock import MagicMock, patch
 
 from processing.pushover.pushover_curve_importer import PushoverImporter
 from processing.pushover.pushover_curve_parser import PushoverCurveData
@@ -172,7 +172,7 @@ class TestImportPushoverFile:
 
                         with patch.object(Path, "exists", return_value=True):
                             importer = PushoverImporter(session)
-                            stats = importer.import_pushover_file(
+                            importer.import_pushover_file(
                                 file_path="test.xlsx",
                                 project_id=1,
                                 result_set_name="Push_Test",

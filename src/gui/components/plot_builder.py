@@ -1,7 +1,6 @@
 """Plot building utilities for PyQtGraph."""
 
 import pyqtgraph as pg
-from PyQt6.QtCore import Qt
 from config.result_config import ResultTypeConfig
 
 

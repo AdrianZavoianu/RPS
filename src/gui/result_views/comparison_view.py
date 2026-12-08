@@ -68,7 +68,7 @@ class ComparisonPlotWidget(QWidget):
 
         # Create external legend container on the right side
         legend_container = QWidget()
-        legend_container.setStyleSheet(f"background-color: transparent;")
+        legend_container.setStyleSheet("background-color: transparent;")
         legend_layout = QVBoxLayout(legend_container)
         legend_layout.setContentsMargins(12, 0, 0, 0)  # Add left padding
         legend_layout.setSpacing(8)
@@ -92,7 +92,7 @@ class ComparisonPlotWidget(QWidget):
         """Add a legend item to the external legend with rounded card style."""
         # Create rounded card-style legend item
         legend_item = QWidget()
-        legend_item.setStyleSheet(f"""
+        legend_item.setStyleSheet("""
             QWidget {{
                 background-color: #161b22;
                 border: 1px solid #2c313a;
@@ -464,8 +464,6 @@ class ComparisonResultView(QWidget):
             values = dataset.data[col].tolist()
 
             # Skip if all NaN
-            import pandas as pd
-
             if all(pd.isna(v) for v in values):
                 continue
 
@@ -491,9 +489,7 @@ class ComparisonResultView(QWidget):
             return
 
         import pyqtgraph as pg
-        from PyQt6.QtCore import Qt
         from gui.components.plot_builder import PlotBuilder
-        import pandas as pd
 
         # Get plot widget's main plot
         plot = self.plot._get_plot_from_container(self.plot.plot_container)
@@ -514,8 +510,6 @@ class ComparisonResultView(QWidget):
             result_set_name = series_data["name"]
 
             # Convert NaN to 0 for plotting
-            import pandas as pd
-
             numeric_values = [0.0 if pd.isna(v) else v for v in values]
 
             # Same colour the result set gets in the per-load-case grid

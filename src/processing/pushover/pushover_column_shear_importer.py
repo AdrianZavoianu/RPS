@@ -6,11 +6,11 @@ This version extends BasePushoverImporter for reduced code duplication.
 """
 
 import logging
-from typing import Dict, List, Set, Any
+from typing import Dict, Set, Any
 
 import pandas as pd
 
-from database.models import Element, Story, LoadCase, ColumnShear, ElementResultsCache
+from database.models import LoadCase, ColumnShear, ElementResultsCache
 from processing.pushover.pushover_base_importer import BasePushoverImporter
 from processing.pushover.pushover_column_shear_parser import PushoverColumnShearParser
 

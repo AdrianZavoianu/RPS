@@ -7,15 +7,7 @@ from types import MethodType
 from typing import Optional
 
 import numpy as np
-from PyQt6.QtWidgets import (
-    QWidget,
-    QVBoxLayout,
-    QHBoxLayout,
-    QGridLayout,
-    QLabel,
-    QFrame,
-    QSizePolicy,
-)
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QFrame, QSizePolicy
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
 import pandas as pd

@@ -2,10 +2,9 @@
 
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pandas as pd
-import pytest
 
 from processing.pushover.pushover_element_base import (
     PushoverElementBaseImporter,

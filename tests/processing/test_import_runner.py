@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 
 from processing.import_runner import merge_task_stats, run_import_tasks, task_sheets_available
 from processing.import_tasks import ImportTask

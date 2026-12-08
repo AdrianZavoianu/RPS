@@ -20,7 +20,6 @@ from datetime import datetime
 from typing import Dict, List
 
 from gui.components.export_selectors import ResultSetSelector, ResultTypeSelector
-from services.export.service import ExportService, ExportOptions
 from services.export.discovery import ExportDiscoveryService
 from services.data_access import DataAccessService
 from gui.design_tokens import FormStyles
@@ -545,7 +544,7 @@ class ComprehensiveExportDialog(QDialog):
     def _groupbox_style() -> str:
         """GroupBox style matching folder import dialog."""
         base = FormStyles.group_box()
-        extras = f"""
+        extras = """
             /* Remove black background for Export Options group */
             QGroupBox#exportOptionsGroup {{
                 background-color: transparent;

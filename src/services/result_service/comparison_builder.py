@@ -232,7 +232,7 @@ def build_element_comparison(
                         result_set_name=result_set_name,
                         values={},
                         has_data=False,
-                        warning=f"No data for element",
+                        warning="No data for element",
                     )
                 )
                 warnings.append(f"{result_set_name} has no data for this element")

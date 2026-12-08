@@ -2,7 +2,6 @@
 
 import pytest
 import pandas as pd
-from io import BytesIO
 from unittest.mock import patch, MagicMock
 
 from processing.pushover.pushover_curve_parser import PushoverParser, PushoverCurveData

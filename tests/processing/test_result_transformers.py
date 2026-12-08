@@ -4,7 +4,6 @@ import pytest
 import pandas as pd
 
 from processing.result_transformers import (
-    ResultTransformer,
     GenericResultTransformer,
     QuadRotationTransformer,
     MinAxialTransformer,

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import types
 
 from gui.controllers.project_controller import ProjectController
 

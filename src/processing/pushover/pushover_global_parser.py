@@ -7,7 +7,7 @@ Based on the approach from Old_scripts/ETPS/ETPS_Library/ETPS_Responses.py
 
 import pandas as pd
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import Optional
 import logging
 
 from processing.pushover.pushover_base_parser import BasePushoverParser

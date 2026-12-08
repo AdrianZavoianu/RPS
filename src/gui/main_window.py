@@ -131,10 +131,6 @@ class MainWindow(QMainWindow):
 
             pixmap = QPixmap.fromImage(image)
 
-            # Compute logical width from aspect ratio to avoid DPI cropping
-            aspect = pixmap.width() / pixmap.height() if pixmap.height() else 1.0
-            logical_width = int(target_logo_height * aspect)
-
             # HiDPI-aware scaling: scale in device pixels and set DPR on pixmap
             app = QApplication.instance()
             screen = app.primaryScreen() if app else None

@@ -20,7 +20,7 @@ import logging
 
 from sqlalchemy.orm import Session
 
-from database.models import Project, ResultSet, Story, LoadCase, Element
+from database.models import ResultSet, Story, LoadCase, Element
 
 logger = logging.getLogger(__name__)
 
@@ -115,7 +115,7 @@ class BasePushoverImporter(ABC):
             # Step 3: Flush all records
             self._log_progress("Flushing data...", 85, 100)
             self.session.flush()
-            logger.info(f"Flushed all records to database")
+            logger.info("Flushed all records to database")
 
             # Step 4: Build cache
             self._log_progress("Building cache...", 90, 100)
@@ -127,7 +127,7 @@ class BasePushoverImporter(ABC):
 
             return stats
 
-        except Exception as e:
+        except Exception:
             self.session.rollback()
             logger.exception(f"{self.__class__.__name__} import failed")
             raise

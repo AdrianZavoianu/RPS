@@ -4,7 +4,7 @@ import logging
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from services.export.service import ExportService
-from utils.error_handling import handle_worker_error, log_exception
+from utils.error_handling import handle_worker_error
 
 logger = logging.getLogger(__name__)
 
@@ -23,8 +23,6 @@ class ExportProjectExcelWorker(QThread):
 
     def run(self):
         try:
-            from services.export.service import ExportService
-
             export_service = ExportService(self.context, self.result_service)
 
             export_service.export_project_excel(self.options, progress_callback=self._emit_progress)

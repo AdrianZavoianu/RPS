@@ -8,7 +8,6 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QPushButton,
     QFileDialog,
     QComboBox,
     QMessageBox,
@@ -228,7 +227,7 @@ class PushoverImportDialog(QDialog):
         self.progress_bar.setVisible(True)
         self.status_text.clear()
 
-        self._log(f"Starting import...")
+        self._log("Starting import...")
         self._log(f"  File: {self.file_path.name}")
         self._log(f"  Result Set: {result_set_name}")
         self._log(f"  Base Story: {base_story}")

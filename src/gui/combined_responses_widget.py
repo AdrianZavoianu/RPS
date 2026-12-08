@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from types import MethodType
+from typing import TYPE_CHECKING
 
 import pandas as pd
 import pyqtgraph as pg
@@ -20,6 +21,9 @@ from gui.components.plot_factory import create_building_profile_plot
 from gui.maxmin_data_processor import MaxMinDataProcessor
 from gui.components.plot_builder import PlotBuilder
 from config.result_config import get_config
+
+if TYPE_CHECKING:
+    from services.result_service.models import MaxMinDataset
 
 
 class CombinedResponsesWidget(QWidget):

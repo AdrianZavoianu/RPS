@@ -146,8 +146,6 @@ class TestDataAccessService:
 
     def test_get_result_set_names(self, mock_session_factory):
         """Test getting result set names by IDs."""
-        mock_session = mock_session_factory.return_value
-
         mock_rs1 = MagicMock()
         mock_rs1.id = 1
         mock_rs1.name = "DES"

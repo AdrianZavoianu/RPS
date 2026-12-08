@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from typing import List, Optional
-from pathlib import Path
 import logging
 
 import numpy as np
 import pandas as pd
 from PyQt6.QtWidgets import QWidget
-from PyQt6.QtCore import Qt, QRectF, QMarginsF, QSizeF
+from PyQt6.QtCore import Qt, QRectF, QMarginsF
 from PyQt6.QtGui import (
     QPainter,
     QColor,

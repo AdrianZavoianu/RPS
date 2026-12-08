@@ -2,12 +2,11 @@
 
 import pytest
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.orm import sessionmaker
 
-from database.models import Base, Project, Story, ResultSet, GlobalResultsCache
+from database.models import Base, Project, Story, ResultSet
 from database.repositories.project import ProjectRepository
 from database.repositories.cache import CacheRepository
-from database.repositories.base import BaseRepository
 
 
 @pytest.fixture

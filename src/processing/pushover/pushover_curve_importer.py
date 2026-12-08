@@ -2,10 +2,9 @@
 
 import logging
 from pathlib import Path
-from typing import Optional
 from sqlalchemy.orm import Session
 
-from database.models import Project, ResultSet
+from database.models import ResultSet
 from database.repositories import ProjectRepository, ResultSetRepository
 from .pushover_curve_parser import PushoverParser
 from .pushover_transformer import PushoverTransformer

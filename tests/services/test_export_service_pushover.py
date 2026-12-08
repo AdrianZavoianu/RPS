@@ -10,7 +10,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from database.base import Base
-from database.models import PushoverCase, PushoverCurvePoint, ResultSet
+from database.models import PushoverCase, PushoverCurvePoint
 from database.repositories import ProjectRepository, ResultSetRepository
 from services.export.service import ExportService
 

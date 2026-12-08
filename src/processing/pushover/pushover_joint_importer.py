@@ -6,7 +6,7 @@ Stores Ux, Uy, Uz displacements for each joint directly in JointResultsCache.
 """
 
 import logging
-from typing import Dict, List, Set, Any
+from typing import Dict, List, Set
 
 import pandas as pd
 

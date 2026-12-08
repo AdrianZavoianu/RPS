@@ -4,7 +4,6 @@ These tests verify the project detail window components work correctly
 after the decomposition refactoring.
 """
 
-import pytest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 

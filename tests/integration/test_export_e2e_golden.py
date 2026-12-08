@@ -12,7 +12,7 @@ Uses minimal fixture data to verify:
 import pytest
 import json
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 import pandas as pd
 
 RESOURCES = Path(__file__).parent.parent / "resources"

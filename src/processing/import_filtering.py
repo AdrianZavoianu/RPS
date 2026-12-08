@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Iterable, Optional, Sequence, Set, Tuple
+from typing import Optional, Sequence, Set, Tuple
 
 import pandas as pd
 

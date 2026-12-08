@@ -23,13 +23,7 @@ import logging
 import pandas as pd
 from sqlalchemy.orm import Session
 
-from database.models import (
-    ResultSet,
-    Story,
-    LoadCase,
-    Element,
-    ElementResultsCache,
-)
+from database.models import Story, LoadCase, Element, ElementResultsCache
 from processing.pushover.pushover_base_importer import BasePushoverImporter
 
 logger = logging.getLogger(__name__)

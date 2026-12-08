@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Dict, List
 
 from database.session import get_catalog_session
 from database.catalog_repository import CatalogProjectRepository

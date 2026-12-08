@@ -244,7 +244,6 @@ class ElementDatasetProvider:
                     parts = rt.split("_", 1)
                     if len(parts) > 1:
                         chosen_direction = parts[1]
-                full_result_type = rt
                 break
 
         if not cache_entries:

@@ -198,7 +198,6 @@ class ProjectGridWidget(QWidget):
         created_label.setObjectName("cardFooterLabel")
         footer.addWidget(created_label)
 
-        created_at = data.get("created_at")
         created_value = QLabel(data.get("_formatted_created", ""))
         created_value.setObjectName("cardFooterValue")
         footer.addWidget(created_value)

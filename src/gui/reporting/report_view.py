@@ -413,7 +413,6 @@ class ReportView(QWidget):
     def _on_export_clicked(self) -> None:
         """Export to PDF file."""
         from PyQt6.QtWidgets import QFileDialog, QMessageBox
-        from pathlib import Path
         from datetime import datetime
 
         sections = self._get_sections_with_data()

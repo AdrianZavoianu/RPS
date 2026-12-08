@@ -9,7 +9,7 @@ to keep orchestration consistent.
 from __future__ import annotations
 
 import logging
-from typing import Callable, Dict, Iterable, Optional, Sequence
+from typing import Callable, Dict, Optional, Sequence
 
 from .import_tasks import ImportTask
 
