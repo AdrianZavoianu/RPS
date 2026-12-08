@@ -1,6 +1,5 @@
 """Contract tests with isolated synthetic payloads, not engineering fixtures."""
 
-from contextlib import contextmanager
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -297,14 +296,9 @@ def test_unit_evidence_and_importer_preserve_values(
     assert (config.unit, config.multiplier) == (display_unit, multiplier)
 
     added = []
-
-    @contextmanager
-    def session():
-        yield SimpleNamespace(add=added.append, commit=lambda: None)
-
     record = {"story_name": "L1", "load_case_name": "LC1", "direction": "X", field: 0.125}
     import_database_from_json(
-        SimpleNamespace(session=session),
+        SimpleNamespace(add=added.append),
         {"normalized_data": {table: [record]}},
         ImportMappings(
             project_id=1,

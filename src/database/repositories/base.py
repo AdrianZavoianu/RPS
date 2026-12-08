@@ -18,9 +18,10 @@ class BaseRepository(Generic[ModelT]):
         self.session = session
 
     def create(self, **kwargs) -> ModelT:
+        """Add and flush a new row; the operation that owns the write commits."""
         instance = self.model(**kwargs)
         self.session.add(instance)
-        self.session.commit()
+        self.session.flush()
         self.session.refresh(instance)
         return instance
 

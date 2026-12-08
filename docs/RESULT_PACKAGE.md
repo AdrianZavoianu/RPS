@@ -360,6 +360,9 @@ Package validation refusals stage a `refused` receipt before raising the origina
 `ValueError`; no project is created. If staging that refusal fails, the original
 message is preserved, the staging exception is chained, and an error is logged.
 Unreadable workbooks and database exceptions retain their existing failure path.
+Metadata and payload rows are written in one transaction, so a database
+exception leaves none of them; the project row and its catalog entry, created
+first, remain.
 If receipt building or staging fails after the database import commits, RPS
 raises `Import succeeded, but the receipt was not staged: <reason>` and does not
 emit the final success callback. It does not roll back an already committed

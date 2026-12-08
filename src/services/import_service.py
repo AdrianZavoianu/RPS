@@ -8,7 +8,7 @@ from typing import Callable, Optional
 
 import pandas as pd
 
-from services.exchange_receipt import RowCounts, configured_store, stage_import_receipt
+from services.exchange_receipt import configured_store, stage_import_receipt
 from services.import_models import ImportPreview, ImportProjectExcelOptions
 from services.import_database_json import (
     import_database_from_json as import_database_from_json_payload,
@@ -94,23 +94,27 @@ class ImportService:
             name=project_name, description=project_info.get("description", "")
         )
 
-        # Step 3: Import metadata (result sets, load cases, stories, elements)
-        if progress_callback:
-            progress_callback("Importing metadata...", 3, total_steps)
+        # Steps 3-7 share one transaction: a failure leaves no package rows behind.
+        with context.session() as session:
+            # Step 3: Import metadata (result sets, load cases, stories, elements)
+            if progress_callback:
+                progress_callback("Importing metadata...", 3, total_steps)
 
-        self._import_metadata(context, import_metadata)
+            self._import_context = import_metadata_tables(session, context.name, import_metadata)
 
-        # Step 4-7: Import complete database from IMPORT_DATA
-        if progress_callback:
-            progress_callback("Importing database...", 4, total_steps)
+            # Step 4-7: Import complete database from IMPORT_DATA
+            if progress_callback:
+                progress_callback("Importing database...", 4, total_steps)
 
-        rows = self._import_database_from_json(
-            context,
-            import_metadata,
-            lambda msg, curr, tot: (
-                progress_callback(msg, 4 + curr, total_steps) if progress_callback else None
-            ),
-        )
+            rows = import_database_from_json_payload(
+                session,
+                import_metadata,
+                self._import_context,
+                lambda msg, curr, tot: (
+                    progress_callback(msg, 4 + curr, total_steps) if progress_callback else None
+                ),
+            )
+            session.commit()
 
         if store is not None:
             try:
@@ -132,21 +136,3 @@ class ImportService:
             progress_callback("Import complete!", total_steps, total_steps)
 
         return context
-
-    def _import_metadata(self, context: ProjectContext, import_metadata: dict) -> None:
-        """Import metadata tables (result sets, load cases, stories, elements)."""
-        self._import_context = import_metadata_tables(context, import_metadata)
-
-    def _import_database_from_json(
-        self,
-        context: ProjectContext,
-        import_metadata: dict,
-        progress_callback: Optional[Callable] = None,
-    ) -> RowCounts:
-        """Import complete per-project database from JSON in IMPORT_DATA sheet."""
-        return import_database_from_json_payload(
-            context,
-            import_metadata,
-            self._import_context,
-            progress_callback,
-        )

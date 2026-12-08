@@ -109,6 +109,7 @@ def ensure_project_context(name: str, description: Optional[str] = None) -> Proj
         project_repo = ProjectRepository(session)
         if not project_repo.get_by_name(name):
             project_repo.create(name=name, description=description)
+            session.commit()
     finally:
         session.close()
 
