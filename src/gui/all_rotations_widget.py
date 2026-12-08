@@ -437,16 +437,6 @@ class AllRotationsWidget(QWidget):
     # Inspect readout helpers
     # ------------------------------------------------------------------
 
-    def _value_unit(self) -> str:
-        """Unit taken from the current x-axis label, e.g. 'Quad Rotation (%)' -> '%'."""
-        from gui.components.point_inspector import extract_unit
-
-        return extract_unit(self._x_label)
-
-    def _value_format(self) -> str:
-        """Deprecated format helper; use format_point_value or format_crosshair_template."""
-        return format_crosshair_template(self._x_label)
-
     def _build_payloads(self, story_data: pd.DataFrame, envelope: str) -> list:
         """One readout payload per row, in the row order used for the scatter arrays."""
         return build_row_payloads(

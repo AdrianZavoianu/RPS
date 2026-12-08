@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import (
 )
 
 from config.visual_config import series_color, ZERO_LINE_COLOR, STORY_PADDING_STANDARD
-from gui.components.plot_factory import create_building_profile_plot, set_plot_range
+from gui.components.plot_factory import create_building_profile_plot
 from gui.maxmin_data_processor import MaxMinDataProcessor
 from gui.components.plot_builder import PlotBuilder
 from config.result_config import get_config

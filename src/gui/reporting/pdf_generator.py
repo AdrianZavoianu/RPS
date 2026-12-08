@@ -29,15 +29,10 @@ from .pdf_section_drawers import PushoverSectionDrawer
 logger = logging.getLogger(__name__)
 
 
-# A4 dimensions in mm
-A4_WIDTH_MM = 210
-A4_HEIGHT_MM = 297
-
 # Page margins in mm
 PAGE_MARGIN_MM = 15
 HEADER_HEIGHT_MM = 9
 FOOTER_HEIGHT_MM = 10
-SECTION_SPACING_MM = 4
 
 
 class PDFGenerator:
@@ -167,33 +162,6 @@ class PDFGenerator:
                 page_number,
                 mm_to_px,
             )
-
-    def _render_page(
-        self,
-        painter: QPainter,
-        page_width: int,
-        page_height: int,
-        header_height: int,
-        footer_height: int,
-        page_number: int,
-        sections: list,
-        mm_to_px: float,
-    ) -> None:
-        """Render a single page."""
-        self._draw_header(painter, 0, 0, page_width, header_height, mm_to_px)
-
-        for y_offset, section_height, section in sections:
-            self._draw_section(painter, 0, y_offset, page_width, section_height, section, mm_to_px)
-
-        self._draw_footer(
-            painter,
-            0,
-            page_height - footer_height,
-            page_width,
-            footer_height,
-            page_number,
-            mm_to_px,
-        )
 
     def _draw_header(
         self, painter: QPainter, x: int, y: int, width: int, height: int, mm_to_px: float
@@ -671,54 +639,3 @@ class PDFGenerator:
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
             f"Page {page_number}",
         )
-
-    def _estimate_section_height(self, section, page_width: int, mm_to_px: float) -> int:
-        """Estimate the height needed for a section."""
-        title_h = int(5 * mm_to_px)
-        title_gap = int(2 * mm_to_px)
-
-        # Check for element results (beam/column rotations)
-        if (
-            section.category == "Element"
-            and hasattr(section, "element_data")
-            and section.element_data is not None
-        ):
-            # Table: top 10 rows
-            rows = min(len(section.element_data.get("top_10", [])), 10)
-            row_h = int(4 * mm_to_px)
-            header_h = int(5 * mm_to_px)
-            table_h = header_h + rows * row_h
-            # Plot
-            plot_h = int(40 * mm_to_px)
-            return title_h + title_gap + table_h + int(3 * mm_to_px) + plot_h
-
-        # Check for joint results (soil pressures)
-        if (
-            section.category == "Joint"
-            and hasattr(section, "joint_data")
-            and section.joint_data is not None
-        ):
-            # Table: top 10 rows
-            rows = min(len(section.joint_data.get("top_10", [])), 10)
-            row_h = int(4 * mm_to_px)
-            header_h = int(5 * mm_to_px)
-            table_h = header_h + rows * row_h
-            # Plot
-            plot_h = int(40 * mm_to_px)
-            return title_h + title_gap + table_h + int(3 * mm_to_px) + plot_h
-
-        # Standard global results
-        # Table height
-        table_h = 0
-        if hasattr(section, "dataset") and section.dataset is not None:
-            df = section.dataset.data
-            if df is not None and not df.empty:
-                num_rows = min(len(df), 20)
-                row_h = int(4 * mm_to_px)
-                header_h = int(5 * mm_to_px)
-                table_h = header_h + num_rows * row_h
-
-        # Plot height - minimum 50mm
-        plot_h = int(50 * mm_to_px)
-
-        return title_h + title_gap + table_h + int(2 * mm_to_px) + plot_h

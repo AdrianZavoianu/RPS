@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
 
 from PyQt6.QtWidgets import (
     QWidget,
@@ -48,16 +47,6 @@ class ContentArea:
     pushover_curve_view: PushoverCurveView
     time_series_view: TimeSeriesAnimatedView
     combined_responses_widget: CombinedResponsesWidget
-    # Reporting view placeholder - set by window.py after ReportView is created
-    _report_view_placeholder: Optional[QWidget] = None
-
-    def set_report_view(self, report_view: QWidget) -> None:
-        """Set the report view widget (called by window after creation)."""
-        self._report_view_placeholder = report_view
-
-    def get_report_view(self) -> Optional[QWidget]:
-        """Get the report view widget."""
-        return self._report_view_placeholder
 
     def hide_all(self) -> None:
         """Hide all views in the content area."""

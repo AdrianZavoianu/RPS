@@ -345,7 +345,6 @@ class ResultsTreeBrowser(QWidget):
                     "pushover_wall_result",
                     "pushover_quad_rotation_result",
                     "pushover_column_result",
-                    "pushover_beam_result",
                 ):
                     return item
 

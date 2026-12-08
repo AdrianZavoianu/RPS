@@ -34,8 +34,6 @@ logger = logging.getLogger(__name__)
 class ResultsTableWidget(QWidget):
     """Table widget for displaying results in tabular format."""
 
-    # Signal emitted when a load case column is clicked (column_name)
-    load_case_selected = pyqtSignal(str)
     # Signal emitted when selection changes (list of selected load cases)
     selection_changed = pyqtSignal(list)
     # Signals for hover effects
@@ -582,53 +580,6 @@ class ResultsTableWidget(QWidget):
             table.viewport().update()
 
         return False
-
-    def _apply_row_style(self, table, row):
-        """Apply style to a row based on selection and column selection state."""
-        from PyQt6.QtGui import QColor, QBrush
-
-        if row < 0 or row >= table.rowCount():
-            return
-
-        is_row_selected = row in self._selected_rows
-        selection_color = QColor("#1f2937")
-        col_select_color = QColor("#1a2a30")  # Subtle teal tint for column selection
-
-        for col in range(table.columnCount()):
-            item = table.item(row, col)
-            if not item:
-                continue
-
-            original_color = getattr(item, "_original_color", None)
-            if original_color is not None:
-                item.setForeground(original_color)
-
-            # Check if this column is selected
-            col_name = self._column_names[col] if col < len(self._column_names) else ""
-            is_col_selected = col_name in self._selected_load_cases
-
-            # Apply background overlay based on states (priority order)
-            if is_row_selected:
-                bg_color = selection_color
-            elif is_col_selected:
-                bg_color = col_select_color
-            else:
-                bg_color = None
-
-            if bg_color:
-                brush = QBrush(bg_color)
-                item.setBackground(brush)
-                item.setData(Qt.ItemDataRole.BackgroundRole, bg_color)
-            else:
-                item.setBackground(QBrush())
-                item.setData(Qt.ItemDataRole.BackgroundRole, None)
-
-            # Set bold for selected cells (column or row selection)
-            should_bold = is_col_selected or is_row_selected
-            item.setData(PerimeterBorderDelegate.BoldRole, should_bold)
-
-        # Force table to repaint this row
-        table.viewport().update()
 
     def _update_header_styling(self):
         """Update header styling to highlight selected columns."""

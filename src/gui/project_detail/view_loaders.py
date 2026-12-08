@@ -3,7 +3,6 @@
 from .loaders.standard import (
     load_standard_dataset,
     load_element_dataset,
-    load_joint_dataset,
     load_maxmin_dataset,
     load_element_maxmin_dataset,
 )
@@ -58,7 +57,6 @@ from .loaders.combined import load_combined_responses
 __all__ = [
     "load_standard_dataset",
     "load_element_dataset",
-    "load_joint_dataset",
     "load_maxmin_dataset",
     "load_element_maxmin_dataset",
     "load_all_rotations",

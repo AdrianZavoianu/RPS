@@ -615,93 +615,13 @@ class MaxMinDriftsWidget(QWidget):
             config.color_scheme,
         )
 
-    def _populate_axial_combined_table(
-        self, table, df, max_cols, min_cols, story_names, base_result_type, color_scheme: str
-    ):
-        """Populate a single table with both Max and Min axial values (no X/Y split)."""
-        self._table_builder.populate_axial_combined_table(
-            table,
-            df,
-            max_cols,
-            min_cols,
-            story_names,
-            base_result_type,
-            color_scheme,
-        )
-
-    def _hide_table_widget(self, table):
-        """Hide a table and its container (used for single-table layouts)."""
-        self._table_builder.hide_table_widget(table)
-
     def _show_table_widget(self, table, label_text: str = None):
         """Show a table and restore its container sizing."""
         self._table_builder.show_table_widget(table, label_text)
 
-    def _populate_single_table(
-        self,
-        table,
-        df,
-        cols,
-        story_names,
-        direction,
-        base_result_type: str,
-        color_scheme: str,
-        is_max,
-    ):
-        """Populate a single table (Min or Max) with color gradients on text."""
-        self._table_builder.populate_single_table(
-            table,
-            df,
-            cols,
-            story_names,
-            direction,
-            base_result_type,
-            color_scheme,
-            is_max,
-        )
-
-    def _calculate_row_average(self, values):
-        """Return the mean of valid numeric values, ignoring None/NaN."""
-        return self._data_processor.calculate_row_average(values)
-
-    def _create_average_item(self, value, base_result_type: str):
-        """Create a styled table item for the Average column."""
-        return self._table_builder.create_average_item(value, base_result_type)
-
-    def _compute_average_series(self, df: pd.DataFrame, columns: list[str], absolute: bool = False):
-        """Return a per-story average series for the provided columns."""
-        return self._data_processor.compute_average_series(df, columns, absolute)
-
-    def _resize_table_to_content(self, table):
-        """Resize table height to show all rows without scrolling."""
-        self._table_builder.resize_table_to_content(table)
-
-    def _add_legend_item(self, legend_layout, color: str, label: str, direction: str):
-        """Add an interactive legend item to the external legend."""
-        self._plot_builder.add_legend_item(
-            legend_layout,
-            color,
-            label,
-            on_toggle=lambda case: self.toggle_load_case_selection(case, direction),
-            on_hover=lambda case: self.hover_load_case(case, direction),
-            on_leave=lambda: self.clear_hover(direction),
-        )
-
-    def _add_static_legend_item(
-        self, legend_layout, color: str, label: str, pen_style: Qt.PenStyle
-    ):
-        """Add a non-interactive legend item (for aggregate lines like averages)."""
-        self._plot_builder.add_static_legend_item(legend_layout, color, label, pen_style)
-
     def _clear_legend(self, legend_layout):
         """Clear all items from the external legend."""
         self._plot_builder.clear_legend(legend_layout)
-
-    def _base_type_decimals(self, base_type: str) -> int:
-        return self._table_builder.base_type_decimals(base_type)
-
-    def _format_maxmin_number(self, value: float, base_type: str) -> str:
-        return self._table_builder.format_maxmin_number(value, base_type)
 
     def eventFilter(self, obj, event):
         """Handle hover effects and clicks for table rows."""

@@ -5,10 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 
-from PyQt6.QtCore import QThread
-from PyQt6.QtWidgets import QDialog
-
-from gui.components.import_dialog_base import BaseImportWorker, ImportDialogBase
 from gui.dialogs.import_.folder_import_dialog import FolderImportDialog
 from gui.dialogs.load_case.existing_data_conflict_dialog import ExistingDataConflictDialog
 from gui.dialogs.import_.pushover_import_dialog import PushoverImportDialog
@@ -78,47 +74,6 @@ def test_existing_data_conflict_dialog_applies_action_by_result_type(qt_app):
     assert resolution["LC2"]["Story Drifts"] == "keep"
     assert resolution["LC1"]["Story Forces"] == "replace"
     assert resolution["LC2"]["Story Forces"] == "replace"
-
-
-def test_worker_signal_emission_format(qt_app):
-    """Base worker emits progress with expected signature."""
-    worker = BaseImportWorker()
-    seen = {}
-
-    def on_progress(message, current, total):
-        seen["args"] = (message, current, total)
-
-    worker.progress.connect(on_progress)
-    worker._emit_progress("Scanning", 1, 4)
-
-    assert seen["args"] == ("Scanning", 1, 4)
-
-
-def test_progress_updates_reach_ui(qt_app):
-    """ImportDialogBase updates progress bar and log text."""
-
-    class DummyDialog(ImportDialogBase):
-        def _setup_specific_ui(self) -> None:
-            self._progress_bar, self._log_text, group = self._create_progress_section()
-            self._main_layout.addWidget(group)
-
-        def _on_browse(self) -> None:
-            pass
-
-        def _start_import(self) -> None:
-            pass
-
-    dialog = DummyDialog()
-    dialog._update_progress("Step 1", 1, 4)
-
-    assert dialog._progress_bar.value() == 25
-    assert "Step 1" in dialog._log_text.toPlainText()
-
-
-def test_import_dialog_base_inheritance():
-    """Base classes inherit Qt types."""
-    assert issubclass(ImportDialogBase, QDialog)
-    assert issubclass(BaseImportWorker, QThread)
 
 
 def test_pushover_import_dialog_validation(qt_app):

@@ -58,9 +58,3 @@ class MaxMinSelectionState:
 
     def clear_tables(self) -> None:
         self._table_rows.clear()
-
-    def clear_all(self) -> None:
-        for key in ("X", "Y"):
-            self.plot_items[key].clear()
-            self.selected_cases[key].clear()
-        self._table_rows.clear()

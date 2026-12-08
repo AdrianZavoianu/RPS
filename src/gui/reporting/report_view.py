@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (
     QApplication,
     QProgressBar,
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QTimer
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QCursor
 
 from gui.design_tokens import FormStyles
@@ -45,8 +45,6 @@ class ReportView(QWidget):
     └──────────────┴──────────────────────────────┘
          30%                    70%
     """
-
-    section_selection_changed = pyqtSignal()
 
     def __init__(
         self,
@@ -350,7 +348,6 @@ class ReportView(QWidget):
     def _on_tree_selection_changed(self) -> None:
         """Handle checkbox tree selection changes."""
         self._update_preview()
-        self.section_selection_changed.emit()
 
     def _update_preview(self) -> None:
         """Schedule a debounced preview update."""

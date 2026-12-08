@@ -89,45 +89,6 @@ def load_element_dataset(
         log_exception(exc, "Error loading element results")
 
 
-def load_joint_dataset(
-    window: "ProjectDetailWindow",
-    result_type: str,
-    result_set_id: int,
-    area: "ContentArea",
-) -> None:
-    """Load and display joint-level results (soil pressures, etc.)."""
-    try:
-        logger.debug(
-            "load_joint_dataset called: result_type=%s, result_set_id=%s, active_context=%s",
-            result_type,
-            result_set_id,
-            window.controller.get_active_context().value,
-        )
-
-        dataset, shorthand_mapping = window.view_controller.get_joint_view(
-            window.result_service, result_type, result_set_id
-        )
-
-        if not dataset:
-            area.standard_view.clear()
-            window.statusBar().showMessage("No data available for joint results")
-            return
-
-        area.content_title.setText(f"{dataset.meta.display_name}")
-        logger.debug("Passing mapping to standard_view: %s", shorthand_mapping is not None)
-        area.standard_view.set_dataset(dataset, shorthand_mapping=shorthand_mapping)
-
-        element_count = len(dataset.data.index)
-        window.statusBar().showMessage(
-            f"Loaded {element_count} foundation elements for {dataset.meta.display_name}"
-        )
-
-    except Exception as exc:
-        area.standard_view.clear()
-        window.statusBar().showMessage(f"Error loading joint results: {str(exc)}")
-        log_exception(exc, "Error loading data")
-
-
 def load_maxmin_dataset(
     window: "ProjectDetailWindow",
     result_set_id: int,

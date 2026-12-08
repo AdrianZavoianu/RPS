@@ -232,22 +232,6 @@ def test_context_menu_preserves_symbol_prefixed_result_set_names(qt_app, widgets
     assert emitted == [(71, name)]
 
 
-def test_load_case_checkbox_keeps_selection_and_accessible_name(qt_app, widgets):
-    from gui.dialogs.load_case.load_case_selection_dialog import LoadCaseItem
-
-    item = LoadCaseItem("TH ◆ X", ["fixture.xlsx"])
-    widgets.append(item)
-    emitted = []
-    item.toggled.connect(lambda *args: emitted.append(args))
-    item.checkbox.click()
-    assert not item.is_checked()
-    item.set_checked(True)
-    assert item.is_checked()
-    assert emitted == [("TH ◆ X", False), ("TH ◆ X", True)]
-    assert item.checkbox.text() == ""
-    assert item.checkbox.accessibleName() == "Include TH ◆ X"
-
-
 def test_noninteractive_icon_slot_renders_and_has_no_checkbox_behavior(qt_app, widgets):
     from gui.icons.qt_adapter import get_icon
     from gui.icons.widget import IconWidget

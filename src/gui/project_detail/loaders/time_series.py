@@ -33,11 +33,7 @@ def load_time_series_global(
         area.show_time_series()
 
         result_set_id = window.controller.selection.result_set_id
-        data_service = getattr(window, "data_service", None)
-        if data_service is None:
-            from services.data_access import DataAccessService
-
-            data_service = DataAccessService(window.context.session)
+        data_service = window.data_service
 
         # Use specified load case or fall back to first available
         if not load_case_name:

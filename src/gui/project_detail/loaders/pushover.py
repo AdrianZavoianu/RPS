@@ -11,22 +11,13 @@ if TYPE_CHECKING:
     from ..content import ContentArea
 
 
-def _get_data_service(window: "ProjectDetailWindow"):
-    data_service = getattr(window, "data_service", None)
-    if data_service is None:
-        from services.data_access import DataAccessService
-
-        data_service = DataAccessService(window.context.session)
-    return data_service
-
-
 def load_pushover_curve(window: "ProjectDetailWindow", case_name: str, area: "ContentArea") -> None:
     """Load and display a pushover curve."""
     try:
         # Hide other views and show the pushover curve area
         area.show_pushover_curve()
 
-        data_service = _get_data_service(window)
+        data_service = window.data_service
 
         case = data_service.get_pushover_case_by_name(
             window.project_id,
@@ -74,7 +65,7 @@ def load_all_pushover_curves(
         # Hide other views and show the pushover curve area
         area.show_pushover_curve()
 
-        data_service = _get_data_service(window)
+        data_service = window.data_service
 
         all_cases = data_service.get_pushover_cases(window.controller.selection.result_set_id)
 
