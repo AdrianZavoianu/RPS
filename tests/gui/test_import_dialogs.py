@@ -44,6 +44,50 @@ def test_folder_import_dialog_prescan(qt_app):
     assert dialog.select_none_lc_btn.isEnabled() is True
 
 
+def test_folder_import_requires_a_ticked_load_case(qt_app, tmp_path):
+    """Import stays disabled while no load case is ticked (no import-everything fallback)."""
+    with patch.object(FolderImportDialog, "_get_validation_context", return_value=None):
+        dialog = FolderImportDialog()
+        dialog.folder_path = tmp_path
+        dialog._excel_files = [tmp_path / "file1.xlsx"]
+        dialog.project_input.setText("Tower")
+        dialog.result_set_input.setText("DES")
+        dialog._on_scan_finished(
+            PrescanResult(
+                file_load_cases={"file1.xlsx": {"Story Drifts": ["DES_X", "DES_Y"]}},
+                files_scanned=1,
+            )
+        )
+        assert dialog.import_btn.isEnabled() is True
+
+        dialog._select_none_load_cases()
+        assert dialog.import_btn.isEnabled() is False
+
+        dialog.load_case_checkboxes["DES_Y"].setChecked(True)
+        assert dialog.import_btn.isEnabled() is True
+
+
+def test_folder_import_start_refuses_without_ticked_load_case(qt_app, tmp_path):
+    """start_import never launches a worker when nothing is ticked."""
+    with (
+        patch.object(FolderImportDialog, "_get_validation_context", return_value=None),
+        patch("gui.dialogs.import_.folder_import_dialog.ensure_project_context") as ensure_context,
+        patch("gui.dialogs.import_.folder_import_dialog.result_set_exists", return_value=False),
+    ):
+        ensure_context.return_value.name = "Tower"
+        dialog = FolderImportDialog()
+        dialog.folder_path = tmp_path
+        dialog._excel_files = [tmp_path / "file1.xlsx"]
+        dialog.project_input.setText("Tower")
+        dialog.result_set_input.setText("DES")
+
+        dialog.start_import()
+
+    assert dialog.import_worker is None
+    assert "Tick at least one load case" in dialog.log_output.toPlainText()
+    assert dialog.import_btn.isEnabled() is True
+
+
 def test_existing_data_conflict_dialog_returns_result_type_resolution(qt_app):
     """Existing data conflicts can be resolved per load case and result type."""
     dialog = ExistingDataConflictDialog({"LC1": {"Story Drifts", "Story Forces"}})

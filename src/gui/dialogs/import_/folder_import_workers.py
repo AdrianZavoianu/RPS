@@ -81,9 +81,8 @@ class FolderImportWorker(QThread):
         context: ProjectContext,
         folder_path: Path,
         result_set_name: str,
+        selected_load_cases: Set[str],
         result_types: Optional[Sequence[str]] = None,
-        use_enhanced: bool = False,
-        selected_load_cases: Optional[Set[str]] = None,
         conflict_resolution: Optional[Dict[str, Dict[str, Optional[str]]]] = None,
         prescan_result: Optional[PrescanResult] = None,
         existing_data_resolution: Optional[Dict[str, Dict[str, str]]] = None,
@@ -93,7 +92,6 @@ class FolderImportWorker(QThread):
         self.folder_path = folder_path
         self.result_set_name = result_set_name
         self.result_types = list(result_types) if result_types else None
-        self.use_enhanced = use_enhanced
         self.selected_load_cases = selected_load_cases
         self.conflict_resolution = conflict_resolution
         self.prescan_result = prescan_result
@@ -111,59 +109,38 @@ class FolderImportWorker(QThread):
                     "project": self.context.name,
                     "result_set": self.result_set_name,
                     "folder": str(self.folder_path),
-                    "enhanced": self.use_enhanced,
+                    "load_cases": len(self.selected_load_cases),
                 },
             )
-            if self.use_enhanced:
-                from processing.folder_importer import EnhancedFolderImporter
+            from processing.folder_importer import EnhancedFolderImporter
 
-                importer = EnhancedFolderImporter(
-                    folder_path=str(self.folder_path),
-                    project_name=self.context.name,
-                    result_set_name=self.result_set_name,
-                    result_types=self.result_types,
-                    session_factory=self._session_factory,
-                    progress_callback=self._on_progress,
-                    selected_load_cases=self.selected_load_cases,
-                    conflict_resolution=self.conflict_resolution,
-                    prescan_result=self.prescan_result,
-                    existing_data_resolution=self.existing_data_resolution,
-                )
-                stats = importer.import_all()
-                if hasattr(importer, "result_set_id"):
-                    self.result_set_id = importer.result_set_id
-                    stats["result_set_id"] = importer.result_set_id
-                self.finished.emit(stats)
-            else:
-                from processing.folder_importer import FolderImporter
-
-                importer = FolderImporter(
-                    folder_path=str(self.folder_path),
-                    project_name=self.context.name,
-                    result_set_name=self.result_set_name,
-                    result_types=self.result_types,
-                    session_factory=self._session_factory,
-                    progress_callback=self._on_progress,
-                    file_summaries=(
-                        self.prescan_result.file_summaries if self.prescan_result else None
-                    ),
-                )
-                stats = importer.import_all()
-                if hasattr(importer, "result_set_id"):
-                    self.result_set_id = importer.result_set_id
-                    stats["result_set_id"] = importer.result_set_id
-                self.finished.emit(stats)
-                logger.info(
-                    "Folder import worker finished",
-                    extra={
-                        "event": "import.folder.complete",
-                        "project": self.context.name,
-                        "result_set": self.result_set_name,
-                        "files_processed": stats.get("files_processed"),
-                        "files_total": stats.get("files_total"),
-                        "errors": len(stats.get("errors") or []),
-                    },
-                )
+            importer = EnhancedFolderImporter(
+                folder_path=str(self.folder_path),
+                project_name=self.context.name,
+                result_set_name=self.result_set_name,
+                result_types=self.result_types,
+                session_factory=self._session_factory,
+                progress_callback=self._on_progress,
+                selected_load_cases=self.selected_load_cases,
+                conflict_resolution=self.conflict_resolution,
+                prescan_result=self.prescan_result,
+                existing_data_resolution=self.existing_data_resolution,
+            )
+            stats = importer.import_all()
+            # Absent when nothing was imported; the caller then refreshes every cache.
+            self.result_set_id = stats.get("result_set_id")
+            self.finished.emit(stats)
+            logger.info(
+                "Folder import worker finished",
+                extra={
+                    "event": "import.folder.complete",
+                    "project": self.context.name,
+                    "result_set": self.result_set_name,
+                    "files_processed": stats.get("files_processed"),
+                    "files_total": stats.get("files_total"),
+                    "errors": len(stats.get("errors") or []),
+                },
+            )
         except Exception as exc:  # pragma: no cover - UI feedback
             logger.exception(
                 "Folder import worker failed",

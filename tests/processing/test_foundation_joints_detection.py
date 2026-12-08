@@ -474,16 +474,17 @@ def test_prescan_detects_without_fou_and_reads_uppercase_manual_only_file(tmp_pa
 def test_folder_imports_vertical_displacements_when_only_requested_type(tmp_path, in_memory_engine):
     from sqlalchemy.orm import sessionmaker
     from database.models import VerticalDisplacement
-    from processing.folder_importer import FolderImporter
+    from processing.folder_importer import EnhancedFolderImporter
 
     _write_foundation_workbook(tmp_path / "foundation.xlsx")
     sessions = sessionmaker(bind=in_memory_engine)
-    importer = FolderImporter(
+    importer = EnhancedFolderImporter(
         folder_path=str(tmp_path),
         project_name="Foundation",
         result_set_name="DES",
         result_types=["Vertical Displacements"],
         session_factory=sessions,
+        selected_load_cases={"EQ_X"},
     )
     stats = importer.import_all()
     assert stats["errors"] == []

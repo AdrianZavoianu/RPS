@@ -250,7 +250,7 @@ Registration: `TRANSFORMERS['Drifts_X'] = DriftTransformer()`
 ### Standard Import
 1. User selects folder → `FolderImportDialog`
 2. Scan files → `ImportPreparationService` (parallel with ThreadPoolExecutor)
-3. User selects cases → resolve conflicts
+3. User ticks load cases (Import stays disabled until at least one is ticked) → resolve conflicts
 4. Import → `EnhancedFolderImporter` → `ExcelParser` → `TRANSFORMERS`
 5. Build cache → `DataImporter._build_cache()`
 

@@ -562,6 +562,7 @@ class FolderImportDialog(QDialog):
             checkbox = QCheckBox(lc)
             checkbox.setChecked(True)  # Default: all selected
             checkbox.setStyleSheet(checkbox_style)
+            checkbox.toggled.connect(lambda _checked: self.update_import_button())
 
             self.load_case_layout.addWidget(checkbox)
             self.load_case_checkboxes[lc] = checkbox
@@ -592,6 +593,8 @@ class FolderImportDialog(QDialog):
 
     def update_import_button(self) -> None:
         """Enable/disable the import button based on current inputs."""
+        if self.import_worker is not None or self.import_stats is not None:
+            return  # importing, or the button has become Close
         project_name = self.project_input.text().strip()
 
         is_new_mode = self.rb_new.isChecked()
@@ -605,8 +608,8 @@ class FolderImportDialog(QDialog):
         has_project = bool(project_name)
         has_result_set = bool(result_set_name)
         scan_complete = self.scan_worker is None  # Scanning is not in progress
+        has_load_cases = bool(self._get_selected_load_cases())
 
-        validation_message = ""
         is_valid = True
 
         # Check for duplicate result set if creating new
@@ -620,6 +623,7 @@ class FolderImportDialog(QDialog):
             and has_files
             and has_project
             and has_result_set
+            and has_load_cases
             and is_valid
             and scan_complete
         )
@@ -702,40 +706,35 @@ class FolderImportDialog(QDialog):
             self.log_output.append("- Result types: all supported sheets")
         self.log_output.append(f"- Processing {len(self._excel_files)} file(s)...")
 
-        # Get selected load cases from inline UI
         selected_load_cases = self._get_selected_load_cases()
-        use_enhanced = len(selected_load_cases) > 0  # Use enhanced if load cases are selected
+        if not selected_load_cases:
+            self.log_output.append("- Tick at least one load case before importing.")
+            self._set_controls_enabled(True)
+            self.progress_label.setText("Ready to import")
+            return
+        self.log_output.append(f"- {len(selected_load_cases)} load case(s) selected")
+
+        # Check for conflicts and resolve if needed
+        conflict_resolution = self._handle_conflicts(selected_load_cases)
+        if conflict_resolution is None:
+            # User cancelled conflict resolution
+            self.log_output.append("- Import cancelled by user")
+            self._set_controls_enabled(True)
+            return
 
         existing_data_resolution = None
-        if use_enhanced:
-            self.log_output.append(
-                f"- Enhanced import: {len(selected_load_cases)} load case(s) selected"
+        if not is_new_mode:
+            existing_data_resolution = self._handle_existing_data_conflicts(
+                context, result_set_name, selected_load_cases
             )
-
-            # Check for conflicts and resolve if needed
-            conflict_resolution = self._handle_conflicts(selected_load_cases)
-            if conflict_resolution is None:
+            if existing_data_resolution is None:
                 # User cancelled conflict resolution
                 self.log_output.append("- Import cancelled by user")
                 self._set_controls_enabled(True)
                 return
 
-            if not is_new_mode:
-                existing_data_resolution = self._handle_existing_data_conflicts(
-                    context, result_set_name, selected_load_cases
-                )
-                if existing_data_resolution is None:
-                    # User cancelled conflict resolution
-                    self.log_output.append("- Import cancelled by user")
-                    self._set_controls_enabled(True)
-                    return
-        else:
-            self.log_output.append("- Standard import: all load cases will be imported")
-            selected_load_cases = None
-            conflict_resolution = None
-
         prescan_result = self._prescan_result
-        if use_enhanced and prescan_result is None:
+        if prescan_result is None:
             self.log_output.append(
                 "- Load case scan missing; importer will perform a fresh prescan."
             )
@@ -745,7 +744,6 @@ class FolderImportDialog(QDialog):
             folder_path=self.folder_path,
             result_set_name=result_set_name,
             result_types=self.result_types,
-            use_enhanced=use_enhanced,
             selected_load_cases=selected_load_cases,
             conflict_resolution=conflict_resolution,
             prescan_result=prescan_result,

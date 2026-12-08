@@ -31,6 +31,7 @@ def _build_workers():
             context=_DummyContext(),
             folder_path=Path("C:/tmp"),
             result_set_name="DES",
+            selected_load_cases={"LC1"},
         ),
         TimeHistoryPrescanWorker(Path("C:/tmp")),
         TimeHistoryImportWorker(
