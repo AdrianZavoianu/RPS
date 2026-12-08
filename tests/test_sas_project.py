@@ -18,6 +18,7 @@ from types import SimpleNamespace
 import pytest
 
 from rps_sas_hub import ACTIVATE_TIMEOUT, HubClient, HubUnavailable, body_sha256, hub_mac
+import rps_sas_launch
 from rps_sas_launch import NeedsInput, read_json, validate_contract
 from rps_sas_project import identify, read_context, verify_target
 from tests.services.test_exchange_receipt import files_under
@@ -231,12 +232,24 @@ def test_target_must_still_be_what_the_locator_opens(data_root, tmp_path, change
         verify_target(launch)
 
 
-def test_readiness_states_and_direct_stop(data_root, tmp_path):
+def test_readiness_states_and_direct_stop(data_root, tmp_path, monkeypatch):
     path = make_context(tmp_path / "state", data_root)
     assert readiness(path)["state"] == "starting"
     launch = read_context(path)
     launch.write(launch.report("running", target=TARGET))
     assert readiness(path)["target"] == TARGET
+    # A read refused during the window's rename (\\wsl.localhost) is retried.
+    refusals = iter([PermissionError("renaming"), PermissionError("renaming")])
+    original = rps_sas_launch.read_json
+
+    def flaky(file):
+        if file.name == "state.json" and (refusal := next(refusals, None)):
+            raise refusal
+        return original(file)
+
+    monkeypatch.setattr(rps_sas_launch, "read_json", flaky)
+    assert read_context(path).readiness()["target"] == TARGET
+    monkeypatch.undo()
     other = {"kind": "rps.project", "id_or_digest": "other"}
     launch.write(launch.report("running", target=other))
     assert readiness(path)["state"] == "failed"

@@ -77,7 +77,8 @@ editor lease, binds the data root as both data and state (its settings and logs,
 a standalone start of it) and opens the standalone `ProjectDetailWindow`, editable.
 Every RPS edit commits at once, so readiness stays Running across edits; it reports
 `needs-input` once the loaded slug no longer observes as the target. Readiness state
-lives beside SAS's context in `rps-ui/<instance_id>/`. Stop is SAS Down with the
+lives beside SAS's context in `rps-ui/<instance_id>/`; on that
+`\\wsl.localhost` share a read refused during the window's rename is retried. Stop is SAS Down with the
 same close guards as a job window. The window is destroyed before the QApplication.
 
 Editor lease (`utils/editor_lease.py`): `<data root>\.rps-editor.lock`, an OS file

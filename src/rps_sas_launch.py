@@ -241,9 +241,20 @@ class Launch:
         )
         temporary.replace(self.state_dir / "state.json")
 
+    def read_state(self) -> dict:
+        for attempt in range(5):
+            try:
+                return read_json(self.state_dir / "state.json")
+            except PermissionError:
+                # A project launch keeps this folder on \\wsl.localhost, where a read
+                # during the window's rename is refused; the next read sees the new file.
+                if attempt == 4:
+                    raise
+                time.sleep(0.05)
+
     def readiness(self) -> dict:
         try:
-            state = read_json(self.state_dir / "state.json")
+            state = self.read_state()
             report = state["report"]
             validate_contract(report, "sas.readiness.v1")
             if (
