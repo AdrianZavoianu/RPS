@@ -7,6 +7,7 @@ This module contains functions to build tree sections for NLTHA
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QTreeWidgetItem
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, List
 
 from gui.tree_browser.element_builders import add_brace_axials_section
@@ -397,7 +398,9 @@ def add_walls_section(
         add_quad_rotations_section(browser, walls_parent, result_set_id, quad_elements)
 
     if has_shear_hinges:
-        add_wall_shear_hinges_section(browser, walls_parent, result_set_id, wall_elements)
+        add_hinge_displacements_section(
+            browser, walls_parent, result_set_id, wall_elements, "WallShearHinges"
+        )
 
 
 def add_shears_section(
@@ -581,23 +584,53 @@ def add_quad_rotations_section(
         )
 
 
-def add_wall_shear_hinges_section(
+@dataclass(frozen=True)
+class _HingeFamily:
+    label: str
+    parent_type: str
+    all_type: str
+    all_result_type: str
+    empty_text: str
+
+
+HINGE_FAMILIES = {
+    # Wall U2 plastic shear-hinge and brace U1 plastic axial-hinge displacements
+    "WallShearHinges": _HingeFamily(
+        "Wall Shear Hinges",
+        "wall_result_type_parent",
+        "all_wall_shear_hinge_displacements",
+        "AllWallShearHingeDisplacements",
+        "No walls found",
+    ),
+    "BraceAxialHinges": _HingeFamily(
+        "Axial Hinges",
+        "brace_result_type_parent",
+        "all_brace_axial_hinge_displacements",
+        "AllBraceAxialHingeDisplacements",
+        "No braces found",
+    ),
+}
+
+
+def add_hinge_displacements_section(
     browser: "ResultsTreeBrowser",
     parent_item: QTreeWidgetItem,
     result_set_id: int,
-    wall_elements: List,
+    elements: List,
+    result_type: str,
 ) -> None:
-    """Add wall-only U2 plastic shear-hinge displacement views."""
+    """Hinge displacements: all-element plot, then Displacement / Max-Min per element."""
+    family = HINGE_FAMILIES[result_type]
     hinges_parent = QTreeWidgetItem(parent_item)
-    hinges_parent.setText(0, "Wall Shear Hinges")
+    hinges_parent.setText(0, family.label)
     hinges_parent.setData(
         0,
         Qt.ItemDataRole.UserRole,
         {
-            "type": "wall_result_type_parent",
+            "type": family.parent_type,
             "result_set_id": result_set_id,
             "category": "Envelopes",
-            "result_type": "WallShearHinges",
+            "result_type": result_type,
         },
     )
     hinges_parent.setExpanded(True)
@@ -608,24 +641,24 @@ def add_wall_shear_hinges_section(
         0,
         Qt.ItemDataRole.UserRole,
         {
-            "type": "all_wall_shear_hinge_displacements",
+            "type": family.all_type,
             "result_set_id": result_set_id,
             "category": "Envelopes",
-            "result_type": "AllWallShearHingeDisplacements",
+            "result_type": family.all_result_type,
             "element_id": -1,
         },
     )
 
-    if not wall_elements:
+    if not elements:
         placeholder = QTreeWidgetItem(hinges_parent)
-        placeholder.setText(0, "No walls found")
+        placeholder.setText(0, family.empty_text)
         placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
         return
 
-    for element in wall_elements:
-        wall_item = QTreeWidgetItem(hinges_parent)
-        wall_item.setText(0, f"{element.name}")
-        wall_item.setData(
+    for element in elements:
+        element_item = QTreeWidgetItem(hinges_parent)
+        element_item.setText(0, f"{element.name}")
+        element_item.setData(
             0,
             Qt.ItemDataRole.UserRole,
             {
@@ -636,9 +669,9 @@ def add_wall_shear_hinges_section(
                 "element_name": element.name,
             },
         )
-        wall_item.setExpanded(True)
+        element_item.setExpanded(True)
 
-        displacement_item = QTreeWidgetItem(wall_item)
+        displacement_item = QTreeWidgetItem(element_item)
         displacement_item.setText(0, "Displacement")
         displacement_item.setData(
             0,
@@ -647,13 +680,13 @@ def add_wall_shear_hinges_section(
                 "type": "result_type",
                 "result_set_id": result_set_id,
                 "category": "Envelopes",
-                "result_type": "WallShearHinges",
+                "result_type": result_type,
                 "direction": "Displacement",
                 "element_id": element.id,
             },
         )
 
-        maxmin_item = QTreeWidgetItem(wall_item)
+        maxmin_item = QTreeWidgetItem(element_item)
         maxmin_item.setText(0, "Max/Min")
         maxmin_item.setData(
             0,
@@ -662,7 +695,7 @@ def add_wall_shear_hinges_section(
                 "type": "maxmin_results",
                 "result_set_id": result_set_id,
                 "category": "Envelopes",
-                "result_type": "MaxMinWallShearHinges",
+                "result_type": f"MaxMin{result_type}",
                 "element_id": element.id,
             },
         )
@@ -1049,93 +1082,8 @@ def add_braces_section(
     if has_axials:
         add_brace_axials_section(browser, braces_parent, result_set_id, brace_elements)
     if has_axial_hinges:
-        add_brace_axial_hinges_section(browser, braces_parent, result_set_id, brace_elements)
-
-
-def add_brace_axial_hinges_section(
-    browser: "ResultsTreeBrowser",
-    parent_item: QTreeWidgetItem,
-    result_set_id: int,
-    brace_elements: List,
-) -> None:
-    """Add brace-only U1 plastic axial-hinge displacement views."""
-    hinges_parent = QTreeWidgetItem(parent_item)
-    hinges_parent.setText(0, "Axial Hinges")
-    hinges_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "brace_result_type_parent",
-            "result_set_id": result_set_id,
-            "category": "Envelopes",
-            "result_type": "BraceAxialHinges",
-        },
-    )
-    hinges_parent.setExpanded(True)
-
-    all_item = QTreeWidgetItem(hinges_parent)
-    all_item.setText(0, "All Displacements")
-    all_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "all_brace_axial_hinge_displacements",
-            "result_set_id": result_set_id,
-            "category": "Envelopes",
-            "result_type": "AllBraceAxialHingeDisplacements",
-            "element_id": -1,
-        },
-    )
-
-    if not brace_elements:
-        placeholder = QTreeWidgetItem(hinges_parent)
-        placeholder.setText(0, "No braces found")
-        placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
-        return
-
-    for element in brace_elements:
-        brace_item = QTreeWidgetItem(hinges_parent)
-        brace_item.setText(0, f"{element.name}")
-        brace_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "element_parent",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "element_id": element.id,
-                "element_name": element.name,
-            },
-        )
-        brace_item.setExpanded(True)
-
-        displacement_item = QTreeWidgetItem(brace_item)
-        displacement_item.setText(0, "Displacement")
-        displacement_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "result_type",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "result_type": "BraceAxialHinges",
-                "direction": "Displacement",
-                "element_id": element.id,
-            },
-        )
-
-        maxmin_item = QTreeWidgetItem(brace_item)
-        maxmin_item.setText(0, "Max/Min")
-        maxmin_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "maxmin_results",
-                "result_set_id": result_set_id,
-                "category": "Envelopes",
-                "result_type": "MaxMinBraceAxialHinges",
-                "element_id": element.id,
-            },
+        add_hinge_displacements_section(
+            browser, braces_parent, result_set_id, brace_elements, "BraceAxialHinges"
         )
 
 
