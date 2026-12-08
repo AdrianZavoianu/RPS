@@ -1,8 +1,8 @@
-"""Foundation and joint import helpers (soil pressures, vertical displacements)."""
+"""Foundation and joint imports: soil pressures, vertical displacements and the joint tables."""
 
 from __future__ import annotations
 
-from typing import Dict, Optional, Set
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -16,11 +16,17 @@ from database.models import (
 )
 from database.repositories import ResultCategoryRepository
 from .import_context import ResultImportHelper
+from .import_filtering import filter_cases_and_dataframe
 import pandas as pd
 
 
 class FoundationImporter:
-    """Handles foundation/joint imports that share load-case handling."""
+    """Handles foundation/joint imports that share load-case handling.
+
+    ``allowed_load_cases`` limits every import to those load cases (None imports all of them).
+    ``foundation_joints`` is the folder's shared joint list for vertical displacements; a
+    workbook's own populated Fou list still wins over it.
+    """
 
     def __init__(
         self,
@@ -29,11 +35,15 @@ class FoundationImporter:
         parser,
         project_id: int,
         result_set_id: int,
+        allowed_load_cases: Optional[Set[str]] = None,
+        foundation_joints: Optional[List[str]] = None,
     ) -> None:
         self.session = session
         self.parser = parser
         self.project_id = project_id
         self.result_set_id = result_set_id
+        self.allowed_load_cases = allowed_load_cases
+        self.foundation_joints = foundation_joints
         self._category_repo = ResultCategoryRepository(session)
         self._joint_category_id_value: Optional[int] = None
 
@@ -47,11 +57,25 @@ class FoundationImporter:
             self._joint_category_id_value = category.id
         return self._joint_category_id_value
 
+    def _keep_allowed(
+        self, df: Optional[pd.DataFrame], load_cases: Sequence[str]
+    ) -> Tuple[Optional[pd.DataFrame], List[str]]:
+        """The rows and load cases of the allowed load cases (all when none are set)."""
+        if self.allowed_load_cases is None or df is None:
+            return df, list(load_cases)
+        if not self.allowed_load_cases:
+            return df.head(0).copy(), []
+        cases, df = filter_cases_and_dataframe(
+            df, load_cases, self.allowed_load_cases, column="Output Case"
+        )
+        return df, cases
+
     def import_soil_pressures(self) -> Dict[str, int]:
         """Import minimum soil pressures from the Soil Pressures sheet."""
         stats: Dict[str, int] = {"soil_pressures": 0}
         try:
             df, load_cases, _unique_elements = self.parser.get_soil_pressures()
+            df, load_cases = self._keep_allowed(df, load_cases)
             if df is None or df.empty or not load_cases:
                 return stats
 
@@ -95,9 +119,16 @@ class FoundationImporter:
         """Import minimum vertical displacements (Uz) for foundation joints."""
         stats: Dict[str, int] = {"vertical_displacements": 0}
         try:
-            df, load_cases, _unique_joints = self.parser.get_vertical_displacements()
-
-            if df.empty:
+            # A shared list never overrides the workbook's own populated Fou list; without one,
+            # the parser resolves the Fou list or auto-detects the joints itself.
+            joints = None
+            if self.foundation_joints:
+                joints = self.parser.get_explicit_foundation_joints() or self.foundation_joints
+            df, load_cases, _unique_joints = self.parser.get_vertical_displacements(
+                foundation_joints=joints
+            )
+            df, load_cases = self._keep_allowed(df, load_cases)
+            if df.empty or not load_cases:
                 return stats
 
             helper = ResultImportHelper(self.session, self.project_id, [])  # No stories needed
@@ -136,9 +167,7 @@ class FoundationImporter:
         except Exception as e:
             raise ValueError(f"Error importing vertical displacements: {e}")
 
-    def import_joint_reactions(
-        self, allowed_load_cases: Optional[Set[str]] = None
-    ) -> Dict[str, int]:
+    def import_joint_reactions(self) -> Dict[str, int]:
         """Import FZ compression/tension envelopes directly into joint cache.
 
         Joint reactions intentionally remain cache-only because the existing
@@ -152,8 +181,8 @@ class FoundationImporter:
             if df is None or df.empty or not load_cases:
                 return stats
 
-            if allowed_load_cases is not None:
-                allowed = {str(case) for case in allowed_load_cases}
+            if self.allowed_load_cases is not None:
+                allowed = {str(case) for case in self.allowed_load_cases}
                 df = df[df["Output Case"].astype(str).isin(allowed)].copy()
                 load_cases = [case for case in load_cases if str(case) in allowed]
             if df.empty or not load_cases:
@@ -239,6 +268,7 @@ class FoundationImporter:
         stats: Dict[str, int] = {"joint_displacements": 0}
         try:
             df, load_cases, _unique_joints = self.parser.get_joint_displacements()
+            df, load_cases = self._keep_allowed(df, load_cases)
             if df is None or df.empty or not load_cases:
                 return stats
 
@@ -285,6 +315,7 @@ class FoundationImporter:
         stats: Dict[str, int] = {"joint_accelerations": 0}
         try:
             df, load_cases, _unique_joints = self.parser.get_joint_accelerations()
+            df, load_cases = self._keep_allowed(df, load_cases)
             if df is None or df.empty or not load_cases:
                 return stats
 
@@ -331,6 +362,7 @@ class FoundationImporter:
         stats: Dict[str, int] = {"joint_drifts": 0}
         try:
             df, load_cases, _unique_joints = self.parser.get_joint_drifts()
+            df, load_cases = self._keep_allowed(df, load_cases)
             if df is None or df.empty or not load_cases:
                 return stats
 
