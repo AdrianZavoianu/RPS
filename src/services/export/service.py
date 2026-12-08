@@ -15,28 +15,9 @@ from .utils import (
     classify_result_scope,
     extract_direction,
     extract_base_type,
-    build_filename,
     get_result_config,
 )
 from .writer import ExportWriter
-from .serialization import (
-    serialize_absolute_maxmin_drifts,
-    serialize_element_cache,
-    serialize_global_cache,
-    serialize_quad_rotations,
-    serialize_story_accelerations,
-    serialize_story_displacements,
-    serialize_story_drifts,
-    serialize_story_forces,
-    serialize_wall_shears,
-)
-from database.models import (
-    ElementResultsCache,
-    GlobalResultsCache,
-    JointResultsCache,
-    PushoverCase,
-)
-
 from .excel_writer import ProjectExcelExporter
 from .curve_exporter import CurveExporter
 
@@ -51,7 +32,6 @@ class ExportOptions:
     result_type: str  # e.g., "Drifts_X", "QuadRotations"
     output_path: Path
     format: str = "excel"  # "excel" or "csv"
-    include_maxmin: bool = False  # For future implementation
 
 
 @dataclass
@@ -59,7 +39,6 @@ class ProjectExportExcelOptions:
     """Options for Excel project export."""
 
     output_path: Path
-    include_all_results: bool = True
     result_set_ids: Optional[list[int]] = None  # None = all sets
 
 
@@ -180,48 +159,6 @@ class ExportService:
             },
         )
 
-    def get_available_result_types(self, result_set_id: int) -> list[str]:
-        """Get list of available result types for a result set.
-
-        Queries the cache to determine which result types have data.
-
-        Args:
-            result_set_id: ID of result set to query
-
-        Returns:
-            Sorted list of result type names with data
-        """
-        available = []
-
-        # Use context.session() to create session (correct pattern)
-        with self.context.session() as session:
-            for cache_model in (
-                GlobalResultsCache,
-                ElementResultsCache,
-                JointResultsCache,
-            ):
-                result_types = (
-                    session.query(cache_model.result_type)
-                    .filter(cache_model.result_set_id == result_set_id)
-                    .distinct()
-                    .all()
-                )
-                available.extend(result_type for (result_type,) in result_types)
-
-            has_curves = (
-                session.query(PushoverCase.id)
-                .filter(PushoverCase.result_set_id == result_set_id)
-                .first()
-            )
-            if has_curves:
-                available.append("Curves")
-
-        return sorted(set(available))
-
-    def build_filename(self, result_type: str, format: str) -> str:
-        """Build filename matching Old_scripts naming convention."""
-        return build_filename(result_type, format)
-
     def _get_pushover_curves_dataframe(self, result_set_id: int) -> pd.DataFrame:
         """Build a single CSV-friendly table containing every pushover curve."""
         from database.repositories import PushoverCaseRepository
@@ -243,10 +180,6 @@ class ExportService:
         if not rows:
             raise ValueError(f"No pushover curves found for result set {result_set_id}")
         return pd.DataFrame(rows)
-
-    def _get_result_config(self, result_type: str):
-        """Get result config for a result type."""
-        return get_result_config(result_type)
 
     def get_element_export_dataframe(
         self, result_type: str, result_set_id: int, is_pushover: bool = False
@@ -485,248 +418,6 @@ class ExportService:
         """Export complete project to Excel workbook with metadata."""
         exporter = ProjectExcelExporter(self.context, self.result_service, self.APP_VERSION)
         exporter.export_project_excel(options, progress_callback)
-
-    def _gather_project_metadata(self) -> dict:
-        """Gather all project metadata for export."""
-        from database.session import get_catalog_session
-        from database.catalog_repository import CatalogProjectRepository
-        from services.project_service import get_project_summary
-        from database.models import ResultSet, ResultCategory, LoadCase, Story, Element
-
-        # Get catalog entry
-        catalog_session = get_catalog_session()
-        try:
-            catalog_repo = CatalogProjectRepository(catalog_session)
-            catalog_project = catalog_repo.get_by_slug(self.context.slug)
-            if not catalog_project:
-                raise ValueError(f"Project '{self.context.slug}' not found in catalog")
-        finally:
-            catalog_session.close()
-
-        # Get project summary
-        summary = get_project_summary(self.context)
-
-        # Query project database
-        with self.context.session() as session:
-            # Result sets
-            result_sets = (
-                session.query(ResultSet)
-                .filter(ResultSet.project_id == self.result_service.project_id)
-                .all()
-            )
-
-            # Result categories (no project_id, linked via result_set_id)
-            result_set_ids = [rs.id for rs in result_sets]
-            result_categories = (
-                session.query(ResultCategory)
-                .filter(ResultCategory.result_set_id.in_(result_set_ids))
-                .all()
-                if result_set_ids
-                else []
-            )
-
-            # Load cases
-            load_cases = (
-                session.query(LoadCase)
-                .filter(LoadCase.project_id == self.result_service.project_id)
-                .all()
-            )
-
-            # Stories
-            stories = (
-                session.query(Story)
-                .filter(Story.project_id == self.result_service.project_id)
-                .order_by(Story.sort_order)
-                .all()
-            )
-
-            # Elements
-            elements = (
-                session.query(Element)
-                .filter(Element.project_id == self.result_service.project_id)
-                .order_by(Element.element_type, Element.name)
-                .all()
-            )
-
-            return {
-                "catalog_project": catalog_project,
-                "summary": summary,
-                "result_sets": result_sets,
-                "result_categories": result_categories,
-                "load_cases": load_cases,
-                "stories": stories,
-                "elements": elements,
-            }
-
-    def _get_normalized_drift_dataframe(
-        self, session, result_set_id: int, direction: str
-    ) -> pd.DataFrame:
-        """Get drift data from story_drifts table."""
-        from database.models import StoryDrift, Story, LoadCase, ResultCategory
-
-        query = (
-            session.query(
-                Story.name.label("Story"), LoadCase.name.label("LoadCase"), StoryDrift.drift
-            )
-            .join(Story, StoryDrift.story_id == Story.id)
-            .join(LoadCase, StoryDrift.load_case_id == LoadCase.id)
-            .join(ResultCategory, StoryDrift.result_category_id == ResultCategory.id)
-            .filter(
-                StoryDrift.direction == direction, ResultCategory.result_set_id == result_set_id
-            )
-            .order_by(StoryDrift.story_sort_order, LoadCase.name)
-        )
-
-        results = query.all()
-        if not results:
-            return None
-
-        # Pivot to wide format: Story | LC1 | LC2 | ...
-        data = {}
-        for story, load_case, value in results:
-            if story not in data:
-                data[story] = {"Story": story}
-            data[story][load_case] = value
-
-        return pd.DataFrame(list(data.values()))
-
-    def _get_normalized_acceleration_dataframe(
-        self, session, result_set_id: int, direction: str
-    ) -> pd.DataFrame:
-        """Get acceleration data from story_accelerations table."""
-        from database.models import StoryAcceleration, Story, LoadCase, ResultCategory
-
-        query = (
-            session.query(
-                Story.name.label("Story"),
-                LoadCase.name.label("LoadCase"),
-                StoryAcceleration.acceleration,
-            )
-            .join(Story, StoryAcceleration.story_id == Story.id)
-            .join(LoadCase, StoryAcceleration.load_case_id == LoadCase.id)
-            .join(ResultCategory, StoryAcceleration.result_category_id == ResultCategory.id)
-            .filter(
-                StoryAcceleration.direction == direction,
-                ResultCategory.result_set_id == result_set_id,
-            )
-            .order_by(StoryAcceleration.story_sort_order, LoadCase.name)
-        )
-
-        results = query.all()
-        if not results:
-            return None
-
-        # Pivot to wide format
-        data = {}
-        for story, load_case, value in results:
-            if story not in data:
-                data[story] = {"Story": story}
-            data[story][load_case] = value
-
-        return pd.DataFrame(list(data.values()))
-
-    def _get_normalized_force_dataframe(
-        self, session, result_set_id: int, direction: str
-    ) -> pd.DataFrame:
-        """Get force data from story_forces table."""
-        from database.models import StoryForce, Story, LoadCase, ResultCategory
-
-        query = (
-            session.query(
-                Story.name.label("Story"), LoadCase.name.label("LoadCase"), StoryForce.force
-            )
-            .join(Story, StoryForce.story_id == Story.id)
-            .join(LoadCase, StoryForce.load_case_id == LoadCase.id)
-            .join(ResultCategory, StoryForce.result_category_id == ResultCategory.id)
-            .filter(
-                StoryForce.direction == direction, ResultCategory.result_set_id == result_set_id
-            )
-            .order_by(StoryForce.story_sort_order, LoadCase.name)
-        )
-
-        results = query.all()
-        if not results:
-            return None
-
-        # Pivot to wide format
-        data = {}
-        for story, load_case, value in results:
-            if story not in data:
-                data[story] = {"Story": story}
-            data[story][load_case] = value
-
-        return pd.DataFrame(list(data.values()))
-
-    def _get_normalized_displacement_dataframe(
-        self, session, result_set_id: int, direction: str
-    ) -> pd.DataFrame:
-        """Get displacement data from story_displacements table."""
-        from database.models import StoryDisplacement, Story, LoadCase, ResultCategory
-
-        query = (
-            session.query(
-                Story.name.label("Story"),
-                LoadCase.name.label("LoadCase"),
-                StoryDisplacement.displacement,
-            )
-            .join(Story, StoryDisplacement.story_id == Story.id)
-            .join(LoadCase, StoryDisplacement.load_case_id == LoadCase.id)
-            .join(ResultCategory, StoryDisplacement.result_category_id == ResultCategory.id)
-            .filter(
-                StoryDisplacement.direction == direction,
-                ResultCategory.result_set_id == result_set_id,
-            )
-            .order_by(StoryDisplacement.story_sort_order, LoadCase.name)
-        )
-
-        results = query.all()
-        if not results:
-            return None
-
-        # Pivot to wide format
-        data = {}
-        for story, load_case, value in results:
-            if story not in data:
-                data[story] = {"Story": story}
-            data[story][load_case] = value
-
-        return pd.DataFrame(list(data.values()))
-
-    def _serialize_story_drifts(self, session) -> list:
-        """Serialize all story_drifts table data."""
-        return serialize_story_drifts(session)
-
-    def _serialize_story_accelerations(self, session) -> list:
-        """Serialize all story_accelerations table data."""
-        return serialize_story_accelerations(session)
-
-    def _serialize_story_forces(self, session) -> list:
-        """Serialize all story_forces table data."""
-        return serialize_story_forces(session)
-
-    def _serialize_story_displacements(self, session) -> list:
-        """Serialize all story_displacements table data."""
-        return serialize_story_displacements(session)
-
-    def _serialize_absolute_maxmin_drifts(self, session) -> list:
-        """Serialize all absolute_maxmin_drifts table data."""
-        return serialize_absolute_maxmin_drifts(session)
-
-    def _serialize_quad_rotations(self, session) -> list:
-        """Serialize all quad_rotations table data."""
-        return serialize_quad_rotations(session)
-
-    def _serialize_wall_shears(self, session) -> list:
-        """Serialize all wall_shears table data."""
-        return serialize_wall_shears(session)
-
-    def _serialize_global_cache(self, session) -> list:
-        """Serialize all global_results_cache table data."""
-        return serialize_global_cache(session)
-
-    def _serialize_element_cache(self, session) -> list:
-        """Serialize all element_results_cache table data."""
-        return serialize_element_cache(session)
 
     # ===== PUSHOVER CURVES EXPORT =====
 

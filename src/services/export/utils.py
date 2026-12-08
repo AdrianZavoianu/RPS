@@ -75,12 +75,6 @@ def extract_base_type(result_type: str) -> str:
     return result_type
 
 
-def build_filename(result_type: str, format: str) -> str:
-    """Build an export filename for the given format."""
-    ext = "xlsx" if format == "excel" else "csv"
-    return f"{result_type}.{ext}"
-
-
 def get_result_config(result_type: str, configs: Mapping[str, object] = RESULT_CONFIGS):
     """Lookup a ResultConfig by name or raise ValueError."""
     config = configs.get(result_type)

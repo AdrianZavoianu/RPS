@@ -164,9 +164,7 @@ class ExportProjectExcelDialog(QDialog):
 
         from services.export.service import ProjectExportExcelOptions
 
-        options = ProjectExportExcelOptions(
-            output_path=output_path, include_all_results=True  # Always include all results
-        )
+        options = ProjectExportExcelOptions(output_path=output_path)
 
         self.progress_bar.setVisible(True)
         self.status_label.setVisible(True)
