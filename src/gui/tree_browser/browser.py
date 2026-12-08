@@ -6,7 +6,7 @@ for constructing tree sections.
 
 import logging
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal, QTimer
+from PyQt6.QtCore import QSize, Qt, pyqtSignal, QTimer, QSignalBlocker
 from PyQt6.QtWidgets import QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget, QHBoxLayout, QLabel
 from PyQt6.QtGui import QPainter, QLinearGradient, QColor
 
@@ -215,6 +215,7 @@ class ResultsTreeBrowser(QWidget):
             time_series_load_cases: Dict mapping result_set_id to list of load case names (optional)
         """
         self.tree.clear()
+        self._explicit_selection = False
 
         # Update fade indicators after populating
         QTimer.singleShot(50, self._update_fade_indicators)
@@ -311,6 +312,8 @@ class ResultsTreeBrowser(QWidget):
 
     def _auto_select_first_item(self):
         """Automatically expand to first category and select first selectable item."""
+        if getattr(self, "_explicit_selection", False):
+            return
         # Find first selectable leaf item (result_type with direction)
         first_item = self._find_first_selectable_item(self.tree.invisibleRootItem())
 
@@ -389,6 +392,17 @@ class ResultsTreeBrowser(QWidget):
 
     def _auto_select_first_in_subtree(self, root_item: QTreeWidgetItem):
         """Find and select the first selectable item within a subtree."""
+        # A queued expansion from initial population must not override an exact
+        # launch selection (or a later owner selection in another subtree).
+        try:
+            if not root_item.isExpanded():
+                return
+            if getattr(self, "_explicit_selection", False):
+                current = self._find_result_set_ancestor(self.tree.currentItem())
+                if current is not root_item:
+                    return
+        except RuntimeError:
+            return  # The tree was rebuilt before this queued callback ran.
         first_item = self._find_first_selectable_item(root_item)
 
         if first_item:
@@ -402,6 +416,43 @@ class ResultsTreeBrowser(QWidget):
             self.tree.setCurrentItem(first_item)
             self.tree.scrollToItem(first_item)
             self.on_item_clicked(first_item, 0)
+
+    def select_result_set(self, result_set_id: int) -> None:
+        """Select an existing set by database identity, independent of tree order."""
+        matches = [
+            item
+            for item in self._iter_tree_items(self.tree.invisibleRootItem())
+            if (data := item.data(0, Qt.ItemDataRole.UserRole))
+            and data.get("type") in ("result_set", "pushover_result_set")
+            and data.get("id") == result_set_id
+        ]
+        if len(matches) != 1:
+            raise ValueError(f"Expected one visible result set {result_set_id}")
+        root = matches[0]
+        self._explicit_selection = True
+        with QSignalBlocker(self.tree):
+            self._collapse_other_result_sets(root)
+            item = root
+            while item:
+                item.setExpanded(True)
+                item = item.parent()
+            selected = self._find_first_selectable_item(root) or root
+            ancestor = selected.parent()
+            while ancestor:
+                ancestor.setExpanded(True)
+                ancestor = ancestor.parent()
+            self.tree.setCurrentItem(selected)
+        if selected is root:
+            self.selection_changed.emit(result_set_id, "", "", "", 0)
+        else:
+            self.on_item_clicked(selected, 0)
+        self.tree.scrollToItem(selected)
+
+    def selected_result_set_id(self) -> int | None:
+        item = self._find_result_set_ancestor(self.tree.currentItem())
+        if item is None:
+            return None
+        return item.data(0, Qt.ItemDataRole.UserRole)["id"]
 
     def _find_result_set_ancestor(self, item: QTreeWidgetItem) -> QTreeWidgetItem | None:
         """Return the result set root item for a given tree item."""

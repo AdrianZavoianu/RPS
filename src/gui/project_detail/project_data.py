@@ -13,6 +13,7 @@ def load_project_data(window):
     """Load project data and populate browser."""
     from services.data_access import DataAccessService
 
+    window.project_load_error = "Project loading has not completed"
     window.session.expire_all()
     window.result_service.invalidate_all()
     window.controller.reset_pushover_mapping()
@@ -61,6 +62,7 @@ def load_project_data(window):
             pushover_cases,
             time_series_load_cases,
         )
+        window.project_load_error = None
 
         logger.info(
             "Loaded project: %s (%d stories, %d result sets, %d comparisons, %d elements)",
@@ -71,6 +73,7 @@ def load_project_data(window):
             len(elements),
         )
     except Exception as e:
+        window.project_load_error = str(e)
         logger.error("Error loading project data: %s", str(e))
 
 

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import json
 import logging
-from pathlib import Path
 from typing import Any
 
 from PyQt6.QtCore import QObject, pyqtSignal
+from config.runtime_paths import paths
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +19,7 @@ DEFAULT_SETTINGS = {
 }
 
 # Settings file location
-SETTINGS_FILE = Path(__file__).parent.parent.parent / "data" / "settings.json"
+SETTINGS_FILE = paths().state / "settings.json"
 
 
 class SettingsManager(QObject):

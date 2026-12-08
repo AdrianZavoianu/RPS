@@ -9,12 +9,12 @@ from sqlalchemy import create_engine, Engine, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 from sqlalchemy.pool import NullPool
 
+from config.runtime_paths import database_url, existing_database, paths
+
 logger = logging.getLogger(__name__)
 
-DATA_DIR = Path(__file__).parent.parent.parent / "data"
-DATA_DIR.mkdir(exist_ok=True)
+DATA_DIR = paths().data
 PROJECTS_DIR = DATA_DIR / "projects"
-PROJECTS_DIR.mkdir(exist_ok=True)
 
 Base = declarative_base()
 
@@ -46,10 +46,13 @@ def _get_or_create_engine(db_path: Path) -> Engine:
         logger.debug(f"Reusing existing engine for: {db_path_str}")
         return _project_engines[db_path_str]
 
-    db_path.parent.mkdir(parents=True, exist_ok=True)
+    if paths().existing_only:
+        existing_database(db_path)
+    else:
+        db_path.parent.mkdir(parents=True, exist_ok=True)
     logger.debug(f"Creating new engine for: {db_path_str}")
     engine = create_engine(
-        f"sqlite:///{db_path}",
+        database_url(db_path),
         echo=False,
         connect_args={"check_same_thread": False},
         poolclass=NullPool,  # No connection pooling - closes connections immediately
@@ -124,6 +127,9 @@ def get_project_session(db_path: Path) -> Session:
 
 
 def init_project_db(db_path: Path) -> None:
+    if paths().existing_only:
+        existing_database(db_path)
+        return
     engine = _get_or_create_engine(db_path)
     Base.metadata.create_all(bind=engine)
 
