@@ -25,7 +25,6 @@ from PyQt6.QtWidgets import QMessageBox
 from datetime import datetime
 from pathlib import Path
 
-from .import_dialog import ImportDialog
 from .window_utils import enable_dark_title_bar
 from .window_chrome import install_window_chrome
 from .project_detail import ProjectDetailWindow
@@ -33,7 +32,6 @@ from .project_grid_widget import ProjectGridWidget
 from .styles import COLORS
 from .ui_helpers import create_styled_button
 from .dialogs.settings.diagnostics_dialog import DiagnosticsDialog
-from services.project_service import result_set_exists
 from .controllers.project_controller import ProjectController
 from utils.env import is_dev_mode
 
@@ -233,14 +231,8 @@ class MainWindow(QMainWindow):
         import_layout = QHBoxLayout()
         import_layout.setSpacing(12)
 
-        import_button = QPushButton("Import Single File")
-        import_button.setObjectName("primaryAction")
-        import_button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        import_button.clicked.connect(self._on_import)
-        import_layout.addWidget(import_button)
-
         folder_import_button = QPushButton("Import from Folder")
-        folder_import_button.setObjectName("secondaryAction")
+        folder_import_button.setObjectName("primaryAction")
         folder_import_button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         folder_import_button.clicked.connect(self._on_folder_import)
         import_layout.addWidget(folder_import_button)
@@ -484,75 +476,6 @@ class MainWindow(QMainWindow):
             return
 
         self._refresh_projects()
-
-    def _on_import(self):
-        """Handle import action."""
-        from processing.data_importer import DataImporter
-
-        dialog = ImportDialog(self)
-        if dialog.exec():
-            # Get selected file from dialog
-            file_path = dialog.get_selected_file()
-            project_name = dialog.get_project_name()
-            result_set_name = dialog.get_result_set_name()
-            analysis_type = dialog.get_analysis_type()
-
-            if file_path and project_name and result_set_name:
-                self.statusBar().showMessage(f"Importing {file_path}...")
-
-                try:
-                    context = self.project_controller.ensure_context(project_name)
-                    if result_set_exists(context, result_set_name):
-                        QMessageBox.warning(
-                            self,
-                            "Duplicate Result Set",
-                            f"Result set '{result_set_name}' already exists for this project.",
-                        )
-                        return
-
-                    importer = DataImporter(
-                        file_path,
-                        context.name,
-                        result_set_name,
-                        analysis_type,
-                        session_factory=context.session_factory(),
-                    )
-                    stats = importer.import_all()
-                    result_set_id = getattr(importer, "result_set_id", None)
-
-                    # Show success message
-                    message = (
-                        f"Import successful!\n\n"
-                        f"Project: {stats['project']}\n"
-                        f"Load Cases: {stats['load_cases']}\n"
-                        f"Stories: {stats['stories']}\n"
-                        f"Drifts: {stats['drifts']}\n"
-                        f"Accelerations: {stats['accelerations']}\n"
-                        f"Forces: {stats['forces']}\n"
-                        f"Displacements: {stats['displacements']}"
-                    )
-
-                    if stats["errors"]:
-                        message += f"\n\nWarnings:\n" + "\n".join(stats["errors"])
-
-                    QMessageBox.information(self, "Import Complete", message)
-
-                    self.current_project = project_name
-
-                    # Refresh projects view
-                    self._refresh_projects()
-
-                    # Invalidate caches for the imported result set if a project window is open
-                    if result_set_id and project_name in self._project_windows:
-                        window = self._project_windows[project_name]
-                        if hasattr(window, "result_service"):
-                            window.result_service.invalidate_result_set(result_set_id)
-
-                except Exception as e:
-                    QMessageBox.critical(
-                        self, "Import Error", f"Failed to import data:\n\n{str(e)}"
-                    )
-                    self.statusBar().showMessage("Import failed", 5000)
 
     def _on_folder_import(self):
         """Handle folder import action."""

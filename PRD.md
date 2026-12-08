@@ -28,7 +28,7 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 
 ## Core user workflows
 1. Create/open a project from the project grid.
-2. Import results (single file or folder batch) with load case prescan and conflict resolution.
+2. Import results from a folder batch with load case prescan and conflict resolution.
 3. Browse results via the tree and inspect tables/plots by direction, element, or joint.
 4. Create comparison sets across multiple result sets and review ratio analysis.
 5. Generate a PDF report for NLTHA global results.
@@ -44,7 +44,7 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 
 ### Import
 - When a SIP project store is configured, stage a workbook and `rps.import-receipt.v1` for complete, partial, and package-refused imports, with actual row counts and explicit staging failures ([contract](docs/RESULT_PACKAGE.md#import-receipt-in-a-sip-project-store)).
-- Support single-file import and folder batch import.
+- Support folder batch import (a folder may hold a single workbook).
 - Prescan folders to discover load cases, detect conflicts, and collect foundation joints.
 - Import NLTHA and pushover foundation vertical displacements without a manual
   Fou sheet. Prefer a populated Fou sheet case-insensitively; otherwise detect
