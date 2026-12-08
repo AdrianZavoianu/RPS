@@ -213,18 +213,9 @@ class PDFGenerator:
             and hasattr(section, "element_data")
             and section.element_data is not None
         ):
-            if section.result_type == "BeamRotations":
-                self._section_drawer._draw_beam_rotations_section(
-                    painter,
-                    x,
-                    current_y,
-                    width,
-                    total_height - title_h - title_gap,
-                    section,
-                    mm_to_px,
-                )
-            elif section.result_type == "ColumnRotations":
-                self._section_drawer._draw_column_rotations_section(
+            if section.result_type in ("BeamRotations", "ColumnRotations"):
+                self._section_drawer._draw_rotations_section(
+                    "beam" if section.result_type == "BeamRotations" else "column",
                     painter,
                     x,
                     current_y,

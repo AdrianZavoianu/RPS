@@ -174,8 +174,9 @@ def _record_pdf(kind: str, element_data: dict) -> list:
     drawer = PushoverSectionDrawer(
         lambda p, x, y, w, h, title: p.record("placeholder", x, y, w, h, title)
     )
-    draw = getattr(drawer, f"_draw_{kind}_rotations_section")
-    draw(painter, 120, 300, 2200, 1600, _section(element_data), PDF_MM_TO_PX)
+    drawer._draw_rotations_section(
+        kind, painter, 120, 300, 2200, 1600, _section(element_data), PDF_MM_TO_PX
+    )
     return painter.calls
 
 
@@ -264,6 +265,29 @@ def test_table_headers_sit_over_their_columns(qt_app):
             row = [(x, text) for x, y, text in texts if y != header_y][: len(header)]
             assert [text for _, text in header][3:] == ["TH01", "TH02", "TH03", "Avg", "Max", "Min"]
             assert [x for x, _ in header] == [x for x, _ in row], f"{stack}/{kind}"
+
+
+def test_preview_sections_dispatch_by_result_type(qt_app):
+    """The page builder sends rotation sections to the beam or column drawing by result type."""
+    from gui.reporting.report_header_footer import ReportHeaderFooter
+    from gui.reporting.report_page_builder import ReportPageBuilder
+    from gui.reporting.report_plot_renderer import ReportPlotRenderer
+    from gui.reporting.report_table_renderer import ReportTableRenderer
+
+    builder = ReportPageBuilder(ReportHeaderFooter(), ReportTableRenderer(), ReportPlotRenderer())
+    for result_type, header in (("BeamRotations", "Beam"), ("ColumnRotations", "Column")):
+        kind = header.lower()
+        section = SimpleNamespace(
+            title=result_type,
+            category="Element",
+            result_type=result_type,
+            element_data=_cases(kind)["typical"],
+        )
+        painter = RecordingPainter()
+        builder._draw_section(painter, 20, 40, 485, 360, section)
+        texts = [call[-1] for call in painter.calls if call[0] == "drawText"]
+        assert header in texts
+        assert f"{header} Rotation [%]" in texts
 
 
 if __name__ == "__main__":

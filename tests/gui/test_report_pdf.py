@@ -115,6 +115,55 @@ def test_generic_joint_section_prints_its_table_and_plot(pdf_text):
     assert "-61.37" in body
 
 
+def _rotation_section(result_type: str, name_column: str, tag_column: str):
+    from gui.reporting.report_models import ReportSection
+
+    top_10 = pd.DataFrame(
+        {
+            "Story": ["L2", "L1"],
+            name_column: ["E7", "E3"],
+            tag_column: ["R3", "R3"],
+            "TH01": [1.2345, -0.8125],
+            "Avg": [1.2345, 0.8125],
+            "Max": [1.2345, 0.8125],
+            "Min": [1.2345, 0.8125],
+        }
+    )
+    element_data = {
+        "top_10": top_10,
+        "load_cases": ["TH01"],
+        "stories": ["L2", "L1"],
+        "plot_data_max": [("L2", 1, 1.2345)],
+        "plot_data_min": [("L1", 0, -0.8125)],
+    }
+    return ReportSection(
+        title=result_type,
+        result_type=result_type,
+        direction="",
+        result_set_id=1,
+        category="Element",
+        element_data=element_data,
+    )
+
+
+@pytest.mark.parametrize(
+    "result_type, name_column, tag_column, x_label",
+    [
+        ("BeamRotations", "Frame/Wall", "Hinge", "Beam Rotation [%]"),
+        ("ColumnRotations", "Column", "Dir", "Column Rotation [%]"),
+    ],
+)
+def test_rotation_sections_print_their_table_and_plot(
+    pdf_text, result_type, name_column, tag_column, x_label
+):
+    (page,) = pdf_text([_rotation_section(result_type, name_column, tag_column)])
+
+    body = _body(page, result_type)
+    assert x_label in body
+    assert tag_column in body
+    assert "-0.81" in body
+
+
 def test_report_tree_offers_only_joint_types_it_can_load(qt_app):
     from gui.reporting.report_checkbox_tree import ReportCheckboxTree
 
