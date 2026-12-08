@@ -228,7 +228,7 @@ class ImportProjectDialog(QDialog):
 
         # Create import options with user-provided name
         options = ImportProjectExcelOptions(
-            excel_path=self.excel_path, new_project_name=new_project_name, overwrite_existing=False
+            excel_path=self.excel_path, new_project_name=new_project_name
         )
 
         # Start worker

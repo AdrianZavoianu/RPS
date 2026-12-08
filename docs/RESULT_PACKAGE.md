@@ -9,14 +9,17 @@ it does not introduce a separate payload or change existing keys or values.
 ## Storage units (R1.1)
 
 The contract describes stored values, before display formatting. These units were
-derived from the named R1 modules at baseline commit `d1fb660`:
+derived from the named R1 modules at baseline commit `d1fb660`. The importer evidence points at
+the live package importer, `src/services/import_database_json.py`, since the unused
+`import_results.py` was deleted (2026-12-09); `tests/services/test_result_package.py`
+(`test_unit_evidence_and_importer_preserve_values`) pins it:
 
 | Quantity | Storage unit | Evidence |
 |---|---|---|
-| Drift | `ratio` | `src/config/result_config.py:101-105` displays `%` using multiplier `100.0`; `src/services/import_results.py:175-182` stores `drift=value` unchanged. |
-| Length (displacement) | `mm` | `src/config/result_config.py:167-171` displays `mm` using multiplier `1.0`; `src/services/import_results.py:202-209` stores `displacement=value` unchanged. |
-| Acceleration | `g` | `src/config/result_config.py:123-127` displays `g` using multiplier `1.0`; `src/services/import_results.py:184-191` stores `acceleration=value` unchanged; `src/database/models/global_results.py:58` explicitly identifies g units. |
-| Force | `kN` | `src/config/result_config.py:145-149` displays `kN` using multiplier `1.0`; `src/services/import_results.py:193-200` stores `force=value` unchanged. |
+| Drift | `ratio` | `src/config/result_config.py:101-105` displays `%` using multiplier `100.0`; `src/services/import_database_json.py:99` stores `drift` unchanged. |
+| Length (displacement) | `mm` | `src/config/result_config.py:167-171` displays `mm` using multiplier `1.0`; `src/services/import_database_json.py:213` stores `displacement` unchanged. |
+| Acceleration | `g` | `src/config/result_config.py:123-127` displays `g` using multiplier `1.0`; `src/services/import_database_json.py:139` stores `acceleration` unchanged; `src/database/models/global_results.py:58` explicitly identifies g units. |
+| Force | `kN` | `src/config/result_config.py:145-149` displays `kN` using multiplier `1.0`; `src/services/import_database_json.py:179` stores `force` unchanged. |
 
 `src/services/export/serialization.py:61-124` emits these normalized values
 directly. Its cache serializers (`:180-256`) retain `results_matrix` values

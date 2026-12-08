@@ -15,12 +15,6 @@ from services.import_database_json import (
 )
 from services.import_metadata import import_metadata as import_metadata_tables
 from services.import_preview import preview_import as build_import_preview
-from services.import_results import (
-    create_normalized_result as create_normalized_result_helper,
-    import_element_result as import_element_result_helper,
-    import_global_result as import_global_result_helper,
-    import_result_data as import_result_data_sheets,
-)
 from services.project_service import ProjectContext, ensure_project_context
 from services.result_package import LEGACY_WARNING, is_legacy, validate
 from utils.timing import timed
@@ -155,69 +149,4 @@ class ImportService:
             import_metadata,
             self._import_context,
             progress_callback,
-        )
-
-    def _import_result_data(
-        self,
-        context: ProjectContext,
-        excel_path: Path,
-        import_metadata: dict,
-        progress_callback: Optional[Callable] = None,
-    ) -> None:
-        """Import result data from Excel sheets into cache tables."""
-        import_result_data_sheets(
-            context,
-            excel_path,
-            import_metadata,
-            self._import_context,
-            progress_callback,
-        )
-
-    def _import_global_result(
-        self, session, cache_repo, result_type: str, df: pd.DataFrame
-    ) -> None:
-        """Import global result data into GlobalResultsCache."""
-        import_global_result_helper(
-            session,
-            cache_repo,
-            result_type,
-            df,
-            self._import_context,
-        )
-
-    def _create_normalized_result(
-        self,
-        session,
-        result_type: str,
-        direction: str,
-        project_id: int,
-        result_set_id: int,
-        story_id: int,
-        load_case_id: int,
-        value: float,
-        story_sort_order: int = 0,
-    ) -> None:
-        """Create normalized result entry in the appropriate table."""
-        create_normalized_result_helper(
-            session,
-            result_type,
-            direction,
-            project_id,
-            result_set_id,
-            story_id,
-            load_case_id,
-            value,
-            story_sort_order=story_sort_order,
-        )
-
-    def _import_element_result(
-        self, session, element_cache_repo, result_type: str, df: pd.DataFrame
-    ) -> None:
-        """Import element result data into ElementResultsCache."""
-        import_element_result_helper(
-            session,
-            element_cache_repo,
-            result_type,
-            df,
-            self._import_context,
         )

@@ -1,5 +1,6 @@
 """Contract tests with isolated synthetic payloads, not engineering fixtures."""
 
+from contextlib import contextmanager
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -8,7 +9,8 @@ from types import SimpleNamespace
 import pytest
 
 from config.result_config import RESULT_CONFIGS
-from services.import_results import create_normalized_result
+from services.import_database_json import import_database_from_json
+from services.import_models import ImportMappings
 from services.result_package import (
     CONVENTIONS,
     LEGACY_WARNING,
@@ -279,23 +281,42 @@ def test_nonfinite_numbers_cannot_be_canonicalized(package, value):
 
 
 @pytest.mark.parametrize(
-    "result_type, field, display_unit, multiplier",
+    "result_type, table, field, display_unit, multiplier",
     [
-        ("Drifts", "drift", "%", 100.0),
-        ("Displacements", "displacement", "mm", 1.0),
-        ("Accelerations", "acceleration", "g", 1.0),
-        ("Forces", "force", "kN", 1.0),
+        ("Drifts", "story_drifts", "drift", "%", 100.0),
+        ("Displacements", "story_displacements", "displacement", "mm", 1.0),
+        ("Accelerations", "story_accelerations", "acceleration", "g", 1.0),
+        ("Forces", "story_forces", "force", "kN", 1.0),
     ],
 )
-def test_unit_evidence_and_importer_preserve_values(result_type, field, display_unit, multiplier):
+def test_unit_evidence_and_importer_preserve_values(
+    result_type, table, field, display_unit, multiplier
+):
+    """Display units scale only for presentation; the package importer stores values unchanged."""
     config = RESULT_CONFIGS[result_type]
     assert (config.unit, config.multiplier) == (display_unit, multiplier)
-    entries = []
-    create_normalized_result(
-        SimpleNamespace(add=entries.append), result_type, "X", 1, 1, 1, 1, 0.125
+
+    added = []
+
+    @contextmanager
+    def session():
+        yield SimpleNamespace(add=added.append, commit=lambda: None)
+
+    record = {"story_name": "L1", "load_case_name": "LC1", "direction": "X", field: 0.125}
+    import_database_from_json(
+        SimpleNamespace(session=session),
+        {"normalized_data": {table: [record]}},
+        ImportMappings(
+            project_id=1,
+            result_set_mapping={},
+            result_category_mapping={},
+            load_case_mapping={"LC1": 1},
+            story_mapping={"L1": 1},
+            element_mapping={},
+        ),
     )
-    assert len(entries) == 1
-    assert getattr(entries[0], field) == 0.125
+    assert len(added) == 1
+    assert getattr(added[0], field) == 0.125
 
 
 def test_schema_covers_document_and_matches_contract(package):
