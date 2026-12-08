@@ -663,13 +663,46 @@ commit per change, with the gate run in the foreground.
   the time-history import fails instead of skipping a file whose prescan fails; comparison
   builders log the traceback of a failed set. A non-empty errors list gives a warning, and
   the dialog stays open.
-- **Test-suite finding:** `tests/gui/test_widgets.py` alone ends with a Qt access violation in
-  about 1 run of 3 on clean `HEAD`, after its tests pass. Importing GUI modules at
-  collection time, before `qt_app` exists, made the whole GUI chunk abort reliably; the new
-  tests import inside the test functions instead.
+- **R5, inline messages** (`9ed0f81`): `ContentArea.show_message` replaces every project-detail
+  loader's write to the hidden status bar. "No data" is muted, a failure names what failed in
+  the error colour, and the story selector stays. Combined Responses names a type that failed
+  to load instead of logging it at debug level. 46 variables fed only the deleted "Loaded …"
+  confirmations and went with them. The test makes a loader's service raise and checks the
+  message is visible (DESIGN.md, Panel Layouts).
+- **R10** (`0ac1e94`, `bdc0ffe`, `ca8aff4`, `19341bb`), each with a test that fails on the
+  previous commit:
+  - Global columns keep the whole load case name; only the trailing `_{direction}` of the cache
+    key is removed. The plan's `removesuffix` alone would still have kept the last token and
+    merged `MCE_X_01` with `MCE_Y_01`. Real `test_input/` names (`TH01`, `Push Modal X`) are
+    unchanged. Two service tests used a `DES_` key prefix the cache never writes.
+  - Hinge comparisons keep the caller's mm label; Combined Responses list `MCE_TH01` and
+    `MCE_TH02` separately and set their own title; clearing the joint scatter resets Inspect.
+  - Five plain strings held `{{ }}`, not two. The export options rule now applies; the three
+    legend card rules, never applied, are removed so the legends keep today's look, and the
+    project Excel rule targeted a name no widget has.
+  - Report beam and column rotations use `result_set_scope`; the pushover path added every
+    uncategorised row to any set.
+  - Layering: the folder import closes its session before the conflict dialog, the report view
+    reads result sets through `DataAccessService`, and no GUI module imports `database`
+    (enforced by a test). `ProjectDetailWindow` still hands `runtime.repos.cache` to its
+    controllers behind a Protocol; left for the layering audit.
+  - **Follow-up, not done:** `pushover_global_importer` caches `Push_X+Ecc+` as `Push-X+Ecc+`
+    to dodge the old last-token split. It is redundant now, but removing it changes the keys
+    new imports write while existing caches keep hyphens, so it waits for an owner decision.
+- **Test-suite findings:**
+  - `tests/gui/test_widgets.py` alone ends with a Qt access violation in about 1 run of 3 on
+    clean `HEAD`, after its tests pass. Importing GUI modules at collection time, before
+    `qt_app` exists, made the whole GUI chunk abort reliably; the new tests import inside the
+    test functions instead.
+  - `tests/test_sas_launch.py::test_two_native_jobs_same_checkout_are_isolated` intermittently
+    sees a child exit with `0xC0000005` after it closes its window. It failed twice in full
+    chunk runs and never alone. Three-way parallel runs: 1 of 9 failed on `9ed0f81` (before
+    R10), 0 of 9 on `19341bb`. It is the same exit-time teardown class as above.
 - **Finding, not fixed:** the pushover joint displacement tree items
   (`pushover_joint_displacement_result`) have no click handler. On the 711Vic workbook,
   `PushoverJointParser` returns empty frames, because its `[_/]X[+-]` pattern does not match
   "Push Modal X", so the section never appears today.
 - Gate at `9007b46`: pytest 1,185 passed (831 + 354), 0 failed; flake8 0; black clean.
+- Gate at `19341bb`: pytest 1,202 passed (835 + 367) plus the intermittent SAS launch exit
+  crash above (passes alone and under load); flake8 0; black clean.
 
