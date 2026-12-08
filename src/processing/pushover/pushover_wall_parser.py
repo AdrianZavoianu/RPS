@@ -43,20 +43,17 @@ class PushoverWallParser(BasePushoverParser):
 
     def _parse_direction(self, direction: str) -> PushoverWallResults:
         results = PushoverWallResults(direction=direction)
-
         for attr, force_column in (("shears_v2", "V2"), ("shears_v3", "V3")):
-            try:
-                setattr(results, attr, self._extract_pier_forces(direction, force_column))
-            except Exception as e:
-                logger.warning(f"Failed to extract {force_column} shears for {direction}: {e}")
-                setattr(results, attr, None)
-
-        try:
-            results.rotations = self._extract_quad_rotations(direction)
-        except Exception as e:
-            logger.warning(f"Failed to extract rotations for {direction}: {e}")
-            results.rotations = None
-
+            setattr(
+                results,
+                attr,
+                self._extract_if_present(
+                    self.PRIMARY_SHEET, self._extract_pier_forces, direction, force_column
+                ),
+            )
+        results.rotations = self._extract_if_present(
+            self.QUAD_SHEET, self._extract_quad_rotations, direction
+        )
         return results
 
     def _extract_pier_forces(self, direction: str, force_column: str) -> pd.DataFrame:

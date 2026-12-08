@@ -32,11 +32,9 @@ class PushoverBraceParser(BasePushoverParser):
 
     def _parse_direction(self, direction: str) -> PushoverBraceResults:
         results = PushoverBraceResults(direction=direction)
-        try:
-            results.axials = self._extract_brace_axials(direction)
-        except Exception as exc:
-            logger.warning("Failed to extract brace axials for %s: %s", direction, exc)
-            results.axials = None
+        results.axials = self._extract_if_present(
+            self.PRIMARY_SHEET, self._extract_brace_axials, direction
+        )
         return results
 
     def _extract_brace_axials(self, direction: str) -> pd.DataFrame:

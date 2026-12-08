@@ -40,18 +40,12 @@ class PushoverGlobalParser(BasePushoverParser):
 
     def _parse_direction(self, direction: str) -> PushoverGlobalResults:
         results = PushoverGlobalResults(direction=direction)
-
-        for attr, extractor in (
-            ("drifts", self._extract_drifts),
-            ("displacements", self._extract_displacements),
-            ("forces", self._extract_forces),
+        for attr, sheet, extractor in (
+            ("drifts", self.PRIMARY_SHEET, self._extract_drifts),
+            ("displacements", "Joint Displacements", self._extract_displacements),
+            ("forces", "Story Forces", self._extract_forces),
         ):
-            try:
-                setattr(results, attr, extractor(direction))
-            except Exception as e:
-                logger.warning(f"Failed to extract {attr} for {direction}: {e}")
-                setattr(results, attr, None)
-
+            setattr(results, attr, self._extract_if_present(sheet, extractor, direction))
         return results
 
     def _extract_drifts(self, direction: str) -> pd.DataFrame:

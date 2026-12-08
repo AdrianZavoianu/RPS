@@ -33,14 +33,14 @@ class PushoverColumnShearParser(BasePushoverParser):
 
     def _parse_direction(self, direction: str) -> PushoverColumnShearResults:
         results = PushoverColumnShearResults(direction=direction)
-
         for attr, shear_direction in (("shears_v2", "V2"), ("shears_v3", "V3")):
-            try:
-                setattr(results, attr, self._extract_column_shears(direction, shear_direction))
-            except Exception as e:
-                logger.warning(f"Failed to extract {shear_direction} shears for {direction}: {e}")
-                setattr(results, attr, None)
-
+            setattr(
+                results,
+                attr,
+                self._extract_if_present(
+                    self.PRIMARY_SHEET, self._extract_column_shears, direction, shear_direction
+                ),
+            )
         return results
 
     def _extract_column_shears(self, direction: str, shear_direction: str) -> pd.DataFrame:

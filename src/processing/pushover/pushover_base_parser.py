@@ -14,7 +14,7 @@ Subclasses only need to implement:
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Dict, List, Any
+from typing import Any, Callable, Dict, List
 import logging
 
 import pandas as pd
@@ -180,6 +180,19 @@ class BasePushoverParser(ABC):
             True if sheet exists
         """
         return sheet_name in self.excel_data.sheet_names
+
+    def _extract_if_present(self, sheet_name: str, extract: Callable[..., Any], *args) -> Any:
+        """`extract(*args)`, or None when the workbook has no `sheet_name`.
+
+        An absent sheet is the only reason a result is None: a sheet that is present but
+        unreadable (missing column, bad value) raises, so an import never skips it silently.
+        """
+        if not self.validate_sheet_exists(sheet_name):
+            return None
+        try:
+            return extract(*args)
+        except Exception as exc:
+            raise ValueError(f"{self.file_path.name}, sheet '{sheet_name}': {exc!r}") from exc
 
     def _get_primary_sheet(self) -> str:
         """Return the primary sheet name for this parser.

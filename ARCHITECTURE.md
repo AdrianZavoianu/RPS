@@ -331,6 +331,12 @@ requires no model, migration or dependency change.
 
 **Critical**: `session.flush()` before cache building
 
+A pushover parser gives `None` for a result only when the workbook lacks its sheet
+(`BasePushoverParser._extract_if_present`); a sheet that is present but unreadable raises
+a `ValueError` naming the file and sheet. The global importer parses each workbook before
+adding its rows, so a workbook that fails lands in `stats["errors"]` with none of its rows
+kept; the element importers fail as a whole and roll back.
+
 ---
 
 ## 7. Export Flow

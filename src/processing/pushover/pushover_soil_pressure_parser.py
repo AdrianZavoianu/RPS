@@ -39,13 +39,9 @@ class PushoverSoilPressureParser(BasePushoverParser):
 
     def _parse_direction(self, direction: str) -> PushoverSoilPressureResults:
         results = PushoverSoilPressureResults(direction=direction)
-
-        try:
-            results.soil_pressures = self._extract_soil_pressures(direction)
-        except Exception as e:
-            logger.warning(f"Failed to extract soil pressures for {direction}: {e}")
-            results.soil_pressures = None
-
+        results.soil_pressures = self._extract_if_present(
+            self.PRIMARY_SHEET, self._extract_soil_pressures, direction
+        )
         return results
 
     def _extract_soil_pressures(self, direction: str) -> pd.DataFrame:

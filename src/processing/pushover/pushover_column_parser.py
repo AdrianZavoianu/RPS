@@ -39,16 +39,14 @@ class PushoverColumnParser(BasePushoverParser):
 
     def _parse_direction(self, direction: str) -> PushoverColumnResults:
         results = PushoverColumnResults(direction=direction)
-
         for attr, rotation_column in (("rotations_r2", "R2"), ("rotations_r3", "R3")):
-            try:
-                setattr(results, attr, self._extract_column_rotations(direction, rotation_column))
-            except Exception as e:
-                logger.warning(
-                    f"Failed to extract {rotation_column} rotations for {direction}: {e}"
-                )
-                setattr(results, attr, None)
-
+            setattr(
+                results,
+                attr,
+                self._extract_if_present(
+                    self.PRIMARY_SHEET, self._extract_column_rotations, direction, rotation_column
+                ),
+            )
         return results
 
     def _extract_column_rotations(self, direction: str, rotation_column: str) -> pd.DataFrame:

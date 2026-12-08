@@ -39,18 +39,18 @@ class PushoverJointParser(BasePushoverParser):
 
     def _parse_direction(self, direction: str) -> PushoverJointResults:
         results = PushoverJointResults(direction=direction)
-
         for attr, column in (
             ("displacements_ux", "Ux"),
             ("displacements_uy", "Uy"),
             ("displacements_uz", "Uz"),
         ):
-            try:
-                setattr(results, attr, self._extract_joint_displacements(direction, column))
-            except Exception as e:
-                logger.warning(f"Failed to extract {column} displacements for {direction}: {e}")
-                setattr(results, attr, None)
-
+            setattr(
+                results,
+                attr,
+                self._extract_if_present(
+                    self.PRIMARY_SHEET, self._extract_joint_displacements, direction, column
+                ),
+            )
         return results
 
     def _filter_direction_pattern(self, df: pd.DataFrame, direction: str) -> pd.DataFrame:

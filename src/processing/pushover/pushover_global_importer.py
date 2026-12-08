@@ -161,6 +161,15 @@ class PushoverGlobalImporter:
                     else:
                         parser = PushoverGlobalParser(file_path)
 
+                    # Parse (cached) before adding rows, so a workbook that fails to parse
+                    # leaves none of its rows in the session
+                    for direction, cases in (
+                        ("X", self.selected_load_cases_x),
+                        ("Y", self.selected_load_cases_y),
+                    ):
+                        if cases:
+                            parser.parse(direction)
+
                     # Import X direction
                     if self.selected_load_cases_x:
                         current_task += 1
