@@ -4,22 +4,13 @@ Every importer is replaced by a stub that records what it was given; the real cl
 covered by their own tests and by the R16 real-workbook comparison.
 """
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from processing.pushover import (
-    pushover_beam_importer,
-    pushover_brace_importer,
-    pushover_column_importer,
-    pushover_column_shear_importer,
-    pushover_global_importer,
-    pushover_joint_importer,
-    pushover_joint_reactions_importer,
-    pushover_soil_pressure_importer,
-    pushover_vert_displacement_importer,
-    pushover_wall_importer,
-)
+from processing.pushover import pushover_folder
+from processing.pushover.pushover_folder import import_pushover_results
 
 RESULT_SET_ID = 42
 CASES_X = ["Push X+"]
@@ -32,17 +23,6 @@ FILES = {
     "brace_files": [Path("braces.xlsx")],
     "reaction_files": [Path("piles.xlsx")],
     "soil_pressure_files": [Path("soil.xlsx")],
-}
-IMPORTERS = {
-    pushover_wall_importer: "PushoverWallImporter",
-    pushover_column_importer: "PushoverColumnImporter",
-    pushover_column_shear_importer: "PushoverColumnShearImporter",
-    pushover_beam_importer: "PushoverBeamImporter",
-    pushover_brace_importer: "PushoverBraceImporter",
-    pushover_joint_importer: "PushoverJointImporter",
-    pushover_soil_pressure_importer: "PushoverSoilPressureImporter",
-    pushover_vert_displacement_importer: "PushoverVertDisplacementImporter",
-    pushover_joint_reactions_importer: "PushoverJointReactionsImporter",
 }
 EXPECTED_CALLS = [
     ("PushoverGlobalImporter", "global.xlsx"),
@@ -128,43 +108,36 @@ def stubs(monkeypatch):
 
         return Stub
 
+    monkeypatch.setattr(pushover_folder, "PushoverGlobalImporter", stub("PushoverGlobalImporter"))
     monkeypatch.setattr(
-        pushover_global_importer, "PushoverGlobalImporter", stub("PushoverGlobalImporter")
-    )
-    monkeypatch.setattr(
-        pushover_global_importer,
+        pushover_folder,
         "ensure_pushover_result_set",
         lambda session, project_id, name: type("ResultSet", (), {"id": RESULT_SET_ID})(),
     )
-    for module, name in IMPORTERS.items():
-        monkeypatch.setattr(module, name, stub(name))
+    steps = tuple(
+        replace(step, importer=stub(step.importer.__name__))
+        for step in pushover_folder.IMPORT_STEPS
+    )
+    monkeypatch.setattr(pushover_folder, "IMPORT_STEPS", steps)
     return calls, failing
 
 
 def _run(files):
-    """Run a pushover import through the import worker; returns (outcome, progress, session log)."""
-    from gui.dialogs.import_.pushover_global_import_workers import PushoverImportWorker
-
+    """Run a pushover import; returns (outcome, progress messages, session log)."""
     log, progress, outcome = [], [], {}
-    worker = PushoverImportWorker(
-        project_id=7,
-        session_factory=lambda: _Session(log),
-        folder_path=Path("."),
-        result_set_name="PUSH",
-        global_files=files["global_files"],
-        wall_files=files["wall_files"],
-        column_files=files["column_files"],
-        beam_files=files["beam_files"],
-        brace_files=files["brace_files"],
-        selected_load_cases_x=CASES_X,
-        selected_load_cases_y=CASES_Y,
-        reaction_files=files["reaction_files"],
-        soil_pressure_files=files["soil_pressure_files"],
-    )
-    worker.progress.connect(lambda message, current, total: progress.append(message))
-    worker.finished.connect(lambda stats: outcome.update(stats=stats))
-    worker.error.connect(lambda message: outcome.update(error=message))
-    worker.run()
+    try:
+        outcome["stats"] = import_pushover_results(
+            session_factory=lambda: _Session(log),
+            project_id=7,
+            folder_path=Path("."),
+            result_set_name="PUSH",
+            files=files,
+            selected_load_cases_x=CASES_X,
+            selected_load_cases_y=CASES_Y,
+            progress=lambda message, current, total: progress.append(message),
+        )
+    except Exception as exc:  # recorded so a test can assert there was none
+        outcome["error"] = str(exc)
     return outcome, progress, log
 
 

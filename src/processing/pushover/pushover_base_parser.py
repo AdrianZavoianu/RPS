@@ -14,7 +14,7 @@ Subclasses only need to implement:
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, List, Optional
 import logging
 
 import pandas as pd
@@ -42,14 +42,15 @@ class BasePushoverParser(ABC):
     # (or override _get_primary_sheet for dynamic behaviour).
     PRIMARY_SHEET: str = ""
 
-    def __init__(self, file_path: Path):
+    def __init__(self, file_path: Path, excel_data: Optional[pd.ExcelFile] = None):
         """Initialize parser with Excel file path.
 
         Args:
             file_path: Path to Excel file with pushover results
+            excel_data: The workbook already opened, when several parsers read it
         """
         self.file_path = Path(file_path)
-        self.excel_data = pd.ExcelFile(file_path)
+        self.excel_data = excel_data if excel_data is not None else pd.ExcelFile(file_path)
         self._sheet_cache: Dict[tuple, pd.DataFrame] = {}
         self._results_cache: Dict[str, Any] = {}
 

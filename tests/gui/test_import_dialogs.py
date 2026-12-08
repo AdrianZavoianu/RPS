@@ -164,21 +164,16 @@ def test_time_history_import_dialog_load_cases(qt_app, monkeypatch):
     assert dialog.import_btn.isEnabled() is True
 
 
-def test_pushover_scan_worker_detects_soil_pressure_files(monkeypatch, tmp_path):
+def test_pushover_scan_worker_detects_soil_pressure_files(tmp_path):
     """PushoverScanWorker detects standalone soil pressure files."""
+    import pandas as pd
+
     from gui.dialogs.import_.pushover_global_import_workers import PushoverScanWorker
-    from processing.pushover.pushover_soil_pressure_parser import PushoverSoilPressureParser
 
     soil_file = tmp_path / "Soil_Pressures.xlsx"
-    soil_file.touch()
-
-    monkeypatch.setattr(PushoverSoilPressureParser, "__init__", lambda self, fp: None)
-    monkeypatch.setattr(
-        PushoverSoilPressureParser, "get_available_directions", lambda self: ["X", "Y"]
-    )
-    monkeypatch.setattr(
-        PushoverSoilPressureParser, "get_output_cases", lambda self, d: [f"Push_{d}+"]
-    )
+    rows = [["TABLE: Soil Pressures", None], ["Output Case", "Pressure"], [None, "kN/m2"]]
+    rows += [["Push_X+", 1.0], ["Push_Y+", 2.0]]
+    pd.DataFrame(rows).to_excel(soil_file, sheet_name="Soil Pressures", header=False, index=False)
 
     worker = PushoverScanWorker(tmp_path)
     captured = {}
@@ -188,9 +183,10 @@ def test_pushover_scan_worker_detects_soil_pressure_files(monkeypatch, tmp_path)
     worker.run()
 
     assert not errors
-    assert soil_file in captured.get("soil_pressure_files", [])
-    assert "Push_X+" in captured.get("load_cases_x", [])
-    assert "Push_Y+" in captured.get("load_cases_y", [])
+    assert captured["soil_pressure_files"] == [soil_file]
+    assert captured["global_files"] == [] and captured["column_files"] == []
+    assert captured["load_cases_x"] == ["Push_X+"]
+    assert captured["load_cases_y"] == ["Push_Y+"]
 
 
 def test_pushover_import_worker_imports_soil_pressure_files(monkeypatch, tmp_path):
@@ -218,7 +214,7 @@ def test_pushover_import_worker_imports_soil_pressure_files(monkeypatch, tmp_pat
             pass
 
     monkeypatch.setattr(
-        "processing.pushover.pushover_global_importer.ensure_pushover_result_set",
+        "processing.pushover.pushover_folder.ensure_pushover_result_set",
         lambda session, project_id, name: DummyResultSet(),
     )
 

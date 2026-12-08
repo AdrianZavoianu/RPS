@@ -6,7 +6,6 @@ qt_app fixture creates the QApplication, makes Qt abort later in the run.
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -117,24 +116,3 @@ def test_export_dialog_closes_on_a_clean_export(export_dialog):
 
     assert [kind for kind, _, _ in shown] == ["information"]
     assert dialog.result() == dialog.DialogCode.Accepted
-
-
-def test_pushover_import_keeps_going_past_a_failed_importer(qt_app):
-    from gui.dialogs.import_.pushover_global_import_workers import PushoverImportWorker
-
-    worker = PushoverImportWorker.__new__(PushoverImportWorker)
-    combined = {"x_drifts": 4, "errors": []}
-
-    class Failing:
-        def import_all(self):
-            raise ValueError("Pier Forces: no 'V2' column")
-
-    class Working:
-        def import_all(self):
-            return {"x_v2_shears": 3, "errors": []}
-
-    worker._run_importer(combined, "Walls", Path("walls.xlsx"), Failing())
-    worker._run_importer(combined, "Column shears", Path("cols.xlsx"), Working())
-
-    assert combined["errors"] == ["Walls (walls.xlsx): Pier Forces: no 'V2' column"]
-    assert combined["x_v2_shears"] == 3 and combined["x_drifts"] == 4

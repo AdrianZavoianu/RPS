@@ -43,8 +43,8 @@ class PushoverJointReactionsParser(BasePushoverParser):
     VALID_DIRECTIONS = ("X", "Y")
     VALUE_COLUMN = "FZ"
 
-    def __init__(self, file_path):
-        super().__init__(file_path)
+    def __init__(self, file_path, excel_data=None):
+        super().__init__(file_path, excel_data)
         self._foundation_joints = None
 
     def _parse_direction(self, direction: str) -> PushoverJointReactionsResults:

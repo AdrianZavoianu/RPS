@@ -348,9 +348,14 @@ A pushover parser gives `None` for a result only when the workbook lacks its she
 (`BasePushoverParser._extract_if_present`); a sheet that is present but unreadable raises
 a `ValueError` naming the file and sheet. The global importer parses each workbook before
 adding its rows, so a workbook that fails lands in `stats["errors"]` with none of its rows
-kept; the element importers fail as a whole and roll back. The import worker runs each
-importer through `_run_importer`, so one family's failure is added to `errors` and the others
-still import. When the outcome has errors, the dialog shows a warning and stays open.
+kept; the element importers fail as a whole and roll back.
+
+`processing/pushover/pushover_folder.py` holds the two entry points the dialog's workers call.
+`scan_pushover_folder()` opens each workbook once and lets every kind's parser read it.
+`import_pushover_results()` runs the global importer, then the importers of `IMPORT_STEPS` in
+order, each its own transaction (a folder-wide one would lock out readers, see R8 in
+`docs/REFACTOR_PLAN.md`): one family's failure is added to `errors` and the others still
+import. When the outcome has errors, the dialog shows a warning and stays open.
 
 ---
 
