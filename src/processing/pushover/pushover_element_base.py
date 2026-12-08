@@ -23,7 +23,7 @@ import logging
 import pandas as pd
 from sqlalchemy.orm import Session
 
-from database.models import Story, LoadCase, Element, ElementResultsCache
+from database.models import Story, LoadCase, Element
 from processing.pushover.pushover_base_importer import BasePushoverImporter, delete_scoped_rows
 
 logger = logging.getLogger(__name__)
@@ -282,18 +282,12 @@ class PushoverElementBaseImporter(BasePushoverImporter):
 
     def _build_cache(self):
         """Build element results cache for all result types."""
-        # Delete existing cache entries for this result set
-        result_type_names = [
-            f"{self._get_cache_base_name()}{config.cache_suffix}"
-            for config in self._get_result_types()
-        ]
-
-        self.session.query(ElementResultsCache).filter(
-            ElementResultsCache.result_set_id == self.result_set_id,
-            ElementResultsCache.result_type.in_(result_type_names),
-        ).delete(synchronize_session=False)
-
-        # Build cache for each result type
+        self._delete_element_cache(
+            [
+                f"{self._get_cache_base_name()}{config.cache_suffix}"
+                for config in self._get_result_types()
+            ]
+        )
         for config in self._get_result_types():
             self._build_cache_for_type(config)
 
@@ -310,68 +304,13 @@ class PushoverElementBaseImporter(BasePushoverImporter):
         return f"{element_type}Rotations"
 
     def _build_cache_for_type(self, config: ResultTypeConfig):
-        """Build cache entries for one result type.
-
-        Args:
-            config: Result type configuration
-        """
-        load_case_ids = self._get_load_case_ids()
-        if not load_case_ids:
-            logger.warning(f"No load cases in cache for {config.name}")
-            return
-
-        # Query all records for this result type
-        model_class = config.model_class
-        records = (
-            self.session.query(
-                model_class,
-                LoadCase.name,
-                model_class.element_id,
-                model_class.story_id,
-                model_class.story_sort_order,
-            )
-            .join(LoadCase, model_class.load_case_id == LoadCase.id)
-            .filter(
-                model_class.result_category_id == self._get_or_create_result_category_id(),
-                model_class.load_case_id.in_(load_case_ids),
-                *self._get_cache_query_filters(config, model_class),
-            )
-            .all()
+        """Build cache entries for one result type."""
+        self._cache_element_values(
+            config.model_class,
+            f"{self._get_cache_base_name()}{config.cache_suffix}",
+            config.model_field,
+            *self._get_cache_query_filters(config, config.model_class),
         )
-
-        logger.info(f"Query returned {len(records)} records for {config.name}")
-
-        if not records:
-            return
-
-        # Group by element and story
-        element_story_data = {}
-        for record, load_case_name, element_id, story_id, story_sort_order in records:
-            key = (element_id, story_id)
-            if key not in element_story_data:
-                element_story_data[key] = {
-                    "results_matrix": {},
-                    "story_sort_order": story_sort_order,
-                }
-            # Get value from record using model_field
-            value = getattr(record, config.model_field)
-            element_story_data[key]["results_matrix"][load_case_name] = value
-
-        # Create cache entries
-        result_type = f"{self._get_cache_base_name()}{config.cache_suffix}"
-        for (element_id, story_id), data in element_story_data.items():
-            cache_entry = ElementResultsCache(
-                project_id=self.project_id,
-                result_set_id=self.result_set_id,
-                element_id=element_id,
-                story_id=story_id,
-                result_type=result_type,
-                story_sort_order=data["story_sort_order"],
-                results_matrix=data["results_matrix"],
-            )
-            self.session.add(cache_entry)
-
-        logger.info(f"Created {len(element_story_data)} cache entries for {result_type}")
 
     def _get_cache_query_filters(self, config: ResultTypeConfig, model_class) -> list:
         """Return additional filters for cache query.

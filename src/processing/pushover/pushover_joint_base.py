@@ -17,6 +17,7 @@ from database.models import (
     LoadCase,
     JointResultsCache,
 )
+from processing.pushover.pushover_base_importer import get_or_create_pushover_load_case
 
 logger = logging.getLogger(__name__)
 
@@ -166,24 +167,9 @@ class BasePushoverJointImporter(ABC):
 
     def _get_or_create_load_case(self, load_case_name: str) -> LoadCase:
         """Get or create load case."""
-        if load_case_name in self.load_cases_cache:
-            return self.load_cases_cache[load_case_name]
-
-        load_case = (
-            self.session.query(LoadCase)
-            .filter(LoadCase.project_id == self.project_id, LoadCase.name == load_case_name)
-            .first()
+        return get_or_create_pushover_load_case(
+            self.session, self.project_id, load_case_name, self.load_cases_cache
         )
-
-        if not load_case:
-            load_case = LoadCase(
-                project_id=self.project_id, name=load_case_name, case_type="Pushover"
-            )
-            self.session.add(load_case)
-            self.session.flush()
-
-        self.load_cases_cache[load_case_name] = load_case
-        return load_case
 
     def _delete_existing_cache(self, result_types: List[str]) -> None:
         """Delete existing cache entries for specified result types."""

@@ -10,7 +10,7 @@ from typing import Dict, Set, Any
 
 import pandas as pd
 
-from database.models import LoadCase, ColumnShear, ElementResultsCache
+from database.models import ColumnShear
 from processing.pushover.pushover_base_importer import BasePushoverImporter, delete_scoped_rows
 from processing.pushover.pushover_column_shear_parser import PushoverColumnShearParser
 
@@ -157,71 +157,12 @@ class PushoverColumnShearImporter(BasePushoverImporter):
 
     def _build_cache(self):
         """Build element results cache for column shears."""
-        # Delete existing cache entries
-        self.session.query(ElementResultsCache).filter(
-            ElementResultsCache.result_set_id == self.result_set_id,
-            ElementResultsCache.result_type.in_(["ColumnShears_V2", "ColumnShears_V3"]),
-        ).delete(synchronize_session=False)
-
-        # Build cache for V2 and V3
-        self._cache_direction("V2")
-        self._cache_direction("V3")
-
-        logger.info("Built element cache for column shears")
-
-    def _cache_direction(self, direction: str):
-        """Build cache for one shear direction (V2 or V3)."""
-        load_case_ids = self._get_load_case_ids()
-        if not load_case_ids:
-            logger.warning(f"No load cases in cache for {direction}")
-            return
-
-        # Query all column shears for this direction
-        records = (
-            self.session.query(
+        self._delete_element_cache(["ColumnShears_V2", "ColumnShears_V3"])
+        for direction in ("V2", "V3"):
+            self._cache_element_values(
                 ColumnShear,
-                LoadCase.name,
-                ColumnShear.element_id,
-                ColumnShear.story_id,
-                ColumnShear.story_sort_order,
-            )
-            .join(LoadCase, ColumnShear.load_case_id == LoadCase.id)
-            .filter(
-                ColumnShear.result_category_id == self._get_or_create_result_category_id(),
-                ColumnShear.load_case_id.in_(load_case_ids),
+                f"ColumnShears_{direction}",
+                "force",
                 ColumnShear.direction == direction,
             )
-            .all()
-        )
-
-        logger.info(f"Query returned {len(records)} column shear records for {direction}")
-
-        if not records:
-            return
-
-        # Group by element and story
-        element_story_data = {}
-        for shear, load_case_name, element_id, story_id, story_sort_order in records:
-            key = (element_id, story_id)
-            if key not in element_story_data:
-                element_story_data[key] = {
-                    "results_matrix": {},
-                    "story_sort_order": story_sort_order,
-                }
-            element_story_data[key]["results_matrix"][load_case_name] = shear.force
-
-        # Create cache entries
-        result_type = f"ColumnShears_{direction}"
-        for (element_id, story_id), data in element_story_data.items():
-            cache_entry = ElementResultsCache(
-                project_id=self.project_id,
-                result_set_id=self.result_set_id,
-                element_id=element_id,
-                story_id=story_id,
-                result_type=result_type,
-                story_sort_order=data["story_sort_order"],
-                results_matrix=data["results_matrix"],
-            )
-            self.session.add(cache_entry)
-
-        logger.info(f"Created {len(element_story_data)} cache entries for {result_type}")
+        logger.info("Built element cache for column shears")

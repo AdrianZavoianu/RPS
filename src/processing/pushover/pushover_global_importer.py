@@ -21,7 +21,11 @@ from database.models import (
     StoryForce,
     GlobalResultsCache,
 )
-from processing.pushover.pushover_base_importer import delete_scoped_rows, pushover_category_id
+from processing.pushover.pushover_base_importer import (
+    delete_scoped_rows,
+    get_or_create_pushover_load_case,
+    pushover_category_id,
+)
 from processing.pushover.pushover_global_parser import PushoverGlobalParser
 
 logger = logging.getLogger(__name__)
@@ -116,7 +120,9 @@ class PushoverGlobalImporter:
 
             # Create or get result set; its story rows carry the set's ("Pushover", "Global")
             # category, and a re-import replaces only those rows
-            self.result_set = self._get_or_create_result_set()
+            self.result_set = ensure_pushover_result_set(
+                self.session, self.project_id, self.result_set_name
+            )
             self._category_id = pushover_category_id(self.session, self.result_set.id, "Global")
             for model in (StoryDrift, StoryDisplacement, StoryForce):
                 for direction, cases in (
@@ -378,26 +384,6 @@ class PushoverGlobalImporter:
 
         return count
 
-    def _get_or_create_result_set(self) -> ResultSet:
-        """Get existing or create new result set."""
-        result_set = (
-            self.session.query(ResultSet)
-            .filter(ResultSet.project_id == self.project_id, ResultSet.name == self.result_set_name)
-            .first()
-        )
-
-        if not result_set:
-            result_set = ResultSet(
-                project_id=self.project_id,
-                name=self.result_set_name,
-                description="Pushover global results",
-                analysis_type="Pushover",
-            )
-            self.session.add(result_set)
-            self.session.flush()
-
-        return result_set
-
     def _ensure_stories(self, parser: Optional[PushoverGlobalParser] = None):
         """Ensure all stories from data exist in database."""
         # Get stories from first file
@@ -443,24 +429,9 @@ class PushoverGlobalImporter:
 
     def _get_or_create_load_case(self, load_case_name: str) -> LoadCase:
         """Get or create load case."""
-        if load_case_name in self.load_cases_cache:
-            return self.load_cases_cache[load_case_name]
-
-        load_case = (
-            self.session.query(LoadCase)
-            .filter(LoadCase.project_id == self.project_id, LoadCase.name == load_case_name)
-            .first()
+        return get_or_create_pushover_load_case(
+            self.session, self.project_id, load_case_name, self.load_cases_cache
         )
-
-        if not load_case:
-            load_case = LoadCase(
-                project_id=self.project_id, name=load_case_name, case_type="Pushover"
-            )
-            self.session.add(load_case)
-            self.session.flush()
-
-        self.load_cases_cache[load_case_name] = load_case
-        return load_case
 
     def _build_cache(self):
         """Build global results cache for visualization.
