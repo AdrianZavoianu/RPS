@@ -29,6 +29,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from utils.error_handling import format_failures
+
 from gui.styles import COLORS
 from gui.icons.qss import qss_icon_url
 from gui.design_tokens import FormStyles
@@ -815,12 +817,21 @@ class PushoverGlobalImportDialog(QDialog):
             + stats.get("y_soil_pressures", 0)
         )
 
+        summary = f"Files: {stats.get('files_processed', 0)}\nTotal records: {total_records}"
+        if stats.get("errors"):
+            # The families that imported are saved; the dialog stays open with its log
+            self.progress_label.setText("Import finished with errors")
+            QMessageBox.warning(
+                self,
+                "Import Finished with Errors",
+                f"{summary}\n\n{format_failures(stats['errors'])}",
+            )
+            return
+
         QMessageBox.information(
             self,
             "Import Complete",
-            f"Successfully imported pushover results!\n\n"
-            f"Files: {stats.get('files_processed', 0)}\n"
-            f"Total records: {total_records}",
+            f"Successfully imported pushover results!\n\n{summary}",
         )
 
         self.accept()

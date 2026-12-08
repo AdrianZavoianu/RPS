@@ -22,7 +22,8 @@ class ComprehensiveExportWorker(QThread):
     """Background worker for comprehensive export operations."""
 
     progress = pyqtSignal(str, int, int)
-    finished = pyqtSignal(bool, str, str)  # success, message, output_path
+    # success, message, output_path, errors (items that failed; a success with errors is partial)
+    finished = pyqtSignal(bool, str, str, list)
 
     def __init__(
         self,
@@ -49,6 +50,7 @@ class ComprehensiveExportWorker(QThread):
 
     def run(self):
         """Execute comprehensive export."""
+        self.errors: list = []
         try:
             if self.is_combined:
                 self._export_combined()
@@ -56,7 +58,12 @@ class ComprehensiveExportWorker(QThread):
                 self._export_per_file()
         except Exception as e:
             error_msg = handle_worker_error(e, "Export failed")
-            self.finished.emit(False, error_msg, "")
+            self.finished.emit(False, error_msg, "", self.errors)
+
+    def _record_error(self, item: str, exc: Exception) -> None:
+        """Log a failed item; the export goes on and reports it at the end."""
+        log_exception(exc, f"Error exporting {item}")
+        self.errors.append(f"{item}: {exc}")
 
     def _export_combined(self):
         """Export all result types from all result sets to single Excel file."""
@@ -198,8 +205,7 @@ class ComprehensiveExportWorker(QThread):
                             exported_count += 1
 
                     except Exception as e:
-                        log_exception(e, f"Error exporting {result_set_name} - {result_type}")
-                        skipped.append(f"{result_set_name}_{result_type}")
+                        self._record_error(f"{result_set_name} - {result_type}", e)
                         continue
 
             # openpyxl drops its default sheet on open; a workbook with zero sheets
@@ -218,7 +224,7 @@ class ComprehensiveExportWorker(QThread):
             error_msg = "No data available for the selected result types / result sets."
             if skipped:
                 error_msg += f"\nSkipped: {', '.join(skipped)}"
-            self.finished.emit(False, error_msg, "")
+            self.finished.emit(False, error_msg, "", self.errors)
             return
 
         # Build success message
@@ -228,7 +234,7 @@ class ComprehensiveExportWorker(QThread):
             if len(skipped) > 5:
                 message += f" and {len(skipped) - 5} more..."
 
-        self.finished.emit(True, message, str(self.output_file))
+        self.finished.emit(True, message, str(self.output_file), self.errors)
 
     def _export_per_file(self):
         """Export results to files.
@@ -386,7 +392,7 @@ class ComprehensiveExportWorker(QThread):
                                 sheets_written += 1
 
                         except Exception as e:
-                            log_exception(e, f"Error exporting {result_set_name} - {result_type}")
+                            self._record_error(f"{result_set_name} - {result_type}", e)
                             continue
 
                     if sheets_written == 0:
@@ -407,8 +413,7 @@ class ComprehensiveExportWorker(QThread):
                             pass
 
             except Exception as e:
-                log_exception(e, f"Error creating Excel file for {result_set_name}")
-                skipped.append(result_set_name)
+                self._record_error(f"{result_set_name} workbook", e)
                 if output_path.exists():
                     try:
                         output_path.unlink()
@@ -419,7 +424,7 @@ class ComprehensiveExportWorker(QThread):
             error_msg = "No data available for the selected result types / result sets."
             if skipped:
                 error_msg += f"\nSkipped: {', '.join(skipped)}"
-            self.finished.emit(False, error_msg, "")
+            self.finished.emit(False, error_msg, "", self.errors)
             return
 
         # Build success message
@@ -431,7 +436,7 @@ class ComprehensiveExportWorker(QThread):
             if len(skipped) > 5:
                 message += f" and {len(skipped) - 5} more..."
 
-        self.finished.emit(True, message, str(self.output_folder))
+        self.finished.emit(True, message, str(self.output_folder), self.errors)
 
     def _export_csv_per_file(self, result_set_names, timestamp):
         """Export one CSV file per result type per result set."""
@@ -542,8 +547,7 @@ class ComprehensiveExportWorker(QThread):
                         exported_count += 1
 
                 except Exception as e:
-                    log_exception(e, f"Error exporting {result_set_name} - {result_type}")
-                    skipped.append(f"{result_set_name}_{result_type}")
+                    self._record_error(f"{result_set_name} - {result_type}", e)
                     continue
 
         # Build success message
@@ -553,4 +557,4 @@ class ComprehensiveExportWorker(QThread):
             if len(skipped) > 5:
                 message += f" and {len(skipped) - 5} more..."
 
-        self.finished.emit(True, message, str(self.output_folder))
+        self.finished.emit(True, message, str(self.output_folder), self.errors)

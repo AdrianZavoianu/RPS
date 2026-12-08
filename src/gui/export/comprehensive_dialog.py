@@ -25,6 +25,7 @@ from services.data_access import DataAccessService
 from gui.design_tokens import FormStyles
 from gui.ui_helpers import create_styled_button
 from gui.styles import COLORS
+from utils.error_handling import format_failures
 
 from .comprehensive_worker import ComprehensiveExportWorker
 
@@ -509,18 +510,25 @@ class ComprehensiveExportDialog(QDialog):
         self.progress_bar.setValue(current)
         self.status_label.setText(message)
 
-    def _on_finished(self, success: bool, message: str, output_path: str):
-        """Handle export completion."""
+    def _on_finished(self, success: bool, message: str, output_path: str, errors: list):
+        """Handle export completion; failed items keep the dialog open."""
         self.progress_bar.setVisible(False)
         self.status_label.setVisible(False)
 
-        if success:
+        failures = format_failures(errors)
+        if success and not errors:
             QMessageBox.information(
                 self, "Export Complete", f"{message}\n\nSaved to:\n{output_path}"
             )
             self.accept()
+        elif success:
+            QMessageBox.warning(
+                self,
+                "Export Finished with Errors",
+                f"{message}\n\nSaved to:\n{output_path}\n\n{failures}",
+            )
         else:
-            QMessageBox.critical(self, "Export Failed", message)
+            QMessageBox.critical(self, "Export Failed", f"{message}\n\n{failures}".rstrip())
 
     def _apply_styling(self):
         """Apply GMP design system styling matching folder import dialog."""

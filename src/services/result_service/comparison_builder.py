@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Dict, List, Optional
 
 import pandas as pd
@@ -17,6 +18,8 @@ from .models import (
     ResultDatasetMeta,
 )
 from config.result_config import format_result_type_with_unit
+
+logger = logging.getLogger(__name__)
 
 
 def build_global_comparison(
@@ -118,6 +121,8 @@ def build_global_comparison(
             )
 
         except Exception as e:
+            # The series shows as failed; the other result sets still compare
+            logger.exception("Comparison: loading %s for %s failed", result_type, result_set_name)
             series_list.append(
                 ComparisonSeries(
                     result_set_id=result_set_id,
@@ -276,6 +281,8 @@ def build_element_comparison(
             )
 
         except Exception as e:
+            # The series shows as failed; the other result sets still compare
+            logger.exception("Comparison: loading %s for %s failed", result_type, result_set_name)
             series_list.append(
                 ComparisonSeries(
                     result_set_id=result_set_id,
@@ -431,6 +438,8 @@ def build_joint_comparison(
             )
 
         except Exception as e:
+            # The series shows as failed; the other result sets still compare
+            logger.exception("Comparison: loading %s for %s failed", result_type, result_set_name)
             series_list.append(
                 ComparisonSeries(
                     result_set_id=result_set_id,
@@ -581,7 +590,9 @@ def build_load_case_comparison(
 
         try:
             dataset = fetch_dataset(result_set_id)
-        except Exception as exc:  # pragma: no cover - defensive, mirrors sibling builders
+        except Exception as exc:
+            # The result set shows as failed; the other result sets still compare
+            logger.exception("Comparison: loading %s for %s failed", result_type, result_set.name)
             warnings.append(f"{result_set.name}: Error loading data - {exc}")
             continue
 

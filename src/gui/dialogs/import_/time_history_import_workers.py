@@ -109,13 +109,10 @@ class TimeHistoryImportWorker(QThread):
                     base_progress = int((idx / num_files) * 90) + 5
                     self.progress.emit(f"Processing {file_path.name}...", base_progress, 100)
 
-                    # Check if this file's load case should be imported
-                    # based on conflict resolution
-                    try:
-                        info = prescan_time_history_file(file_path)
-                        load_case = info.get("load_case_name", "Unknown")
-                    except Exception:
-                        continue
+                    # Which load case this file holds; the dialog scanned it already, so a
+                    # failure here fails the import (one transaction) instead of dropping it
+                    info = prescan_time_history_file(file_path)
+                    load_case = info["load_case_name"]
 
                     # Skip if load case not selected
                     if load_case not in self.selected_load_cases:

@@ -130,3 +130,13 @@ def handle_worker_error(
 
     # Return user-friendly message
     return format_error_message(error, context)
+
+
+def format_failures(errors: list, limit: int = 10) -> str:
+    """Text listing failed items for a dialog: a count, then up to `limit` items; "" if none."""
+    if not errors:
+        return ""
+    lines = [f"Failed ({len(errors)}):"] + [f"  - {error}" for error in errors[:limit]]
+    if len(errors) > limit:
+        lines.append(f"  ... and {len(errors) - limit} more (see the log)")
+    return "\n".join(lines)

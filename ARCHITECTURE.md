@@ -66,6 +66,7 @@ and coordinator-owned desktop qualification.
 - **Worker threads**: Create `DataAccessService(session_factory)` in worker, not main thread
 - **Import dialogs**: Pass `session_factory` (callable), not session instance
 - **Long-lived sessions**: `ProjectDetailWindow` uses one for UI responsiveness; call `session.expire_all()` after imports
+- **Worker outcomes**: an import or export worker that carries on past a failed item reports it in an `errors` list (`stats["errors"]`, the export worker's fourth `finished` argument). A non-empty list gives a warning (`utils.error_handling.format_failures`), and the dialog stays open.
 
 ---
 
@@ -335,7 +336,9 @@ A pushover parser gives `None` for a result only when the workbook lacks its she
 (`BasePushoverParser._extract_if_present`); a sheet that is present but unreadable raises
 a `ValueError` naming the file and sheet. The global importer parses each workbook before
 adding its rows, so a workbook that fails lands in `stats["errors"]` with none of its rows
-kept; the element importers fail as a whole and roll back.
+kept; the element importers fail as a whole and roll back. The import worker runs each
+importer through `_run_importer`, so one family's failure is added to `errors` and the others
+still import. When the outcome has errors, the dialog shows a warning and stays open.
 
 ---
 

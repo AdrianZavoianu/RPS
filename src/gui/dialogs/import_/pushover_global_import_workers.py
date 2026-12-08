@@ -91,8 +91,7 @@ class PushoverImportWorker(QThread):
                         ),
                     )
 
-                    global_stats = global_importer.import_all()
-                    combined_stats.update(global_stats)
+                    self._run_importer(combined_stats, "Global results", None, global_importer)
 
                 # Get the result set ID (created by global import or need to create)
                 result_set = ensure_pushover_result_set(
@@ -120,8 +119,7 @@ class PushoverImportWorker(QThread):
                             ),
                         )
 
-                        wall_stats = wall_importer.import_all()
-                        self._merge_stats(combined_stats, wall_stats)
+                        self._run_importer(combined_stats, "Walls", wall_file, wall_importer)
 
                 # Import column results if present
                 if self.column_files:
@@ -142,8 +140,9 @@ class PushoverImportWorker(QThread):
                             ),
                         )
 
-                        column_stats = column_importer.import_all()
-                        self._merge_stats(combined_stats, column_stats)
+                        self._run_importer(
+                            combined_stats, "Column rotations", column_file, column_importer
+                        )
 
                     # Also import column shears from the same files
                     self.progress.emit("Importing column shears...", 75, 100)
@@ -163,8 +162,9 @@ class PushoverImportWorker(QThread):
                             ),
                         )
 
-                        shear_stats = column_shear_importer.import_all()
-                        self._merge_stats(combined_stats, shear_stats)
+                        self._run_importer(
+                            combined_stats, "Column shears", column_file, column_shear_importer
+                        )
 
                 # Import beam results if present
                 if self.beam_files:
@@ -185,8 +185,7 @@ class PushoverImportWorker(QThread):
                             ),
                         )
 
-                        beam_stats = beam_importer.import_all()
-                        self._merge_stats(combined_stats, beam_stats)
+                        self._run_importer(combined_stats, "Beams", beam_file, beam_importer)
 
                 # Import brace results if present
                 if self.brace_files:
@@ -207,8 +206,7 @@ class PushoverImportWorker(QThread):
                             ),
                         )
 
-                        brace_stats = brace_importer.import_all()
-                        self._merge_stats(combined_stats, brace_stats)
+                        self._run_importer(combined_stats, "Braces", brace_file, brace_importer)
 
                 # Import joint displacements if present (from global results files)
                 if self.global_files:
@@ -231,8 +229,9 @@ class PushoverImportWorker(QThread):
                             ),
                         )
 
-                        joint_stats = joint_importer.import_all()
-                        self._merge_stats(combined_stats, joint_stats)
+                        self._run_importer(
+                            combined_stats, "Joint displacements", joint_file, joint_importer
+                        )
 
                 # Import soil pressures if present
                 if self.soil_pressure_files:
@@ -257,8 +256,9 @@ class PushoverImportWorker(QThread):
                             ),
                         )
 
-                        soil_stats = soil_importer.import_all()
-                        self._merge_stats(combined_stats, soil_stats)
+                        self._run_importer(
+                            combined_stats, "Soil pressures", soil_file, soil_importer
+                        )
 
                 # Import vertical displacements if present (from global results files)
                 if self.global_files:
@@ -283,8 +283,9 @@ class PushoverImportWorker(QThread):
                             ),
                         )
 
-                        vert_stats = vert_importer.import_all()
-                        self._merge_stats(combined_stats, vert_stats)
+                        self._run_importer(
+                            combined_stats, "Vertical displacements", vert_file, vert_importer
+                        )
 
                 # Import joint reactions (FZ Max/Min) from any file containing a
                 # 'Joint Reactions' sheet (e.g. a dedicated "Piles Reactions.xlsx").
@@ -310,8 +311,9 @@ class PushoverImportWorker(QThread):
                             ),
                         )
 
-                        reaction_stats = reaction_importer.import_all()
-                        self._merge_stats(combined_stats, reaction_stats)
+                        self._run_importer(
+                            combined_stats, "Joint reactions", reaction_file, reaction_importer
+                        )
 
                 session.commit()
             finally:
@@ -322,6 +324,21 @@ class PushoverImportWorker(QThread):
         except Exception as e:
             self.error.emit(str(e))
             logger.exception("Import failed")
+
+    def _run_importer(self, combined_stats: dict, label: str, source, importer) -> None:
+        """Run one importer; a failure is recorded in `errors` and the others still run.
+
+        Each importer commits or rolls back on its own, so a failed one leaves nothing behind
+        and the families imported before it stay.
+        """
+        try:
+            stats = importer.import_all()
+        except Exception as exc:
+            where = f" ({Path(source).name})" if source is not None else ""
+            logger.exception("Pushover import of %s%s failed", label, where)
+            combined_stats.setdefault("errors", []).append(f"{label}{where}: {exc}")
+            return
+        self._merge_stats(combined_stats, stats)
 
     def _merge_stats(self, combined_stats: dict, new_stats: dict):
         """Merge stats dictionaries."""
