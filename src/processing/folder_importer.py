@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 from time import perf_counter
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
@@ -15,8 +14,6 @@ from .import_preparation import (
     FilePrescanSummary,
     ImportPreparationService,
     PrescanResult,
-    detect_conflicts,
-    determine_allowed_load_cases,
 )
 from .excel_parser import ExcelParser
 from .data_importer import DataImporter
@@ -28,15 +25,6 @@ from .import_runner import task_sheets_available
 from . import import_logging
 
 logger = logging.getLogger(__name__)
-
-SelectionProvider = Callable[
-    [Set[str], Dict[str, List[Tuple[str, str]]], str],
-    Optional[Set[str]],
-]
-ConflictResolver = Callable[
-    [Dict[str, Dict[str, List[str]]]],
-    Optional[Dict[str, Dict[str, Optional[str]]]],
-]
 
 TARGET_SHEETS: Dict[str, List[str]] = {
     "Story Drifts": ["Story Drifts"],
@@ -243,13 +231,10 @@ class EnhancedFolderImporter(BaseFolderImporter):
         result_types: Optional[List[str]] = None,
         session_factory: Optional[Callable[[], Session]] = None,
         progress_callback: Optional[Callable[[str, int, int], None]] = None,
-        parent_widget: Optional[object] = None,
         selected_load_cases: Optional[Set[str]] = None,
         conflict_resolution: Optional[Dict[str, Dict[str, Optional[str]]]] = None,
         preparation_service: Optional[ImportPreparationService] = None,
         prescan_result: Optional[PrescanResult] = None,
-        selection_provider: Optional[SelectionProvider] = None,
-        conflict_resolver: Optional[ConflictResolver] = None,
         existing_data_resolution: Optional[Dict[str, Dict[str, str]] | Dict[str, str]] = None,
     ):
         """
@@ -262,7 +247,6 @@ class EnhancedFolderImporter(BaseFolderImporter):
             result_types: Optional list of result type labels to filter
             session_factory: Factory function to create database sessions
             progress_callback: Optional callback for progress updates
-            parent_widget: Parent widget for dialogs
             selected_load_cases: Pre-selected load cases (if None, all will be imported)
             conflict_resolution: Sheet-based conflict resolution {sheet: {load_case: file}}
             existing_data_resolution: Resolution for existing DB data
@@ -276,43 +260,16 @@ class EnhancedFolderImporter(BaseFolderImporter):
         )
         self.project_name = project_name
         self.result_set_name = result_set_name
-        self.parent_widget = parent_widget
         self.selected_load_cases = selected_load_cases
         self.conflict_resolution = conflict_resolution
         self.foundation_joints = []  # Will be populated during pre-scan
         self.preparation_service = preparation_service or ImportPreparationService(TARGET_SHEETS)
         self.prescan_result = prescan_result
-        self.selection_provider = selection_provider
-        self.conflict_resolver = conflict_resolver
         self.existing_data_resolution = existing_data_resolution or {}
         self._file_summaries: Dict[str, FilePrescanSummary] = (
             prescan_result.file_summaries if prescan_result else {}
         )
         self._cache_builder: Optional[SelectiveDataImporter] = None
-
-    @staticmethod
-    def prescan_folder_for_load_cases(
-        folder_path: Path,
-        result_types: Optional[Set[str]] = None,
-        progress_callback: Optional[Callable[[str, int, int], None]] = None,
-    ) -> Tuple[Dict[str, Dict[str, List[str]]], List[str]]:
-        """
-        Static method to pre-scan a folder for load cases.
-        Can be called from main thread before creating worker.
-
-        Args:
-            folder_path: Path to folder
-            result_types: Optional set of result types to filter
-            progress_callback: Optional progress callback
-
-        Returns:
-            Tuple of (file_load_cases, foundation_joints)
-            - file_load_cases: Dict of file → sheet → load_cases
-            - foundation_joints: List of unique joint names from all Fou sheets
-        """
-        service = ImportPreparationService(TARGET_SHEETS)
-        result = service.prescan_folder(folder_path, result_types, progress_callback)
-        return result.file_load_cases, result.foundation_joints
 
     def import_all(self) -> Dict[str, Any]:
         """
@@ -368,46 +325,11 @@ class EnhancedFolderImporter(BaseFolderImporter):
 
         # Determine load cases to import
         if self.selected_load_cases is None:
-            all_load_cases, load_case_sources = self._collect_load_case_sources(file_load_cases)
-            if self.selection_provider:
-                selected_load_cases = self.selection_provider(
-                    all_load_cases,
-                    load_case_sources,
-                    self.result_set_name,
-                )
-                if selected_load_cases is None:
-                    return {
-                        "project": None,
-                        "files_processed": 0,
-                        "files_total": len(self.excel_files),
-                        "load_cases": 0,
-                        "errors": ["Load case selection cancelled"],
-                        "phase_timings": [],
-                    }
-            else:
-                selected_load_cases = all_load_cases
+            selected_load_cases, _ = self._collect_load_case_sources(file_load_cases)
         else:
             selected_load_cases = self.selected_load_cases
 
-        # Resolve conflicts if requested and no resolution provided
-        resolution = self.conflict_resolution
-        if self.conflict_resolution is None:
-            resolution = {}
-            if self.conflict_resolver:
-                conflicts = self._detect_conflicts_in_selection(
-                    file_load_cases, selected_load_cases
-                )
-                if conflicts:
-                    resolution = self.conflict_resolver(conflicts)
-                    if resolution is None:
-                        return {
-                            "project": None,
-                            "files_processed": 0,
-                            "files_total": len(self.excel_files),
-                            "load_cases": 0,
-                            "errors": ["Conflict resolution cancelled"],
-                            "phase_timings": [],
-                        }
+        resolution = self.conflict_resolution or {}
 
         # Phase 5: Import with selections and resolutions
         stats = self._import_with_selection_and_resolution(
@@ -589,42 +511,6 @@ class EnhancedFolderImporter(BaseFolderImporter):
                     load_case_sources.setdefault(lc, []).append((file_name, sheet_name))
 
         return all_load_cases, load_case_sources
-
-    @staticmethod
-    def detect_conflicts_in_selection(
-        file_load_cases: Dict[str, Dict[str, List[str]]], selected_load_cases: Set[str]
-    ) -> Dict[str, Dict[str, List[str]]]:
-        """
-        Detect conflicts only among selected load cases.
-        Static method that can be called from main thread.
-
-        Returns:
-            {
-                "DES_X": {
-                    "Story Drifts": ["file1.xlsx", "file2.xlsx"],
-                    "Story Forces": ["file1.xlsx", "file2.xlsx"]
-                }
-            }
-        """
-        return detect_conflicts(file_load_cases, selected_load_cases)
-
-    def _detect_conflicts_in_selection(
-        self, file_load_cases: Dict[str, Dict[str, List[str]]], selected_load_cases: Set[str]
-    ) -> Dict[str, Dict[str, List[str]]]:
-        """
-        Detect conflicts only among selected load cases.
-
-        Returns:
-            {
-                "DES_X": {
-                    "Story Drifts": ["file1.xlsx", "file2.xlsx"],
-                    "Story Forces": ["file1.xlsx", "file2.xlsx"]
-                }
-            }
-        """
-        return self.detect_conflicts_in_selection(file_load_cases, selected_load_cases)
-
-    # Interactive conflict resolution is handled by injected conflict_resolver.
 
     def _import_with_selection_and_resolution(
         self,
@@ -827,43 +713,3 @@ class EnhancedFolderImporter(BaseFolderImporter):
         self._finalize_cache_generation(stats)
         self._report_progress("Import complete", len(self.excel_files), len(self.excel_files))
         return stats
-
-    def _get_allowed_load_cases(
-        self,
-        file_name: str,
-        file_sheets: Dict[str, List[str]],
-        selected_load_cases: Set[str],
-        resolution: Dict[str, Dict[str, Optional[str]]],
-        already_imported: Dict[str, Set[str]],
-    ) -> Set[str]:
-        """
-        Determine which load cases to import from this file (sheet-aware).
-
-        Args:
-            file_name: Name of current file
-            file_sheets: Load cases in this file (by sheet)
-            selected_load_cases: User-selected load cases
-            resolution: Sheet-based conflict resolution {sheet: {load_case: file}}
-            already_imported: Load cases already imported by sheet {sheet: {load_cases}}
-
-        Returns:
-            Set of load case names to import from this file
-        """
-        allowed, skipped_by_sheet = determine_allowed_load_cases(
-            file_name=file_name,
-            file_sheets=file_sheets,
-            selected_load_cases=selected_load_cases,
-            resolution=resolution,
-            already_imported=already_imported,
-        )
-
-        if skipped_by_sheet:
-            for sheet, skipped in list(skipped_by_sheet.items())[:2]:
-                self._report_progress(
-                    f"    [{sheet}] Skipped: {', '.join(skipped[:2])}"
-                    f"{'...' if len(skipped) > 2 else ''}",
-                    0,
-                    1,
-                )
-
-        return allowed

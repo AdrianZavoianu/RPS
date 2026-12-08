@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Dict, Optional, Sequence, Set
 
 from PyQt6.QtCore import QThread, pyqtSignal
-from PyQt6.QtWidgets import QWidget
 
 from processing.import_preparation import ImportPreparationService, PrescanResult
 from services.project_service import ProjectContext
@@ -84,7 +83,6 @@ class FolderImportWorker(QThread):
         result_set_name: str,
         result_types: Optional[Sequence[str]] = None,
         use_enhanced: bool = False,
-        parent_widget: Optional[QWidget] = None,
         selected_load_cases: Optional[Set[str]] = None,
         conflict_resolution: Optional[Dict[str, Dict[str, Optional[str]]]] = None,
         prescan_result: Optional[PrescanResult] = None,
@@ -96,7 +94,6 @@ class FolderImportWorker(QThread):
         self.result_set_name = result_set_name
         self.result_types = list(result_types) if result_types else None
         self.use_enhanced = use_enhanced
-        self.parent_widget = parent_widget
         self.selected_load_cases = selected_load_cases
         self.conflict_resolution = conflict_resolution
         self.prescan_result = prescan_result
@@ -127,7 +124,6 @@ class FolderImportWorker(QThread):
                     result_types=self.result_types,
                     session_factory=self._session_factory,
                     progress_callback=self._on_progress,
-                    parent_widget=self.parent_widget,
                     selected_load_cases=self.selected_load_cases,
                     conflict_resolution=self.conflict_resolution,
                     prescan_result=self.prescan_result,

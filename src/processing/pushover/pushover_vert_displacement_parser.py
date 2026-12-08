@@ -187,22 +187,3 @@ class PushoverVertDisplacementParser(BasePushoverParser):
 
         cases = self._filter_by_direction_regex(df, direction.upper())["Output Case"].unique()
         return sorted(cases.tolist())
-
-    def get_foundation_joints_with_data(self) -> List[str]:
-        """Get list of foundation joints that have displacement data."""
-        foundation_joints = self.get_foundation_joints()
-
-        if not foundation_joints:
-            return []
-
-        df = self._read_sheet(self.PRIMARY_SHEET)
-
-        if "Unique Name" not in df.columns:
-            return []
-
-        df["Unique Name"] = normalize_joint_names(df["Unique Name"])
-        joints_with_data = (
-            df[df["Unique Name"].isin(foundation_joints)]["Unique Name"].unique().tolist()
-        )
-
-        return sorted(joints_with_data)

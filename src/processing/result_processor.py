@@ -1,6 +1,6 @@
 """Process and transform result data for database storage."""
 
-from typing import Dict, List
+from typing import List
 
 import pandas as pd
 
@@ -912,121 +912,6 @@ class ResultProcessor:
             }
         )
         return result[output_columns]
-
-    @staticmethod
-    def process_beam_rotations_wide(
-        df: pd.DataFrame, load_cases: List[str], stories: List[str], beams: List[str]
-    ) -> pd.DataFrame:
-        """Process beam R3 plastic rotation data to wide format for export.
-
-        Matches old ETDB_Functions.get_beams_plastic_hinges format exactly.
-
-        Args:
-            df: Raw hinge state data DataFrame (row-based format)
-            load_cases: List of load case names
-            stories: List of story names (preserves source order)
-            beams: List of unique beam identifiers (Frame/Wall, preserves source order)
-
-        Returns:
-            Wide-format DataFrame preserving source Excel row structure:
-            [Story, Frame/Wall, Unique Name, Step Type, Hinge, Hinge ID, Rel Dist, <LC1>, <LC2>, ..., Avg, Max, Min]
-
-        Note:
-            R3 Plastic rotations are stored in radians. Each source row is preserved.
-        """
-        if df.empty or "R3 Plastic" not in df.columns:
-            return pd.DataFrame()
-
-        df = df.copy()
-
-        # Use first load case to get the unique row structure (like old script uses TH01)
-        first_case = load_cases[0] if load_cases else None
-        if not first_case:
-            return pd.DataFrame()
-
-        df_template = df[df["Output Case"] == first_case].copy().reset_index(drop=True)
-        if df_template.empty:
-            return pd.DataFrame()
-
-        # Build output DataFrame with metadata columns preserving source order
-        result_df = pd.DataFrame()
-        result_df["Story"] = df_template["Story"].values
-        result_df["Frame/Wall"] = df_template["Frame/Wall"].values
-        result_df["Unique Name"] = df_template["Unique Name"].values
-        result_df["Step Type"] = df_template["Step Type"].values
-        result_df["Hinge"] = df_template["Hinge"].values
-        result_df["Hinge ID"] = df_template["Generated Hinge"].values
-        result_df["Rel Dist"] = df_template["Rel Dist"].values
-
-        # Add a column for each load case with the R3 Plastic values
-        for case in load_cases:
-            case_df = df[df["Output Case"] == case].reset_index(drop=True)
-            if case_df.empty or len(case_df) != len(result_df):
-                result_df[case] = None
-            else:
-                result_df[case] = pd.to_numeric(case_df["R3 Plastic"], errors="coerce").values
-
-        # Add summary columns (Avg, Max, Min) across load case columns
-        lc_cols = [c for c in result_df.columns if c in load_cases]
-        if lc_cols:
-            result_df["Avg"] = result_df[lc_cols].mean(axis=1)
-            result_df["Max"] = result_df[lc_cols].max(axis=1)
-            result_df["Min"] = result_df[lc_cols].min(axis=1)
-
-        return result_df
-
-    @staticmethod
-    def calculate_statistics(df: pd.DataFrame, value_column: str) -> Dict[str, float]:
-        """Calculate statistics across load cases.
-
-        Args:
-            df: DataFrame with processed results
-            value_column: Name of the column to calculate statistics for
-
-        Returns:
-            Dictionary with Avg, Max, Min values
-        """
-        if value_column not in df.columns or df.empty:
-            return {"Avg": 0.0, "Max": 0.0, "Min": 0.0}
-
-        values = df[value_column]
-        return {
-            "Avg": round(values.mean(), 4),
-            "Max": round(values.max(), 4),
-            "Min": round(values.min(), 4),
-        }
-
-    @staticmethod
-    def create_envelope_by_story(
-        df: pd.DataFrame, stories: List[str], value_column: str
-    ) -> pd.DataFrame:
-        """Create envelope values grouped by story.
-
-        Args:
-            df: DataFrame with processed results
-            stories: List of story names in order
-            value_column: Column to create envelope from
-
-        Returns:
-            DataFrame with stories and envelope values (Avg, Max, Min)
-        """
-        envelope_data = []
-
-        for story in stories:
-            story_data = df[df["Story"] == story]
-
-            if not story_data.empty:
-                stats = ResultProcessor.calculate_statistics(story_data, value_column)
-                envelope_data.append(
-                    {
-                        "Story": story,
-                        "Avg": stats["Avg"],
-                        "Max": stats["Max"],
-                        "Min": stats["Min"],
-                    }
-                )
-
-        return pd.DataFrame(envelope_data)
 
     @staticmethod
     def process_quad_rotations(

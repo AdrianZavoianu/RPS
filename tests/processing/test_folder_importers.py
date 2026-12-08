@@ -147,18 +147,10 @@ def test_enhanced_folder_importer_shares_aggregator(tmp_path, monkeypatch):
     def fake_prescan(self):
         return ({file1.name: {"Story Drifts": ["LC1"]}}, [])
 
-    def fake_allowed(self, *args, **kwargs):
-        return {"LC1"}
-
     monkeypatch.setattr(
         EnhancedFolderImporter,
         "_prescan_load_cases",
         fake_prescan,
-    )
-    monkeypatch.setattr(
-        EnhancedFolderImporter,
-        "_get_allowed_load_cases",
-        fake_allowed,
     )
 
     importer = EnhancedFolderImporter(

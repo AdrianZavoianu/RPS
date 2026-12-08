@@ -746,7 +746,6 @@ class FolderImportDialog(QDialog):
             result_set_name=result_set_name,
             result_types=self.result_types,
             use_enhanced=use_enhanced,
-            parent_widget=self,
             selected_load_cases=selected_load_cases,
             conflict_resolution=conflict_resolution,
             prescan_result=prescan_result,

@@ -116,22 +116,3 @@ class PushoverJointParser(BasePushoverParser):
         df = self._read_sheet(self.PRIMARY_SHEET)
         cases = self._filter_direction_pattern(df, direction.upper())["Output Case"].unique()
         return sorted(cases.tolist())
-
-    def get_joints(self) -> List[str]:
-        """Get list of all unique joints in the file.
-
-        Returns:
-            List of unique joint identifiers (Story-Label-UniqueName)
-        """
-        df = self._read_sheet(self.PRIMARY_SHEET)
-
-        joints = (
-            df.apply(
-                lambda row: f"{row['Story']}-{row['Label']}-{int(float(row['Unique Name']))}",
-                axis=1,
-            )
-            .unique()
-            .tolist()
-        )
-
-        return sorted(joints)

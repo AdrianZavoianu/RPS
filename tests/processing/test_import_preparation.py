@@ -5,13 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict, List
 
-import pytest
 
 from processing.import_preparation import (
     ImportPreparationService,
     detect_conflicts,
     detect_existing_result_set_conflicts,
-    determine_allowed_load_cases,
     get_existing_load_cases_by_task_for_result_set,
 )
 
@@ -134,29 +132,6 @@ def test_detect_conflicts_flags_duplicate_load_cases() -> None:
     }
     conflicts = detect_conflicts(file_load_cases, {"DES_X"})
     assert conflicts == {"DES_X": {"Story Drifts": ["file1.xlsx", "file2.xlsx"]}}
-
-
-def test_determine_allowed_load_cases_honors_resolution() -> None:
-    file_sheets = {"Story Drifts": ["DES_X", "MCE_X"]}
-    selected = {"DES_X", "MCE_X"}
-    resolution = {
-        "Story Drifts": {
-            "DES_X": "file1.xlsx",
-            "MCE_X": None,
-        }
-    }
-    already_imported = {"Story Drifts": {"SOME_OTHER_LC"}}
-
-    allowed, skipped = determine_allowed_load_cases(
-        file_name="file1.xlsx",
-        file_sheets=file_sheets,
-        selected_load_cases=selected,
-        resolution=resolution,
-        already_imported=already_imported,
-    )
-
-    assert allowed == {"DES_X"}
-    assert "MCE_X (user skipped)" in skipped["Story Drifts"]
 
 
 def test_get_existing_load_cases_by_task_groups_cache_result_types(
