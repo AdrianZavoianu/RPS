@@ -233,6 +233,8 @@ RESULT_TYPE_SPECS: Tuple[ResultTypeSpec, ...] = (
         y_label="Rotation [%]",
         plot_mode="building_profile",
         color_scheme="blue_orange",
+        # Per-pier envelope cached as QuadRotations_Pier (cache_builder); same display
+        variants=(ResultTypeVariantSpec(key_suffix="Pier"),),
     ),
     ResultTypeSpec(
         key="ColumnShears",
@@ -469,8 +471,11 @@ RESULT_CONFIGS = _build_configs(RESULT_TYPE_SPECS)
 
 
 def get_config(result_type: str) -> ResultTypeConfig:
-    """Get configuration for a result type."""
-    return RESULT_CONFIGS.get(result_type, RESULT_CONFIGS["Drifts"])
+    """Configuration for a result type; an unknown type is an error, not Drifts."""
+    try:
+        return RESULT_CONFIGS[result_type]
+    except KeyError:
+        raise KeyError(f"No result type configuration for '{result_type}'") from None
 
 
 def format_result_type_with_unit(result_type: str, direction: str = None) -> str:

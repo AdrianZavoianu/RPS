@@ -102,17 +102,6 @@ class QuadRotationTransformer(GenericResultTransformer):
         return df.copy()
 
 
-class MinAxialTransformer(GenericResultTransformer):
-    """Transformer for minimum axial force results."""
-
-    def __init__(self):
-        super().__init__("MinAxial")
-
-    def filter_columns(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Keep all columns (no direction filtering needed for axial forces)."""
-        return df.copy()
-
-
 class BeamRotationTransformer(GenericResultTransformer):
     """Transformer for beam R3 plastic rotation results."""
 
@@ -145,7 +134,6 @@ def _build_transformer_registry():
     transformers.update(
         {
             "QuadRotations": QuadRotationTransformer(),
-            "MinAxial": MinAxialTransformer(),
             "BeamRotations_R3Plastic": BeamRotationTransformer(),
             "SoilPressures_Min": SoilPressureTransformer(),
         }
@@ -157,5 +145,8 @@ TRANSFORMERS = _build_transformer_registry()
 
 
 def get_transformer(result_type: str) -> ResultTransformer:
-    """Get transformer for a result type."""
-    return TRANSFORMERS.get(result_type, TRANSFORMERS["Drifts"])
+    """Transformer for a result type; an unknown type is an error, not Drifts."""
+    try:
+        return TRANSFORMERS[result_type]
+    except KeyError:
+        raise KeyError(f"No result transformer for '{result_type}'") from None

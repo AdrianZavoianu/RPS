@@ -380,6 +380,26 @@ def test_element_dataset_provider_resolves_quad_rotation_pier_cache():
     assert dataset is not None
     assert dataset.meta.direction == "Rotation"
     assert pytest.approx(dataset.data.loc[0, "LC1"]) == 0.2
+    assert dataset.config.name == "QuadRotations_Pier"
+
+
+def test_per_pier_quad_rotations_without_direction_use_the_pier_config():
+    """Comparisons ask without a direction; the per-pier cache resolves to its own config."""
+    element_cache_repo = ElementCacheRepoStub(
+        {"QuadRotations_Pier": [ElementCacheEntryStub(1, {"LC1": 0.002}, story_sort_order=0)]}
+    )
+    provider = ElementDatasetProvider(
+        project_id=1,
+        element_cache_repo=element_cache_repo,
+        story_provider=StoryProvider(StoryRepoStub([StoryStub(1, "L1", 0)]), project_id=1),
+    )
+
+    dataset = provider.get(
+        element_id=99, result_type="QuadRotations", direction=None, result_set_id=7
+    )
+
+    assert dataset.config.name == "QuadRotations_Pier"
+    assert pytest.approx(dataset.data.loc[0, "LC1"]) == 0.2
 
 
 class BeamRotationStub:

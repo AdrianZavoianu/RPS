@@ -27,6 +27,7 @@ RESULT_ICONS = MappingProxyType(
         "WallShearHinges": "result.wall-shear-hinge-displacement",
         "WallShearHinges_Displacement": "result.wall-shear-hinge-displacement",
         "QuadRotations": "result.quad-rotation",
+        "QuadRotations_Pier": "result.quad-rotation",
         "ColumnShears": "result.column-shear",
         "ColumnShears_V2": "result.column-shear",
         "ColumnShears_V3": "result.column-shear",

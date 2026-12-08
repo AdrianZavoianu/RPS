@@ -112,7 +112,11 @@ def build_element_dataset(
     cache_entries: Iterable[object],
     story_provider: StoryProvider,
     is_pushover: bool = False,
+    cache_type: Optional[str] = None,
 ) -> Optional[ResultDataset]:
+    """`cache_type` is the cache result type the entries were read under; it selects the
+    display config (per-pier quad rotations are cached as QuadRotations_Pier but requested
+    with the direction label "Rotation")."""
     cache_entries = list(cache_entries)
     if not cache_entries:
         return None
@@ -153,7 +157,7 @@ def build_element_dataset(
         summary_columns = [col for col in SUMMARY_COLUMNS if col in numeric_df.columns]
 
     transformer_key = f"{result_type}_{direction}" if direction else result_type
-    config = get_config(transformer_key)
+    config = get_config(cache_type or transformer_key)
 
     value_columns = [col for col in numeric_df.columns if col not in summary_columns]
 

@@ -6,7 +6,6 @@ import pandas as pd
 from processing.result_transformers import (
     GenericResultTransformer,
     QuadRotationTransformer,
-    MinAxialTransformer,
     BeamRotationTransformer,
     SoilPressureTransformer,
     get_transformer,
@@ -122,30 +121,6 @@ class TestQuadRotationTransformer:
         assert transformer.result_type == "QuadRotations"
 
 
-class TestMinAxialTransformer:
-    """Tests for MinAxialTransformer."""
-
-    def test_keeps_all_columns(self):
-        """Test that filter_columns keeps all columns (no filtering)."""
-        transformer = MinAxialTransformer()
-
-        df = pd.DataFrame(
-            {
-                "Col1": [1, 2, 3],
-                "Col2": [4, 5, 6],
-            }
-        )
-
-        result = transformer.filter_columns(df)
-
-        assert len(result.columns) == 2
-
-    def test_has_correct_result_type(self):
-        """Test that transformer has correct result type."""
-        transformer = MinAxialTransformer()
-        assert transformer.result_type == "MinAxial"
-
-
 class TestBeamRotationTransformer:
     """Tests for BeamRotationTransformer."""
 
@@ -202,7 +177,6 @@ class TestTransformerRegistry:
         assert "Drifts" in TRANSFORMERS
         assert "Forces" in TRANSFORMERS
         assert "QuadRotations" in TRANSFORMERS
-        assert "MinAxial" in TRANSFORMERS
         assert "BeamRotations_R3Plastic" in TRANSFORMERS
         assert "SoilPressures_Min" in TRANSFORMERS
 
@@ -215,11 +189,10 @@ class TestTransformerRegistry:
         quad_transformer = get_transformer("QuadRotations")
         assert isinstance(quad_transformer, QuadRotationTransformer)
 
-    def test_get_transformer_returns_default_for_unknown(self):
-        """Test that get_transformer returns default for unknown type."""
-        unknown_transformer = get_transformer("UnknownType")
-        # Should return Drifts transformer as default
-        assert unknown_transformer.result_type == "Drifts"
+    def test_get_transformer_raises_for_unknown(self):
+        """An unknown result type is an error; it used to get the Drifts transformer."""
+        with pytest.raises(KeyError, match="UnknownType"):
+            get_transformer("UnknownType")
 
 
 class TestTransformerEdgeCases:
