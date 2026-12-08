@@ -27,6 +27,17 @@ def test_gui_modules_do_not_import_the_database_package():
     assert offenders == []
 
 
+def test_gui_modules_do_not_reach_the_runtime_repositories():
+    """Repositories are bound to the window's session; the GUI goes through the services."""
+    offenders = [
+        f"{path.relative_to(GUI)}:{node.lineno}"
+        for path in GUI.rglob("*.py")
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Attribute) and node.attr == "repos"
+    ]
+    assert offenders == []
+
+
 class _Session:
     closed = False
 

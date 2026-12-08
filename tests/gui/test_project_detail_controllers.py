@@ -5,25 +5,25 @@ from gui.controllers.project_detail_controller import ProjectDetailController, S
 from gui.controllers.result_view_controller import ResultViewController
 
 
-class _FakeCacheRepo:
+class _FakeLoadCases:
     def __init__(self, load_cases):
         self._load_cases = load_cases
         self.calls = 0
 
-    def get_distinct_load_cases(self, project_id, result_set_id):
+    def get_global_load_cases(self, project_id, result_set_id):
         self.calls += 1
         return list(self._load_cases)
 
 
 def test_project_detail_controller_caches_pushover_mapping():
-    fake_repo = _FakeCacheRepo(
+    fake_load_cases = _FakeLoadCases(
         [
             "Push-Mod-X+Ecc+_UX",
             "Push-Mod-X+Ecc+_UY",
             "Push_Mod_Y+Ecc-_UY",
         ]
     )
-    controller = ProjectDetailController(project_id=1, cache_repo=fake_repo)
+    controller = ProjectDetailController(project_id=1, load_cases=fake_load_cases)
 
     mapping_first = controller.get_pushover_mapping(result_set_id=10)
 
@@ -31,21 +31,19 @@ def test_project_detail_controller_caches_pushover_mapping():
     assert mapping_first["Push-Mod-X+Ecc+"] == "Px1"
     assert mapping_first["Push_Mod_Y+Ecc-"] == "Py1"
     # Cache repo called once
-    assert fake_repo.calls == 1
+    assert fake_load_cases.calls == 1
 
     # Second call should use cached mapping without hitting repo
     mapping_second = controller.get_pushover_mapping(result_set_id=10)
     assert mapping_second == mapping_first
-    assert fake_repo.calls == 1
+    assert fake_load_cases.calls == 1
 
 
 def test_result_view_controller_only_maps_headers_in_pushover_context():
-    fake_repo = _FakeCacheRepo(["Push-Mod-X+Ecc+_UX"])
-    controller = ProjectDetailController(project_id=1, cache_repo=fake_repo)
+    fake_load_cases = _FakeLoadCases(["Push-Mod-X+Ecc+_UX"])
+    controller = ProjectDetailController(project_id=1, load_cases=fake_load_cases)
     controller._pushover_mappings[5] = {"Push-Mod-X+Ecc+": "Px1"}
-    view_controller = ResultViewController(
-        project_id=1, cache_repo=fake_repo, controller=controller
-    )
+    view_controller = ResultViewController(project_id=1, controller=controller)
 
     headers = ["Story", "Push-Mod-X+Ecc+"]
 
@@ -90,8 +88,8 @@ def test_selection_state_initialization():
 
 def test_controller_update_selection_partial():
     """Test that update_selection updates only specified fields."""
-    fake_repo = _FakeCacheRepo([])
-    controller = ProjectDetailController(project_id=1, cache_repo=fake_repo)
+    fake_load_cases = _FakeLoadCases([])
+    controller = ProjectDetailController(project_id=1, load_cases=fake_load_cases)
 
     # Initial state
     assert controller.selection.direction == "X"
@@ -110,8 +108,8 @@ def test_controller_update_selection_partial():
 
 def test_controller_context_switching():
     """Test context switching between NLTHA and Pushover."""
-    fake_repo = _FakeCacheRepo([])
-    controller = ProjectDetailController(project_id=1, cache_repo=fake_repo)
+    fake_load_cases = _FakeLoadCases([])
+    controller = ProjectDetailController(project_id=1, load_cases=fake_load_cases)
 
     # Default is NLTHA
     assert controller.get_active_context() == AnalysisType.NLTHA
@@ -127,8 +125,8 @@ def test_controller_context_switching():
 
 def test_controller_reset_pushover_mapping_specific():
     """Test resetting pushover mapping for specific result set."""
-    fake_repo = _FakeCacheRepo(["Push-Mod-X+Ecc+_UX"])
-    controller = ProjectDetailController(project_id=1, cache_repo=fake_repo)
+    fake_load_cases = _FakeLoadCases(["Push-Mod-X+Ecc+_UX"])
+    controller = ProjectDetailController(project_id=1, load_cases=fake_load_cases)
 
     # Build mappings for two result sets
     controller.get_pushover_mapping(result_set_id=10)
@@ -143,8 +141,8 @@ def test_controller_reset_pushover_mapping_specific():
 
 def test_controller_reset_pushover_mapping_all():
     """Test resetting all pushover mappings."""
-    fake_repo = _FakeCacheRepo(["Push-Mod-X+Ecc+_UX"])
-    controller = ProjectDetailController(project_id=1, cache_repo=fake_repo)
+    fake_load_cases = _FakeLoadCases(["Push-Mod-X+Ecc+_UX"])
+    controller = ProjectDetailController(project_id=1, load_cases=fake_load_cases)
 
     # Build mappings for two result sets
     controller.get_pushover_mapping(result_set_id=10)
@@ -161,8 +159,8 @@ def test_controller_reset_pushover_mapping_all():
 
 def test_selection_state_transitions_preserve_unset_fields():
     """Test that updating selection preserves fields not explicitly set."""
-    fake_repo = _FakeCacheRepo([])
-    controller = ProjectDetailController(project_id=1, cache_repo=fake_repo)
+    fake_load_cases = _FakeLoadCases([])
+    controller = ProjectDetailController(project_id=1, load_cases=fake_load_cases)
 
     # Set initial state
     controller.update_selection(
@@ -184,8 +182,8 @@ def test_selection_state_transitions_preserve_unset_fields():
 
 def test_selection_state_transitions_from_global_to_element():
     """Test transition from global result to element result."""
-    fake_repo = _FakeCacheRepo([])
-    controller = ProjectDetailController(project_id=1, cache_repo=fake_repo)
+    fake_load_cases = _FakeLoadCases([])
+    controller = ProjectDetailController(project_id=1, load_cases=fake_load_cases)
 
     # Start with global result (element_id=0)
     controller.update_selection(
@@ -211,8 +209,8 @@ def test_selection_state_transitions_from_global_to_element():
 
 def test_selection_state_transitions_between_result_sets():
     """Test transition between different result sets."""
-    fake_repo = _FakeCacheRepo([])
-    controller = ProjectDetailController(project_id=1, cache_repo=fake_repo)
+    fake_load_cases = _FakeLoadCases([])
+    controller = ProjectDetailController(project_id=1, load_cases=fake_load_cases)
 
     # Start with DES result set
     controller.update_selection(
@@ -231,8 +229,8 @@ def test_selection_state_transitions_between_result_sets():
 
 def test_context_switch_preserves_selection():
     """Test that context switch doesn't clear selection state."""
-    fake_repo = _FakeCacheRepo([])
-    controller = ProjectDetailController(project_id=1, cache_repo=fake_repo)
+    fake_load_cases = _FakeLoadCases([])
+    controller = ProjectDetailController(project_id=1, load_cases=fake_load_cases)
 
     # Set selection in NLTHA context
     controller.update_selection(
@@ -253,35 +251,33 @@ def test_context_switch_preserves_selection():
 
 def test_pushover_mapping_lazy_initialization():
     """Test that pushover mapping is only built when requested."""
-    fake_repo = _FakeCacheRepo(["Push-Mod-X+Ecc+_UX"])
-    controller = ProjectDetailController(project_id=1, cache_repo=fake_repo)
+    fake_load_cases = _FakeLoadCases(["Push-Mod-X+Ecc+_UX"])
+    controller = ProjectDetailController(project_id=1, load_cases=fake_load_cases)
 
     # Initially no mappings
     assert len(controller._pushover_mappings) == 0
-    assert fake_repo.calls == 0
+    assert fake_load_cases.calls == 0
 
     # Request mapping for result set 1
     mapping = controller.get_pushover_mapping(result_set_id=1)
     assert len(mapping) > 0
-    assert fake_repo.calls == 1
+    assert fake_load_cases.calls == 1
 
     # Request mapping for same result set - should use cache
     mapping2 = controller.get_pushover_mapping(result_set_id=1)
     assert mapping2 == mapping
-    assert fake_repo.calls == 1  # No additional call
+    assert fake_load_cases.calls == 1  # No additional call
 
     # Request mapping for different result set - should call repo
     controller.get_pushover_mapping(result_set_id=2)
-    assert fake_repo.calls == 2
+    assert fake_load_cases.calls == 2
 
 
 def test_view_controller_mapping_returns_original_when_not_pushover():
     """Test that ResultViewController returns original headers in NLTHA context."""
-    fake_repo = _FakeCacheRepo(["Push-Mod-X+Ecc+_UX"])
-    controller = ProjectDetailController(project_id=1, cache_repo=fake_repo)
-    view_controller = ResultViewController(
-        project_id=1, cache_repo=fake_repo, controller=controller
-    )
+    fake_load_cases = _FakeLoadCases(["Push-Mod-X+Ecc+_UX"])
+    controller = ProjectDetailController(project_id=1, load_cases=fake_load_cases)
+    view_controller = ResultViewController(project_id=1, controller=controller)
 
     # Set up mapping
     controller._pushover_mappings[1] = {"Push-Mod-X+Ecc+": "Px1"}
@@ -296,11 +292,9 @@ def test_view_controller_mapping_returns_original_when_not_pushover():
 
 def test_view_controller_mapping_handles_missing_keys():
     """Test that ResultViewController handles headers not in mapping."""
-    fake_repo = _FakeCacheRepo(["Push-Mod-X+Ecc+_UX"])
-    controller = ProjectDetailController(project_id=1, cache_repo=fake_repo)
-    view_controller = ResultViewController(
-        project_id=1, cache_repo=fake_repo, controller=controller
-    )
+    fake_load_cases = _FakeLoadCases(["Push-Mod-X+Ecc+_UX"])
+    controller = ProjectDetailController(project_id=1, load_cases=fake_load_cases)
+    view_controller = ResultViewController(project_id=1, controller=controller)
 
     # Set up partial mapping
     controller._pushover_mappings[1] = {"Push-Mod-X+Ecc+": "Px1"}

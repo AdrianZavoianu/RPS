@@ -56,7 +56,8 @@ and coordinator-owned desktop qualification.
 
 ### Layering Rules
 - UI/widgets do not talk directly to repositories; services own data access. No module under
-  `src/gui` imports `database`; the tree and dialogs take the `services.data_access` DTOs
+  `src/gui` imports `database` or reaches `runtime.repos` (repositories bound to the window's
+  session); the tree, dialogs and controllers go through `DataAccessService` and its DTOs
   (`tests/gui/test_gui_data_boundary.py`)
 - Sessions via `database.session.project_session_factory` / `get_catalog_session`
 - Controller dependencies typed in `gui.controllers.types`

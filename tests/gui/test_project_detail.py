@@ -141,12 +141,12 @@ class TestViewLoaderCaching:
         """Pushover mapping cached per result set."""
         from gui.controllers.project_detail_controller import ProjectDetailController
 
-        cache_repo = MagicMock()
-        cache_repo.get_distinct_load_cases.return_value = ["LC1_X", "LC1_Y"]
+        load_cases = MagicMock()
+        load_cases.get_global_load_cases.return_value = ["LC1_X", "LC1_Y"]
 
-        controller = ProjectDetailController(project_id=1, cache_repo=cache_repo)
+        controller = ProjectDetailController(project_id=1, load_cases=load_cases)
         mapping_first = controller.get_pushover_mapping(10)
         mapping_second = controller.get_pushover_mapping(10)
 
-        assert cache_repo.get_distinct_load_cases.call_count == 1
+        assert load_cases.get_global_load_cases.call_count == 1
         assert mapping_first == mapping_second

@@ -38,8 +38,6 @@ class ProjectDetailWindow(QMainWindow):
         self.session = runtime.session
         self.data_service = runtime.data_service
 
-        self.cache_repo = runtime.repos.cache
-
         self.project = runtime.project
         self.project_id = self.project.id
         self.project_name = self.project.name
@@ -47,11 +45,9 @@ class ProjectDetailWindow(QMainWindow):
 
         # Selection + context controller
         self.controller = ProjectDetailController(
-            project_id=self.project_id, cache_repo=self.cache_repo
+            project_id=self.project_id, load_cases=self.data_service
         )
-        self.view_controller = ResultViewController(
-            self.project_id, self.cache_repo, self.controller
-        )
+        self.view_controller = ResultViewController(self.project_id, self.controller)
 
         self.setup_ui()
         self.load_project_data()

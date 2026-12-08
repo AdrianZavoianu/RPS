@@ -615,6 +615,13 @@ class DataAccessService:
     # Cache Type Discovery (for export dialogs, comparison dialogs, etc.)
     # =========================================================================
 
+    def get_global_load_cases(self, project_id: int, result_set_id: int) -> List[str]:
+        """Load case keys (``{case}_{direction}``) of the set's global results cache."""
+        from database.repositories import CacheRepository
+
+        with self._session_scope() as session:
+            return CacheRepository(session).get_distinct_load_cases(project_id, result_set_id)
+
     def get_available_global_types(self, result_set_ids: List[int]) -> List[str]:
         """Get distinct global result types available in the cache.
 

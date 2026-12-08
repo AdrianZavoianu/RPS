@@ -5,15 +5,14 @@ from __future__ import annotations
 from typing import Optional, List, Tuple, Any
 
 from config.analysis_types import AnalysisType
-from .types import CacheRepositoryProtocol, ResultServiceProtocol
+from .types import ResultServiceProtocol
 
 
 class ResultViewController:
     """Lightweight helper to prepare view data and mappings."""
 
-    def __init__(self, project_id: int, cache_repo: CacheRepositoryProtocol, controller) -> None:
+    def __init__(self, project_id: int, controller) -> None:
         self.project_id = project_id
-        self.cache_repo = cache_repo
         self.controller = controller
 
     def get_pushover_mapping(self, result_set_id: int) -> Optional[dict]:
