@@ -170,7 +170,7 @@ def test_get_existing_load_cases_by_task_groups_cache_result_types(
         db_session, sample_project.id, sample_result_set.id
     )
 
-    assert existing["Story Drifts"] == {"LC1_X"}
+    assert existing["Story Drifts"] == {"LC1"}
     assert existing["Quad Rotations"] == {"LC2"}
 
 
@@ -231,3 +231,45 @@ def test_detect_existing_result_set_conflicts_finds_cached_load_cases() -> None:
     finally:
         session.close()
         engine.dispose()
+
+
+def test_existing_load_cases_strip_the_direction_of_global_cache_keys(
+    db_session, sample_project, sample_result_set
+) -> None:
+    """Story caches key by f"{case}_{direction}"; element caches by the case alone."""
+    from database.models import ElementResultsCache, GlobalResultsCache, Story
+    from processing.import_preparation import get_existing_load_cases_by_task_for_result_set
+
+    story = Story(project_id=sample_project.id, name="L1", sort_order=0)
+    db_session.add(story)
+    db_session.flush()
+    ids = {"project_id": sample_project.id, "result_set_id": sample_result_set.id}
+    db_session.add_all(
+        [
+            GlobalResultsCache(
+                **ids,
+                result_type="Drifts",
+                story_id=story.id,
+                results_matrix={"MCE_X_01_X": 0.1, "MCE_X_01_Y": 0.2, "TH01_X": 0.3},
+            ),
+            GlobalResultsCache(
+                **ids, result_type="Accelerations", story_id=story.id, results_matrix={"TH02_UX": 1}
+            ),
+            ElementResultsCache(
+                **ids,
+                result_type="WallShears_V2",
+                element_id=1,
+                story_id=story.id,
+                results_matrix={"TH_03": 5.0},
+            ),
+        ]
+    )
+    db_session.flush()
+
+    existing = get_existing_load_cases_by_task_for_result_set(
+        db_session, sample_project.id, sample_result_set.id
+    )
+
+    assert existing["Story Drifts"] == {"MCE_X_01", "TH01"}
+    assert existing["Story Accelerations"] == {"TH02"}
+    assert existing["Pier Forces"] == {"TH_03"}

@@ -280,24 +280,35 @@ def get_existing_load_cases_by_task_for_result_set(
         task_label: set() for task_label in TASK_CACHE_RESULT_TYPES
     }
 
+    # Global (story) cache keys are f"{load_case}_{direction}" (cache_builder); direction
+    # tokens hold no underscore, so the last one splits them. Element and joint keys are names.
     cache_queries = [
-        session.query(GlobalResultsCache.result_type, GlobalResultsCache.results_matrix)
-        .filter(GlobalResultsCache.project_id == project_id)
-        .filter(GlobalResultsCache.result_set_id == result_set_id),
-        session.query(ElementResultsCache.result_type, ElementResultsCache.results_matrix)
-        .filter(ElementResultsCache.project_id == project_id)
-        .filter(ElementResultsCache.result_set_id == result_set_id),
-        session.query(JointResultsCache.result_type, JointResultsCache.results_matrix)
-        .filter(JointResultsCache.project_id == project_id)
-        .filter(JointResultsCache.result_set_id == result_set_id),
+        (
+            session.query(GlobalResultsCache.result_type, GlobalResultsCache.results_matrix)
+            .filter(GlobalResultsCache.project_id == project_id)
+            .filter(GlobalResultsCache.result_set_id == result_set_id),
+            lambda key: key.rsplit("_", 1)[0],
+        ),
+        (
+            session.query(ElementResultsCache.result_type, ElementResultsCache.results_matrix)
+            .filter(ElementResultsCache.project_id == project_id)
+            .filter(ElementResultsCache.result_set_id == result_set_id),
+            lambda key: key,
+        ),
+        (
+            session.query(JointResultsCache.result_type, JointResultsCache.results_matrix)
+            .filter(JointResultsCache.project_id == project_id)
+            .filter(JointResultsCache.result_set_id == result_set_id),
+            lambda key: key,
+        ),
     ]
 
-    for query in cache_queries:
+    for query, load_case_of in cache_queries:
         for result_type, matrix in query.all():
             task_label = result_type_to_task.get(result_type)
             if not task_label or not isinstance(matrix, dict):
                 continue
-            existing_by_task[task_label].update(matrix.keys())
+            existing_by_task[task_label].update(load_case_of(key) for key in matrix)
 
     return existing_by_task
 
