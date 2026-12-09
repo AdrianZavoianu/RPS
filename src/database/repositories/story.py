@@ -2,7 +2,6 @@
 
 from typing import List, Optional
 from sqlalchemy import and_
-from sqlalchemy.orm import Session
 
 from ..models import Story, StoryDrift, StoryAcceleration, StoryForce, StoryDisplacement
 from .base import BaseRepository
@@ -62,131 +61,42 @@ class StoryRepository(BaseRepository[Story]):
 class StoryDriftDataRepository(BaseRepository[StoryDrift]):
     model = StoryDrift
 
-    def create_drift(
-        self,
-        story_id: int,
-        load_case_id: int,
-        direction: str,
-        drift: float,
-        max_drift: Optional[float] = None,
-        min_drift: Optional[float] = None,
-    ) -> StoryDrift:
-        return super().create(
-            story_id=story_id,
-            load_case_id=load_case_id,
-            direction=direction,
-            drift=drift,
-            max_drift=max_drift,
-            min_drift=min_drift,
-        )
-
-    def get_by_project(self, project_id: int) -> List[StoryDrift]:
-        """Get all drifts for a project."""
-        return (
-            self.session.query(StoryDrift).join(Story).filter(Story.project_id == project_id).all()
-        )
-
-    def get_drifts_by_case(
-        self, load_case_id: int, direction: Optional[str] = None
-    ) -> List[StoryDrift]:
-        """Get drifts for a specific load case, optionally filtered by direction."""
-        query = self.session.query(StoryDrift).filter(StoryDrift.load_case_id == load_case_id)
-        if direction:
-            query = query.filter(StoryDrift.direction == direction)
-        return query.all()
-
     def bulk_create(self, drifts: List[StoryDrift]):
         """Bulk insert drift records for better performance."""
         if not drifts:
             return
         self.session.bulk_save_objects(drifts)
-        self.session.commit()
+        self.session.flush()
 
 
 class StoryAccelerationDataRepository(BaseRepository[StoryAcceleration]):
     model = StoryAcceleration
-
-    def create_acceleration(
-        self,
-        story_id: int,
-        load_case_id: int,
-        direction: str,
-        acceleration: float,
-        max_acceleration: Optional[float] = None,
-        min_acceleration: Optional[float] = None,
-    ) -> StoryAcceleration:
-        return super().create(
-            story_id=story_id,
-            load_case_id=load_case_id,
-            direction=direction,
-            acceleration=acceleration,
-            max_acceleration=max_acceleration,
-            min_acceleration=min_acceleration,
-        )
 
     def bulk_create(self, accelerations: List[StoryAcceleration]):
         """Bulk insert acceleration records."""
         if not accelerations:
             return
         self.session.bulk_save_objects(accelerations)
-        self.session.commit()
+        self.session.flush()
 
 
 class StoryForceDataRepository(BaseRepository[StoryForce]):
     model = StoryForce
-
-    def create_force(
-        self,
-        story_id: int,
-        load_case_id: int,
-        direction: str,
-        force: float,
-        location: Optional[str] = None,
-        max_force: Optional[float] = None,
-        min_force: Optional[float] = None,
-    ) -> StoryForce:
-        return super().create(
-            story_id=story_id,
-            load_case_id=load_case_id,
-            direction=direction,
-            location=location,
-            force=force,
-            max_force=max_force,
-            min_force=min_force,
-        )
 
     def bulk_create(self, forces: List[StoryForce]):
         """Bulk insert force records."""
         if not forces:
             return
         self.session.bulk_save_objects(forces)
-        self.session.commit()
+        self.session.flush()
 
 
 class StoryDisplacementDataRepository(BaseRepository[StoryDisplacement]):
     model = StoryDisplacement
-
-    def create_displacement(
-        self,
-        story_id: int,
-        load_case_id: int,
-        direction: str,
-        displacement: float,
-        max_displacement: Optional[float] = None,
-        min_displacement: Optional[float] = None,
-    ) -> StoryDisplacement:
-        return super().create(
-            story_id=story_id,
-            load_case_id=load_case_id,
-            direction=direction,
-            displacement=displacement,
-            max_displacement=max_displacement,
-            min_displacement=min_displacement,
-        )
 
     def bulk_create(self, displacements: List[StoryDisplacement]):
         """Bulk insert displacement records."""
         if not displacements:
             return
         self.session.bulk_save_objects(displacements)
-        self.session.commit()
+        self.session.flush()

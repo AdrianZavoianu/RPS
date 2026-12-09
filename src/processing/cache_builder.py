@@ -269,8 +269,8 @@ class CacheBuilder:
     def cache_from_config(self, config_name: str) -> None:
         """Cache a result type using configuration from cache_builder_config.py.
 
-        This is the preferred method for adding new cache types. Define the
-        configuration in cache_builder_config.py and call this method.
+        Covers the story-level global result types; element and joint caches have
+        their own builder methods.
 
         Args:
             config_name: Name of the cache config (e.g., "drifts", "accelerations")
@@ -283,10 +283,7 @@ class CacheBuilder:
             for config_name in ["drifts", "accelerations", "forces"]:
                 builder.cache_from_config(config_name)
         """
-        from processing.cache_builder_config import (
-            get_cache_config,
-            CacheType,
-        )
+        from processing.cache_builder_config import get_cache_config
 
         config = get_cache_config(config_name)
 
@@ -296,20 +293,12 @@ class CacheBuilder:
         model_module = importlib.import_module(config.model_module)
         model_class = getattr(model_module, config.model_class)
 
-        if config.cache_type == CacheType.GLOBAL:
-            self._cache_global_result_type(
-                model_class=model_class,
-                result_type=config.result_type,
-                value_field=config.value_field,
-                has_direction=config.direction_field is not None,
-            )
-        else:
-            # For element and joint caches, use existing methods
-            # (Could be extended to support those via config too)
-            logger.warning(
-                f"Config-driven caching for {config.cache_type} not yet implemented. "
-                f"Use existing methods for {config_name}."
-            )
+        self._cache_global_result_type(
+            model_class=model_class,
+            result_type=config.result_type,
+            value_field=config.value_field,
+            has_direction=config.direction_field is not None,
+        )
 
     # ------------------------------------------------------------------
     # Element caches

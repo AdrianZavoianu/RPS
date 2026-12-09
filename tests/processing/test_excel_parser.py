@@ -17,7 +17,7 @@ def _get_sample_excel_files() -> list[Path]:
 def test_excel_parser_init():
     """Test ExcelParser initialization with non-existent file."""
     with pytest.raises(FileNotFoundError):
-        parser = ExcelParser("nonexistent.xlsx")
+        ExcelParser("nonexistent.xlsx")
 
 
 def test_get_available_sheets():

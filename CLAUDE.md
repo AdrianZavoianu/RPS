@@ -25,13 +25,12 @@ pipenv run alembic upgrade head
 
 # Run
 pipenv run python src/main.py
-pipenv run python dev_watch.py  # Hot-reload
 
 # Test
 pipenv run pytest tests/ -v
 
-# Build
-pipenv run pyinstaller src/main.py --onefile --windowed --name RPS
+# Build (folder build in dist\RPS plus a zip; see docs/DEPLOYMENT.md)
+build.bat
 ```
 
 ---
@@ -46,7 +45,7 @@ RESULT_CONFIGS['NewType'] = ResultTypeConfig(
     color_scheme='blue_orange', decimal_places=2
 )
 
-# processing/result_transformers.py
+# services/result_service/transformers.py
 TRANSFORMERS['NewType'] = NewTypeTransformer()
 ```
 
@@ -59,19 +58,11 @@ class MyRepository(BaseRepository[MyModel]):
         return self.session.query(self.model).filter(...).all()
 ```
 
-### Registry Pattern
-```python
-# Use PushoverRegistry for lazy loading importers/parsers
-from processing import get_pushover_importer, get_pushover_parser
-importer_cls = get_pushover_importer("beam")
-parser_cls = get_pushover_parser("soil_pressure")
-```
-
-### Data Model (31 tables: 30 per-project + 1 catalog)
+### Data Model (33 tables: 32 per-project + 1 catalog)
 - **Catalog** (separate catalog DB): CatalogProject
 - **Core**: Project, Story, LoadCase, ResultSet, ComparisonSet, ResultCategory, Element
 - **Global Results**: StoryDrift, StoryAcceleration, StoryForce, StoryDisplacement
-- **Element Results**: WallShear, QuadRotation, ColumnShear, ColumnAxial, BraceAxial, ColumnRotation, BeamRotation
+- **Element Results**: WallShear, WallShearHinge, QuadRotation, ColumnShear, ColumnAxial, BraceAxial, BraceAxialHinge, ColumnRotation, BeamRotation
 - **Foundation**: SoilPressure, VerticalDisplacement
 - **Story-scoped joints**: JointDrift, JointAcceleration, JointDisplacement
 - **Pushover**: PushoverCase, PushoverCurvePoint
@@ -91,18 +82,18 @@ parser_cls = get_pushover_parser("soil_pressure")
 - `database/repositories/` - Domain repositories (project, story, element, cache, etc.)
 - `database/repositories/base.py` - Generic CRUD operations (BaseRepository)
 - `services/result_service/` - Data retrieval layer (service.py, providers.py, dataset_builder.py)
+- `services/result_service/transformers.py` - Display-time data transformation
 
 ### Import System
 - `processing/import_preparation.py` - Prescan service with parallel scanning
 - `processing/folder_importer.py` - Main import with conflict resolution
 - `processing/excel_parser.py` - Excel sheet parsing
-- `processing/result_transformers.py` - Data transformation
-- `processing/pushover/pushover_registry.py` - Centralized pushover importer/parser registry
 
 ### UI
 - `gui/project_detail/` - Project detail window (window.py, view_loaders.py, event_handlers.py, content.py)
 - `gui/project_detail/loaders/` - Per-family view loaders (foundation.py, rotations.py, comparisons.py)
-- `gui/tree_browser/` - Results tree browser (browser.py, nltha_builders.py, comparison_builders.py)
+- `gui/tree_browser/` - Results tree browser (browser.py, nltha_builders.py, pushover_builders.py,
+  comparison_builders.py; element_builders.py holds the subtrees NLTHA and pushover share)
 - `gui/result_views/` - View widgets (standard_view.py, comparison_view.py, comparison_load_case_grid.py)
 - `gui/components/point_inspector.py` - "Inspect" hover readout for scatter plots
 - `gui/export/` - Export dialogs and workers

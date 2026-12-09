@@ -2,7 +2,7 @@
 
 import pytest
 import pandas as pd
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from services.result_service.models import (
     ResultDataset,
@@ -351,14 +351,15 @@ class TestMetadataBuilder:
         label = build_display_label("MaxMinDrifts", None)
         assert "Max" in label or "Drift" in label
 
-    def test_display_name_overrides(self):
-        """Test that display name overrides work."""
-        from services.result_service.metadata import DISPLAY_NAME_OVERRIDES
+    def test_maxmin_labels_use_overrides_and_units(self):
+        """Max/Min views take their label from the overrides and add non-ratio units."""
+        from services.result_service.metadata import build_display_label
 
-        assert "Drifts" in DISPLAY_NAME_OVERRIDES
-        assert DISPLAY_NAME_OVERRIDES["Drifts"] == "Story Drifts"
-        assert "Forces" in DISPLAY_NAME_OVERRIDES
-        assert DISPLAY_NAME_OVERRIDES["Forces"] == "Story Shears"
+        assert build_display_label("MaxMinForces", None) == "Max/Min Story Shears [kN]"
+        assert build_display_label("MaxMinDrifts", None) == "Max/Min Drifts"
+        assert build_display_label("MaxMinDisplacements", None) == (
+            "Max/Min Floors Displacements [mm]"
+        )
 
 
 class TestStoryProvider:

@@ -1,371 +1,136 @@
-"""Foundation (soil pressure / vertical displacement) view loaders."""
+"""Joint view loaders: foundation results, joint reactions and story-scoped joint results."""
 
 from __future__ import annotations
 
-import logging
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
-
-from PyQt6.QtWidgets import QTableWidgetItem
 
 from gui.controllers.table_builder import apply_headers, populate_foundation_table
 from utils.error_handling import log_exception
-from .common import _is_pushover_context
+from .common import _is_pushover_context, set_empty_table
 
 if TYPE_CHECKING:
     from ..window import ProjectDetailWindow
     from ..content import ContentArea
 
-logger = logging.getLogger(__name__)
+
+@dataclass(frozen=True)
+class JointView:
+    """A joint result shown for every joint at once, as a plot or a wide table."""
+
+    title: str
+    noun: str  # "No {noun} data available"
+    plural: str  # "Error loading {plural}"
+    plot_options: dict = field(default_factory=dict)  # extra load_dataset() arguments
 
 
-def load_all_soil_pressures(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load and display all soil pressures as bar chart."""
-    try:
-        dataset = window.result_service.get_joint_dataset(
-            "SoilPressures_Min",
-            result_set_id,
-            is_pushover=_is_pushover_context(window),
-        )
-
-        if not dataset or dataset.data.empty:
-            area.soil_pressure_plot_widget.clear_data()
-            area.content_title.setText("Soil Pressures (Min)")
-            window.statusBar().showMessage("No soil pressure data available")
-            return
-
-        df = dataset.data
-        load_cases = dataset.load_case_columns
-
-        area.soil_pressure_plot_widget.load_dataset(df, load_cases)
-        area.content_title.setText("Soil Pressures (Min) - Distribution by Load Case")
-
-        num_elements = len(df)
-        num_load_cases = len(load_cases)
-
-        window.statusBar().showMessage(
-            f"Loaded soil pressure distribution: {num_elements} foundation elements across {num_load_cases} load cases"
-        )
-
-    except Exception as exc:
-        area.soil_pressure_plot_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading soil pressures: {str(exc)}")
-        log_exception(exc, "Error loading data")
+# Keyed by the joint cache result type.
+JOINT_VIEWS = {
+    "SoilPressures_Min": JointView("Soil Pressures (Min)", "soil pressure", "soil pressures"),
+    "VerticalDisplacements_Min": JointView(
+        "Vertical Displacements (Min)",
+        "vertical displacement",
+        "vertical displacements",
+        {"result_type": "VerticalDisplacements"},
+    ),
+    "JointReactions_Max": JointView(
+        "Joint Reactions - Compression (Max FZ)",
+        "joint reaction",
+        "joint reactions",
+        {"value_label": "Reaction FZ - Compression (kN)"},
+    ),
+    "JointReactions_Min": JointView(
+        "Joint Reactions - Tension (Min FZ)",
+        "joint reaction",
+        "joint reactions",
+        {"value_label": "Reaction FZ - Tension (kN)"},
+    ),
+}
 
 
-def load_soil_pressures_table(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load and display soil pressures table in wide format."""
-    try:
-        logger.debug(
-            "load_soil_pressures_table called with result_set_id=%s, active_context=%s",
-            result_set_id,
-            window.controller.get_active_context().value,
-        )
-
-        dataset = window.result_service.get_joint_dataset(
-            "SoilPressures_Min",
-            result_set_id,
-            is_pushover=_is_pushover_context(window),
-        )
-
-        if not dataset or dataset.data.empty:
-            area.beam_rotations_table.clear()
-            area.content_title.setText("Soil Pressures (Min)")
-            area.beam_rotations_table.setRowCount(1)
-            area.beam_rotations_table.setColumnCount(1)
-            area.beam_rotations_table.setHorizontalHeaderLabels(["Message"])
-            message_item = QTableWidgetItem("No soil pressure data available")
-            area.beam_rotations_table.setItem(0, 0, message_item)
-            window.statusBar().showMessage("No soil pressure data available")
-            return
-
-        df = dataset.data
-
-        area.beam_rotations_table.clear()
-        area.content_title.setText(f"{dataset.meta.display_name}")
-
-        num_rows = len(df)
-        num_cols = len(df.columns)
-        area.beam_rotations_table.setRowCount(num_rows)
-        area.beam_rotations_table.setColumnCount(num_cols)
-
-        load_case_cols = list(dataset.load_case_columns)
-        column_names = df.columns.tolist()
-        display_names = window.view_controller.apply_mapping_to_headers(column_names, result_set_id)
-        apply_headers(area.beam_rotations_table, display_names)
-
-        populate_foundation_table(
-            table=area.beam_rotations_table,
-            df=df,
-            load_case_cols=load_case_cols,
-            summary_cols=dataset.summary_columns,
-            color_scheme=dataset.config.color_scheme,
-        )
-
-        num_elements = len(df)
-        num_load_cases = len(load_case_cols)
-
-        window.statusBar().showMessage(
-            f"Loaded soil pressures table: {num_elements} foundation elements across {num_load_cases} load cases"
-        )
-
-    except Exception as exc:
-        area.beam_rotations_table.clear()
-        window.statusBar().showMessage(f"Error loading soil pressures table: {str(exc)}")
-        log_exception(exc, "Error loading data")
+def _joint_dataset(window: "ProjectDetailWindow", result_type: str, result_set_id: int):
+    return window.result_service.get_joint_dataset(
+        result_type, result_set_id, is_pushover=_is_pushover_context(window)
+    )
 
 
-def load_all_vertical_displacements(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load and display all vertical displacements as scatter plot."""
-    try:
-        dataset = window.result_service.get_joint_dataset(
-            "VerticalDisplacements_Min",
-            result_set_id,
-            is_pushover=_is_pushover_context(window),
-        )
-
-        if not dataset or dataset.data.empty:
-            area.soil_pressure_plot_widget.clear_data()
-            area.content_title.setText("Vertical Displacements (Min)")
-            window.statusBar().showMessage("No vertical displacement data available")
-            return
-
-        df = dataset.data
-        load_cases = dataset.load_case_columns
-
-        area.soil_pressure_plot_widget.load_dataset(
-            df, load_cases, result_type="VerticalDisplacements"
-        )
-        area.content_title.setText("Vertical Displacements (Min) - Distribution by Load Case")
-
-        num_joints = len(df)
-        num_load_cases = len(load_cases)
-
-        window.statusBar().showMessage(
-            f"Loaded vertical displacement distribution: {num_joints} foundation joints across {num_load_cases} load cases"
-        )
-
-    except Exception as exc:
-        area.soil_pressure_plot_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading vertical displacements: {str(exc)}")
-        log_exception(exc, "Error loading data")
-
-
-def _load_joint_reactions_plot(
+def _fill_joint_table(
     window: "ProjectDetailWindow",
-    result_set_id: int,
     area: "ContentArea",
-    result_type: str,
+    result_set_id: int,
+    dataset,
+    df,
     title: str,
-    value_label: str,
+    decimals: int = 2,
+    rename: dict | None = None,
 ) -> None:
-    """Shared loader for a joint-reaction (FZ) envelope scatter/histogram plot."""
+    """Wide joint table: mapped headers, load cases and summary colour-graded."""
+    table = area.beam_rotations_table
+    table.clear()
+    area.content_title.setText(title)
+    table.setRowCount(len(df))
+    table.setColumnCount(len(df.columns))
+
+    display_names = window.view_controller.apply_mapping_to_headers(
+        df.columns.tolist(), result_set_id
+    )
+    apply_headers(table, [(rename or {}).get(name, name) for name in display_names])
+
+    populate_foundation_table(
+        table=table,
+        df=df,
+        load_case_cols=list(dataset.load_case_columns),
+        summary_cols=dataset.summary_columns,
+        color_scheme=dataset.config.color_scheme,
+        decimals=decimals,
+    )
+
+
+def load_joint_plot(
+    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea", result_type: str
+) -> None:
+    """Every joint's values by load case, as a scatter/histogram plot."""
+    view = JOINT_VIEWS[result_type]
+    widget = area.soil_pressure_plot_widget
     try:
-        dataset = window.result_service.get_joint_dataset(
-            result_type,
-            result_set_id,
-            is_pushover=_is_pushover_context(window),
-        )
+        dataset = _joint_dataset(window, result_type, result_set_id)
 
         if not dataset or dataset.data.empty:
-            area.soil_pressure_plot_widget.clear_data()
-            area.content_title.setText(f"{title}")
-            window.statusBar().showMessage("No joint reaction data available")
+            widget.clear_data()
+            area.content_title.setText(view.title)
+            area.show_message(f"No {view.noun} data available")
             return
 
-        df = dataset.data
-        load_cases = dataset.load_case_columns
-
-        area.soil_pressure_plot_widget.load_dataset(df, load_cases, value_label=value_label)
-        area.content_title.setText(f"{title} - Distribution by Load Case")
-
-        window.statusBar().showMessage(
-            f"Loaded joint reactions: {len(df)} foundation joints across {len(load_cases)} load cases"
-        )
+        widget.load_dataset(dataset.data, dataset.load_case_columns, **view.plot_options)
+        area.content_title.setText(f"{view.title} - Distribution by Load Case")
 
     except Exception as exc:
-        area.soil_pressure_plot_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading joint reactions: {str(exc)}")
+        widget.clear_data()
+        area.show_message(f"Error loading {view.plural}: {exc}", error=True)
         log_exception(exc, "Error loading data")
 
 
-def _load_joint_reactions_table(
-    window: "ProjectDetailWindow",
-    result_set_id: int,
-    area: "ContentArea",
-    result_type: str,
-    title: str,
+def load_joint_table(
+    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea", result_type: str
 ) -> None:
-    """Shared loader for a joint-reaction (FZ) envelope wide-format table."""
+    """Every joint's values by load case, as a wide table."""
+    view = JOINT_VIEWS[result_type]
     try:
-        dataset = window.result_service.get_joint_dataset(
-            result_type,
-            result_set_id,
-            is_pushover=_is_pushover_context(window),
-        )
+        dataset = _joint_dataset(window, result_type, result_set_id)
 
         if not dataset or dataset.data.empty:
-            area.beam_rotations_table.clear()
-            area.content_title.setText(f"{title}")
-            area.beam_rotations_table.setRowCount(1)
-            area.beam_rotations_table.setColumnCount(1)
-            area.beam_rotations_table.setHorizontalHeaderLabels(["Message"])
-            area.beam_rotations_table.setItem(
-                0, 0, QTableWidgetItem("No joint reaction data available")
-            )
-            window.statusBar().showMessage("No joint reaction data available")
+            message = f"No {view.noun} data available"
+            set_empty_table(area, view.title, message)
+            area.show_message(message)
             return
 
-        df = dataset.data
-
-        area.beam_rotations_table.clear()
-        area.content_title.setText(f"{dataset.meta.display_name}")
-        area.beam_rotations_table.setRowCount(len(df))
-        area.beam_rotations_table.setColumnCount(len(df.columns))
-
-        load_case_cols = list(dataset.load_case_columns)
-        column_names = df.columns.tolist()
-        display_names = window.view_controller.apply_mapping_to_headers(column_names, result_set_id)
-        apply_headers(area.beam_rotations_table, display_names)
-
-        populate_foundation_table(
-            table=area.beam_rotations_table,
-            df=df,
-            load_case_cols=load_case_cols,
-            summary_cols=dataset.summary_columns,
-            color_scheme=dataset.config.color_scheme,
-        )
-
-        window.statusBar().showMessage(
-            f"Loaded joint reactions table: {len(df)} foundation joints across {len(load_case_cols)} load cases"
+        _fill_joint_table(
+            window, area, result_set_id, dataset, dataset.data, dataset.meta.display_name
         )
 
     except Exception as exc:
         area.beam_rotations_table.clear()
-        window.statusBar().showMessage(f"Error loading joint reactions table: {str(exc)}")
-        log_exception(exc, "Error loading data")
-
-
-def load_joint_reactions_compression(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load joint reaction compression (Max FZ) plot."""
-    _load_joint_reactions_plot(
-        window,
-        result_set_id,
-        area,
-        result_type="JointReactions_Max",
-        title="Joint Reactions - Compression (Max FZ)",
-        value_label="Reaction FZ - Compression (kN)",
-    )
-
-
-def load_joint_reactions_compression_table(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load joint reaction compression (Max FZ) table."""
-    _load_joint_reactions_table(
-        window,
-        result_set_id,
-        area,
-        result_type="JointReactions_Max",
-        title="Joint Reactions - Compression (Max FZ)",
-    )
-
-
-def load_joint_reactions_tension(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load joint reaction tension (Min FZ) plot."""
-    _load_joint_reactions_plot(
-        window,
-        result_set_id,
-        area,
-        result_type="JointReactions_Min",
-        title="Joint Reactions - Tension (Min FZ)",
-        value_label="Reaction FZ - Tension (kN)",
-    )
-
-
-def load_joint_reactions_tension_table(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load joint reaction tension (Min FZ) table."""
-    _load_joint_reactions_table(
-        window,
-        result_set_id,
-        area,
-        result_type="JointReactions_Min",
-        title="Joint Reactions - Tension (Min FZ)",
-    )
-
-
-def load_vertical_displacements_table(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load and display vertical displacements table in wide format."""
-    try:
-        logger.debug(
-            "load_vertical_displacements_table called with result_set_id=%s, active_context=%s",
-            result_set_id,
-            window.controller.get_active_context().value,
-        )
-
-        dataset = window.result_service.get_joint_dataset(
-            "VerticalDisplacements_Min",
-            result_set_id,
-            is_pushover=_is_pushover_context(window),
-        )
-
-        if not dataset or dataset.data.empty:
-            area.beam_rotations_table.clear()
-            area.content_title.setText("Vertical Displacements (Min)")
-            area.beam_rotations_table.setRowCount(1)
-            area.beam_rotations_table.setColumnCount(1)
-            area.beam_rotations_table.setHorizontalHeaderLabels(["Message"])
-            message_item = QTableWidgetItem("No vertical displacement data available")
-            area.beam_rotations_table.setItem(0, 0, message_item)
-            window.statusBar().showMessage("No vertical displacement data available")
-            return
-
-        df = dataset.data
-
-        area.beam_rotations_table.clear()
-        area.content_title.setText(f"{dataset.meta.display_name}")
-
-        num_rows = len(df)
-        num_cols = len(df.columns)
-        area.beam_rotations_table.setRowCount(num_rows)
-        area.beam_rotations_table.setColumnCount(num_cols)
-
-        load_case_cols = list(dataset.load_case_columns)
-        column_names = df.columns.tolist()
-        display_names = window.view_controller.apply_mapping_to_headers(column_names, result_set_id)
-        apply_headers(area.beam_rotations_table, display_names)
-
-        populate_foundation_table(
-            table=area.beam_rotations_table,
-            df=df,
-            load_case_cols=load_case_cols,
-            summary_cols=dataset.summary_columns,
-            color_scheme=dataset.config.color_scheme,
-        )
-
-        num_joints = len(df)
-        num_load_cases = len(load_case_cols)
-
-        window.statusBar().showMessage(
-            f"Loaded vertical displacements table: {num_joints} foundation joints across {num_load_cases} load cases"
-        )
-
-    except Exception as exc:
-        area.beam_rotations_table.clear()
-        window.statusBar().showMessage(f"Error loading vertical displacements table: {str(exc)}")
+        area.show_message(f"Error loading {view.plural} table: {exc}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -433,16 +198,7 @@ def _resolve_story(window: "ProjectDetailWindow", stories: list) -> str:
     return stories[0] if stories else ""
 
 
-def _set_empty_table(area: "ContentArea", title: str, message: str) -> None:
-    area.beam_rotations_table.clear()
-    area.content_title.setText(f"{title}")
-    area.beam_rotations_table.setRowCount(1)
-    area.beam_rotations_table.setColumnCount(1)
-    area.beam_rotations_table.setHorizontalHeaderLabels(["Message"])
-    area.beam_rotations_table.setItem(0, 0, QTableWidgetItem(message))
-
-
-def _load_story_joint_plot(
+def load_story_joint_plot(
     window: "ProjectDetailWindow",
     result_set_id: int,
     area: "ContentArea",
@@ -459,17 +215,13 @@ def _load_story_joint_plot(
             "result_set_id": result_set_id,
         }
 
-        dataset = window.result_service.get_joint_dataset(
-            result_type,
-            result_set_id,
-            is_pushover=_is_pushover_context(window),
-        )
+        dataset = _joint_dataset(window, result_type, result_set_id)
 
         if not dataset or dataset.data.empty:
             area.hide_story_selector()
             area.soil_pressure_plot_widget.clear_data()
             area.content_title.setText(f"{title}")
-            window.statusBar().showMessage(f"No {noun} data available")
+            area.show_message(f"No {noun} data available")
             return
 
         stories = _story_options(dataset.data)
@@ -485,17 +237,13 @@ def _load_story_joint_plot(
         )
         area.content_title.setText(f"{title} - {story}")
 
-        window.statusBar().showMessage(
-            f"Loaded {noun} for {story}: {len(df)} joints across {len(load_cases)} load cases"
-        )
-
     except Exception as exc:
         area.soil_pressure_plot_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading {noun}: {str(exc)}")
+        area.show_message(f"Error loading {noun}: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
-def _load_story_joint_table(
+def load_story_joint_table(
     window: "ProjectDetailWindow",
     result_set_id: int,
     area: "ContentArea",
@@ -512,16 +260,12 @@ def _load_story_joint_table(
             "result_set_id": result_set_id,
         }
 
-        dataset = window.result_service.get_joint_dataset(
-            result_type,
-            result_set_id,
-            is_pushover=_is_pushover_context(window),
-        )
+        dataset = _joint_dataset(window, result_type, result_set_id)
 
         if not dataset or dataset.data.empty:
             area.hide_story_selector()
-            _set_empty_table(area, title, f"No {noun} data available")
-            window.statusBar().showMessage(f"No {noun} data available")
+            set_empty_table(area, title, f"No {noun} data available")
+            area.show_message(f"No {noun} data available")
             return
 
         stories = _story_options(dataset.data)
@@ -532,34 +276,20 @@ def _load_story_joint_table(
         # Story is fixed by the selector, so drop it from the displayed columns
         df = dataset.data[dataset.data["Story"].astype(str) == story].drop(columns=["Story"])
 
-        area.beam_rotations_table.clear()
-        area.content_title.setText(f"{dataset.meta.display_name} - {story}")
-        area.beam_rotations_table.setRowCount(len(df))
-        area.beam_rotations_table.setColumnCount(len(df.columns))
-
-        load_case_cols = list(dataset.load_case_columns)
-        column_names = df.columns.tolist()
-        display_names = window.view_controller.apply_mapping_to_headers(column_names, result_set_id)
-        display_names = ["Joint" if name == "Label" else name for name in display_names]
-        apply_headers(area.beam_rotations_table, display_names)
-
-        populate_foundation_table(
-            table=area.beam_rotations_table,
-            df=df,
-            load_case_cols=load_case_cols,
-            summary_cols=dataset.summary_columns,
-            color_scheme=dataset.config.color_scheme,
+        _fill_joint_table(
+            window,
+            area,
+            result_set_id,
+            dataset,
+            df,
+            f"{dataset.meta.display_name} - {story}",
             decimals=dataset.config.decimal_places,
-        )
-
-        window.statusBar().showMessage(
-            f"Loaded {noun} table for {story}: {len(df)} joints "
-            f"across {len(load_case_cols)} load cases"
+            rename={"Label": "Joint"},
         )
 
     except Exception as exc:
         area.beam_rotations_table.clear()
-        window.statusBar().showMessage(f"Error loading {noun} table: {str(exc)}")
+        area.show_message(f"Error loading {noun} table: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -571,91 +301,7 @@ def reload_story_joint_view(window: "ProjectDetailWindow", area: "ContentArea") 
 
     if view["kind"] == "plot":
         area.show_soil_pressure()
-        _load_story_joint_plot(window, view["result_set_id"], area, view["result_type"])
+        load_story_joint_plot(window, view["result_set_id"], area, view["result_type"])
     else:
         area.show_beam_table()
-        _load_story_joint_table(window, view["result_set_id"], area, view["result_type"])
-
-
-def load_joint_drifts_x_plot(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load Joint Drifts X direction plot for the selected story."""
-    _load_story_joint_plot(window, result_set_id, area, "JointDrifts_X")
-
-
-def load_joint_drifts_x_table(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load Joint Drifts X direction table for the selected story."""
-    _load_story_joint_table(window, result_set_id, area, "JointDrifts_X")
-
-
-def load_joint_drifts_y_plot(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load Joint Drifts Y direction plot for the selected story."""
-    _load_story_joint_plot(window, result_set_id, area, "JointDrifts_Y")
-
-
-def load_joint_drifts_y_table(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load Joint Drifts Y direction table for the selected story."""
-    _load_story_joint_table(window, result_set_id, area, "JointDrifts_Y")
-
-
-def load_joint_displacements_x_plot(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load Joint Displacements X direction plot for the selected story."""
-    _load_story_joint_plot(window, result_set_id, area, "JointDisplacements_X")
-
-
-def load_joint_displacements_x_table(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load Joint Displacements X direction table for the selected story."""
-    _load_story_joint_table(window, result_set_id, area, "JointDisplacements_X")
-
-
-def load_joint_displacements_y_plot(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load Joint Displacements Y direction plot for the selected story."""
-    _load_story_joint_plot(window, result_set_id, area, "JointDisplacements_Y")
-
-
-def load_joint_displacements_y_table(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load Joint Displacements Y direction table for the selected story."""
-    _load_story_joint_table(window, result_set_id, area, "JointDisplacements_Y")
-
-
-def load_joint_accelerations_x_plot(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load Joint Accelerations X direction plot for the selected story."""
-    _load_story_joint_plot(window, result_set_id, area, "JointAccelerations_X")
-
-
-def load_joint_accelerations_x_table(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load Joint Accelerations X direction table for the selected story."""
-    _load_story_joint_table(window, result_set_id, area, "JointAccelerations_X")
-
-
-def load_joint_accelerations_y_plot(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load Joint Accelerations Y direction plot for the selected story."""
-    _load_story_joint_plot(window, result_set_id, area, "JointAccelerations_Y")
-
-
-def load_joint_accelerations_y_table(
-    window: "ProjectDetailWindow", result_set_id: int, area: "ContentArea"
-) -> None:
-    """Load Joint Accelerations Y direction table for the selected story."""
-    _load_story_joint_table(window, result_set_id, area, "JointAccelerations_Y")
+        load_story_joint_table(window, view["result_set_id"], area, view["result_type"])

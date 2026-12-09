@@ -1,6 +1,5 @@
 """Tests for time_history_parser.py"""
 
-import pytest
 from unittest.mock import MagicMock, patch
 import pandas as pd
 

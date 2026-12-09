@@ -14,22 +14,70 @@
 
 **Architecture**: Layered (UI → Service → Repository → Database)
 
+RPS owns the root `sas.app.json` (`sas.app.v1`), which SAS Structural Assembler
+reads to bind the environment, probe capabilities, dispatch headless `cli_sas`
+preview/import operations, and open native review windows. The app, launch-context
+and readiness schemas are vendored byte-for-byte from SAS
+`e55799368a9bd6b8a8e6174ba827f960627a844b`, with provenance in
+`tests/fixtures/sas/`. The repository-bound launcher uses those pinned schemas
+with calendar-aware date-time validation; no schema dependency or network fetch
+is required. Imports still require an explicit CLI-owned data root, project name,
+sole workbook result-set name and receipt store.
+
+### SAS native launch
+
+`python -m rps_sas_launch open <context.json>` validates the immutable job
+context and binds `config.runtime_paths` before storage or GUI singleton imports.
+`artifact` targets open a read-only workbook snapshot verified by raw SHA-256.
+`rps.import-receipt.v1` targets require a complete canonical receipt, its verified
+workbook, the selector's `target_path`, CLI root marker, existing catalog and
+project database, and matching native project/result-set identities. Open never
+imports. Existing-only SQLite URI connections cover UI and worker sessions and
+skip `create_all` and legacy database renames. Native-project probing remains
+undeclared; SAS resolves the reviewed workbook or completed import receipt.
+
+Each supervised process owns one job. Data is the completed import's job root;
+settings, logs and atomic readiness state are under
+`<workspace>/.rps/launches/<instance_id>/`. Preview creates no database. There is
+no listening port or bearer token. State includes the immutable context hash and
+recent window observations. `readiness` prints one `sas.readiness.v1` JSON
+document and reports the observed target only after UI loading and selection
+checks. Foreign/stale evidence is unknown; a different selected set withdraws
+the receipt association. Build identity includes the RPS version and source hash.
+Receipt identity is an import observation, not a numerical immutability claim.
+
+Windows SAS Down owns the process witness and posts WM_CLOSE. The direct `stop`
+command refuses on stderr and directs callers to `sas down rps`. The launch
+observer protects the project and its dialogs against external close while a
+dialog, unsaved session change or worker needs attention; explicit dialog
+Save/Cancel remains available. Clean windows close normally. See
+[the launch plan](docs/PLAN-sas-launch.md) for U50 differences, offline evidence
+and coordinator-owned desktop qualification.
+
 ### Layering Rules
-- UI/widgets do not talk directly to repositories; services own data access
-- Sessions via `database.session.project_session_factory` / `catalog_session_factory`
+- UI/widgets do not talk directly to repositories; services own data access. No module under
+  `src/gui` imports `database` or reaches `runtime.repos` (repositories bound to the window's
+  session); the tree, dialogs and controllers go through `DataAccessService` and its DTOs
+  (`tests/gui/test_gui_data_boundary.py`)
+- Sessions via `database.session.project_session_factory` / `get_catalog_session`
 - Controller dependencies typed in `gui.controllers.types`
+- A GUI worker calls one processing entry point (`EnhancedFolderImporter.import_all`,
+  `scan_pushover_folder()`, `import_pushover_results()`, ...). It does not sequence importers or
+  own transactions; the processing side commits
 - Export pipeline lives in `services/export/`
 - Result-package imports optionally stage `rps.import-receipt.v1` and workbook artifacts through `services/exchange_receipt.py`; CGK publishes them ([contract](docs/RESULT_PACKAGE.md#import-receipt-in-a-sip-project-store)).
 
 ### Session Management
 - **GUI queries**: Route through `DataAccessService` with short-lived sessions via `_session_scope()`
 - **Worker threads**: Create `DataAccessService(session_factory)` in worker, not main thread
-- **Import dialogs**: Pass `session_factory` (callable), not session instance
+- **Import dialogs**: Pass `session_factory` (callable), not session instance; close a session
+  before opening a modal dialog
 - **Long-lived sessions**: `ProjectDetailWindow` uses one for UI responsiveness; call `session.expire_all()` after imports
+- **Worker outcomes**: an import or export worker that carries on past a failed item reports it in an `errors` list (`stats["errors"]`, the export worker's fourth `finished` argument). A non-empty list gives a warning (`utils.error_handling.format_failures`), and the dialog stays open.
 
 ---
 
-## 2. Data Model (31 per-project tables + 1 catalog table)
+## 2. Data Model (32 per-project tables + 1 catalog table)
 
 ### Catalog Database (`data/catalog.db`)
 - `catalog_projects` - Project metadata + DB paths
@@ -64,6 +112,14 @@ Imports are scoped to an Elements/Pushover result category. Reimporting selected
 cases replaces their records within that category.
 Once a result set has scoped beam records, its tables, scatter views, and exports
 exclude older unscoped beam rows to avoid displaying both imports together.
+
+The same rule covers every pushover family: story drifts, displacements and forces
+carry the set's ("Pushover", "Global") category, element rows (walls, quads,
+columns, column shears, braces, beams) its ("Pushover", "Elements") category, and
+caches are built from those rows only, so two pushover sets that share case names
+stay apart. Rows imported before this (no category) remain visible until their set
+is re-imported (`result_set_scope` in `services/result_service/rotation_builder.py`; views,
+exports and the report's rotation sections all apply it).
 
 New databases include the nullable source identifier through model creation;
 existing project databases receive this additive column when first opened.
@@ -134,7 +190,7 @@ def dispose_project_engine(db_path: Path) -> None:
 **Key**: `NullPool` = connections close immediately (critical for SQLite on Windows)
 
 ### Schema Creation vs Migrations
-- Runtime DBs (catalog + per-project) are created from the models via `Base.metadata.create_all` when opened - the models are the source of truth.
+- Runtime DBs (catalog + per-project) are created from the models via `Base.metadata.create_all` when opened - the models are the source of truth. A project database runs it once per engine (`init_project_db`), not on every session; disposing the engine resets that, and a failed run is retried on the next session.
 - Alembic maintains only the dev template `data/migration_schema.db` (gitignored) as schema history; run `alembic upgrade head` + `alembic check` after model changes.
 - Existing per-project DBs pick up new *tables* automatically via `create_all`, but column changes do not propagate (one-off scripts under `scripts/` have been used for that).
 
@@ -153,10 +209,9 @@ RESULT_CONFIGS = {
 }
 ```
 
-**Adding new type**:
-1. Add config to `RESULT_CONFIGS`
-2. Create transformer in `processing/result_transformers.py`
-3. Register in `TRANSFORMERS` dict
+**Adding new type**: add its config to `RESULT_CONFIGS`. Every config gets a
+`GenericResultTransformer` (see Transformer Pattern); write a subclass only when the type's
+cache columns need a different filter.
 
 **Color Schemes** (`utils/color_utils.py`):
 - `blue_orange` - Default (low=blue, high=orange)
@@ -165,19 +220,6 @@ RESULT_CONFIGS = {
 ---
 
 ## 5. Key Patterns
-
-### Registry Pattern (`processing/pushover/pushover_registry.py`)
-
-```python
-class PushoverRegistry:
-    GLOBAL_TYPES = frozenset({"global"})
-    ELEMENT_TYPES = frozenset({"wall", "beam", "column", "column_shear", "brace"})
-    JOINT_TYPES = frozenset({"soil_pressure", "vert_displacement", "joint_reactions", "joint"})
-
-    @classmethod
-    def get_importer(cls, result_type: str) -> Optional[Type]:
-        # Lazy-load and cache importer class
-```
 
 ### Repository Pattern (`database/repositories/base.py`)
 
@@ -206,15 +248,15 @@ class BaseRepository(Generic[ModelT]):
 - `ElementDatasetProvider` (element-specific)
 - `JointDatasetProvider` (foundation/joint; splits story/label for story-scoped types)
 
-### Transformer Pattern
+### Transformer Pattern (`services/result_service/transformers.py`)
 
-```python
-class DriftTransformer(BaseTransformer):
-    def transform(self, df: pd.DataFrame, ...) -> List[StoryDrift]:
-        # Parse DataFrame, create model objects
-```
-
-Registration: `TRANSFORMERS['Drifts_X'] = DriftTransformer()`
+Transformers shape cached wide frames for display; import does not use them.
+`ResultTransformer.transform(df, skip_summary)` keeps the type's columns (`filter_columns`),
+turns cache keys back into load case names (only the trailing `_{direction}` is removed) and
+adds Avg/Max/Min unless `skip_summary` (pushover). `TRANSFORMERS` holds a
+`GenericResultTransformer` per `RESULT_CONFIGS` key plus the quad rotation, beam rotation and
+soil pressure subclasses, which keep every column; `get_transformer()` raises on an unknown
+type. The only consumer is `dataset_builder.py`.
 
 ---
 
@@ -223,9 +265,18 @@ Registration: `TRANSFORMERS['Drifts_X'] = DriftTransformer()`
 ### Standard Import
 1. User selects folder → `FolderImportDialog`
 2. Scan files → `ImportPreparationService` (parallel with ThreadPoolExecutor)
-3. User selects cases → resolve conflicts
-4. Import → `EnhancedFolderImporter` → `ExcelParser` → `TRANSFORMERS`
-5. Build cache → `DataImporter._build_cache()`
+3. User ticks load cases (Import stays disabled until at least one is ticked) → resolve conflicts
+4. Import → `EnhancedFolderImporter` → `ExcelParser` → importers
+5. Build cache → `DataImporter._generate_cache()`
+
+Each workbook is one transaction: the deletes of the results it replaces ("replace" in the
+existing-data dialog), its inserts and the rebuilt caches of its result set commit together.
+A failed workbook, cache step included, rolls back alone, keeps the previous results and is
+reported in the stats; the remaining workbooks continue. Import helpers flush and never commit;
+`DataImporter.import_all(session)` runs in the caller's transaction. A folder-wide transaction
+and a 2 MiB page cache both blocked reads from an open project window once a transaction
+spilled (`database is locked`); the workbook connection therefore raises its page cache
+ceiling (`WORKBOOK_CACHE_KIB`), measured in plan R8 / experiment E1.
 
 The ETABS `Joint Displacements` sheet intentionally drives two independent tasks:
 `Floors Displacements` creates global story results, while `Joint Displacements`
@@ -269,15 +320,22 @@ requires no model, migration or dependency change.
   <= 0.001 mm and max(abs(Uz)) > 0; invalid/missing values cannot establish
   restraint. Joint names retain first-appearance order.
 - Prescan collects explicit or detected foundation joints across files.
-  Selective imports retain shared lists while giving a populated local Fou
-  list precedence. The normal task loop imports vertical displacements once,
-  before cache generation, requiring only `Joint Displacements`.
+  A folder import hands the shared list to each workbook's import, where a
+  populated local Fou list still takes precedence. The normal task loop imports
+  vertical displacements once, before cache generation, requiring only
+  `Joint Displacements`.
 - Joint results stored in `JointResultsCache`
 - NLTHA `Joint Reactions` imports every joint present on the sheet and writes FZ
   Max/Min envelopes directly to `JointReactions_Max` / `JointReactions_Min` caches;
   a `Fou` sheet is not required.
-- Sheet -> task mapping lives in `TARGET_SHEETS` (`processing/folder_importer.py`);
-  `DEFAULT_IMPORT_TASKS` (`processing/import_tasks.py`) names the handler per task.
+- `DEFAULT_IMPORT_TASKS` (`processing/import_tasks.py`) is the one list of NLTHA import
+  tasks: each names its sheets, its importer (global, element or foundation) and method,
+  the result table a replaced load case is deleted from, and its display-cache result
+  types. The prescan's sheet map (`TARGET_SHEETS`), the existing-data check
+  (`TASK_CACHE_RESULT_TYPES`) and `LoadCaseDataDeleter` derive from it. One
+  `DataImporter` runs the tasks; a folder import limits each task to the load cases it
+  assigns the workbook (`allowed_load_cases_by_task`), and a task it does not name
+  imports nothing.
   Tasks listing alternative sheet names set `require_all_sheets=False`
   (e.g. "Joint Accelerations - Absolute" / "Joint Accelerations")
 
@@ -287,6 +345,19 @@ requires no model, migration or dependency change.
 3. **Joints**: Auto-imported with global results (no separate dialog)
 
 **Critical**: `session.flush()` before cache building
+
+A pushover parser gives `None` for a result only when the workbook lacks its sheet
+(`BasePushoverParser._extract_if_present`); a sheet that is present but unreadable raises
+a `ValueError` naming the file and sheet. The global importer parses each workbook before
+adding its rows, so a workbook that fails lands in `stats["errors"]` with none of its rows
+kept; the element importers fail as a whole and roll back.
+
+`processing/pushover/pushover_folder.py` holds the two entry points the dialog's workers call.
+`scan_pushover_folder()` opens each workbook once and lets every kind's parser read it.
+`import_pushover_results()` runs the global importer, then the importers of `IMPORT_STEPS` in
+order, each its own transaction (a folder-wide one would lock out readers, see R8 in
+`docs/REFACTOR_PLAN.md`): one family's failure is added to `errors` and the others still
+import. When the outcome has errors, the dialog shows a warning and stays open.
 
 ---
 
@@ -299,14 +370,21 @@ requires no model, migration or dependency change.
 ### Export Process
 1. Generate single timestamp
 2. Iterate result sets and types
-3. Classify each type with `services.export.utils.classify_result_scope()` and
-   query the matching global, element, joint, or curve provider
+3. Ask `ExportService.get_export_frame(result_set_id, result_type, is_pushover)` for the
+   table (it classifies the type with `services.export.utils.classify_result_scope()`), or
+   `get_curve_frames(result_set_id)` for one table per pushover curve case
 4. Write files: `{result_set}_{type}_{timestamp}.xlsx`
 
-The scope classifier is shared by combined Excel, per-result-set Excel, CSV, and
-single-result exports. This keeps every configured/cache-backed family on the same
-route, including wall shear hinges, brace axial hinges, joint reactions, joint drifts, joint
-accelerations, and joint displacements. Pushover curves write one CSV per case.
+The frame provider is shared by combined Excel, per-result-set Excel, CSV, and
+single-result exports; the comprehensive export worker only names and writes the tables
+(`export_display_name()` drops `_Min` from joint types except joint reactions). This keeps
+every configured/cache-backed family on the same route, including wall shear hinges, brace
+axial hinges, joint reactions, joint drifts, joint accelerations, and joint displacements.
+Pushover curves write one CSV per case. In every mode a type without data, and a result set
+without curves, is listed as skipped; a type that fails is an error.
+Every path asks for pushover data in the Pushover tab (`ExportOptions.is_pushover`), so a
+pushover file has the same columns in Excel and CSV: no Avg/Max/Min, except the Max of
+global drifts, forces and displacements.
 
 Full-project workbooks write global, element, and joint cache result sheets for
 every selected result set. Multiple-set sheets are prefixed with the result-set
@@ -466,7 +544,8 @@ engineering-project acceptance is claimed.
 the nearest point and shows its value plus the host identification.
 
 ```python
-self._inspector = PointInspector(self.plot_widget)   # chains onto the crosshair hover hook
+self._crosshair = HoverCrosshair(self.plot_widget)   # first: the inspector chains onto its hover hook
+self._inspector = PointInspector(self.plot_widget)
 ...
 self.plot_widget.clear()
 self._inspector.begin_plot()                          # re-attach overlays, forget old points
@@ -477,6 +556,12 @@ Payloads are built by `build_row_payloads()` from `ROTATION_IDENTITY_FIELDS` /
 `JOINT_IDENTITY_FIELDS`; only columns present in the dataset are shown, and a value
 repeated under two names is shown once. Overlay items carry `HIGHLIGHT_ITEM_NAME` /
 `READOUT_ITEM_NAME` so they can be told apart from data layers.
+
+The scatters share `gui/components/scatter_parts.py`: `HoverCrosshair` (re-attach it with
+`reattach()` after `plot.clear()`), `ResultSetLegend` (also used by the averaged comparison plot),
+the scatter result-set palette and `joint_value_label()`. Import dialogs share
+`gui/components/load_case_checklist.py` and `CloseGuard` (`gui/dialogs/import_/close_guard.py`),
+which keeps a dialog open while its worker runs.
 
 ### Story-Scoped Joint Views
 
@@ -527,10 +612,17 @@ Results
       └─ Global/Elements/Joints → ComparisonResultView
 ```
 
+The tree shows only sections with data: a branch whose result type is not in the set's
+`available_result_types` (built from the caches) is not drawn, and a header left without
+children is removed. A set with no availability entry has no data. Pushover sets keep the
+"No X curves imported yet" placeholders, which point to the required import order.
+
 ### PDF Reports (`gui/reporting/`)
 - `ReportWindow` - Modal dialog with checkbox tree + A4 preview
 - `PDFGenerator` - High-quality PDF at 300 DPI
-- `pdf_section_drawers.py` - Dedicated section renderers (e.g., pushover views)
+- `pdf_section_drawers.py` - Print renderers for beam and column rotations and soil pressures;
+  other element and joint sections are drawn by the preview's `ReportPageBuilder`, recorded
+  into a `QPicture` and replayed scaled, so the PDF matches the preview
 - One section per page, debounced rendering
 
 ---
@@ -548,18 +640,18 @@ Results
 
 ## 10. Testing
 
-- **1,075 tests** (0 skipped) as of 2026-10-19
+- **1,374 tests** as of 2026-12-09 (collected per directory)
 
 | Area | Tests |
 |------|-------|
-| `tests/processing/` | 422 |
-| `tests/gui/` | 272 |
-| `tests/utils/` | 107 |
-| `tests/services/` | 183 |
-| `tests/database/` | 37 |
-| `tests/config/` | 18 |
-| `tests/integration/` | 35 |
-| `tests/` root | 1 |
+| `tests/processing/` | 390 |
+| `tests/gui/` | 447 |
+| `tests/utils/` | 75 |
+| `tests/services/` | 265 |
+| `tests/database/` | 46 |
+| `tests/config/` | 19 |
+| `tests/integration/` | 62 |
+| `tests/` root | 70 |
 
 Feature-level suites worth knowing about:
 - `tests/processing/test_joint_drifts.py`, `test_joint_accelerations.py`,
@@ -579,19 +671,21 @@ Tests needing real workbooks skip when `test_input/` is absent, so the suite run
 
 ### Adding Result Types
 1. `RESULT_CONFIGS['NewType'] = ResultTypeConfig(...)`
-2. `class NewTypeTransformer(BaseTransformer): ...`
-3. `TRANSFORMERS['NewType'] = NewTypeTransformer()`
+2. Only if its cache columns need another filter: subclass `GenericResultTransformer` and add it
+   in `_build_transformer_registry()`
 
 ### Adding UI Views
 1. Create widget extending `QWidget`
 2. Add to `gui/project_detail/content.py` in `build_content_area()` and `ContentArea`
-3. Wire loaders in `gui/project_detail/view_loaders.py` and tree click handlers
+3. Map the tree's result type to (content-area show method, loader) in
+   `view_loaders.SELECTION_VIEWS`; families of similar views are tables there
+   (`POINT_VIEWS`, `COMPARISON_POINT_VIEWS`, `JOINT_VIEWS`, `STORY_JOINT_VIEWS`) with one loader each
 4. Optional: add convenience wrappers in `gui/project_detail/dataset_loaders.py`
 
 ### Adding Import Sources
 1. Extend `BaseImporter`
 2. Implement `import_all()` method
-3. Use `session_scope()` for transactions
+3. Use `session_scope()` for transactions; helpers it calls flush and never commit
 
 ---
 
@@ -599,11 +693,12 @@ Tests needing real workbooks skip when `test_input/` is absent, so the suite run
 
 **Caching**:
 - Cache tables: Wide format, indexed by result_set_id
-- `ResultDataService`: Multi-level in-memory caching with LRU eviction
+- `ResultDataService` providers: up to 100 datasets each (`RPS_MAX_CACHE_SIZE`), least recently
+  used evicted first
 
 **Bulk Operations**:
 - `bulk_create()` for batch inserts
-- Session commits at end of import phase
+- One commit per workbook (folder import) or per package import
 
 **Lazy Loading**:
 - Browser doesn't query until node clicked
@@ -615,20 +710,21 @@ Tests needing real workbooks skip when `test_input/` is absent, so the suite run
 
 - Single-user desktop app (no concurrent access)
 - SQLite limits (no server-side processing)
-- Element results limited to piers
 - Time-series: global results only (element-level future)
 - `Element.unique_name` generally holds the label, not the ETABS numeric id;
   beam, wall-shear, and brace-axial hinge results retain their source frame id separately.
 - Soil pressures drop Story and Global X/Y/Z at import (parsed, then discarded - no columns for them)
-- PDF report sections exist only for `SoilPressures_Min` / `VerticalDisplacements_Min`;
-  joint drift and acceleration checkboxes render nothing (`report_section_loader.py`)
+- Joint report sections exist only for `SoilPressures_Min` / `VerticalDisplacements_Min`
+  (`REPORTABLE_JOINT_TYPES` in `report_section_loader.py`); the report tree offers no other
+  joint type
 - Joint accelerations and joint displacements import UX/UY only; UZ and the rotational
   components are ignored
 - Custom window chrome: no Windows 11 snap-layout flyout on the maximize button, and a
   maximized window leaves no edge to reveal an auto-hide taskbar
-- `_load_joint_displacements_full()` reads fixed column positions, so pushover exports that
-  carry an extra 'Step Number' column are read one column off (pre-existing, shared with
-  vertical displacements)
+- Project databases imported before 2026-12-09 from workbooks whose Joint Displacements,
+  Joint Reactions, Joint Accelerations, Joint Drifts or Soil Pressures sheet carries a
+  'Step Number' column hold values shifted by one column; re-import them. These sheets are now
+  read by header name (`ExcelParser.read_fields`); the other sheets are still read by position.
 
 ---
 

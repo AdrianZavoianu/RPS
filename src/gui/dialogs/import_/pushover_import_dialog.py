@@ -8,7 +8,6 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QPushButton,
     QFileDialog,
     QComboBox,
     QMessageBox,
@@ -17,6 +16,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import pyqtSignal
 
+from gui.dialogs.import_.close_guard import CloseGuard
 from gui.design_tokens import FormStyles
 from gui.ui_helpers import create_styled_button
 from gui.styles import COLORS
@@ -24,11 +24,13 @@ from gui.dialogs.import_.pushover_import_workers import PushoverCurveImportWorke
 from processing.pushover.pushover_curve_parser import PushoverParser
 
 
-class PushoverImportDialog(QDialog):
+class PushoverImportDialog(CloseGuard, QDialog):
     """Dialog for importing pushover curve data from Excel files.
 
     Thread Safety: Uses session_factory to create thread-safe sessions in worker threads.
     """
+
+    worker_attributes = ("worker",)
 
     import_completed = pyqtSignal(dict)  # Emit stats when import succeeds
 
@@ -228,7 +230,7 @@ class PushoverImportDialog(QDialog):
         self.progress_bar.setVisible(True)
         self.status_text.clear()
 
-        self._log(f"Starting import...")
+        self._log("Starting import...")
         self._log(f"  File: {self.file_path.name}")
         self._log(f"  Result Set: {result_set_name}")
         self._log(f"  Base Story: {base_story}")

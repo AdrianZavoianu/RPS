@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 import pytest
 
-from utils.timing import PhaseTimer, TimingContext, timed
+from utils.timing import PhaseTimer, timed
 
 
 def test_phase_timer_records_phase_and_context():
@@ -96,47 +96,3 @@ class TestTimedDecorator:
             mock_logger.debug.assert_called_once()
             call_args = mock_logger.debug.call_args[0][0]
             assert "failed after" in call_args
-
-
-class TestTimingContext:
-    """Tests for TimingContext class."""
-
-    def test_timing_context_basic_usage(self):
-        with TimingContext("test_operation"):
-            pass  # Should not raise
-
-    def test_timing_context_logs_when_enabled(self, monkeypatch):
-        monkeypatch.setattr("utils.timing.PERF_DEBUG", True)
-
-        with patch("utils.timing.logger") as mock_logger:
-            with TimingContext("cache_build"):
-                pass
-
-            mock_logger.debug.assert_called_once()
-            call_args = mock_logger.debug.call_args[0][0]
-            assert "PERF:" in call_args
-            assert "cache_build" in call_args
-            assert "completed" in call_args
-
-    def test_timing_context_does_not_log_when_disabled(self, monkeypatch):
-        monkeypatch.setattr("utils.timing.PERF_DEBUG", False)
-
-        with patch("utils.timing.logger") as mock_logger:
-            with TimingContext("test_operation"):
-                pass
-
-            mock_logger.debug.assert_not_called()
-
-    def test_timing_context_logs_failure(self, monkeypatch):
-        monkeypatch.setattr("utils.timing.PERF_DEBUG", True)
-
-        with patch("utils.timing.logger") as mock_logger:
-            try:
-                with TimingContext("failing_operation"):
-                    raise ValueError("Test error")
-            except ValueError:
-                pass
-
-            mock_logger.debug.assert_called_once()
-            call_args = mock_logger.debug.call_args[0][0]
-            assert "failed" in call_args

@@ -3,15 +3,14 @@
 import numpy as np
 import pandas as pd
 import pyqtgraph as pg
-from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QHBoxLayout,
-    QLabel,
     QVBoxLayout,
     QWidget,
 )
 
+from gui.components.scatter_parts import ResultSetLegend, joint_value_label, scatter_set_color
 from gui.components.point_inspector import (
     JOINT_IDENTITY_FIELDS,
     PointInspector,
@@ -67,21 +66,10 @@ class ComparisonJointScatterWidget(QWidget):
 
         h_layout.addWidget(self.plot_widget, 1)  # Plot takes available space
 
-        # Create legend container on the right side
-        self.legend_container = QWidget()
-        self.legend_container.setStyleSheet("background-color: transparent;")
-        legend_layout = QVBoxLayout(self.legend_container)
-        legend_layout.setContentsMargins(12, 0, 0, 0)  # Add left padding
-        legend_layout.setSpacing(8)
-        legend_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-
-        h_layout.addWidget(self.legend_container, 0)  # Legend doesn't stretch
+        self.legend = ResultSetLegend()
+        h_layout.addWidget(self.legend, 0)  # Legend doesn't stretch
 
         main_layout.addLayout(h_layout)
-
-        # Store references
-        self.legend_layout = legend_layout
-        self.legend_items = []
 
     def _on_inspect_toggled(self, checked: bool):
         """Enable or disable the per-point hover readout."""
@@ -112,23 +100,7 @@ class ComparisonJointScatterWidget(QWidget):
 
         self.current_datasets = datasets
 
-        # Set appropriate labels
-        if result_type == "SoilPressures":
-            self.set_labels("Load Case", "Soil Pressure (kN/m²)")
-        elif result_type == "VerticalDisplacements":
-            self.set_labels("Load Case", "Vertical Displacement (mm)")
-        elif result_type == "JointDrifts":
-            self.set_labels("Load Case", "Joint Drift [%]")
-        elif result_type == "JointAccelerations":
-            self.set_labels("Load Case", "Joint Acceleration (g)")
-        elif result_type == "JointDisplacements":
-            self.set_labels("Load Case", "Joint Displacement (mm)")
-        elif result_type == "JointReactions_Max":
-            self.set_labels("Load Case", "Reaction FZ - Compression (kN)")
-        elif result_type == "JointReactions_Min":
-            self.set_labels("Load Case", "Reaction FZ - Tension (kN)")
-        else:
-            self.set_labels("Load Case", "Value")
+        self.set_labels("Load Case", joint_value_label(result_type))
 
         # Update plot
         self._plot_comparison_scatter(datasets)
@@ -136,7 +108,7 @@ class ComparisonJointScatterWidget(QWidget):
     def _plot_comparison_scatter(self, datasets: list):
         """Plot scatter plot with data from multiple result sets."""
         self.plot_widget.clear()
-        self._clear_legend()
+        self.legend.clear()
         self._inspector.begin_plot()
 
         # Get all unique load cases across all datasets (for X-axis)
@@ -156,14 +128,6 @@ class ComparisonJointScatterWidget(QWidget):
         all_y_values = []
 
         # Define colors for each result set
-        colors = [
-            "#f97316",  # Orange
-            "#3b82f6",  # Blue
-            "#10b981",  # Green
-            "#ef4444",  # Red
-            "#8b5cf6",  # Purple
-            "#ec4899",  # Pink
-        ]
 
         # Plot data for each result set
         for idx, (result_set_name, df_data, load_cases) in enumerate(datasets):
@@ -171,7 +135,7 @@ class ComparisonJointScatterWidget(QWidget):
                 continue
 
             # Get color for this result set
-            color = colors[idx % len(colors)]
+            color = scatter_set_color(idx)
 
             # Prepare scatter data with jitter
             x_values, y_values, payloads = self._prepare_scatter_data(
@@ -192,7 +156,7 @@ class ComparisonJointScatterWidget(QWidget):
                 all_y_values.extend(y_values)
 
                 # Add legend item for this result set
-                self._add_legend_item(color, result_set_name)
+                self.legend.add(color, result_set_name)
 
         # Configure X-axis with load case labels
         x_axis = self.plot_widget.getAxis("bottom")
@@ -282,57 +246,10 @@ class ComparisonJointScatterWidget(QWidget):
 
         return x_values, y_values, payloads
 
-    def _add_legend_item(self, color: str, label: str):
-        """Add a legend item to the external legend with rounded card style."""
-        # Create rounded card-style legend item
-        legend_item = QWidget()
-        legend_item.setStyleSheet("""
-            QWidget {{
-                background-color: #161b22;
-                border: 1px solid #2c313a;
-                border-radius: 6px;
-                padding: 8px 12px;
-            }}
-        """)
-
-        item_layout = QHBoxLayout(legend_item)
-        item_layout.setContentsMargins(0, 0, 0, 0)
-        item_layout.setSpacing(8)
-
-        # Color indicator (circle)
-        color_indicator = QLabel()
-        color_indicator.setFixedSize(12, 12)
-        color_indicator.setStyleSheet(f"""
-            QLabel {{
-                background-color: {color};
-                border-radius: 6px;
-            }}
-        """)
-        item_layout.addWidget(color_indicator)
-
-        # Label
-        label_widget = QLabel(label)
-        label_widget.setStyleSheet("""
-            QLabel {
-                color: #d1d5db;
-                font-size: 13px;
-                font-weight: 500;
-            }
-        """)
-        item_layout.addWidget(label_widget)
-
-        # Add to legend layout
-        self.legend_layout.addWidget(legend_item)
-        self.legend_items.append(legend_item)
-
-    def _clear_legend(self):
-        """Remove all legend items."""
-        for item in self.legend_items:
-            item.deleteLater()
-        self.legend_items.clear()
-
     def clear_data(self):
         """Clear all data from the plot."""
         self.plot_widget.clear()
-        self._clear_legend()
+        self.legend.clear()
+        # Forget the removed points so Inspect cannot report them, and re-attach the overlays
+        self._inspector.begin_plot()
         self.current_datasets = []

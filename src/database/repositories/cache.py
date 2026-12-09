@@ -39,11 +39,11 @@ class BaseResultsCacheRepository(BaseRepository[ModelT]):
                 self.model.result_set_id == result_set_id,
                 self.model.result_type == result_type,
             )
-        ).delete(synchronize_session=False)
+        ).delete()
 
         if entries:
             self.session.bulk_insert_mappings(self.model, entries)
-        self.session.commit()
+        self.session.flush()
         return len(entries)
 
     def _get_display_entries(
@@ -203,12 +203,12 @@ class AbsoluteMaxMinDriftRepository(BaseRepository[AbsoluteMaxMinDrift]):
                         AbsoluteMaxMinDrift.result_set_id == result_set_id,
                     )
                 ).delete()
-                self.session.commit()  # Commit the deletion before inserting
+                self.session.flush()
 
         # Create new records
         records = [AbsoluteMaxMinDrift(**record) for record in drift_records]
         self.session.bulk_save_objects(records)
-        self.session.commit()
+        self.session.flush()
 
         return len(records)
 
@@ -228,32 +228,6 @@ class AbsoluteMaxMinDriftRepository(BaseRepository[AbsoluteMaxMinDrift]):
                 and_(
                     AbsoluteMaxMinDrift.project_id == project_id,
                     AbsoluteMaxMinDrift.result_set_id == result_set_id,
-                )
-            )
-            .order_by(AbsoluteMaxMinDrift.story_id, AbsoluteMaxMinDrift.load_case_id)
-            .all()
-        )
-
-    def get_by_result_set_and_direction(
-        self, project_id: int, result_set_id: int, direction: str
-    ) -> List[AbsoluteMaxMinDrift]:
-        """Get absolute max/min drifts for a specific direction.
-
-        Args:
-            project_id: Project ID
-            result_set_id: Result set ID
-            direction: 'X' or 'Y'
-
-        Returns:
-            List of AbsoluteMaxMinDrift objects
-        """
-        return (
-            self.session.query(AbsoluteMaxMinDrift)
-            .filter(
-                and_(
-                    AbsoluteMaxMinDrift.project_id == project_id,
-                    AbsoluteMaxMinDrift.result_set_id == result_set_id,
-                    AbsoluteMaxMinDrift.direction == direction,
                 )
             )
             .order_by(AbsoluteMaxMinDrift.story_id, AbsoluteMaxMinDrift.load_case_id)
@@ -280,7 +254,7 @@ class AbsoluteMaxMinDriftRepository(BaseRepository[AbsoluteMaxMinDrift]):
             )
             .delete()
         )
-        self.session.commit()
+        self.session.flush()
         return count
 
 
@@ -323,28 +297,3 @@ class ResultCategoryRepository(BaseRepository[ResultCategory]):
         if not category:
             category = self.create(result_set_id, category_name, category_type)
         return category
-
-    def get_by_result_set(self, result_set_id: int) -> List[ResultCategory]:
-        """Get all categories for a result set."""
-        return (
-            self.session.query(ResultCategory)
-            .filter(ResultCategory.result_set_id == result_set_id)
-            .order_by(ResultCategory.category_name, ResultCategory.category_type)
-            .all()
-        )
-
-    def get_by_result_set_and_category(
-        self, result_set_id: int, category_name: str, category_type: str
-    ) -> Optional[ResultCategory]:
-        """Get specific category by result set, name, and type."""
-        return (
-            self.session.query(ResultCategory)
-            .filter(
-                and_(
-                    ResultCategory.result_set_id == result_set_id,
-                    ResultCategory.category_name == category_name,
-                    ResultCategory.category_type == category_type,
-                )
-            )
-            .first()
-        )

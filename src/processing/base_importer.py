@@ -38,8 +38,11 @@ class BaseImporter:
         return label.strip().lower() in self.result_types
 
     @contextmanager
-    def session_scope(self):
-        """Context manager that manages commit/rollback for a session."""
+    def session_scope(self, session: Optional[Session] = None):
+        """Own a session's commit/rollback, or yield the caller's `session` untouched."""
+        if session is not None:
+            yield session
+            return
         session = self._session_factory()
         try:
             yield session

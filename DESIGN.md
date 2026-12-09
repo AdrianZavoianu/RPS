@@ -6,6 +6,24 @@
 
 ## Design Philosophy
 
+### SAS review surfaces
+
+SAS workbook review reuses `WorkbookPreviewWidget` and the existing form text
+styles. It shows package version, producer, digest state, warnings and raw
+workbook SHA-256 in selectable plain text. Row counts are labelled **Workbook
+rows (IMPORT_DATA)** and retain each normalized/cache category's granularity.
+The window has no import action or project-name/catalog lookup. The ordinary
+Import Project dialog shares the summary renderer and retains its import flow.
+
+Receipt review opens the existing project-detail layout, expands and selects the
+exact receipt result set, and synchronizes its analysis context. A persistent
+selectable label below the header identifies the opened receipt D5, workbook
+SHA-256 and actual receipt row counts. These describe the opened observation;
+changing the selected set withdraws its Running association. Pending dialogs,
+unsaved session changes and active workers refuse external close with an
+actionable status message. Save/Cancel resolves dialogs explicitly; the app does
+not discard pending edits to satisfy SAS Down.
+
 ### Core Principles
 1. **Minimalist** - Remove unnecessary visual elements
 2. **Data-First** - Let the data and content speak
@@ -380,6 +398,11 @@ system menu. Buttons and tabs inside it keep their own clicks.
 - Margin: `16px` from container edges
 - Padding: `24px` for cards
 - Spacing between elements: `16px`
+- Empty and error states: the project window has no status bar, so a view with no data
+  or a failed load replaces the views with one inline message (`ContentArea.show_message`):
+  muted text for "no data", `danger` for a failure, which names what failed. The story
+  selector stays so a story-scoped view can still switch story. Successful loads show no
+  confirmation.
 
 **Splitters**
 - Handle width: `8px`

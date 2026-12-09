@@ -18,7 +18,7 @@ from .comparison_builder import (
 from .maxmin_builder import build_drift_maxmin_dataset, build_generic_maxmin_dataset
 from .metadata import build_display_label
 from .rotation_builder import (
-    beam_rotation_scope,
+    result_set_scope,
     build_brace_axial_hinge_displacements_dataset,
     build_beam_rotations_dataset,
     build_column_rotations_dataset,
@@ -144,10 +144,6 @@ class ResultDataService:
     ) -> Optional[ResultDataset]:
         provider = self._dataset_providers[ResultCategory.JOINT]
         return provider.get(result_type, result_set_id, is_pushover=is_pushover)
-
-    def invalidate_joint_dataset(self, result_type: str, result_set_id: int) -> None:
-        provider = self._dataset_providers[ResultCategory.JOINT]
-        provider.invalidate(result_type, result_set_id)
 
     # ------------------------------------------------------------------
     # Max/min datasets
@@ -348,7 +344,7 @@ class ResultDataService:
             .outerjoin(ResultCategory, BeamRotation.result_category_id == ResultCategory.id)
             .filter(
                 Story.project_id == self.project_id,
-                beam_rotation_scope(result_set_id),
+                result_set_scope(BeamRotation, result_set_id),
             )
             .order_by(Story.sort_order, Element.name, LoadCase.name)
             .all()
@@ -583,14 +579,14 @@ class ResultDataService:
         else:
             scope = "global"
 
-        # Create cache key with frozenset for unordered result set IDs
+        # Ordered: the ratio column divides the last set by the first
         cache_key = (
             scope,
             result_type,
             direction,
             element_id,
             unique_name,
-            frozenset(result_set_ids),
+            tuple(result_set_ids),
             metric,
         )
 
@@ -669,7 +665,7 @@ class ResultDataService:
             return None
 
         scope = "element" if element_id is not None else "global"
-        cache_key = (scope, result_type, direction, element_id, frozenset(result_set_ids))
+        cache_key = (scope, result_type, direction, element_id, tuple(result_set_ids))
         if cache_key in self._load_case_comparison_cache:
             return self._load_case_comparison_cache[cache_key]
 
@@ -714,7 +710,9 @@ class ResultDataService:
             provider.clear()
         self._maxmin_cache.clear()
         self._comparison_cache.clear()
+        self._load_case_comparison_cache.clear()
         self._category_cache.clear()
+        self._stories.clear()
 
     def invalidate_result_set(self, result_set_id: int) -> None:
         """Invalidate all caches associated with a specific result set."""
@@ -728,19 +726,18 @@ class ResultDataService:
         for key in maxmin_keys:
             self._maxmin_cache.pop(key, None)
 
-        def _key_matches(target_key) -> bool:
-            for part in target_key:
-                if part == result_set_id:
-                    return True
-                if isinstance(part, (list, tuple, set)) and result_set_id in part:
-                    return True
-            return False
-
-        comparison_keys = [key for key in self._comparison_cache if _key_matches(key)]
-        for key in comparison_keys:
-            self._comparison_cache.pop(key, None)
+        # Comparison keys hold their result set ids as the only tuple part
+        for cache in (self._comparison_cache, self._load_case_comparison_cache):
+            stale = [
+                key
+                for key in cache
+                if any(isinstance(part, tuple) and result_set_id in part for part in key)
+            ]
+            for key in stale:
+                del cache[key]
 
         self._category_cache.pop(result_set_id, None)
+        self._stories.clear()
 
     # ------------------------------------------------------------------
     # Internals

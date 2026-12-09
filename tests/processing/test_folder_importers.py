@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import types
-from pathlib import Path
 
 from processing.base_importer import BaseImporter
-from processing.folder_importer import FolderImporter
 from processing.folder_importer import EnhancedFolderImporter
-from processing.selective_data_importer import SelectiveDataImporter
+from processing.data_importer import DataImporter
+from processing.import_tasks import DEFAULT_IMPORT_TASKS
 
 
 class DummySession:
@@ -19,6 +18,9 @@ class DummySession:
         pass
 
     def close(self):
+        pass
+
+    def execute(self, statement):
         pass
 
     def query(self, *args, **kwargs):
@@ -43,13 +45,6 @@ def _dummy_session_factory():
 
 
 def _patch_repositories(monkeypatch, module_prefix: str):
-    class DummyProjectRepo:
-        def __init__(self, session):
-            pass
-
-        def get_by_name(self, name):
-            return types.SimpleNamespace(id=1)
-
     class DummyLoadCaseRepo:
         def __init__(self, session):
             pass
@@ -64,57 +59,8 @@ def _patch_repositories(monkeypatch, module_prefix: str):
         def get_by_project(self, project_id):
             return [1]
 
-    monkeypatch.setattr(f"{module_prefix}.ProjectRepository", DummyProjectRepo)
     monkeypatch.setattr(f"{module_prefix}.LoadCaseRepository", DummyLoadCaseRepo)
     monkeypatch.setattr(f"{module_prefix}.StoryRepository", DummyStoryRepo)
-
-
-def test_folder_importer_aggregates_stats(tmp_path, monkeypatch):
-    folder = tmp_path / "imports"
-    folder.mkdir()
-    file1 = folder / "file1.xlsx"
-    file2 = folder / "file2.xlsx"
-    file1.write_text("", encoding="utf-8")
-    file2.write_text("", encoding="utf-8")
-
-    stats_by_file = {
-        str(file1): {"project": "Tower", "drifts": 5, "errors": ["warn1"]},
-        str(file2): {"project": "Tower", "forces": 2},
-    }
-
-    class StubImporter:
-        def __init__(self, file_path, *args, **kwargs):
-            self.file_path = file_path
-
-        def import_all(self):
-            return stats_by_file[self.file_path]
-
-    class StubParser:
-        def __init__(self, path):
-            self.path = Path(path)
-
-        def get_available_sheets(self):
-            if self.path.name == "file1.xlsx":
-                return ["Story Drifts"]
-            return ["Story Forces"]
-
-    monkeypatch.setattr("processing.folder_importer.DataImporter", StubImporter)
-    monkeypatch.setattr("processing.folder_importer.ExcelParser", StubParser)
-    _patch_repositories(monkeypatch, "processing.folder_importer")
-
-    importer = FolderImporter(
-        folder_path=str(folder),
-        project_name="Tower",
-        result_set_name="DES",
-        session_factory=_dummy_session_factory,
-    )
-
-    stats = importer.import_all()
-
-    assert stats["files_processed"] == 2
-    assert stats["drifts"] == 5
-    assert stats["forces"] == 2
-    assert "warn1" in stats["errors"]
 
 
 def test_enhanced_folder_importer_shares_aggregator(tmp_path, monkeypatch):
@@ -126,8 +72,9 @@ def test_enhanced_folder_importer_shares_aggregator(tmp_path, monkeypatch):
     class StubSelectiveImporter:
         def __init__(self, file_path, *args, **kwargs):
             self.file_path = file_path
+            self.result_set_id = 1
 
-        def import_all(self):
+        def import_all(self, session):
             return {
                 "project": "Tower",
                 "displacements": 4,
@@ -135,11 +82,8 @@ def test_enhanced_folder_importer_shares_aggregator(tmp_path, monkeypatch):
                 "phase_timings": [{"phase": "dummy", "duration": 0.1}],
             }
 
-        def generate_cache_if_needed(self):
-            pass
-
     monkeypatch.setattr(
-        "processing.folder_importer.SelectiveDataImporter",
+        "processing.folder_importer.DataImporter",
         StubSelectiveImporter,
     )
     _patch_repositories(monkeypatch, "processing.folder_importer")
@@ -147,18 +91,10 @@ def test_enhanced_folder_importer_shares_aggregator(tmp_path, monkeypatch):
     def fake_prescan(self):
         return ({file1.name: {"Story Drifts": ["LC1"]}}, [])
 
-    def fake_allowed(self, *args, **kwargs):
-        return {"LC1"}
-
     monkeypatch.setattr(
         EnhancedFolderImporter,
         "_prescan_load_cases",
         fake_prescan,
-    )
-    monkeypatch.setattr(
-        EnhancedFolderImporter,
-        "_get_allowed_load_cases",
-        fake_allowed,
     )
 
     importer = EnhancedFolderImporter(
@@ -203,13 +139,20 @@ def test_enhanced_folder_importer_allows_load_cases_by_result_type_task(tmp_path
     assert allowed_by_task["Story Forces"] == {"LC1"}
 
 
-def test_selective_importer_missing_task_scope_does_not_fall_back_to_file_scope():
-    importer = SelectiveDataImporter.__new__(SelectiveDataImporter)
-    importer.allowed_load_cases = {"LC1"}
+def test_a_task_missing_from_the_load_case_scope_imports_nothing():
+    """A filtered import never falls back to the workbook's other tasks' load cases."""
+    tasks = {task.label: task for task in DEFAULT_IMPORT_TASKS}
+    built = []
+    importer = DataImporter.__new__(DataImporter)
     importer.allowed_load_cases_by_task = {"Story Forces": {"LC1"}}
+    importer.file_summary = None
+    importer._build_importer = lambda task, session, project_id, allowed: built.append(
+        (task.label, allowed)
+    ) or types.SimpleNamespace(**{task.method: lambda: {"forces": 1}})
 
-    assert importer._task_load_cases("Story Drifts") == set()
-    assert importer._task_load_cases("Story Forces") == {"LC1"}
+    assert importer._run_task(tasks["Story Drifts"], None, 1) == {}
+    assert importer._run_task(tasks["Story Forces"], None, 1) == {"forces": 1}
+    assert built == [("Story Forces", {"LC1"})]
 
 
 def test_enhanced_folder_importer_reads_nested_existing_resolution(tmp_path):

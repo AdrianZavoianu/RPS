@@ -19,9 +19,8 @@ def export_nltha_results(window):
 
     result_set_id = window.controller.selection.result_set_id
     if not result_set_id:
-        from services.data_access import DataAccessService
 
-        data_service = window.data_service or DataAccessService(window.context.session)
+        data_service = window.data_service
         result_sets = data_service.get_result_sets(window.project_id)
         if result_sets:
             result_set_id = result_sets[0].id
@@ -53,9 +52,8 @@ def open_reporting(window):
 
     result_set_id = window.controller.selection.result_set_id
     if not result_set_id:
-        from services.data_access import DataAccessService
 
-        data_service = window.data_service or DataAccessService(window.context.session)
+        data_service = window.data_service
         result_sets = data_service.get_result_sets(window.project_id)
         nltha_sets = [rs for rs in result_sets if getattr(rs, "analysis_type", None) != "Pushover"]
         if nltha_sets:
@@ -77,9 +75,8 @@ def open_pushover_reporting(window):
 
     result_set_id = window.controller.selection.result_set_id
     if not result_set_id:
-        from services.data_access import DataAccessService
 
-        data_service = window.data_service or DataAccessService(window.context.session)
+        data_service = window.data_service
         result_sets = data_service.get_result_sets(window.project_id)
         pushover_sets = [
             rs for rs in result_sets if getattr(rs, "analysis_type", None) == "Pushover"
@@ -105,9 +102,8 @@ def export_pushover_results(window):
 
     result_set_id = window.controller.selection.result_set_id
     if not result_set_id:
-        from services.data_access import DataAccessService
 
-        data_service = window.data_service or DataAccessService(window.context.session)
+        data_service = window.data_service
         result_sets = data_service.get_result_sets(window.project_id)
         pushover_sets = [
             rs for rs in result_sets if getattr(rs, "analysis_type", None) == "Pushover"

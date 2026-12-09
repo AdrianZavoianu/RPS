@@ -6,7 +6,7 @@ for constructing tree sections.
 
 import logging
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal, QTimer
+from PyQt6.QtCore import QSize, Qt, pyqtSignal, QTimer, QSignalBlocker
 from PyQt6.QtWidgets import QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget, QHBoxLayout, QLabel
 from PyQt6.QtGui import QPainter, QLinearGradient, QColor
 
@@ -49,17 +49,11 @@ class ResultsTreeBrowser(QWidget):
         self.setup_ui()
 
     def _has_data_for(self, result_set_id: int, result_type: str) -> bool:
-        """Check if data exists for a given result type in a result set."""
-        if not self.available_result_types:
-            return True  # If no info provided, show all (backward compatibility)
+        """Whether the result set has data for the type; without availability it has none.
 
-        result_types_for_set = self.available_result_types.get(result_set_id, set())
-
-        # If no info for this result set, show all (backward compatibility)
-        if not result_types_for_set:
-            return True
-
-        return result_type in result_types_for_set
+        The tree shows only sections with data (owner decision, plan R13).
+        """
+        return result_type in self.available_result_types.get(result_set_id, set())
 
     def _has_time_series_data(self, result_set_id: int) -> bool:
         """Check if time series data exists for a result set."""
@@ -206,15 +200,16 @@ class ResultsTreeBrowser(QWidget):
         """Populate tree with project structure.
 
         Args:
-            result_sets: List of ResultSet model instances
-            stories: List of Story model instances
-            elements: List of Element model instances (optional)
+            result_sets: ResultSetInfo DTOs (services.data_access)
+            stories: StoryInfo DTOs
+            elements: ElementInfo DTOs (optional)
             available_result_types: Dict mapping result_set_id to set of available result types (optional)
-            comparison_sets: List of ComparisonSet model instances (optional)
-            pushover_cases: Dict mapping result_set_id to list of PushoverCase instances (optional)
+            comparison_sets: ComparisonSetInfo DTOs (optional)
+            pushover_cases: Dict mapping result_set_id to list of PushoverCaseInfo DTOs (optional)
             time_series_load_cases: Dict mapping result_set_id to list of load case names (optional)
         """
         self.tree.clear()
+        self._explicit_selection = False
 
         # Update fade indicators after populating
         QTimer.singleShot(50, self._update_fade_indicators)
@@ -311,6 +306,8 @@ class ResultsTreeBrowser(QWidget):
 
     def _auto_select_first_item(self):
         """Automatically expand to first category and select first selectable item."""
+        if getattr(self, "_explicit_selection", False):
+            return
         # Find first selectable leaf item (result_type with direction)
         first_item = self._find_first_selectable_item(self.tree.invisibleRootItem())
 
@@ -342,7 +339,6 @@ class ResultsTreeBrowser(QWidget):
                     "pushover_wall_result",
                     "pushover_quad_rotation_result",
                     "pushover_column_result",
-                    "pushover_beam_result",
                 ):
                     return item
 
@@ -389,6 +385,17 @@ class ResultsTreeBrowser(QWidget):
 
     def _auto_select_first_in_subtree(self, root_item: QTreeWidgetItem):
         """Find and select the first selectable item within a subtree."""
+        # A queued expansion from initial population must not override an exact
+        # launch selection (or a later owner selection in another subtree).
+        try:
+            if not root_item.isExpanded():
+                return
+            if getattr(self, "_explicit_selection", False):
+                current = self._find_result_set_ancestor(self.tree.currentItem())
+                if current is not root_item:
+                    return
+        except RuntimeError:
+            return  # The tree was rebuilt before this queued callback ran.
         first_item = self._find_first_selectable_item(root_item)
 
         if first_item:
@@ -402,6 +409,43 @@ class ResultsTreeBrowser(QWidget):
             self.tree.setCurrentItem(first_item)
             self.tree.scrollToItem(first_item)
             self.on_item_clicked(first_item, 0)
+
+    def select_result_set(self, result_set_id: int) -> None:
+        """Select an existing set by database identity, independent of tree order."""
+        matches = [
+            item
+            for item in self._iter_tree_items(self.tree.invisibleRootItem())
+            if (data := item.data(0, Qt.ItemDataRole.UserRole))
+            and data.get("type") in ("result_set", "pushover_result_set")
+            and data.get("id") == result_set_id
+        ]
+        if len(matches) != 1:
+            raise ValueError(f"Expected one visible result set {result_set_id}")
+        root = matches[0]
+        self._explicit_selection = True
+        with QSignalBlocker(self.tree):
+            self._collapse_other_result_sets(root)
+            item = root
+            while item:
+                item.setExpanded(True)
+                item = item.parent()
+            selected = self._find_first_selectable_item(root) or root
+            ancestor = selected.parent()
+            while ancestor:
+                ancestor.setExpanded(True)
+                ancestor = ancestor.parent()
+            self.tree.setCurrentItem(selected)
+        if selected is root:
+            self.selection_changed.emit(result_set_id, "", "", "", 0)
+        else:
+            self.on_item_clicked(selected, 0)
+        self.tree.scrollToItem(selected)
+
+    def selected_result_set_id(self) -> int | None:
+        item = self._find_result_set_ancestor(self.tree.currentItem())
+        if item is None:
+            return None
+        return item.data(0, Qt.ItemDataRole.UserRole)["id"]
 
     def _find_result_set_ancestor(self, item: QTreeWidgetItem) -> QTreeWidgetItem | None:
         """Return the result set root item for a given tree item."""

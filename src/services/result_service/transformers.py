@@ -1,0 +1,131 @@
+"""Data transformers for different result types."""
+
+import pandas as pd
+from abc import ABC, abstractmethod
+from config.result_config import RESULT_CONFIGS, get_config
+
+
+class ResultTransformer(ABC):
+    """Base class for result-specific data transformations."""
+
+    def __init__(self, result_type: str):
+        self.result_type = result_type
+        self.config = get_config(result_type)
+
+    @abstractmethod
+    def filter_columns(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Filter relevant columns for this result type."""
+        pass
+
+    def clean_column_names(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Turn cache keys into load case names.
+
+        The cache keys a global value as f"{load_case}_{direction}", so only the trailing
+        direction suffix is removed: "MCE_X_01_X" -> "MCE_X_01". Element views show the
+        same full names.
+        """
+        df.columns = [col.removesuffix(self.config.direction_suffix) for col in df.columns]
+        return df
+
+    def add_statistics(self, df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Add computed statistics columns (Avg, Max, Min).
+
+        Default implementation calculates across all numeric columns.
+        """
+        numeric_data = df.apply(pd.to_numeric, errors="coerce")
+        df["Avg"] = numeric_data.mean(axis=1)
+        df["Max"] = numeric_data.max(axis=1)
+        df["Min"] = numeric_data.min(axis=1)
+        return df
+
+    def transform(self, df: pd.DataFrame, skip_summary: bool = False) -> pd.DataFrame:
+        """
+        Full transformation pipeline.
+
+        1. Filter relevant columns
+        2. Clean column names
+        3. Add statistics (unless skip_summary=True for Pushover)
+
+        Args:
+            df: Input DataFrame
+            skip_summary: If True, skip adding Avg/Max/Min columns (for Pushover results)
+        """
+        df = self.filter_columns(df)
+        df = self.clean_column_names(df)
+        if not skip_summary:
+            df = self.add_statistics(df)
+        return df
+
+
+class GenericResultTransformer(ResultTransformer):
+    """Generic transformer that works for any result type with direction suffix."""
+
+    def __init__(self, result_type: str):
+        super().__init__(result_type)
+
+    def filter_columns(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Keep only columns ending with configured direction suffix."""
+        filtered_columns = [col for col in df.columns if col.endswith(self.config.direction_suffix)]
+        return df[filtered_columns].copy()  # Copy to avoid SettingWithCopyWarning
+
+
+class QuadRotationTransformer(GenericResultTransformer):
+    """Transformer for quad rotation results (already converted to percentage in cache)."""
+
+    def __init__(self):
+        super().__init__("QuadRotations")
+
+    def filter_columns(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Keep all columns (no direction filtering needed for rotations)."""
+        return df.copy()
+
+
+class BeamRotationTransformer(GenericResultTransformer):
+    """Transformer for beam R3 plastic rotation results."""
+
+    def __init__(self):
+        result_type = "BeamRotations_R3Plastic"
+        super().__init__(result_type)
+
+    def filter_columns(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Keep all columns (no direction filtering needed for beam rotations)."""
+        return df.copy()
+
+
+class SoilPressureTransformer(GenericResultTransformer):
+    """Transformer for minimum soil pressure results."""
+
+    def __init__(self):
+        result_type = "SoilPressures_Min"
+        super().__init__(result_type)
+
+    def filter_columns(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Keep all columns (no direction filtering needed for soil pressures)."""
+        return df.copy()
+
+
+# Transformer registry
+def _build_transformer_registry():
+    transformers = {
+        result_type: GenericResultTransformer(result_type) for result_type in RESULT_CONFIGS
+    }
+    transformers.update(
+        {
+            "QuadRotations": QuadRotationTransformer(),
+            "BeamRotations_R3Plastic": BeamRotationTransformer(),
+            "SoilPressures_Min": SoilPressureTransformer(),
+        }
+    )
+    return transformers
+
+
+TRANSFORMERS = _build_transformer_registry()
+
+
+def get_transformer(result_type: str) -> ResultTransformer:
+    """Transformer for a result type; an unknown type is an error, not Drifts."""
+    try:
+        return TRANSFORMERS[result_type]
+    except KeyError:
+        raise KeyError(f"No result transformer for '{result_type}'") from None

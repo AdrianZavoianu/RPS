@@ -105,10 +105,6 @@ class ElementResultQueryRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    @classmethod
-    def supported_types(cls) -> Iterable[str]:
-        return cls._MODEL_REGISTRY.keys()
-
     def fetch_records(
         self,
         base_result_type: str,

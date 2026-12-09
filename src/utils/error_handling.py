@@ -31,7 +31,7 @@ Usage in UI components:
 from __future__ import annotations
 
 import logging
-from typing import Any, Callable, Optional
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -132,97 +132,11 @@ def handle_worker_error(
     return format_error_message(error, context)
 
 
-def safe_operation(
-    operation: Callable[[], Any],
-    context: str,
-    default: Any = None,
-    reraise: bool = False,
-) -> Any:
-    """Execute an operation with standardized error handling.
-
-    Args:
-        operation: Callable to execute
-        context: Description for error messages
-        default: Value to return on error (if not reraising)
-        reraise: Whether to reraise the exception after logging
-
-    Returns:
-        Result of operation, or default on error
-
-    Example:
-        value = safe_operation(
-            lambda: int(user_input),
-            "Parsing user input",
-            default=0
-        )
-    """
-    try:
-        return operation()
-    except Exception as e:
-        log_exception(e, context)
-        if reraise:
-            raise
-        return default
-
-
-class ErrorCollector:
-    """Collects errors during batch operations without stopping.
-
-    Useful for import operations where you want to continue processing
-    even if some items fail.
-
-    Example:
-        collector = ErrorCollector("file import")
-        for file in files:
-            with collector.catch(f"Processing {file.name}"):
-                process_file(file)
-
-        if collector.has_errors:
-            for error in collector.errors:
-                logger.warning(error)
-            show_warning(f"{len(collector.errors)} files had errors")
-    """
-
-    def __init__(self, operation_name: str):
-        self.operation_name = operation_name
-        self.errors: list[str] = []
-        self._current_context: Optional[str] = None
-
-    @property
-    def has_errors(self) -> bool:
-        return len(self.errors) > 0
-
-    def catch(self, context: str):
-        """Context manager that catches and collects errors.
-
-        Args:
-            context: Description of current operation
-        """
-        self._current_context = context
-        return self
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, exc_type, exc_val, exc_tb):
-        if exc_val is not None:
-            error_msg = format_error_message(exc_val, self._current_context)
-            self.errors.append(error_msg)
-            log_exception(
-                exc_val,
-                f"{self.operation_name}: {self._current_context}",
-                level=logging.WARNING,
-            )
-            return True  # Suppress the exception
-        return False
-
-    def add_error(self, message: str) -> None:
-        """Manually add an error message."""
-        self.errors.append(message)
-        logger.warning(f"{self.operation_name}: {message}")
-
-    def get_summary(self) -> str:
-        """Get a summary of collected errors."""
-        if not self.errors:
-            return f"{self.operation_name} completed successfully"
-        return f"{self.operation_name} completed with {len(self.errors)} error(s)"
+def format_failures(errors: list, limit: int = 10) -> str:
+    """Text listing failed items for a dialog: a count, then up to `limit` items; "" if none."""
+    if not errors:
+        return ""
+    lines = [f"Failed ({len(errors)}):"] + [f"  - {error}" for error in errors[:limit]]
+    if len(errors) > limit:
+        lines.append(f"  ... and {len(errors) - limit} more (see the log)")
+    return "\n".join(lines)

@@ -2,10 +2,8 @@
 
 import pytest
 import pandas as pd
-from pathlib import Path
-from unittest.mock import Mock, patch, MagicMock
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import Optional
 
 from processing.pushover.pushover_base_parser import BasePushoverParser
 
@@ -208,34 +206,6 @@ class TestAggregateMaxAbs:
         assert "Case2" in result.columns
         assert result["Case1"].iloc[0] == 15  # abs(-15)
         assert result["Case2"].iloc[0] == 8  # abs(-8)
-
-
-class TestPreserveOrder:
-    """Test order preservation utilities."""
-
-    @pytest.fixture
-    def parser(self, tmp_path):
-        excel_path = tmp_path / "test.xlsx"
-        pd.DataFrame({"A": [1]}).to_excel(excel_path, index=False)
-        return ConcretePushoverParser(excel_path)
-
-    def test_preserve_order_maintains_first_occurrence(self, parser):
-        """Preserves first-occurrence order."""
-        df = pd.DataFrame({"Story": ["L3", "L1", "L2", "L1", "L3"]})
-
-        order = parser._preserve_order(df, "Story")
-
-        assert order == ["L3", "L1", "L2"]  # First occurrence order
-
-    def test_restore_order_sorts_by_categorical(self, parser):
-        """Restores categorical order."""
-        df = pd.DataFrame({"Story": ["L2", "L1", "L3"], "Value": [2, 1, 3]})
-        order = ["L1", "L2", "L3"]
-
-        result = parser._restore_order(df, "Story", order)
-
-        assert result["Story"].tolist() == ["L1", "L2", "L3"]
-        assert result["Value"].tolist() == [1, 2, 3]
 
 
 class TestValidateSheetExists:

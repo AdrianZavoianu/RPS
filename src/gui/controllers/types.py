@@ -5,10 +5,10 @@ from __future__ import annotations
 from typing import Protocol, Any, List
 
 
-class CacheRepositoryProtocol(Protocol):
-    """Minimal interface for cache repository access used by controllers."""
+class LoadCaseSourceProtocol(Protocol):
+    """Load case keys of a result set, as served by ``DataAccessService``."""
 
-    def get_distinct_load_cases(self, project_id: int, result_set_id: int) -> List[str]: ...
+    def get_global_load_cases(self, project_id: int, result_set_id: int) -> List[str]: ...
 
 
 class ResultServiceProtocol(Protocol):

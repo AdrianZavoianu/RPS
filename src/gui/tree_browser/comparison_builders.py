@@ -10,42 +10,32 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QTreeWidgetItem
 
 if TYPE_CHECKING:
-    from database.models import ComparisonSet, Element
+    from services.data_access import ComparisonSetInfo, ElementInfo
 
 
 def shared_result_types(
-    comparison_set: "ComparisonSet",
+    comparison_set: "ComparisonSetInfo",
     available_types_by_set: Optional[Dict[int, Set[str]]] = None,
 ) -> List[str]:
     """Result types of the set that every member result set actually has data for.
 
     A comparison is only meaningful when all sides carry the result type, so a
     type stored on the comparison set but missing from one of its result sets is
-    dropped here rather than rendered as an empty section.
-
-    Falls back to the stored list when no availability information is supplied
-    (same backward-compatible convention as ``_has_data_for``).
+    dropped here rather than rendered as an empty section. A result set without
+    availability information has no data (owner decision, plan R13).
     """
-    stored = list(comparison_set.result_types or [])
-    if not available_types_by_set:
-        return stored
-
+    available_types_by_set = available_types_by_set or {}
     result_set_ids = comparison_set.result_set_ids or []
-    known = [
-        available_types_by_set[rs_id]
-        for rs_id in result_set_ids
-        if available_types_by_set.get(rs_id)
-    ]
-    if not known:
-        return stored
-
-    return [rt for rt in stored if all(rt in types for types in known)]
+    if not result_set_ids:
+        return []
+    per_set = [available_types_by_set.get(rs_id, set()) for rs_id in result_set_ids]
+    return [rt for rt in comparison_set.result_types or [] if all(rt in t for t in per_set)]
 
 
 def add_comparison_set(
     parent_item: QTreeWidgetItem,
-    comparison_set: "ComparisonSet",
-    elements: List["Element"],
+    comparison_set: "ComparisonSetInfo",
+    elements: List["ElementInfo"],
     available_types_by_set: Optional[Dict[int, Set[str]]] = None,
 ) -> None:
     """Add a comparison set with its hierarchy.
@@ -64,8 +54,8 @@ def add_comparison_set(
 
     Args:
         parent_item: Parent tree widget item
-        comparison_set: ComparisonSet model instance
-        elements: List of Element models from the project
+        comparison_set: ComparisonSetInfo DTO
+        elements: Element DTOs of the project
         available_types_by_set: Result types each result set has data for; used to
             hide sections a member result set cannot contribute to
     """
@@ -267,18 +257,74 @@ def _add_result_type_with_directions(
     )
 
 
+def _add_shears_subtree(
+    parent_item: QTreeWidgetItem,
+    comparison_set: "ComparisonSetInfo",
+    element_type: str,
+    result_type: str,
+    elements: List["ElementInfo"],
+) -> None:
+    """Shears > element > V2 / V3, shared by the comparison Walls and Columns sections."""
+    shears_item = QTreeWidgetItem(parent_item)
+    shears_item.setText(0, "Shears")
+    shears_item.setData(
+        0,
+        Qt.ItemDataRole.UserRole,
+        {
+            "type": "comparison_element_result_parent",
+            "comparison_set_id": comparison_set.id,
+            "element_type": element_type,
+            "result_type": result_type,
+        },
+    )
+    shears_item.setExpanded(False)
+
+    for element in elements:
+        element_parent = QTreeWidgetItem(shears_item)
+        element_parent.setText(0, f"{element.name}")
+        element_parent.setData(
+            0,
+            Qt.ItemDataRole.UserRole,
+            {
+                "type": "comparison_element_parent",
+                "comparison_set_id": comparison_set.id,
+                "element_type": element_type,
+                "result_type": result_type,
+                "element_id": element.id,
+            },
+        )
+        element_parent.setExpanded(False)
+
+        for direction in ("V2", "V3"):
+            leaf = QTreeWidgetItem(element_parent)
+            leaf.setText(0, direction)
+            leaf.setData(
+                0,
+                Qt.ItemDataRole.UserRole,
+                {
+                    "type": "comparison_element_result",
+                    "comparison_set_id": comparison_set.id,
+                    "element_type": element_type,
+                    "result_type": result_type,
+                    "element_id": element.id,
+                    "element_name": element.name,
+                    "direction": direction,
+                },
+            )
+
+
 def _add_walls_section(
     parent_item: QTreeWidgetItem,
-    comparison_set: "ComparisonSet",
-    elements: List["Element"],
+    comparison_set: "ComparisonSetInfo",
+    elements: List["ElementInfo"],
     result_types: List[str],
 ) -> None:
     """Add Walls section for comparison set.
 
     Args:
         parent_item: Parent tree widget item (Elements category)
-        comparison_set: ComparisonSet model instance
-        elements: List of Element models from the project
+        comparison_set: ComparisonSetInfo DTO
+        elements: Element DTOs of the project
     """
     walls_item = QTreeWidgetItem(parent_item)
     walls_item.setText(0, "Walls")
@@ -298,70 +344,7 @@ def _add_walls_section(
     quad_elements = [elem for elem in elements if elem.element_type == "Quad"]
 
     if "WallShears" in result_types:
-        shears_item = QTreeWidgetItem(walls_item)
-        shears_item.setText(0, "Shears")
-        shears_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "comparison_element_result_parent",
-                "comparison_set_id": comparison_set.id,
-                "element_type": "Walls",
-                "result_type": "WallShears",
-            },
-        )
-        shears_item.setExpanded(False)
-
-        # Add individual wall elements with directions
-        for element in wall_elements:
-            element_parent = QTreeWidgetItem(shears_item)
-            element_parent.setText(0, f"{element.name}")
-            element_parent.setData(
-                0,
-                Qt.ItemDataRole.UserRole,
-                {
-                    "type": "comparison_element_parent",
-                    "comparison_set_id": comparison_set.id,
-                    "element_type": "Walls",
-                    "result_type": "WallShears",
-                    "element_id": element.id,
-                },
-            )
-            element_parent.setExpanded(False)
-
-            # V2 Direction
-            v2_item = QTreeWidgetItem(element_parent)
-            v2_item.setText(0, "V2")
-            v2_item.setData(
-                0,
-                Qt.ItemDataRole.UserRole,
-                {
-                    "type": "comparison_element_result",
-                    "comparison_set_id": comparison_set.id,
-                    "element_type": "Walls",
-                    "result_type": "WallShears",
-                    "element_id": element.id,
-                    "element_name": element.name,
-                    "direction": "V2",
-                },
-            )
-
-            # V3 Direction
-            v3_item = QTreeWidgetItem(element_parent)
-            v3_item.setText(0, "V3")
-            v3_item.setData(
-                0,
-                Qt.ItemDataRole.UserRole,
-                {
-                    "type": "comparison_element_result",
-                    "comparison_set_id": comparison_set.id,
-                    "element_type": "Walls",
-                    "result_type": "WallShears",
-                    "element_id": element.id,
-                    "element_name": element.name,
-                    "direction": "V3",
-                },
-            )
+        _add_shears_subtree(walls_item, comparison_set, "Walls", "WallShears", wall_elements)
 
     if "WallShearHinges" in result_types:
         hinges_item = QTreeWidgetItem(walls_item)
@@ -455,16 +438,16 @@ def _add_walls_section(
 
 def _add_columns_section(
     parent_item: QTreeWidgetItem,
-    comparison_set: "ComparisonSet",
-    elements: List["Element"],
+    comparison_set: "ComparisonSetInfo",
+    elements: List["ElementInfo"],
     result_types: List[str],
 ) -> None:
     """Add Columns section for comparison set.
 
     Args:
         parent_item: Parent tree widget item (Elements category)
-        comparison_set: ComparisonSet model instance
-        elements: List of Element models from the project
+        comparison_set: ComparisonSetInfo DTO
+        elements: Element DTOs of the project
     """
     columns_item = QTreeWidgetItem(parent_item)
     columns_item.setText(0, "Columns")
@@ -482,72 +465,10 @@ def _add_columns_section(
     # Get column elements
     column_elements = [elem for elem in elements if elem.element_type == "Column"]
 
-    # Add column result types
     if "ColumnShears" in result_types:
-        shears_item = QTreeWidgetItem(columns_item)
-        shears_item.setText(0, "Shears")
-        shears_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "comparison_element_result_parent",
-                "comparison_set_id": comparison_set.id,
-                "element_type": "Columns",
-                "result_type": "ColumnShears",
-            },
+        _add_shears_subtree(
+            columns_item, comparison_set, "Columns", "ColumnShears", column_elements
         )
-        shears_item.setExpanded(False)
-
-        # Add individual column elements with directions
-        for element in column_elements:
-            element_parent = QTreeWidgetItem(shears_item)
-            element_parent.setText(0, f"{element.name}")
-            element_parent.setData(
-                0,
-                Qt.ItemDataRole.UserRole,
-                {
-                    "type": "comparison_element_parent",
-                    "comparison_set_id": comparison_set.id,
-                    "element_type": "Columns",
-                    "result_type": "ColumnShears",
-                    "element_id": element.id,
-                },
-            )
-            element_parent.setExpanded(False)
-
-            # V2 Direction
-            v2_item = QTreeWidgetItem(element_parent)
-            v2_item.setText(0, "V2")
-            v2_item.setData(
-                0,
-                Qt.ItemDataRole.UserRole,
-                {
-                    "type": "comparison_element_result",
-                    "comparison_set_id": comparison_set.id,
-                    "element_type": "Columns",
-                    "result_type": "ColumnShears",
-                    "element_id": element.id,
-                    "element_name": element.name,
-                    "direction": "V2",
-                },
-            )
-
-            # V3 Direction
-            v3_item = QTreeWidgetItem(element_parent)
-            v3_item.setText(0, "V3")
-            v3_item.setData(
-                0,
-                Qt.ItemDataRole.UserRole,
-                {
-                    "type": "comparison_element_result",
-                    "comparison_set_id": comparison_set.id,
-                    "element_type": "Columns",
-                    "result_type": "ColumnShears",
-                    "element_id": element.id,
-                    "element_name": element.name,
-                    "direction": "V3",
-                },
-            )
 
     if "ColumnAxials" in result_types:
         axials_item = QTreeWidgetItem(columns_item)
@@ -628,16 +549,16 @@ def _add_columns_section(
 
 def _add_beams_section(
     parent_item: QTreeWidgetItem,
-    comparison_set: "ComparisonSet",
-    elements: List["Element"],
+    comparison_set: "ComparisonSetInfo",
+    elements: List["ElementInfo"],
     result_types: List[str],
 ) -> None:
     """Add Beams section for comparison set.
 
     Args:
         parent_item: Parent tree widget item (Elements category)
-        comparison_set: ComparisonSet model instance
-        elements: List of Element models from the project
+        comparison_set: ComparisonSetInfo DTO
+        elements: Element DTOs of the project
     """
     beams_item = QTreeWidgetItem(parent_item)
     beams_item.setText(0, "Beams")
@@ -702,8 +623,8 @@ def _add_beams_section(
 
 def _add_braces_section(
     parent_item: QTreeWidgetItem,
-    comparison_set: "ComparisonSet",
-    elements: List["Element"],
+    comparison_set: "ComparisonSetInfo",
+    elements: List["ElementInfo"],
     result_types: List[str],
 ) -> None:
     """Add Braces section for comparison set."""
@@ -800,7 +721,7 @@ def _add_braces_section(
 
 def _add_joint_type(
     parent_item: QTreeWidgetItem,
-    comparison_set: "ComparisonSet",
+    comparison_set: "ComparisonSetInfo",
     result_type: str,
     display_name: str,
 ) -> None:
@@ -808,7 +729,7 @@ def _add_joint_type(
 
     Args:
         parent_item: Parent tree item (Joints category)
-        comparison_set: ComparisonSet model instance
+        comparison_set: ComparisonSetInfo DTO
         result_type: Result type key ('SoilPressures', 'VerticalDisplacements')
         display_name: Display name for the tree item
     """

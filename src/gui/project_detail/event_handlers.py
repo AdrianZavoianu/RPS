@@ -44,11 +44,7 @@ def on_browser_selection_changed(
     )
 
     # Automatically switch context based on result set's analysis type
-    from services.data_access import DataAccessService
-
-    data_service = getattr(window, "data_service", None)
-    if data_service is None:
-        data_service = DataAccessService(window.context.session)
+    data_service = window.data_service
 
     result_set = data_service.get_result_set_by_id(result_set_id) if result_set_id else None
     if result_set:
@@ -88,34 +84,11 @@ def on_browser_selection_changed(
         return
 
     if result_type and result_set_id:
-        if result_type == "AllQuadRotations":
-            window.content_area.show_all_rotations()
-            view_loaders.load_all_rotations(window, result_set_id, window.content_area)
-        elif result_type == "AllWallShearHingeDisplacements":
-            window.content_area.show_all_rotations()
-            view_loaders.load_all_wall_shear_hinge_displacements(
-                window, result_set_id, window.content_area
-            )
-        elif result_type == "AllBraceAxialHingeDisplacements":
-            window.content_area.show_all_rotations()
-            view_loaders.load_all_brace_axial_hinge_displacements(
-                window, result_set_id, window.content_area
-            )
-        elif result_type == "AllColumnRotations":
-            window.content_area.show_all_rotations()
-            view_loaders.load_all_column_rotations(window, result_set_id, window.content_area)
-        elif result_type == "AllBeamRotations":
-            window.content_area.show_all_rotations()
-            view_loaders.load_all_beam_rotations(window, result_set_id, window.content_area)
-        elif result_type == "AllBraceAxials":
-            window.content_area.show_all_rotations()
-            view_loaders.load_all_brace_axials(window, result_set_id, window.content_area)
-        elif result_type == "BeamRotationsTable":
-            window.content_area.show_beam_table()
-            view_loaders.load_beam_rotations_table(window, result_set_id, window.content_area)
-        elif result_type == "BraceAxialsTable":
-            window.content_area.show_beam_table()
-            view_loaders.load_brace_axials_table(window, result_set_id, window.content_area)
+        route = view_loaders.SELECTION_VIEWS.get(result_type)
+        if route:
+            show, load = route
+            getattr(window.content_area, show)()
+            load(window, result_set_id, window.content_area)
         elif result_type.startswith("MaxMin") and element_id > 0:
             window.content_area.show_maxmin()
             base_type = window._extract_base_result_type(result_type)
@@ -130,85 +103,6 @@ def on_browser_selection_changed(
             window.content_area.show_maxmin()
             base_type = window._extract_base_result_type(result_type)
             view_loaders.load_maxmin_dataset(window, result_set_id, window.content_area, base_type)
-        elif result_type == "AllSoilPressures":
-            window.content_area.show_soil_pressure()
-            view_loaders.load_all_soil_pressures(window, result_set_id, window.content_area)
-        elif result_type == "SoilPressuresTable":
-            window.content_area.show_beam_table()
-            view_loaders.load_soil_pressures_table(window, result_set_id, window.content_area)
-        elif result_type == "AllVerticalDisplacements":
-            window.content_area.show_soil_pressure()
-            view_loaders.load_all_vertical_displacements(window, result_set_id, window.content_area)
-        elif result_type == "VerticalDisplacementsTable":
-            window.content_area.show_beam_table()
-            view_loaders.load_vertical_displacements_table(
-                window, result_set_id, window.content_area
-            )
-        elif result_type == "AllJointReactionsMax":
-            window.content_area.show_soil_pressure()
-            view_loaders.load_joint_reactions_compression(
-                window, result_set_id, window.content_area
-            )
-        elif result_type == "JointReactionsMaxTable":
-            window.content_area.show_beam_table()
-            view_loaders.load_joint_reactions_compression_table(
-                window, result_set_id, window.content_area
-            )
-        elif result_type == "AllJointReactionsMin":
-            window.content_area.show_soil_pressure()
-            view_loaders.load_joint_reactions_tension(window, result_set_id, window.content_area)
-        elif result_type == "JointReactionsMinTable":
-            window.content_area.show_beam_table()
-            view_loaders.load_joint_reactions_tension_table(
-                window, result_set_id, window.content_area
-            )
-        elif result_type == "AllJointDriftsX":
-            window.content_area.show_soil_pressure()
-            view_loaders.load_joint_drifts_x_plot(window, result_set_id, window.content_area)
-        elif result_type == "JointDriftsXTable":
-            window.content_area.show_beam_table()
-            view_loaders.load_joint_drifts_x_table(window, result_set_id, window.content_area)
-        elif result_type == "AllJointDriftsY":
-            window.content_area.show_soil_pressure()
-            view_loaders.load_joint_drifts_y_plot(window, result_set_id, window.content_area)
-        elif result_type == "JointDriftsYTable":
-            window.content_area.show_beam_table()
-            view_loaders.load_joint_drifts_y_table(window, result_set_id, window.content_area)
-        elif result_type == "AllJointAccelerationsX":
-            window.content_area.show_soil_pressure()
-            view_loaders.load_joint_accelerations_x_plot(window, result_set_id, window.content_area)
-        elif result_type == "JointAccelerationsXTable":
-            window.content_area.show_beam_table()
-            view_loaders.load_joint_accelerations_x_table(
-                window, result_set_id, window.content_area
-            )
-        elif result_type == "AllJointAccelerationsY":
-            window.content_area.show_soil_pressure()
-            view_loaders.load_joint_accelerations_y_plot(window, result_set_id, window.content_area)
-        elif result_type == "JointAccelerationsYTable":
-            window.content_area.show_beam_table()
-            view_loaders.load_joint_accelerations_y_table(
-                window, result_set_id, window.content_area
-            )
-        elif result_type == "AllJointDisplacementsX":
-            window.content_area.show_soil_pressure()
-            view_loaders.load_joint_displacements_x_plot(window, result_set_id, window.content_area)
-        elif result_type == "JointDisplacementsXTable":
-            window.content_area.show_beam_table()
-            view_loaders.load_joint_displacements_x_table(
-                window, result_set_id, window.content_area
-            )
-        elif result_type == "AllJointDisplacementsY":
-            window.content_area.show_soil_pressure()
-            view_loaders.load_joint_displacements_y_plot(window, result_set_id, window.content_area)
-        elif result_type == "JointDisplacementsYTable":
-            window.content_area.show_beam_table()
-            view_loaders.load_joint_displacements_y_table(
-                window, result_set_id, window.content_area
-            )
-        elif result_type == "CombinedResponses":
-            window.content_area.show_combined_responses()
-            view_loaders.load_combined_responses(window, result_set_id, window.content_area)
         elif result_type == "TimeSeriesGlobal":
             # Time series animated view with 4 plots
             # Direction is encoded as "direction:load_case_name"
@@ -270,46 +164,18 @@ def on_comparison_selected(
     from . import view_loaders
 
     try:
-        data_service = getattr(window, "data_service", None)
-        if data_service is None:
-            from services.data_access import DataAccessService
-
-            data_service = DataAccessService(window.context.session)
+        data_service = window.data_service
 
         comparison_set = data_service.get_comparison_set_by_id(comparison_set_id)
 
         if not comparison_set:
-            window.statusBar().showMessage("Error: Comparison set not found")
+            window.content_area.show_message("Error: Comparison set not found", error=True)
             return
 
-        # Check if this is "All Rotations" view
-        if direction == "All" and result_type == "QuadRotations":
-            view_loaders.load_comparison_all_rotations(window, comparison_set, window.content_area)
-            return
-
-        if direction == "AllWallShearHinges" and result_type == "WallShearHinges":
-            view_loaders.load_comparison_all_wall_shear_hinge_displacements(
-                window, comparison_set, window.content_area
-            )
-            return
-
-        if direction == "AllBraceAxialHinges" and result_type == "BraceAxialHinges":
-            view_loaders.load_comparison_all_brace_axial_hinge_displacements(
-                window, comparison_set, window.content_area
-            )
-            return
-
-        # Check if this is "All Column Rotations" view
-        if direction == "AllColumns" and result_type == "ColumnRotations":
-            view_loaders.load_comparison_all_column_rotations(
-                window, comparison_set, window.content_area
-            )
-            return
-
-        # Check if this is "All Beam Rotations" view
-        if direction == "AllBeams" and result_type == "BeamRotations":
-            view_loaders.load_comparison_all_beam_rotations(
-                window, comparison_set, window.content_area
+        tree_type = view_loaders.COMPARISON_POINT_VIEWS.get((direction, result_type))
+        if tree_type:
+            view_loaders.load_comparison_point_view(
+                window, comparison_set, window.content_area, tree_type
             )
             return
 
@@ -338,7 +204,7 @@ def on_comparison_selected(
 
         if not dataset:
             window.content_title.setText(f"Comparison: {result_type} {direction}")
-            window.statusBar().showMessage("No comparison data available")
+            window.content_area.show_message("No comparison data available")
             window.content_area.hide_all()
             return
 
@@ -369,13 +235,9 @@ def on_comparison_selected(
         window.content_title.setText(f"{comparison_title}")
 
         # Show status with warnings if any
-        warning_msg = f" ({len(dataset.warnings)} warnings)" if dataset.warnings else ""
-        window.statusBar().showMessage(
-            f"Loaded comparison for {len(dataset.series)} result sets{warning_msg}"
-        )
 
     except Exception as exc:
-        window.statusBar().showMessage(f"Error loading comparison: {str(exc)}")
+        window.content_area.show_message(f"Error loading comparison: {str(exc)}", error=True)
         log_exception(exc, "Error loading comparison")
 
 
@@ -396,22 +258,18 @@ def on_comparison_element_selected(
         direction: Direction (e.g., "V2", "V3") or None
     """
     try:
-        data_service = getattr(window, "data_service", None)
-        if data_service is None:
-            from services.data_access import DataAccessService
-
-            data_service = DataAccessService(window.context.session)
+        data_service = window.data_service
 
         comparison_set = data_service.get_comparison_set_by_id(comparison_set_id)
 
         if not comparison_set:
-            window.statusBar().showMessage("Error: Comparison set not found")
+            window.content_area.show_message("Error: Comparison set not found", error=True)
             return
 
         element = data_service.get_element_by_id(element_id)
 
         if not element:
-            window.statusBar().showMessage("Error: Element not found")
+            window.content_area.show_message("Error: Element not found", error=True)
             return
 
         # Load comparison dataset for this element
@@ -425,7 +283,7 @@ def on_comparison_element_selected(
 
         if not dataset:
             window.content_title.setText(f"Comparison: {element.name} - {result_type}")
-            window.statusBar().showMessage("No comparison data available")
+            window.content_area.show_message("No comparison data available")
             window.content_area.hide_all()
             return
 
@@ -455,11 +313,9 @@ def on_comparison_element_selected(
         window.content_title.setText(f"{comparison_title}")
 
         # Show status with warnings if any
-        warning_msg = f" ({len(dataset.warnings)} warnings)" if dataset.warnings else ""
-        window.statusBar().showMessage(
-            f"Loaded comparison for {len(dataset.series)} result sets{warning_msg}"
-        )
 
     except Exception as exc:
-        window.statusBar().showMessage(f"Error loading element comparison: {str(exc)}")
+        window.content_area.show_message(
+            f"Error loading element comparison: {str(exc)}", error=True
+        )
         log_exception(exc, "Error loading comparison")

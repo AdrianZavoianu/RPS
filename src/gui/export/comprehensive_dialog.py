@@ -20,12 +20,12 @@ from datetime import datetime
 from typing import Dict, List
 
 from gui.components.export_selectors import ResultSetSelector, ResultTypeSelector
-from services.export.service import ExportService, ExportOptions
 from services.export.discovery import ExportDiscoveryService
 from services.data_access import DataAccessService
 from gui.design_tokens import FormStyles
 from gui.ui_helpers import create_styled_button
 from gui.styles import COLORS
+from utils.error_handling import format_failures
 
 from .comprehensive_worker import ComprehensiveExportWorker
 
@@ -382,7 +382,7 @@ class ComprehensiveExportDialog(QDialog):
                 # Use DataAccessService to get full type names
                 result_set_ids = [rs_id for rs_id, _ in self.available_result_sets]
                 data_service = DataAccessService(self.context.session)
-                element_full_types = data_service.get_available_element_types(result_set_ids)
+                element_full_types = data_service.get_available_types(result_set_ids).element_types
 
                 # Find all variants of this base type
                 for full_type in element_full_types:
@@ -393,7 +393,7 @@ class ComprehensiveExportDialog(QDialog):
                 # Use DataAccessService to get full type names
                 result_set_ids = [rs_id for rs_id, _ in self.available_result_sets]
                 data_service = DataAccessService(self.context.session)
-                joint_full_types = data_service.get_available_joint_types(result_set_ids)
+                joint_full_types = data_service.get_available_types(result_set_ids).joint_types
 
                 # Find all variants of this base type
                 for full_type in joint_full_types:
@@ -510,18 +510,25 @@ class ComprehensiveExportDialog(QDialog):
         self.progress_bar.setValue(current)
         self.status_label.setText(message)
 
-    def _on_finished(self, success: bool, message: str, output_path: str):
-        """Handle export completion."""
+    def _on_finished(self, success: bool, message: str, output_path: str, errors: list):
+        """Handle export completion; failed items keep the dialog open."""
         self.progress_bar.setVisible(False)
         self.status_label.setVisible(False)
 
-        if success:
+        failures = format_failures(errors)
+        if success and not errors:
             QMessageBox.information(
                 self, "Export Complete", f"{message}\n\nSaved to:\n{output_path}"
             )
             self.accept()
+        elif success:
+            QMessageBox.warning(
+                self,
+                "Export Finished with Errors",
+                f"{message}\n\nSaved to:\n{output_path}\n\n{failures}",
+            )
         else:
-            QMessageBox.critical(self, "Export Failed", message)
+            QMessageBox.critical(self, "Export Failed", f"{message}\n\n{failures}".rstrip())
 
     def _apply_styling(self):
         """Apply GMP design system styling matching folder import dialog."""
@@ -545,16 +552,16 @@ class ComprehensiveExportDialog(QDialog):
     def _groupbox_style() -> str:
         """GroupBox style matching folder import dialog."""
         base = FormStyles.group_box()
-        extras = f"""
+        extras = """
             /* Remove black background for Export Options group */
-            QGroupBox#exportOptionsGroup {{
+            QGroupBox#exportOptionsGroup {
                 background-color: transparent;
                 border: none;
-            }}
+            }
             QGroupBox#exportOptionsGroup QRadioButton,
-            QGroupBox#exportOptionsGroup QCheckBox {{
+            QGroupBox#exportOptionsGroup QCheckBox {
                 background-color: transparent;
-            }}
+            }
         """
         return base + extras
 

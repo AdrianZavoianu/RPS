@@ -23,6 +23,8 @@ Historical notes that may be out of date:
 - [Result package v0](RESULT_PACKAGE.md) - Authoritative producer contract, storage
   units, conventions, digest rule, workbook README rows and JSON sidecar behavior
 - [Result package plan](RESULT_PACKAGE_PLAN.md) - R1-R6 complete
+- [Refactor plan](REFACTOR_PLAN.md) - whole-codebase pass at `49cb2dc`, planned 2026-12-09,
+  nothing implemented
 - [Producer schema](contracts/result_package_v0.schema.json) - JSON Schema 2020-12
 - [Typical DES workbook](../tests/resources/result_package/typical-des-v0.xlsx),
   [JSON](../tests/resources/result_package/typical-des-v0.json) and
@@ -49,5 +51,5 @@ or dependency change is required. Package `schema_version` remains
 ## Scripts
 
 Check and utility scripts are located in:
-- `scripts/` - Utility scripts (check_cache.py, check_excel_sheets.py, etc.)
+- `scripts/` - Utility scripts (check_excel_sheets.py, project_tools.py, etc.)
 - `tests/` - Test scripts (test_*.py files)

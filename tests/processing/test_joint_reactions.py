@@ -16,11 +16,12 @@ def test_joint_reactions_parser_builds_fz_max_min_envelopes():
             ["Base", 101.0, 1846.0, "TH01", "Max", 120.0],
             ["Base", 101.0, 1846.0, "TH01", "Min", -45.0],
             ["Base", 101.0, 1846.0, "TH01", "Min", -50.0],
-        ]
+        ],
+        columns=["Story", "Label", "Unique Name", "Output Case", "Step Type", "FZ"],
     )
     parser = ExcelParser.__new__(ExcelParser)
     parser.validate_sheet_exists = MagicMock(return_value=True)
-    parser.read_sheet = MagicMock(return_value=raw)
+    parser.read_fields = MagicMock(return_value=raw)
 
     result, load_cases, joints = parser.get_joint_reactions()
 

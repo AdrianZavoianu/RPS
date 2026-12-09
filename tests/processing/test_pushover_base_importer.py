@@ -1,8 +1,7 @@
 """Tests for BasePushoverImporter base class."""
 
 import pytest
-from pathlib import Path
-from unittest.mock import Mock, MagicMock, patch
+from unittest.mock import Mock, MagicMock
 from typing import Dict, Set
 
 from processing.pushover.pushover_base_importer import BasePushoverImporter
@@ -40,7 +39,7 @@ def mock_session():
     mock_result_set = MagicMock()
     mock_result_set.id = 1
     mock_result_set.name = "TestResultSet"
-    session.query.return_value.get.return_value = mock_result_set
+    session.get.return_value = mock_result_set
 
     return session
 
@@ -167,7 +166,7 @@ class TestImportAll:
 
     def test_import_all_raises_for_missing_result_set(self, mock_session, tmp_path):
         """import_all raises error if result set not found."""
-        mock_session.query.return_value.get.return_value = None
+        mock_session.get.return_value = None
 
         file_path = tmp_path / "test.xlsx"
         file_path.touch()
@@ -227,7 +226,7 @@ class TestEntityManagement:
         """Creates new story if not exists."""
         mock_session.query.return_value.filter.return_value.first.return_value = None
 
-        story = importer._get_or_create_story("Level 1", sort_order=0)
+        importer._get_or_create_story("Level 1", sort_order=0)
 
         mock_session.add.assert_called()
         mock_session.flush.assert_called()
@@ -248,7 +247,7 @@ class TestEntityManagement:
         """Creates new load case if not exists."""
         mock_session.query.return_value.filter.return_value.first.return_value = None
 
-        load_case = importer._get_or_create_load_case("Push_X+")
+        importer._get_or_create_load_case("Push_X+")
 
         mock_session.add.assert_called()
 
@@ -268,7 +267,7 @@ class TestEntityManagement:
         """Creates new element if not exists."""
         mock_session.query.return_value.filter.return_value.first.return_value = None
 
-        element = importer._get_or_create_element("P1", "Wall")
+        importer._get_or_create_element("P1", "Wall")
 
         mock_session.add.assert_called()
 

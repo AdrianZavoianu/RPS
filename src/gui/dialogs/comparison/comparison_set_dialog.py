@@ -40,9 +40,10 @@ class ComparisonSetDialog(QDialog):
 
         # Get available result types from the database via DataAccessService
         result_set_ids = [rs.id for rs in result_sets]
-        self.global_result_types = self._get_available_global_types(result_set_ids)
-        self.element_result_types = self._get_available_element_types(result_set_ids)
-        self.joint_result_types = self._get_available_joint_types(result_set_ids)
+        available = self._data_service.get_available_types(result_set_ids)
+        self.global_result_types = self._get_available_global_types(available.global_types)
+        self.element_result_types = self._get_available_element_types(available.element_types)
+        self.joint_result_types = self._get_available_joint_types(available.joint_types)
 
         # What each result set individually holds - a type is only offered when
         # every selected result set can contribute data for it.
@@ -346,10 +347,9 @@ class ComparisonSetDialog(QDialog):
         """Map result set id -> base result types that set has data for."""
         types_by_set = {}
         for result_set_id in result_set_ids:
-            types = set(self._data_service.get_available_global_types([result_set_id]))
-            for result_type in self._data_service.get_available_element_types([result_set_id]):
-                types.add(result_type.split("_")[0])
-            for result_type in self._data_service.get_available_joint_types([result_set_id]):
+            available = self._data_service.get_available_types([result_set_id])
+            types = set(available.global_types)
+            for result_type in available.element_types + available.joint_types:
                 types.add(result_type.split("_")[0])
             types_by_set[result_set_id] = types
         return types_by_set
@@ -392,9 +392,9 @@ class ComparisonSetDialog(QDialog):
             self.availability_hint.clear()
             self.availability_hint.hide()
 
-    def _get_available_global_types(self, result_set_ids: list) -> list:
-        """Get available global result types from cache via DataAccessService."""
-        types = self._data_service.get_available_global_types(result_set_ids)
+    @staticmethod
+    def _get_available_global_types(types: list) -> list:
+        """The global types to offer, in display order, from the cache's result types."""
 
         # Map cache names to display names and maintain order
         type_map = {
@@ -406,9 +406,9 @@ class ComparisonSetDialog(QDialog):
 
         return [display for cache, display in type_map.items() if cache in types]
 
-    def _get_available_element_types(self, result_set_ids: list) -> list:
-        """Get available element result types from cache via DataAccessService."""
-        types = self._data_service.get_available_element_types(result_set_ids)
+    @staticmethod
+    def _get_available_element_types(types: list) -> list:
+        """The element types to offer, in display order, from the cache's result types."""
 
         # Extract base types (remove direction suffixes like _V22, _V33)
         base_types = set()
@@ -432,9 +432,9 @@ class ComparisonSetDialog(QDialog):
 
         return [display for cache, display in type_map.items() if cache in base_types]
 
-    def _get_available_joint_types(self, result_set_ids: list) -> list:
-        """Get available joint result types from cache via DataAccessService."""
-        types = self._data_service.get_available_joint_types(result_set_ids)
+    @staticmethod
+    def _get_available_joint_types(types: list) -> list:
+        """The joint types to offer, in display order, from the cache's result types."""
 
         # Extract base types (remove suffixes like _Min)
         base_types = set()

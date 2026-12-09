@@ -10,7 +10,6 @@ from PyQt6.QtWidgets import (
     QButtonGroup,
     QScrollArea,
     QWidget,
-    QSplitter,
 )
 from PyQt6.QtCore import Qt
 from typing import Dict, List, Optional

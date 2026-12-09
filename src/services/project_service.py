@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Optional, List
+import logging
 import shutil
 
 from database.session import (
@@ -15,13 +16,14 @@ from database.session import (
     init_catalog_db,
     get_catalog_session,
     project_session_factory,
-    CATALOG_DB_PATH,
-    PROJECTS_DIR,
     dispose_project_engine,
 )
 from database.catalog_repository import CatalogProjectRepository
 from database.repositories import ProjectRepository, ResultSetRepository
 from utils.slug import slugify
+from config.runtime_paths import paths
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -45,6 +47,26 @@ class ProjectSummary:
     load_cases: int = 0
     stories: int = 0
     result_sets: int = 0
+    # Why the project database could not be read; the counts are then meaningless
+    error: Optional[str] = None
+
+
+def verify_receipt_selection(context: ProjectContext, project: dict, result_set: dict) -> None:
+    """Check an import observation against current native identities without writes."""
+    from database.models import Project, ResultSet
+
+    with context.session() as session:
+        saved = session.get(Project, project["id"])
+        result = session.get(ResultSet, result_set["id"])
+        if saved is None or saved.name != project["name"]:
+            raise ValueError("Native project differs from the receipt")
+        if (
+            result is None
+            or result.project_id != saved.id
+            or result.name != result_set["name"]
+            or result.analysis_type != result_set["analysis_type"]
+        ):
+            raise ValueError("Native result set differs from the receipt")
 
 
 def _migrate_old_database_if_needed(db_path: Path) -> None:
@@ -52,6 +74,8 @@ def _migrate_old_database_if_needed(db_path: Path) -> None:
 
     This provides automatic migration when accessing projects with old naming.
     """
+    if paths().existing_only:
+        return
     old_db_path = db_path.parent / "project.db"
     if old_db_path.exists() and not db_path.exists():
         old_db_path.rename(db_path)
@@ -90,6 +114,7 @@ def ensure_project_context(name: str, description: Optional[str] = None) -> Proj
         project_repo = ProjectRepository(session)
         if not project_repo.get_by_name(name):
             project_repo.create(name=name, description=description)
+            session.commit()
     finally:
         session.close()
 
@@ -154,39 +179,31 @@ def list_project_contexts() -> List[ProjectContext]:
 
 
 def get_project_summary(context: ProjectContext) -> ProjectSummary:
-    """Return counts for load cases/stories/result sets for a project context."""
-    from sqlalchemy.exc import OperationalError
+    """Counts of load cases, stories and result sets for a project context.
 
-    # Ensure the database is initialized with proper schema
+    A database that cannot be opened or holds no record of the project gives a summary with
+    `error` set, so it is not shown as an empty project.
+    """
     try:
         init_project_db(context.db_path)
-    except Exception:
-        # If initialization fails, return empty summary
-        return ProjectSummary(context=context)
-
-    session = context.session()
-    try:
-        project_repo = ProjectRepository(session)
-        project = project_repo.get_by_name(context.name)
-        if not project:
-            return ProjectSummary(context=context)
-
-        load_case_count = len(project.load_cases)
-        story_count = len(project.stories)
-        result_set_count = len(project.result_sets)
-
-        return ProjectSummary(
-            context=context,
-            load_cases=load_case_count,
-            stories=story_count,
-            result_sets=result_set_count,
-        )
-    except OperationalError:
-        # If the database has issues (missing tables, corrupted, etc.)
-        # Return empty summary rather than crashing
-        return ProjectSummary(context=context)
-    finally:
-        session.close()
+        session = context.session()
+        try:
+            project = ProjectRepository(session).get_by_name(context.name)
+            if not project:
+                return ProjectSummary(
+                    context=context, error=f"{context.db_path.name} holds no project record"
+                )
+            return ProjectSummary(
+                context=context,
+                load_cases=len(project.load_cases),
+                stories=len(project.stories),
+                result_sets=len(project.result_sets),
+            )
+        finally:
+            session.close()
+    except Exception as exc:
+        logger.exception("Could not read project database %s", context.db_path)
+        return ProjectSummary(context=context, error=f"Cannot read {context.db_path.name}: {exc}")
 
 
 def list_project_summaries() -> List[ProjectSummary]:
@@ -195,11 +212,6 @@ def list_project_summaries() -> List[ProjectSummary]:
     for context in list_project_contexts():
         summaries.append(get_project_summary(context))
     return summaries
-
-
-def get_database_paths() -> tuple[Path, Path]:
-    """Return catalog and projects root paths for display."""
-    return CATALOG_DB_PATH, PROJECTS_DIR
 
 
 def dispose_project_engine_for_path(db_path: Path) -> None:
@@ -284,7 +296,7 @@ def delete_project_context(name: str) -> bool:
     if project_folder.exists():
         try:
             shutil.rmtree(project_folder)
-        except Exception as e:
+        except Exception:
             # On Windows, files might still be locked. Try again after a brief pause.
             time.sleep(0.2)
             gc.collect()

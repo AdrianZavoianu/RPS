@@ -10,9 +10,6 @@ pipenv install --dev
 
 # Run the application (databases are auto-created on first run)
 pipenv run python src/main.py
-
-# Or use hot-reload for development
-pipenv run python dev_watch.py
 ```
 
 ### Repo hygiene

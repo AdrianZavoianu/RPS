@@ -137,7 +137,6 @@ def on_pushover_global_import_completed(window, stats: dict):
 
 def load_time_series(window):
     """Load time history data for animated visualization."""
-    from PyQt6.QtWidgets import QMessageBox
     from gui.dialogs.import_.time_history_import_dialog import TimeHistoryImportDialog
     from gui.ui_helpers import show_dialog_with_blur
 

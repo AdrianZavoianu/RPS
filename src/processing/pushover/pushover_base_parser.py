@@ -14,12 +14,10 @@ Subclasses only need to implement:
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Dict, List, Any
+from typing import Any, Callable, Dict, List, Optional
 import logging
 
 import pandas as pd
-
-from utils.pushover_utils import preserve_order, restore_categorical_order
 
 logger = logging.getLogger(__name__)
 
@@ -44,14 +42,15 @@ class BasePushoverParser(ABC):
     # (or override _get_primary_sheet for dynamic behaviour).
     PRIMARY_SHEET: str = ""
 
-    def __init__(self, file_path: Path):
+    def __init__(self, file_path: Path, excel_data: Optional[pd.ExcelFile] = None):
         """Initialize parser with Excel file path.
 
         Args:
             file_path: Path to Excel file with pushover results
+            excel_data: The workbook already opened, when several parsers read it
         """
         self.file_path = Path(file_path)
-        self.excel_data = pd.ExcelFile(file_path)
+        self.excel_data = excel_data if excel_data is not None else pd.ExcelFile(file_path)
         self._sheet_cache: Dict[tuple, pd.DataFrame] = {}
         self._results_cache: Dict[str, Any] = {}
 
@@ -127,31 +126,6 @@ class BasePushoverParser(ABC):
         pattern = f"{direction.upper()}[+-]?"
         return df[df[column].str.contains(pattern, na=False, regex=True, case=False)].copy()
 
-    def _preserve_order(self, df: pd.DataFrame, column: str) -> List[Any]:
-        """Get unique values preserving first-occurrence order.
-
-        Args:
-            df: DataFrame to extract values from
-            column: Column name
-
-        Returns:
-            List of unique values in Excel order
-        """
-        return preserve_order(df, column)
-
-    def _restore_order(self, df: pd.DataFrame, column: str, order: List[Any]) -> pd.DataFrame:
-        """Restore original order using Pandas Categorical.
-
-        Args:
-            df: DataFrame to sort
-            column: Column to use for ordering
-            order: List of values in desired order
-
-        Returns:
-            DataFrame sorted by the categorical order
-        """
-        return restore_categorical_order(df, column, order)
-
     def _aggregate_max_abs(
         self, df: pd.DataFrame, group_cols: List[str], value_col: str
     ) -> pd.DataFrame:
@@ -207,6 +181,19 @@ class BasePushoverParser(ABC):
             True if sheet exists
         """
         return sheet_name in self.excel_data.sheet_names
+
+    def _extract_if_present(self, sheet_name: str, extract: Callable[..., Any], *args) -> Any:
+        """`extract(*args)`, or None when the workbook has no `sheet_name`.
+
+        An absent sheet is the only reason a result is None: a sheet that is present but
+        unreadable (missing column, bad value) raises, so an import never skips it silently.
+        """
+        if not self.validate_sheet_exists(sheet_name):
+            return None
+        try:
+            return extract(*args)
+        except Exception as exc:
+            raise ValueError(f"{self.file_path.name}, sheet '{sheet_name}': {exc!r}") from exc
 
     def _get_primary_sheet(self) -> str:
         """Return the primary sheet name for this parser.

@@ -3,21 +3,10 @@ from __future__ import annotations
 from typing import Optional
 from config.result_config import format_result_type_with_unit
 
+# Labels for Max/Min views (build_display_label reads these for MaxMin* types only).
 DISPLAY_NAME_OVERRIDES = {
-    "Drifts": "Story Drifts",
-    "Accelerations": "Story Accelerations",
-    "Forces": "Story Shears",
-    "Displacements": "Floors Displacements",
-    "WallShears": "Wall Shears",
-    "WallShearHinges": "Wall Shear Hinges",
     "MaxMinWallShearHinges": "Max/Min Wall Shear Hinge Displacements",
-    "ColumnShears": "Column Shears",
-    "ColumnAxials": "Column Axials",
-    "BraceAxials": "Brace Axials",
-    "BraceAxialHinges": "Brace Axial Hinges",
     "MaxMinBraceAxialHinges": "Max/Min Brace Axial Hinge Displacements",
-    "MinAxial": "Min Axial Force",
-    "QuadRotations": "Quad Rotations",
     "MaxMinDrifts": "Max/Min Drifts",
     "MaxMinAccelerations": "Max/Min Accelerations",
     "MaxMinForces": "Max/Min Story Shears",

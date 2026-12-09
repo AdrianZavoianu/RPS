@@ -8,7 +8,6 @@ from database.repositories import (
     StoryRepository,
     LoadCaseRepository,
     ElementRepository,
-    ResultSetRepository,
 )
 from services.result_service import ResultDataService
 
@@ -61,7 +60,6 @@ def test_element_maxmin_preserves_signs_for_column_axials():
     story_repo = StoryRepository(session)
     load_case_repo = LoadCaseRepository(session)
     element_repo = ElementRepository(session)
-    result_set_repo = ResultSetRepository(session)
 
     rds = ResultDataService(
         project_id=project.id,

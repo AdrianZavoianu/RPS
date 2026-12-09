@@ -5,10 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 
-from PyQt6.QtCore import QThread
-from PyQt6.QtWidgets import QDialog
-
-from gui.components.import_dialog_base import BaseImportWorker, ImportDialogBase
 from gui.dialogs.import_.folder_import_dialog import FolderImportDialog
 from gui.dialogs.load_case.existing_data_conflict_dialog import ExistingDataConflictDialog
 from gui.dialogs.import_.pushover_import_dialog import PushoverImportDialog
@@ -23,7 +19,8 @@ def test_folder_import_dialog_setup_ui(qt_app):
     assert dialog.import_btn.isEnabled() is False
     assert dialog.folder_input is not None
     assert dialog.result_set_input is not None
-    assert dialog.load_case_checkboxes == {}
+    assert dialog.load_case_list.checkboxes == {}
+    assert dialog.load_case_list.select_all_btn.isEnabled() is False
 
 
 def test_folder_import_dialog_prescan(qt_app):
@@ -43,9 +40,53 @@ def test_folder_import_dialog_prescan(qt_app):
 
     dialog._on_scan_finished(prescan)
 
-    assert set(dialog.load_case_checkboxes.keys()) == {"DES_X", "DES_Y", "MCE_X"}
-    assert dialog.select_all_lc_btn.isEnabled() is True
-    assert dialog.select_none_lc_btn.isEnabled() is True
+    assert dialog.load_case_list.selected() == ["DES_X", "DES_Y", "MCE_X"]
+    assert dialog.load_case_list.select_all_btn.isEnabled() is True
+    assert dialog.load_case_list.select_none_btn.isEnabled() is True
+
+
+def test_folder_import_requires_a_ticked_load_case(qt_app, tmp_path):
+    """Import stays disabled while no load case is ticked (no import-everything fallback)."""
+    with patch.object(FolderImportDialog, "_get_validation_context", return_value=None):
+        dialog = FolderImportDialog()
+        dialog.folder_path = tmp_path
+        dialog._excel_files = [tmp_path / "file1.xlsx"]
+        dialog.project_input.setText("Tower")
+        dialog.result_set_input.setText("DES")
+        dialog._on_scan_finished(
+            PrescanResult(
+                file_load_cases={"file1.xlsx": {"Story Drifts": ["DES_X", "DES_Y"]}},
+                files_scanned=1,
+            )
+        )
+        assert dialog.import_btn.isEnabled() is True
+
+        dialog.load_case_list.select_none_btn.click()
+        assert dialog.import_btn.isEnabled() is False
+
+        dialog.load_case_list.checkboxes["DES_Y"].setChecked(True)
+        assert dialog.import_btn.isEnabled() is True
+
+
+def test_folder_import_start_refuses_without_ticked_load_case(qt_app, tmp_path):
+    """start_import never launches a worker when nothing is ticked."""
+    with (
+        patch.object(FolderImportDialog, "_get_validation_context", return_value=None),
+        patch("gui.dialogs.import_.folder_import_dialog.ensure_project_context") as ensure_context,
+        patch("gui.dialogs.import_.folder_import_dialog.result_set_exists", return_value=False),
+    ):
+        ensure_context.return_value.name = "Tower"
+        dialog = FolderImportDialog()
+        dialog.folder_path = tmp_path
+        dialog._excel_files = [tmp_path / "file1.xlsx"]
+        dialog.project_input.setText("Tower")
+        dialog.result_set_input.setText("DES")
+
+        dialog.start_import()
+
+    assert dialog.import_worker is None
+    assert "Tick at least one load case" in dialog.log_output.toPlainText()
+    assert dialog.import_btn.isEnabled() is True
 
 
 def test_existing_data_conflict_dialog_returns_result_type_resolution(qt_app):
@@ -78,47 +119,6 @@ def test_existing_data_conflict_dialog_applies_action_by_result_type(qt_app):
     assert resolution["LC2"]["Story Drifts"] == "keep"
     assert resolution["LC1"]["Story Forces"] == "replace"
     assert resolution["LC2"]["Story Forces"] == "replace"
-
-
-def test_worker_signal_emission_format(qt_app):
-    """Base worker emits progress with expected signature."""
-    worker = BaseImportWorker()
-    seen = {}
-
-    def on_progress(message, current, total):
-        seen["args"] = (message, current, total)
-
-    worker.progress.connect(on_progress)
-    worker._emit_progress("Scanning", 1, 4)
-
-    assert seen["args"] == ("Scanning", 1, 4)
-
-
-def test_progress_updates_reach_ui(qt_app):
-    """ImportDialogBase updates progress bar and log text."""
-
-    class DummyDialog(ImportDialogBase):
-        def _setup_specific_ui(self) -> None:
-            self._progress_bar, self._log_text, group = self._create_progress_section()
-            self._main_layout.addWidget(group)
-
-        def _on_browse(self) -> None:
-            pass
-
-        def _start_import(self) -> None:
-            pass
-
-    dialog = DummyDialog()
-    dialog._update_progress("Step 1", 1, 4)
-
-    assert dialog._progress_bar.value() == 25
-    assert "Step 1" in dialog._log_text.toPlainText()
-
-
-def test_import_dialog_base_inheritance():
-    """Base classes inherit Qt types."""
-    assert issubclass(ImportDialogBase, QDialog)
-    assert issubclass(BaseImportWorker, QThread)
 
 
 def test_pushover_import_dialog_validation(qt_app):
@@ -161,25 +161,20 @@ def test_time_history_import_dialog_load_cases(qt_app, monkeypatch):
 
     dialog._on_scan_finished(file_load_cases)
 
-    assert set(dialog.load_case_checkboxes.keys()) == {"TH01", "TH02"}
+    assert dialog.load_case_list.selected() == ["TH01", "TH02"]
     assert dialog.import_btn.isEnabled() is True
 
 
-def test_pushover_scan_worker_detects_soil_pressure_files(monkeypatch, tmp_path):
+def test_pushover_scan_worker_detects_soil_pressure_files(tmp_path):
     """PushoverScanWorker detects standalone soil pressure files."""
+    import pandas as pd
+
     from gui.dialogs.import_.pushover_global_import_workers import PushoverScanWorker
-    from processing.pushover.pushover_soil_pressure_parser import PushoverSoilPressureParser
 
     soil_file = tmp_path / "Soil_Pressures.xlsx"
-    soil_file.touch()
-
-    monkeypatch.setattr(PushoverSoilPressureParser, "__init__", lambda self, fp: None)
-    monkeypatch.setattr(
-        PushoverSoilPressureParser, "get_available_directions", lambda self: ["X", "Y"]
-    )
-    monkeypatch.setattr(
-        PushoverSoilPressureParser, "get_output_cases", lambda self, d: [f"Push_{d}+"]
-    )
+    rows = [["TABLE: Soil Pressures", None], ["Output Case", "Pressure"], [None, "kN/m2"]]
+    rows += [["Push_X+", 1.0], ["Push_Y+", 2.0]]
+    pd.DataFrame(rows).to_excel(soil_file, sheet_name="Soil Pressures", header=False, index=False)
 
     worker = PushoverScanWorker(tmp_path)
     captured = {}
@@ -189,9 +184,10 @@ def test_pushover_scan_worker_detects_soil_pressure_files(monkeypatch, tmp_path)
     worker.run()
 
     assert not errors
-    assert soil_file in captured.get("soil_pressure_files", [])
-    assert "Push_X+" in captured.get("load_cases_x", [])
-    assert "Push_Y+" in captured.get("load_cases_y", [])
+    assert captured["soil_pressure_files"] == [soil_file]
+    assert captured["global_files"] == [] and captured["column_files"] == []
+    assert captured["load_cases_x"] == ["Push_X+"]
+    assert captured["load_cases_y"] == ["Push_Y+"]
 
 
 def test_pushover_import_worker_imports_soil_pressure_files(monkeypatch, tmp_path):
@@ -219,7 +215,7 @@ def test_pushover_import_worker_imports_soil_pressure_files(monkeypatch, tmp_pat
             pass
 
     monkeypatch.setattr(
-        "processing.pushover.pushover_global_importer.ensure_pushover_result_set",
+        "processing.pushover.pushover_folder.ensure_pushover_result_set",
         lambda session, project_id, name: DummyResultSet(),
     )
 

@@ -7,7 +7,7 @@ import pandas as pd
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPainter, QColor, QFont, QPen
 
-from .constants import PRINT_COLORS, PLOT_COLORS, AVERAGE_COLOR
+from .constants import PRINT_COLORS, PLOT_COLORS, AVERAGE_COLOR, ROTATION_KINDS
 from .paint_primitives import nice_ticks, nice_ticks_range
 
 
@@ -232,8 +232,9 @@ class ReportPlotRenderer:
                 label,
             )
 
-    def draw_beam_rotations_plot(
+    def draw_rotations_plot(
         self,
+        kind: str,
         painter: QPainter,
         x: int,
         y: int,
@@ -242,9 +243,9 @@ class ReportPlotRenderer:
         plot_data_max: list,
         plot_data_min: list,
         stories: list | None = None,
-        x_label: str = "Beam Rotation [%]",
+        x_label: str | None = None,
     ) -> None:
-        """Draw scatter plot showing all beam rotation values (both Max and Min).
+        """Draw scatter plot showing all beam or column rotation values (both Max and Min).
 
         Plot orientation matches the app:
         - Y-axis: Story (bottom floors at bottom, top floors at top)
@@ -252,8 +253,9 @@ class ReportPlotRenderer:
         - Single blue color for all markers (suitable for light page background)
         """
         if not plot_data_max and not plot_data_min:
-            self.draw_placeholder(painter, x, y, width, height, "No beam data")
+            self.draw_placeholder(painter, x, y, width, height, f"No {kind} data")
             return
+        spec = ROTATION_KINDS[kind]
 
         # Margins
         left_m = 50  # More space for story labels
@@ -334,7 +336,7 @@ class ReportPlotRenderer:
 
         # Collect scatter points with jitter: (rotation_value, story_index_with_jitter)
         scatter_points = []
-        np.random.seed(42)  # Reproducible jitter for Max data
+        np.random.seed(spec.jitter_seeds[0])  # Reproducible jitter for Max data
 
         for story_name, _, rot_val in plot_data_max:
             if story_name not in story_to_idx:
@@ -343,189 +345,7 @@ class ReportPlotRenderer:
             jitter = np.random.uniform(-0.25, 0.25)
             scatter_points.append((rot_val, story_idx + jitter))
 
-        np.random.seed(43)  # Different seed for Min data
-        for story_name, _, rot_val in plot_data_min:
-            if story_name not in story_to_idx:
-                continue
-            story_idx = story_to_idx[story_name]
-            jitter = np.random.uniform(-0.25, 0.25)
-            scatter_points.append((rot_val, story_idx + jitter))
-
-        if not scatter_points:
-            self.draw_placeholder(painter, x, y, width, height, "No rotation values")
-            return
-
-        # Draw scatter points - single blue color (good for light background)
-        blue_color = QColor("#2563eb")
-        painter.setPen(QPen(blue_color.darker(110), 1))
-        painter.setBrush(blue_color)
-        point_radius = 2
-
-        for rot_val, story_y in scatter_points:
-            px = int(to_px_x(rot_val))
-            py = int(to_px_y(story_y))
-            painter.drawEllipse(
-                px - point_radius, py - point_radius, point_radius * 2, point_radius * 2
-            )
-
-        # Reset brush to prevent blue fill on subsequent draws
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-
-        # Axes
-        painter.setPen(QPen(QColor(PRINT_COLORS["text"]), 1))
-        painter.drawLine(plot_x, plot_y, plot_x, plot_y + plot_h)
-        painter.drawLine(plot_x, plot_y + plot_h, plot_x + plot_w, plot_y + plot_h)
-
-        # Y-axis story labels
-        painter.setPen(QColor(PRINT_COLORS["text"]))
-        painter.setFont(QFont("Segoe UI", 5))
-        for idx, story_name in enumerate(stories):
-            py = int(to_px_y(idx))
-            label = str(story_name)[:6]
-            painter.drawText(
-                x + 4,
-                py - 5,
-                left_m - 8,
-                10,
-                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                label,
-            )
-
-        # Y-axis label
-        painter.save()
-        painter.setFont(QFont("Segoe UI", 6, QFont.Weight.DemiBold))
-        painter.setPen(QColor(PRINT_COLORS["text"]))
-        painter.translate(x + 2, plot_y + plot_h // 2)
-        painter.rotate(-90)
-        painter.drawText(-15, 0, 30, 10, Qt.AlignmentFlag.AlignCenter, "Story")
-        painter.restore()
-
-        # X-axis tick labels - use the calculated nice ticks
-        painter.setFont(QFont("Segoe UI", 5))
-        for tick_val in grid_ticks:
-            px = int(to_px_x(tick_val))
-            label = f"{tick_val:.1f}" if abs(tick_val) < 10 else f"{tick_val:.0f}"
-            painter.drawText(
-                px - 15, plot_y + plot_h + 2, 30, 10, Qt.AlignmentFlag.AlignCenter, label
-            )
-
-        # X-axis label
-        painter.setFont(QFont("Segoe UI", 6, QFont.Weight.DemiBold))
-        painter.drawText(
-            plot_x, plot_y + plot_h + 12, plot_w, 12, Qt.AlignmentFlag.AlignCenter, x_label
-        )
-
-    def draw_column_rotations_plot(
-        self,
-        painter: QPainter,
-        x: int,
-        y: int,
-        width: int,
-        height: int,
-        plot_data_max: list,
-        plot_data_min: list,
-        stories: list | None = None,
-    ) -> None:
-        """Draw scatter plot showing all column rotation values (both Max and Min).
-
-        Plot orientation matches the app:
-        - Y-axis: Story (bottom floors at bottom, top floors at top)
-        - X-axis: Rotation [%] (centered around 0)
-        - Single blue color for all markers (suitable for light page background)
-        """
-        if not plot_data_max and not plot_data_min:
-            self.draw_placeholder(painter, x, y, width, height, "No column data")
-            return
-
-        # Margins
-        left_m = 50  # More space for story labels
-        right_m = 10
-        top_m = 10
-        bottom_m = 25
-
-        plot_x = x + left_m
-        plot_y = y + top_m
-        plot_w = width - left_m - right_m
-        plot_h = height - top_m - bottom_m
-
-        if plot_w < 50 or plot_h < 40:
-            return
-
-        # Background
-        painter.fillRect(plot_x, plot_y, plot_w, plot_h, QColor(PRINT_COLORS["plot_bg"]))
-        painter.setPen(QPen(QColor(PRINT_COLORS["border"]), 1))
-        painter.drawRect(plot_x, plot_y, plot_w, plot_h)
-
-        # Get stories from plot data if not provided
-        if not stories:
-            all_stories = {}
-            for story_name, story_order, _ in plot_data_max + plot_data_min:
-                if story_name not in all_stories:
-                    all_stories[story_name] = story_order
-            if all_stories:
-                sorted_stories = sorted(all_stories.items(), key=lambda x: x[1])
-                stories = list(reversed([s[0] for s in sorted_stories]))
-
-        if not stories:
-            self.draw_placeholder(painter, x, y, width, height, "No story data")
-            return
-
-        num_stories = len(stories)
-        story_to_idx = {name: idx for idx, name in enumerate(stories)}
-
-        # Get all rotation values for X-axis range
-        all_values = [v for _, _, v in plot_data_max] + [v for _, _, v in plot_data_min]
-
-        if not all_values:
-            self.draw_placeholder(painter, x, y, width, height, "No rotation values")
-            return
-
-        # X-axis range: symmetric around zero
-        abs_max = max(abs(min(all_values)), abs(max(all_values)))
-        if abs_max == 0:
-            abs_max = 1
-        x_min, x_max = -abs_max * 1.1, abs_max * 1.1
-
-        # Y-axis range: story indices
-        y_min, y_max = -0.5, num_stories - 0.5
-
-        def to_px_x(v):
-            return plot_x + (v - x_min) / (x_max - x_min) * plot_w
-
-        def to_px_y(v):
-            return plot_y + plot_h - (v - y_min) / (y_max - y_min) * plot_h
-
-        # Vertical gridlines - calculate nice tick values
-        grid_ticks = nice_ticks(x_min, x_max, 6)
-        painter.setPen(QPen(QColor(PRINT_COLORS["grid"]), 1, Qt.PenStyle.DotLine))
-        for tick in grid_ticks:
-            if tick != 0:  # Skip zero, we'll draw it separately
-                gx = int(to_px_x(tick))
-                painter.drawLine(gx, plot_y, gx, plot_y + plot_h)
-
-        # Zero line (vertical at x=0) - more prominent
-        zero_x = int(to_px_x(0))
-        painter.setPen(QPen(QColor("#4a7d89"), 1, Qt.PenStyle.DashLine))
-        painter.drawLine(zero_x, plot_y, zero_x, plot_y + plot_h)
-
-        # Horizontal gridlines for each story
-        painter.setPen(QPen(QColor(PRINT_COLORS["grid"]), 1, Qt.PenStyle.DotLine))
-        for idx in range(num_stories):
-            gy = int(to_px_y(idx))
-            painter.drawLine(plot_x, gy, plot_x + plot_w, gy)
-
-        # Collect scatter points with jitter: (rotation_value, story_index_with_jitter)
-        scatter_points = []
-        np.random.seed(44)  # Reproducible jitter for Max data
-
-        for story_name, _, rot_val in plot_data_max:
-            if story_name not in story_to_idx:
-                continue
-            story_idx = story_to_idx[story_name]
-            jitter = np.random.uniform(-0.25, 0.25)
-            scatter_points.append((rot_val, story_idx + jitter))
-
-        np.random.seed(45)  # Different seed for Min data
+        np.random.seed(spec.jitter_seeds[1])  # Different seed for Min data
         for story_name, _, rot_val in plot_data_min:
             if story_name not in story_to_idx:
                 continue
@@ -599,7 +419,7 @@ class ReportPlotRenderer:
             plot_w,
             12,
             Qt.AlignmentFlag.AlignCenter,
-            "Column Rotation [%]",
+            x_label or spec.x_label,
         )
 
     def draw_soil_pressures_plot(
@@ -757,8 +577,8 @@ class ReportPlotRenderer:
         x_label: str = "Value",
     ) -> None:
         """Draw scatter plot showing all generic element values."""
-        self.draw_beam_rotations_plot(
-            painter, x, y, width, height, plot_data_max, plot_data_min, stories, x_label
+        self.draw_rotations_plot(
+            "beam", painter, x, y, width, height, plot_data_max, plot_data_min, stories, x_label
         )
 
     def draw_generic_joint_plot(

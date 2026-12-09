@@ -10,22 +10,11 @@ import logging
 import math
 from dataclasses import dataclass
 from types import MethodType
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional
 
 import numpy as np
-from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import (
-    QWidget,
-    QVBoxLayout,
-    QHBoxLayout,
-    QGridLayout,
-    QLabel,
-    QPushButton,
-    QSlider,
-    QFrame,
-    QSizePolicy,
-)
-from PyQt6.QtGui import QColor
+from PyQt6.QtCore import QSize, Qt, QTimer
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSlider, QFrame
 import pyqtgraph as pg
 
 from gui.styles import COLORS
@@ -262,8 +251,6 @@ class AnimatedBuildingProfilePlot(QWidget):
 
 class TimeSeriesAnimatedView(QWidget):
     """Container widget with four animated plots and playback controls."""
-
-    time_changed = pyqtSignal(float)  # Current time value
 
     # Number of interpolation sub-frames between each data step
     INTERP_FRAMES = 4  # 4 sub-frames means smoother transitions
@@ -758,7 +745,6 @@ class TimeSeriesAnimatedView(QWidget):
             time_val += interp_factor * (self.time_steps[step + 1] - self.time_steps[step])
 
         self.time_label.setText(f"Time: {time_val:.2f}s")
-        self.time_changed.emit(time_val)
 
         # Update time marker on base acceleration plot
         self._time_marker.setValue(time_val)

@@ -6,18 +6,18 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QHBoxLayout,
     QLabel,
-    QPushButton,
     QProgressBar,
-    QTextEdit,
     QMessageBox,
     QLineEdit,
 )
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
+from PyQt6.QtCore import QThread, pyqtSignal
 
+from gui.dialogs.import_.close_guard import CloseGuard
 from gui.ui_helpers import create_styled_button, create_styled_label
 from gui.design_tokens import FormStyles
 from gui.styles import COLORS
 from services.import_service import ImportService, ImportProjectExcelOptions
+from .workbook_preview_widget import WorkbookPreviewWidget
 
 
 class ImportProjectWorker(QThread):
@@ -50,8 +50,10 @@ class ImportProjectWorker(QThread):
         self.progress.emit(message, current, total)
 
 
-class ImportProjectDialog(QDialog):
+class ImportProjectDialog(CloseGuard, QDialog):
     """Dialog for importing complete projects from Excel files."""
+
+    worker_attributes = ("worker",)
 
     def __init__(self, excel_path: Path, parent=None):
         super().__init__(parent)
@@ -102,8 +104,7 @@ class ImportProjectDialog(QDialog):
         preview_label = create_styled_label("Project Preview", "subheader")
         layout.addWidget(preview_label)
 
-        self.preview_text = QTextEdit()
-        self.preview_text.setReadOnly(True)
+        self.preview_text = WorkbookPreviewWidget()
         self.preview_text.setMaximumHeight(300)
         layout.addWidget(self.preview_text)
 
@@ -147,42 +148,7 @@ class ImportProjectDialog(QDialog):
             preview = self.import_service.preview_import(self.excel_path)
             self.preview_data = preview
 
-            # Build preview text
-            preview_lines = []
-            preview_lines.append(f"Project Name: {preview.project_name}")
-            preview_lines.append(f"Description: {preview.description or '(none)'}")
-            preview_lines.append(f"")
-            preview_lines.append(f"Created: {preview.created_at}")
-            preview_lines.append(f"Exported: {preview.exported_at}")
-            preview_lines.append(f"Package: {preview.package_version}")
-            preview_lines.append(f"Producer: {preview.producer or '(unknown)'}")
-            preview_lines.append(f"Digest: {preview.digest_state}")
-            preview_lines.append(f"")
-            preview_lines.append(f"Contents:")
-            preview_lines.append(f"  - Result Sets: {preview.result_sets_count}")
-            preview_lines.append(f"  - Load Cases: {preview.load_cases_count}")
-            preview_lines.append(f"  - Stories: {preview.stories_count}")
-            preview_lines.append(f"  - Elements: {preview.elements_count}")
-            preview_lines.append(f"")
-            preview_lines.append(f"Result Types ({len(preview.result_types)}):")
-            for rt in preview.result_types:
-                preview_lines.append(f"  - {rt}")
-
-            # Warnings
-            if preview.warnings:
-                preview_lines.append(f"")
-                preview_lines.append(f"Warnings:")
-                for warning in preview.warnings:
-                    preview_lines.append(f"  - {warning}")
-
-            # Validation status
-            preview_lines.append(f"")
-            if preview.can_import:
-                preview_lines.append("Ready to import")
-            else:
-                preview_lines.append("Cannot import - validation failed")
-
-            self.preview_text.setPlainText("\n".join(preview_lines))
+            self.preview_text.show_preview(preview)
 
             # Set default project name
             if preview.can_import:
@@ -265,7 +231,7 @@ class ImportProjectDialog(QDialog):
 
         # Create import options with user-provided name
         options = ImportProjectExcelOptions(
-            excel_path=self.excel_path, new_project_name=new_project_name, overwrite_existing=False
+            excel_path=self.excel_path, new_project_name=new_project_name
         )
 
         # Start worker

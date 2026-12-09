@@ -33,11 +33,7 @@ def load_time_series_global(
         area.show_time_series()
 
         result_set_id = window.controller.selection.result_set_id
-        data_service = getattr(window, "data_service", None)
-        if data_service is None:
-            from services.data_access import DataAccessService
-
-            data_service = DataAccessService(window.context.session)
+        data_service = window.data_service
 
         # Use specified load case or fall back to first available
         if not load_case_name:
@@ -48,7 +44,7 @@ def load_time_series_global(
             load_cases = load_cases_map.get(result_set_id, [])
             if not load_cases:
                 area.content_title.setText(f"No Time Series Data for {direction} Direction")
-                window.statusBar().showMessage("No time series data available for this result set")
+                area.show_message("No time series data available for this result set")
                 return
             load_case_name = load_cases[0]
 
@@ -150,13 +146,7 @@ def load_time_series_global(
         )
 
         # Count available result types
-        available_count = sum(
-            1 for d in [displacements, drifts, accelerations, forces] if d is not None
-        )
-        window.statusBar().showMessage(
-            f"Loaded time series data: {available_count} result types for {direction} direction"
-        )
 
     except Exception as exc:
-        window.statusBar().showMessage(f"Error loading time series data: {str(exc)}")
+        area.show_message(f"Error loading time series data: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")

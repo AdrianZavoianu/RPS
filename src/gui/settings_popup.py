@@ -4,14 +4,7 @@ from __future__ import annotations
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtWidgets import (
-    QWidget,
-    QVBoxLayout,
-    QHBoxLayout,
-    QLabel,
-    QCheckBox,
-    QPushButton,
-)
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QLabel, QCheckBox
 
 from gui.styles import COLORS
 from gui.settings_manager import settings

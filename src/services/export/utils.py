@@ -45,6 +45,15 @@ def classify_result_scope(result_type: str) -> str:
     return "global"
 
 
+def export_display_name(result_type: str) -> str:
+    """Name a result type's sheet or file: joint types drop `_Min` (`SoilPressures_Min` is the
+    only soil pressure table), but joint reactions keep `_Max`/`_Min`, which are compression and
+    tension."""
+    if classify_result_scope(result_type) == "joint" and "JointReactions" not in result_type:
+        return result_type.replace("_Min", "")
+    return result_type
+
+
 def unique_excel_sheet_name(writer, requested_name: str) -> str:
     """Return a valid worksheet name that does not collide in ``writer``."""
     cleaned = re.sub(r"[\\/*?:\[\]]", "_", requested_name).strip() or "Results"
@@ -73,12 +82,6 @@ def extract_base_type(result_type: str) -> str:
     if "_" in result_type:
         return result_type.rsplit("_", 1)[0]
     return result_type
-
-
-def build_filename(result_type: str, format: str) -> str:
-    """Build an export filename for the given format."""
-    ext = "xlsx" if format == "excel" else "csv"
-    return f"{result_type}.{ext}"
 
 
 def get_result_config(result_type: str, configs: Mapping[str, object] = RESULT_CONFIGS):

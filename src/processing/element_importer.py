@@ -97,7 +97,7 @@ class ElementImporter:
                     )
 
                 self.session.bulk_save_objects(wall_shear_objects)
-                self.session.commit()
+                self.session.flush()
                 stats["pier_forces"] += len(wall_shear_objects)
 
             return stats
@@ -156,7 +156,7 @@ class ElementImporter:
                 )
 
             self.session.bulk_save_objects(quad_rotation_objects)
-            self.session.commit()
+            self.session.flush()
             stats["quad_rotations"] = len(quad_rotation_objects)
             return stats
         except Exception as e:
@@ -214,7 +214,7 @@ class ElementImporter:
                     )
 
                 self.session.bulk_save_objects(column_shear_objects)
-                self.session.commit()
+                self.session.flush()
                 stats["column_forces"] += len(column_shear_objects)
 
             return stats
@@ -267,7 +267,7 @@ class ElementImporter:
                 )
 
             self.session.bulk_save_objects(column_axial_objects)
-            self.session.commit()
+            self.session.flush()
             stats["column_axials"] += len(column_axial_objects)
             return stats
         except Exception as e:
@@ -319,7 +319,7 @@ class ElementImporter:
                 )
 
             self.session.bulk_save_objects(brace_axial_objects)
-            self.session.commit()
+            self.session.flush()
             stats["brace_axials"] += len(brace_axial_objects)
             return stats
         except Exception as e:
@@ -376,7 +376,7 @@ class ElementImporter:
                     )
 
                 self.session.bulk_save_objects(column_rotation_objects)
-                self.session.commit()
+                self.session.flush()
                 stats["column_rotations"] += len(column_rotation_objects)
 
             return stats
@@ -435,7 +435,7 @@ class ElementImporter:
                 )
 
             self.session.bulk_save_objects(beam_rotation_objects)
-            self.session.commit()
+            self.session.flush()
             stats["beam_rotations"] += len(beam_rotation_objects)
             return stats
         except Exception as e:
@@ -500,7 +500,7 @@ class ElementImporter:
                 )
 
             self.session.bulk_save_objects(hinge_objects)
-            self.session.commit()
+            self.session.flush()
             stats["wall_shear_hinges"] = len(hinge_objects)
             return stats
         except Exception as e:
@@ -565,7 +565,7 @@ class ElementImporter:
                 )
 
             self.session.bulk_save_objects(hinge_objects)
-            self.session.commit()
+            self.session.flush()
             stats["brace_axial_hinges"] = len(hinge_objects)
             return stats
         except Exception as e:

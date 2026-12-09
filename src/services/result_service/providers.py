@@ -231,6 +231,7 @@ class ElementDatasetProvider:
 
         cache_entries = None
         chosen_direction = direction
+        resolved_type = None
         for rt in fallback_types:
             cache_entries = self.element_cache_repo.get_cache_for_display(
                 project_id=self.project_id,
@@ -239,12 +240,12 @@ class ElementDatasetProvider:
                 result_set_id=result_set_id,
             )
             if cache_entries:
+                resolved_type = rt
                 if not direction:
                     # Derive a direction label from the resolved cache type (after first underscore)
                     parts = rt.split("_", 1)
                     if len(parts) > 1:
                         chosen_direction = parts[1]
-                full_result_type = rt
                 break
 
         if not cache_entries:
@@ -270,6 +271,7 @@ class ElementDatasetProvider:
             cache_entries=cache_entries,
             story_provider=self.story_provider,
             is_pushover=is_pushover,
+            cache_type=resolved_type,
         )
 
         if CACHE_DEBUG:

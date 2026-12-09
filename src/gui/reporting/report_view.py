@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (
     QApplication,
     QProgressBar,
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QTimer
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QCursor
 
 from gui.design_tokens import FormStyles
@@ -45,8 +45,6 @@ class ReportView(QWidget):
     └──────────────┴──────────────────────────────┘
          30%                    70%
     """
-
-    section_selection_changed = pyqtSignal()
 
     def __init__(
         self,
@@ -300,7 +298,7 @@ class ReportView(QWidget):
 
     def _load_result_sets(self) -> None:
         """Load result sets into the dropdown based on analysis context."""
-        result_sets = self.runtime.repos.result_set.get_by_project(self.project_id)
+        result_sets = self.runtime.data_service.get_result_sets(self.project_id)
         logger.info(
             f"Reporting: Found {len(result_sets)} result sets for project {self.project_id}"
         )
@@ -350,7 +348,6 @@ class ReportView(QWidget):
     def _on_tree_selection_changed(self) -> None:
         """Handle checkbox tree selection changes."""
         self._update_preview()
-        self.section_selection_changed.emit()
 
     def _update_preview(self) -> None:
         """Schedule a debounced preview update."""
@@ -416,7 +413,6 @@ class ReportView(QWidget):
     def _on_export_clicked(self) -> None:
         """Export to PDF file."""
         from PyQt6.QtWidgets import QFileDialog, QMessageBox
-        from pathlib import Path
         from datetime import datetime
 
         sections = self._get_sections_with_data()

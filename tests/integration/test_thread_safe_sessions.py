@@ -13,11 +13,9 @@ Critical Scenarios:
 import pytest
 import threading
 import time
-from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from sqlalchemy import create_engine, text
-from sqlalchemy.orm import sessionmaker
 
 from database.session import thread_scoped_session, project_session_factory
 from database.models import Base, Story, LoadCase

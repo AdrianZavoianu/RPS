@@ -24,11 +24,3 @@ def normalize_analysis_type(value: Optional[str]) -> AnalysisType:
     if lower == "mixed":
         return AnalysisType.MIXED
     return AnalysisType.NLTHA
-
-
-def is_pushover(value: Optional[str]) -> bool:
-    return normalize_analysis_type(value) == AnalysisType.PUSHOVER
-
-
-def is_nltha(value: Optional[str]) -> bool:
-    return normalize_analysis_type(value) == AnalysisType.NLTHA

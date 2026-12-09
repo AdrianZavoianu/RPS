@@ -23,17 +23,15 @@ from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtWidgets import QMessageBox
 from datetime import datetime
-from pathlib import Path
 
-from .import_dialog import ImportDialog
 from .window_utils import enable_dark_title_bar
 from .window_chrome import install_window_chrome
 from .project_detail import ProjectDetailWindow
 from .project_grid_widget import ProjectGridWidget
 from .styles import COLORS
 from .ui_helpers import create_styled_button
+from .icon_utils import colored_logo_image
 from .dialogs.settings.diagnostics_dialog import DiagnosticsDialog
-from services.project_service import result_set_exists
 from .controllers.project_controller import ProjectController
 from utils.env import is_dev_mode
 
@@ -106,36 +104,16 @@ class MainWindow(QMainWindow):
         header_layout.setSpacing(16)
 
         # Branded logo on the left (colorized mask)
-        logo_path = (
-            Path(__file__).resolve().parent.parent.parent / "resources" / "icons" / "RPS_Logo.png"
-        )
         logo_label = QLabel()
         logo_label.setObjectName("headerLogo")
         logo_label.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         # Scale logo based on header height and keep aspect ratio (HiDPI safe)
         target_logo_height = 56  # Larger logo
 
-        # Load and colorize the logo mask
-        from PyQt6.QtGui import QImage, QColor
-
-        image = QImage(str(logo_path))
+        # The mask in a lighter teal; a frozen build without the asset falls back to text
+        image = colored_logo_image("#6b9dad")
         if not image.isNull():
-            # Colorize the mask with lighter blue color
-            logo_color = QColor("#6b9dad")  # Lighter teal/blue
-            image = image.convertToFormat(QImage.Format.Format_ARGB32)
-            for y in range(image.height()):
-                for x in range(image.width()):
-                    pixel = image.pixelColor(x, y)
-                    if pixel.alpha() > 0:
-                        new_color = QColor(logo_color)
-                        new_color.setAlpha(pixel.alpha())
-                        image.setPixelColor(x, y, new_color)
-
             pixmap = QPixmap.fromImage(image)
-
-            # Compute logical width from aspect ratio to avoid DPI cropping
-            aspect = pixmap.width() / pixmap.height() if pixmap.height() else 1.0
-            logical_width = int(target_logo_height * aspect)
 
             # HiDPI-aware scaling: scale in device pixels and set DPR on pixmap
             app = QApplication.instance()
@@ -233,14 +211,8 @@ class MainWindow(QMainWindow):
         import_layout = QHBoxLayout()
         import_layout.setSpacing(12)
 
-        import_button = QPushButton("Import Single File")
-        import_button.setObjectName("primaryAction")
-        import_button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        import_button.clicked.connect(self._on_import)
-        import_layout.addWidget(import_button)
-
         folder_import_button = QPushButton("Import from Folder")
-        folder_import_button.setObjectName("secondaryAction")
+        folder_import_button.setObjectName("primaryAction")
         folder_import_button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         folder_import_button.clicked.connect(self._on_folder_import)
         import_layout.addWidget(folder_import_button)
@@ -316,6 +288,16 @@ class MainWindow(QMainWindow):
         body.setObjectName("pageBodyText")
         body.setWordWrap(True)
         layout.addWidget(body)
+
+        layout.addSpacing(16)
+        troubleshooting = QLabel("Troubleshooting")
+        troubleshooting.setObjectName("pageSubheadline")
+        layout.addWidget(troubleshooting)
+
+        self.diagnostics_button = create_styled_button("Diagnostics && Logs", "secondary")
+        self.diagnostics_button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self.diagnostics_button.clicked.connect(self._show_diagnostics)
+        layout.addWidget(self.diagnostics_button)
         layout.addStretch()
 
         return page
@@ -357,6 +339,7 @@ class MainWindow(QMainWindow):
                 "description": context.description,
                 "load_cases": summary.load_cases,
                 "stories": summary.stories,
+                "error": summary.error,
                 "created_at": context.created_at,
                 "_formatted_created": self._format_date(context.created_at),
             }
@@ -485,75 +468,6 @@ class MainWindow(QMainWindow):
 
         self._refresh_projects()
 
-    def _on_import(self):
-        """Handle import action."""
-        from processing.data_importer import DataImporter
-
-        dialog = ImportDialog(self)
-        if dialog.exec():
-            # Get selected file from dialog
-            file_path = dialog.get_selected_file()
-            project_name = dialog.get_project_name()
-            result_set_name = dialog.get_result_set_name()
-            analysis_type = dialog.get_analysis_type()
-
-            if file_path and project_name and result_set_name:
-                self.statusBar().showMessage(f"Importing {file_path}...")
-
-                try:
-                    context = self.project_controller.ensure_context(project_name)
-                    if result_set_exists(context, result_set_name):
-                        QMessageBox.warning(
-                            self,
-                            "Duplicate Result Set",
-                            f"Result set '{result_set_name}' already exists for this project.",
-                        )
-                        return
-
-                    importer = DataImporter(
-                        file_path,
-                        context.name,
-                        result_set_name,
-                        analysis_type,
-                        session_factory=context.session_factory(),
-                    )
-                    stats = importer.import_all()
-                    result_set_id = getattr(importer, "result_set_id", None)
-
-                    # Show success message
-                    message = (
-                        f"Import successful!\n\n"
-                        f"Project: {stats['project']}\n"
-                        f"Load Cases: {stats['load_cases']}\n"
-                        f"Stories: {stats['stories']}\n"
-                        f"Drifts: {stats['drifts']}\n"
-                        f"Accelerations: {stats['accelerations']}\n"
-                        f"Forces: {stats['forces']}\n"
-                        f"Displacements: {stats['displacements']}"
-                    )
-
-                    if stats["errors"]:
-                        message += f"\n\nWarnings:\n" + "\n".join(stats["errors"])
-
-                    QMessageBox.information(self, "Import Complete", message)
-
-                    self.current_project = project_name
-
-                    # Refresh projects view
-                    self._refresh_projects()
-
-                    # Invalidate caches for the imported result set if a project window is open
-                    if result_set_id and project_name in self._project_windows:
-                        window = self._project_windows[project_name]
-                        if hasattr(window, "result_service"):
-                            window.result_service.invalidate_result_set(result_set_id)
-
-                except Exception as e:
-                    QMessageBox.critical(
-                        self, "Import Error", f"Failed to import data:\n\n{str(e)}"
-                    )
-                    self.statusBar().showMessage("Import failed", 5000)
-
     def _on_folder_import(self):
         """Handle folder import action."""
         from .dialogs.import_.folder_import_dialog import FolderImportDialog
@@ -611,40 +525,6 @@ class MainWindow(QMainWindow):
             # Import successful - refresh projects list
             self._refresh_projects()
             self.statusBar().showMessage("Project imported successfully!", 5000)
-
-    def _on_refresh(self):
-        """Handle refresh action."""
-        self.statusBar().showMessage("Refreshing...", 2000)
-        self._refresh_projects()
-
-    def _on_database_info(self):
-        """Show database information."""
-        from services.project_service import get_database_paths
-
-        catalog_path, projects_dir = get_database_paths()
-
-        message = f"Catalog: {catalog_path} | " f"Projects root: {projects_dir}"
-        self.statusBar().showMessage(message, 7000)
-
-    def _on_about(self):
-        """Show about dialog."""
-        from PyQt6.QtWidgets import QMessageBox
-
-        QMessageBox.about(
-            self,
-            "About RPS",
-            "<h3>Results Processing System</h3>"
-            "<p>Version 0.1.0</p>"
-            "<p>A desktop application for processing structural "
-            "engineering results from ETABS/SAP2000.</p>"
-            "<p><b>Technology Stack:</b></p>"
-            "<ul>"
-            "<li>PyQt6 - UI Framework</li>"
-            "<li>PyQtGraph - Visualization</li>"
-            "<li>SQLite - Database</li>"
-            "<li>Pandas - Data Processing</li>"
-            "</ul>",
-        )
 
 
 class CreateProjectDialog(QDialog):

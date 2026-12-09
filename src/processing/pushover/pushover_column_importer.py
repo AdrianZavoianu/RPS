@@ -6,10 +6,8 @@ This version extends PushoverElementBaseImporter for reduced code duplication.
 """
 
 import logging
-from pathlib import Path
-from typing import Callable, List, Optional
+from typing import List
 
-from sqlalchemy.orm import Session
 
 from database.models import Element, Story, LoadCase, ColumnRotation
 from processing.pushover.pushover_element_base import (

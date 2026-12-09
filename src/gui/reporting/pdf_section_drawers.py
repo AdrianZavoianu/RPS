@@ -6,11 +6,14 @@ from typing import Callable
 
 import numpy as np
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor, QFont, QPen
+from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 
-from .constants import PRINT_COLORS
+from .constants import PRINT_COLORS, ROTATION_KINDS
 from .paint_primitives import nice_ticks
 from .report_table_renderer import joint_row_label
+
+# Name, story and tag column widths in mm, and the tag's character limit
+_PDF_TABLE_LAYOUT = {"beam": (11, 11, 8, 5), "column": (10, 10, 6, 3)}
 
 
 class PushoverSectionDrawer:
@@ -22,8 +25,9 @@ class PushoverSectionDrawer:
     def _draw_placeholder(self, painter, x: int, y: int, w: int, h: int, title: str) -> None:
         self._placeholder_drawer(painter, x, y, w, h, title)
 
-    def _draw_beam_rotations_section(
+    def _draw_rotations_section(
         self,
+        kind: str,
         painter: QPainter,
         x: int,
         y: int,
@@ -32,7 +36,7 @@ class PushoverSectionDrawer:
         section,
         mm_to_px: float,
     ) -> None:
-        """Draw beam rotations section with top 10 table and scatter plot."""
+        """Draw a beam or column rotations section: top 10 table and scatter plot."""
         element_data = section.element_data
         top_10_df = element_data["top_10"]
         load_cases = element_data["load_cases"]
@@ -41,15 +45,16 @@ class PushoverSectionDrawer:
         plot_data_min = element_data.get("plot_data_min", [])
 
         # Table for top 10 elements
-        table_h = self._draw_beam_rotations_table(
-            painter, x, y, width, top_10_df, load_cases, mm_to_px
+        table_h = self._draw_rotations_table(
+            kind, painter, x, y, width, top_10_df, load_cases, mm_to_px
         )
         current_y = y + table_h + int(3 * mm_to_px)
 
         # Plot for all data (both Max and Min)
         remaining = available_height - table_h - int(5 * mm_to_px)
         if remaining > int(25 * mm_to_px):
-            self._draw_beam_rotations_plot(
+            self._draw_rotations_plot(
+                kind,
                 painter,
                 x,
                 current_y,
@@ -61,10 +66,18 @@ class PushoverSectionDrawer:
                 stories,
             )
 
-    def _draw_beam_rotations_table(
-        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list, mm_to_px: float
+    def _draw_rotations_table(
+        self,
+        kind: str,
+        painter: QPainter,
+        x: int,
+        y: int,
+        width: int,
+        df,
+        load_cases: list,
+        mm_to_px: float,
     ) -> int:
-        """Draw beam rotations table showing top 10 elements. Returns height used."""
+        """Draw a beam or column rotations table of the top 10 elements. Returns height used."""
         import pandas as pd
 
         row_h = int(4 * mm_to_px)
@@ -82,14 +95,16 @@ class PushoverSectionDrawer:
         summary_cols = [c for c in ["Avg", "Max", "Min"] if c in df.columns]
 
         # Column widths - calculated to fit within available width
-        elem_w = int(11 * mm_to_px)
-        story_w = int(11 * mm_to_px)
-        hinge_w = int(8 * mm_to_px)
+        spec = ROTATION_KINDS[kind]
+        name_mm, story_mm, tag_mm, tag_chars = _PDF_TABLE_LAYOUT[kind]
+        name_w = int(name_mm * mm_to_px)
+        story_w = int(story_mm * mm_to_px)
+        tag_w = int(tag_mm * mm_to_px)
         summary_w = int(10 * mm_to_px)  # For Avg, Max, Min columns
         num_summary = len(summary_cols)
 
         # Calculate load case column width - ensure everything fits
-        fixed_cols_w = elem_w + story_w + hinge_w + (summary_w * num_summary)
+        fixed_cols_w = name_w + story_w + tag_w + (summary_w * num_summary)
         remaining_w = width - fixed_cols_w
         lc_w = (
             max(int(7 * mm_to_px), remaining_w // num_load_cases)
@@ -106,12 +121,12 @@ class PushoverSectionDrawer:
         painter.setFont(QFont("Segoe UI", 7, QFont.Weight.DemiBold))
 
         cx = x
-        painter.drawText(cx, y, elem_w, header_h, Qt.AlignmentFlag.AlignCenter, "Beam")
-        cx += elem_w
+        painter.drawText(cx, y, name_w, header_h, Qt.AlignmentFlag.AlignCenter, spec.header)
+        cx += name_w
         painter.drawText(cx, y, story_w, header_h, Qt.AlignmentFlag.AlignCenter, "Story")
         cx += story_w
-        painter.drawText(cx, y, hinge_w, header_h, Qt.AlignmentFlag.AlignCenter, "Hinge")
-        cx += hinge_w
+        painter.drawText(cx, y, tag_w, header_h, Qt.AlignmentFlag.AlignCenter, spec.tag_column)
+        cx += tag_w
         for lc in displayed_load_cases:
             label = str(lc)[:4]  # Truncate to 4 chars
             painter.drawText(cx, y, lc_w, header_h, Qt.AlignmentFlag.AlignCenter, label)
@@ -133,19 +148,25 @@ class PushoverSectionDrawer:
             cx = x
 
             # Element name
-            elem_name = str(df["Frame/Wall"].iloc[row_i])[:6] if "Frame/Wall" in df.columns else ""
-            painter.drawText(cx, ry, elem_w, row_h, Qt.AlignmentFlag.AlignCenter, elem_name)
-            cx += elem_w
+            name = (
+                str(df[spec.name_column].iloc[row_i])[:6] if spec.name_column in df.columns else ""
+            )
+            painter.drawText(cx, ry, name_w, row_h, Qt.AlignmentFlag.AlignCenter, name)
+            cx += name_w
 
             # Story
             story = str(df["Story"].iloc[row_i])[:6] if "Story" in df.columns else ""
             painter.drawText(cx, ry, story_w, row_h, Qt.AlignmentFlag.AlignCenter, story)
             cx += story_w
 
-            # Hinge
-            hinge = str(df["Hinge"].iloc[row_i])[:5] if "Hinge" in df.columns else ""
-            painter.drawText(cx, ry, hinge_w, row_h, Qt.AlignmentFlag.AlignCenter, hinge)
-            cx += hinge_w
+            # Hinge or direction
+            tag = (
+                str(df[spec.tag_column].iloc[row_i])[:tag_chars]
+                if spec.tag_column in df.columns
+                else ""
+            )
+            painter.drawText(cx, ry, tag_w, row_h, Qt.AlignmentFlag.AlignCenter, tag)
+            cx += tag_w
 
             # Load case values
             for lc in displayed_load_cases:
@@ -173,11 +194,11 @@ class PushoverSectionDrawer:
         painter.drawRect(x, y, actual_table_w, total_h)
 
         # Vertical lines
-        cx = x + elem_w
+        cx = x + name_w
         painter.drawLine(cx, y, cx, y + total_h)
         cx += story_w
         painter.drawLine(cx, y, cx, y + total_h)
-        cx += hinge_w
+        cx += tag_w
         painter.drawLine(cx, y, cx, y + total_h)
         for _ in displayed_load_cases:
             cx += lc_w
@@ -194,8 +215,9 @@ class PushoverSectionDrawer:
 
         return total_h
 
-    def _draw_beam_rotations_plot(
+    def _draw_rotations_plot(
         self,
+        kind: str,
         painter: QPainter,
         x: int,
         y: int,
@@ -206,7 +228,7 @@ class PushoverSectionDrawer:
         mm_to_px: float,
         stories: list = None,
     ) -> None:
-        """Draw scatter plot showing all beam rotation values (both Max and Min).
+        """Draw scatter plot showing all beam or column rotation values (both Max and Min).
 
         Plot orientation matches the app:
         - Y-axis: Story (bottom floors at bottom, top floors at top)
@@ -214,8 +236,9 @@ class PushoverSectionDrawer:
         - Single blue color for all markers (suitable for light page background)
         """
         if not plot_data_max and not plot_data_min:
-            self._draw_placeholder(painter, x, y, width, height, "No beam data")
+            self._draw_placeholder(painter, x, y, width, height, f"No {kind} data")
             return
+        spec = ROTATION_KINDS[kind]
 
         # Margins
         left_m = int(18 * mm_to_px)  # More space for story labels
@@ -296,7 +319,7 @@ class PushoverSectionDrawer:
 
         # Collect scatter points with jitter: (rotation_value, story_index_with_jitter)
         scatter_points = []
-        np.random.seed(42)  # Reproducible jitter for Max data
+        np.random.seed(spec.jitter_seeds[0])  # Reproducible jitter for Max data
 
         for story_name, _, rot_val in plot_data_max:
             if story_name not in story_to_idx:
@@ -305,7 +328,7 @@ class PushoverSectionDrawer:
             jitter = np.random.uniform(-0.25, 0.25)
             scatter_points.append((rot_val, story_idx + jitter))
 
-        np.random.seed(43)  # Different seed for Min data
+        np.random.seed(spec.jitter_seeds[1])  # Different seed for Min data
         for story_name, _, rot_val in plot_data_min:
             if story_name not in story_to_idx:
                 continue
@@ -391,378 +414,7 @@ class PushoverSectionDrawer:
             plot_w,
             int(4 * mm_to_px),
             Qt.AlignmentFlag.AlignCenter,
-            "Beam Rotation [%]",
-        )
-
-    def _draw_column_rotations_section(
-        self,
-        painter: QPainter,
-        x: int,
-        y: int,
-        width: int,
-        available_height: int,
-        section,
-        mm_to_px: float,
-    ) -> None:
-        """Draw column rotations section with top 10 table and scatter plot."""
-        element_data = section.element_data
-        top_10_df = element_data["top_10"]
-        load_cases = element_data["load_cases"]
-        stories = element_data.get("stories", [])
-        plot_data_max = element_data.get("plot_data_max", [])
-        plot_data_min = element_data.get("plot_data_min", [])
-
-        # Table for top 10 elements
-        table_h = self._draw_column_rotations_table(
-            painter, x, y, width, top_10_df, load_cases, mm_to_px
-        )
-        current_y = y + table_h + int(3 * mm_to_px)
-
-        # Plot for all data (both Max and Min)
-        remaining = available_height - table_h - int(5 * mm_to_px)
-        if remaining > int(25 * mm_to_px):
-            self._draw_column_rotations_plot(
-                painter,
-                x,
-                current_y,
-                width,
-                remaining,
-                plot_data_max,
-                plot_data_min,
-                mm_to_px,
-                stories,
-            )
-
-    def _draw_column_rotations_table(
-        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list, mm_to_px: float
-    ) -> int:
-        """Draw column rotations table showing top 10 elements. Returns height used."""
-        import pandas as pd
-
-        row_h = int(4 * mm_to_px)
-        header_h = int(5 * mm_to_px)
-        max_rows = min(len(df), 10)
-
-        if max_rows == 0:
-            return 0
-
-        # Show ALL load cases, no limit
-        displayed_load_cases = load_cases
-        num_load_cases = len(displayed_load_cases)
-
-        # Determine which summary columns are present (Avg may be excluded for Pushover)
-        summary_cols = [c for c in ["Avg", "Max", "Min"] if c in df.columns]
-
-        # Column widths - includes Dir column for R2/R3
-        col_w = int(10 * mm_to_px)  # Column name
-        story_w = int(10 * mm_to_px)
-        dir_w = int(6 * mm_to_px)  # R2 or R3
-        summary_w = int(10 * mm_to_px)
-        num_summary = len(summary_cols)
-
-        # Calculate load case column width
-        fixed_cols_w = col_w + story_w + dir_w + (summary_w * num_summary)
-        remaining_w = width - fixed_cols_w
-        lc_w = (
-            max(int(7 * mm_to_px), remaining_w // num_load_cases)
-            if num_load_cases > 0
-            else int(8 * mm_to_px)
-        )
-
-        # Recalculate actual table width used
-        actual_table_w = fixed_cols_w + (lc_w * num_load_cases)
-
-        # Header
-        painter.fillRect(x, y, width, header_h, QColor(PRINT_COLORS["header_bg"]))
-        painter.setPen(QColor(PRINT_COLORS["text"]))
-        painter.setFont(QFont("Segoe UI", 7, QFont.Weight.DemiBold))
-
-        cx = x
-        painter.drawText(cx, y, col_w, header_h, Qt.AlignmentFlag.AlignCenter, "Column")
-        cx += col_w
-        painter.drawText(cx, y, story_w, header_h, Qt.AlignmentFlag.AlignCenter, "Story")
-        cx += story_w
-        painter.drawText(cx, y, dir_w, header_h, Qt.AlignmentFlag.AlignCenter, "Dir")
-        cx += dir_w
-        for lc in displayed_load_cases:
-            label = str(lc)[:4]
-            painter.drawText(cx, y, lc_w, header_h, Qt.AlignmentFlag.AlignCenter, label)
-            cx += lc_w
-        # Draw dynamic summary columns
-        for col in summary_cols:
-            painter.drawText(cx, y, summary_w, header_h, Qt.AlignmentFlag.AlignCenter, col)
-            cx += summary_w
-
-        # Rows
-        painter.setFont(QFont("Segoe UI", 7))
-        for row_i in range(max_rows):
-            ry = y + header_h + row_i * row_h
-
-            if row_i % 2 == 1:
-                painter.fillRect(x, ry, width, row_h, QColor(PRINT_COLORS["row_alt"]))
-
-            painter.setPen(QColor(PRINT_COLORS["text"]))
-            cx = x
-
-            # Column name
-            col_name = str(df["Column"].iloc[row_i])[:6] if "Column" in df.columns else ""
-            painter.drawText(cx, ry, col_w, row_h, Qt.AlignmentFlag.AlignCenter, col_name)
-            cx += col_w
-
-            # Story
-            story = str(df["Story"].iloc[row_i])[:6] if "Story" in df.columns else ""
-            painter.drawText(cx, ry, story_w, row_h, Qt.AlignmentFlag.AlignCenter, story)
-            cx += story_w
-
-            # Direction (R2/R3)
-            dir_val = str(df["Dir"].iloc[row_i])[:3] if "Dir" in df.columns else ""
-            painter.drawText(cx, ry, dir_w, row_h, Qt.AlignmentFlag.AlignCenter, dir_val)
-            cx += dir_w
-
-            # Load case values
-            for lc in displayed_load_cases:
-                val = df[lc].iloc[row_i] if lc in df.columns else 0
-                if pd.isna(val):
-                    txt = "-"
-                else:
-                    txt = f"{val:.2f}"
-                painter.drawText(cx, ry, lc_w, row_h, Qt.AlignmentFlag.AlignCenter, txt)
-                cx += lc_w
-
-            # Summary columns (dynamic based on what's in the dataframe)
-            for col in summary_cols:
-                val = df[col].iloc[row_i] if col in df.columns else 0
-                if pd.isna(val):
-                    txt = "-"
-                else:
-                    txt = f"{val:.2f}"
-                painter.drawText(cx, ry, summary_w, row_h, Qt.AlignmentFlag.AlignCenter, txt)
-                cx += summary_w
-
-        # Border and grid
-        total_h = header_h + max_rows * row_h
-        painter.setPen(QPen(QColor(PRINT_COLORS["border"]), 1))
-        painter.drawRect(x, y, actual_table_w, total_h)
-
-        # Vertical lines
-        cx = x + col_w
-        painter.drawLine(cx, y, cx, y + total_h)
-        cx += story_w
-        painter.drawLine(cx, y, cx, y + total_h)
-        cx += dir_w
-        painter.drawLine(cx, y, cx, y + total_h)
-        for _ in displayed_load_cases:
-            cx += lc_w
-            painter.drawLine(cx, y, cx, y + total_h)
-        for _ in range(len(summary_cols) - 1):
-            cx += summary_w
-            painter.drawLine(cx, y, cx, y + total_h)
-
-        # Horizontal lines
-        for i in range(max_rows + 1):
-            ly = y + header_h + i * row_h
-            painter.drawLine(x, ly, x + actual_table_w, ly)
-
-        return total_h
-
-    def _draw_column_rotations_plot(
-        self,
-        painter: QPainter,
-        x: int,
-        y: int,
-        width: int,
-        height: int,
-        plot_data_max: list,
-        plot_data_min: list,
-        mm_to_px: float,
-        stories: list = None,
-    ) -> None:
-        """Draw scatter plot showing all column rotation values (both Max and Min).
-
-        Plot orientation matches beam rotations:
-        - Y-axis: Story (bottom floors at bottom, top floors at top)
-        - X-axis: Rotation [%] (centered around 0)
-        - Single blue color for all markers
-        """
-        if not plot_data_max and not plot_data_min:
-            self._draw_placeholder(painter, x, y, width, height, "No column data")
-            return
-
-        # Margins
-        left_m = int(18 * mm_to_px)
-        right_m = int(3 * mm_to_px)
-        top_m = int(3 * mm_to_px)
-        bottom_m = int(10 * mm_to_px)
-
-        plot_x = x + left_m
-        plot_y = y + top_m
-        plot_w = width - left_m - right_m
-        plot_h = height - top_m - bottom_m
-
-        if plot_w < int(30 * mm_to_px) or plot_h < int(20 * mm_to_px):
-            return
-
-        # Background
-        painter.fillRect(plot_x, plot_y, plot_w, plot_h, QColor(PRINT_COLORS["plot_bg"]))
-        painter.setPen(QPen(QColor(PRINT_COLORS["border"]), 1))
-        painter.drawRect(plot_x, plot_y, plot_w, plot_h)
-
-        # Get stories from plot data if not provided
-        if not stories:
-            all_stories = {}
-            for story_name, story_order, _ in plot_data_max + plot_data_min:
-                if story_name not in all_stories:
-                    all_stories[story_name] = story_order
-            if all_stories:
-                sorted_stories = sorted(all_stories.items(), key=lambda x: x[1])
-                stories = list(reversed([s[0] for s in sorted_stories]))
-
-        if not stories:
-            self._draw_placeholder(painter, x, y, width, height, "No story data")
-            return
-
-        num_stories = len(stories)
-        story_to_idx = {name: idx for idx, name in enumerate(stories)}
-
-        # Get all rotation values for X-axis range
-        all_values = [v for _, _, v in plot_data_max] + [v for _, _, v in plot_data_min]
-
-        if not all_values:
-            self._draw_placeholder(painter, x, y, width, height, "No rotation values")
-            return
-
-        # X-axis range: symmetric around zero
-        abs_max = max(abs(min(all_values)), abs(max(all_values)))
-        if abs_max == 0:
-            abs_max = 1
-        x_data_min, x_data_max = -abs_max * 1.1, abs_max * 1.1
-
-        # Y-axis range: story indices
-        y_data_min, y_data_max = -0.5, num_stories - 0.5
-
-        def to_px_x(v):
-            return plot_x + (v - x_data_min) / (x_data_max - x_data_min) * plot_w
-
-        def to_px_y(v):
-            return plot_y + plot_h - (v - y_data_min) / (y_data_max - y_data_min) * plot_h
-
-        # Vertical gridlines
-        grid_ticks = nice_ticks(x_data_min, x_data_max, 6)
-        painter.setPen(QPen(QColor(PRINT_COLORS["grid"]), 1, Qt.PenStyle.DotLine))
-        for tick in grid_ticks:
-            if tick != 0:
-                gx = int(to_px_x(tick))
-                painter.drawLine(gx, plot_y, gx, plot_y + plot_h)
-
-        # Zero line
-        zero_x = int(to_px_x(0))
-        painter.setPen(QPen(QColor("#4a7d89"), 1, Qt.PenStyle.DashLine))
-        painter.drawLine(zero_x, plot_y, zero_x, plot_y + plot_h)
-
-        # Horizontal gridlines for each story
-        painter.setPen(QPen(QColor(PRINT_COLORS["grid"]), 1, Qt.PenStyle.DotLine))
-        for idx in range(num_stories):
-            gy = int(to_px_y(idx))
-            painter.drawLine(plot_x, gy, plot_x + plot_w, gy)
-
-        # Collect scatter points with jitter
-        scatter_points = []
-        np.random.seed(44)
-
-        for story_name, _, rot_val in plot_data_max:
-            if story_name not in story_to_idx:
-                continue
-            story_idx = story_to_idx[story_name]
-            jitter = np.random.uniform(-0.25, 0.25)
-            scatter_points.append((rot_val, story_idx + jitter))
-
-        np.random.seed(45)
-        for story_name, _, rot_val in plot_data_min:
-            if story_name not in story_to_idx:
-                continue
-            story_idx = story_to_idx[story_name]
-            jitter = np.random.uniform(-0.25, 0.25)
-            scatter_points.append((rot_val, story_idx + jitter))
-
-        if not scatter_points:
-            self._draw_placeholder(painter, x, y, width, height, "No rotation values")
-            return
-
-        # Draw scatter points - blue color
-        blue_color = QColor("#2563eb")
-        painter.setPen(QPen(blue_color.darker(110), 1))
-        painter.setBrush(blue_color)
-        point_radius = max(1, int(0.5 * mm_to_px))
-
-        for rot_val, story_y in scatter_points:
-            px = int(to_px_x(rot_val))
-            py = int(to_px_y(story_y))
-            painter.drawEllipse(
-                px - point_radius, py - point_radius, point_radius * 2, point_radius * 2
-            )
-
-        # Reset brush to prevent blue fill on subsequent draws
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-
-        # Axes
-        painter.setPen(QPen(QColor(PRINT_COLORS["text"]), 1))
-        painter.drawLine(plot_x, plot_y, plot_x, plot_y + plot_h)
-        painter.drawLine(plot_x, plot_y + plot_h, plot_x + plot_w, plot_y + plot_h)
-
-        # Y-axis story labels
-        painter.setPen(QColor(PRINT_COLORS["text"]))
-        painter.setFont(QFont("Segoe UI", 7))
-        for idx, story_name in enumerate(stories):
-            py = int(to_px_y(idx))
-            label = str(story_name)[:7]
-            painter.drawText(
-                x + int(1 * mm_to_px),
-                py - int(1.5 * mm_to_px),
-                left_m - int(3 * mm_to_px),
-                int(3 * mm_to_px),
-                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                label,
-            )
-
-        # Y-axis label
-        painter.save()
-        painter.setFont(QFont("Segoe UI", 8, QFont.Weight.DemiBold))
-        painter.setPen(QColor(PRINT_COLORS["text"]))
-        painter.translate(x + int(0.5 * mm_to_px), plot_y + plot_h // 2)
-        painter.rotate(-90)
-        painter.drawText(
-            int(-6 * mm_to_px),
-            0,
-            int(12 * mm_to_px),
-            int(3 * mm_to_px),
-            Qt.AlignmentFlag.AlignCenter,
-            "Story",
-        )
-        painter.restore()
-
-        # X-axis tick labels
-        painter.setFont(QFont("Segoe UI", 7))
-        for tick_val in grid_ticks:
-            px = int(to_px_x(tick_val))
-            label = f"{tick_val:.1f}" if abs(tick_val) < 10 else f"{tick_val:.0f}"
-            painter.drawText(
-                px - int(5 * mm_to_px),
-                plot_y + plot_h + int(0.5 * mm_to_px),
-                int(10 * mm_to_px),
-                int(3 * mm_to_px),
-                Qt.AlignmentFlag.AlignCenter,
-                label,
-            )
-
-        # X-axis label
-        painter.setFont(QFont("Segoe UI", 8, QFont.Weight.DemiBold))
-        painter.drawText(
-            plot_x,
-            plot_y + plot_h + int(4 * mm_to_px),
-            plot_w,
-            int(4 * mm_to_px),
-            Qt.AlignmentFlag.AlignCenter,
-            "Column Rotation [%]",
+            spec.x_label,
         )
 
     def _draw_soil_pressures_section(

@@ -31,10 +31,16 @@ def test_directional_variants_inherit_suffix(config_key: str, expected_suffix: s
     assert config.color_scheme == "blue_orange"
 
 
-def test_get_config_returns_default_for_unknown_key() -> None:
-    """Unknown result types should fall back to the Drifts config."""
-    default_config = RESULT_CONFIGS["Drifts"]
-    assert get_config("TotallyUnknownType") == default_config
+def test_get_config_raises_for_an_unknown_key() -> None:
+    """An unknown result type is an error; it used to be shown with the Drifts config."""
+    with pytest.raises(KeyError, match="TotallyUnknownType"):
+        get_config("TotallyUnknownType")
+
+
+def test_per_pier_quad_rotations_display_like_quad_rotations() -> None:
+    """The element provider resolves per-pier envelopes to QuadRotations_Pier."""
+    pier, quad = get_config("QuadRotations_Pier"), get_config("QuadRotations")
+    assert (pier.multiplier, pier.unit, pier.y_label) == (quad.multiplier, quad.unit, quad.y_label)
 
 
 @pytest.mark.parametrize(

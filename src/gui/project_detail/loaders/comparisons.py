@@ -7,286 +7,60 @@ from typing import TYPE_CHECKING
 import pandas as pd
 
 from utils.error_handling import log_exception
-from .common import _is_pushover_context
+from .common import _is_pushover_context, is_empty
+from .rotations import POINT_VIEWS
 
 if TYPE_CHECKING:
     from ..window import ProjectDetailWindow
     from ..content import ContentArea
 
 
-def _get_data_service(window: "ProjectDetailWindow"):
-    data_service = getattr(window, "data_service", None)
-    if data_service is None:
-        from services.data_access import DataAccessService
+# (direction, result type) of a comparison tree item -> the point view it compares
+COMPARISON_POINT_VIEWS = {
+    ("All", "QuadRotations"): "AllQuadRotations",
+    ("AllWallShearHinges", "WallShearHinges"): "AllWallShearHingeDisplacements",
+    ("AllBraceAxialHinges", "BraceAxialHinges"): "AllBraceAxialHingeDisplacements",
+    ("AllColumns", "ColumnRotations"): "AllColumnRotations",
+    ("AllBeams", "BeamRotations"): "AllBeamRotations",
+}
 
-        data_service = DataAccessService(window.context.session)
-    return data_service
 
-
-def load_comparison_all_rotations(
-    window: "ProjectDetailWindow", comparison_set, area: "ContentArea"
+def load_comparison_point_view(
+    window: "ProjectDetailWindow", comparison_set, area: "ContentArea", tree_type: str
 ) -> None:
-    """Load and display all quad rotations comparison across multiple result sets."""
+    """Scatter a point view's Max and Min points for each result set of a comparison."""
+    view = POINT_VIEWS[tree_type]
+    widget = area.comparison_all_rotations_widget
     try:
         area.show_comparison_rotations()
+        get = getattr(window.result_service, view.getter)
         datasets = []
-        data_service = _get_data_service(window)
-
         for result_set_id in comparison_set.result_set_ids:
-            result_set = data_service.get_result_set_by_id(result_set_id)
+            result_set = window.data_service.get_result_set_by_id(result_set_id)
             if not result_set:
                 continue
-
-            df_max = window.result_service.get_all_quad_rotations_dataset(result_set_id, "Max")
-            df_min = window.result_service.get_all_quad_rotations_dataset(result_set_id, "Min")
-
-            if df_max is not None and not df_max.empty and df_min is not None and not df_min.empty:
-                df_combined = pd.concat([df_max, df_min], ignore_index=True)
-            elif df_max is not None and not df_max.empty:
-                df_combined = df_max
-            elif df_min is not None and not df_min.empty:
-                df_combined = df_min
-            else:
-                df_combined = None
-
-            if df_combined is not None and not df_combined.empty:
-                datasets.append((result_set.name, df_combined))
-
-        if not datasets:
-            area.comparison_all_rotations_widget.clear_data()
-            area.content_title.setText("All Rotations Comparison")
-            window.statusBar().showMessage("No quad rotation data available for comparison")
-            return
-
-        area.comparison_all_rotations_widget.set_x_label("Quad Rotation (%)")
-        area.comparison_all_rotations_widget.load_comparison_datasets(datasets)
-
-        result_set_names = [name for name, _ in datasets]
-        comparison_title = f"All Quad Rotations - {' vs '.join(result_set_names)} Comparison"
-        area.content_title.setText(f"{comparison_title}")
-
-        total_points = sum(len(df) for _, df in datasets)
-        window.statusBar().showMessage(
-            f"Loaded {total_points} rotation data points across {len(datasets)} result sets"
-        )
-
-    except Exception as exc:
-        area.comparison_all_rotations_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading comparison all rotations: {str(exc)}")
-        log_exception(exc, "Error loading data")
-
-
-def load_comparison_all_wall_shear_hinge_displacements(
-    window: "ProjectDetailWindow", comparison_set, area: "ContentArea"
-) -> None:
-    """Compare all signed wall U2 plastic hinge displacements across result sets."""
-    try:
-        area.show_comparison_rotations()
-        datasets = []
-        data_service = _get_data_service(window)
-
-        for result_set_id in comparison_set.result_set_ids:
-            result_set = data_service.get_result_set_by_id(result_set_id)
-            if not result_set:
-                continue
-
-            df_max = window.result_service.get_all_wall_shear_hinge_displacements_dataset(
-                result_set_id, "Max"
-            )
-            df_min = window.result_service.get_all_wall_shear_hinge_displacements_dataset(
-                result_set_id, "Min"
-            )
-            frames = [frame for frame in (df_max, df_min) if frame is not None and not frame.empty]
+            frames = [
+                frame
+                for frame in (get(result_set_id, "Max"), get(result_set_id, "Min"))
+                if not is_empty(frame)
+            ]
             if frames:
                 datasets.append((result_set.name, pd.concat(frames, ignore_index=True)))
 
         if not datasets:
-            area.comparison_all_rotations_widget.clear_data()
-            area.content_title.setText("All Wall Shear Hinge Displacements Comparison")
-            window.statusBar().showMessage(
-                "No wall shear-hinge displacement data available for comparison"
-            )
+            widget.clear_data()
+            area.content_title.setText(f"{view.title} Comparison")
+            area.show_message(f"No {view.noun} data available for comparison")
             return
 
-        area.comparison_all_rotations_widget.set_x_label(
-            "Wall Shear Hinge U2 Plastic Displacement (mm)"
-        )
-        area.comparison_all_rotations_widget.load_comparison_datasets(datasets)
-
-        result_set_names = [name for name, _ in datasets]
-        area.content_title.setText(
-            "> All Wall Shear Hinge Displacements - "
-            + " vs ".join(result_set_names)
-            + " Comparison"
-        )
-        total_points = sum(len(frame) for _, frame in datasets)
-        window.statusBar().showMessage(
-            f"Loaded {total_points} wall shear-hinge displacement points "
-            f"across {len(datasets)} result sets"
-        )
-    except Exception as exc:
-        area.comparison_all_rotations_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading wall shear-hinge comparison: {str(exc)}")
-        log_exception(exc, "Error loading data")
-
-
-def load_comparison_all_brace_axial_hinge_displacements(
-    window: "ProjectDetailWindow", comparison_set, area: "ContentArea"
-) -> None:
-    """Compare all signed brace U1 plastic hinge displacements across sets."""
-    try:
-        area.show_comparison_rotations()
-        datasets = []
-        data_service = _get_data_service(window)
-
-        for result_set_id in comparison_set.result_set_ids:
-            result_set = data_service.get_result_set_by_id(result_set_id)
-            if not result_set:
-                continue
-
-            df_max = window.result_service.get_all_brace_axial_hinge_displacements_dataset(
-                result_set_id, "Max"
-            )
-            df_min = window.result_service.get_all_brace_axial_hinge_displacements_dataset(
-                result_set_id, "Min"
-            )
-            frames = [frame for frame in (df_max, df_min) if frame is not None and not frame.empty]
-            if frames:
-                datasets.append((result_set.name, pd.concat(frames, ignore_index=True)))
-
-        if not datasets:
-            area.comparison_all_rotations_widget.clear_data()
-            area.content_title.setText("All Brace Axial Hinge Displacements Comparison")
-            window.statusBar().showMessage(
-                "No brace axial-hinge displacement data available for comparison"
-            )
-            return
-
-        area.comparison_all_rotations_widget.set_x_label(
-            "Brace Axial Hinge U1 Plastic Displacement (mm)"
-        )
-        area.comparison_all_rotations_widget.load_comparison_datasets(datasets)
-
-        result_set_names = [name for name, _ in datasets]
-        area.content_title.setText(
-            "> All Brace Axial Hinge Displacements - "
-            + " vs ".join(result_set_names)
-            + " Comparison"
-        )
-        total_points = sum(len(frame) for _, frame in datasets)
-        window.statusBar().showMessage(
-            f"Loaded {total_points} brace axial-hinge displacement points "
-            f"across {len(datasets)} result sets"
-        )
-    except Exception as exc:
-        area.comparison_all_rotations_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading brace axial-hinge comparison: {str(exc)}")
-        log_exception(exc, "Error loading data")
-
-
-def load_comparison_all_column_rotations(
-    window: "ProjectDetailWindow", comparison_set, area: "ContentArea"
-) -> None:
-    """Load and display all column rotations comparison across multiple result sets."""
-    try:
-        area.show_comparison_rotations()
-        datasets = []
-        data_service = _get_data_service(window)
-
-        for result_set_id in comparison_set.result_set_ids:
-            result_set = data_service.get_result_set_by_id(result_set_id)
-            if not result_set:
-                continue
-
-            df_max = window.result_service.get_all_column_rotations_dataset(result_set_id, "Max")
-            df_min = window.result_service.get_all_column_rotations_dataset(result_set_id, "Min")
-
-            if df_max is not None and not df_max.empty and df_min is not None and not df_min.empty:
-                df_combined = pd.concat([df_max, df_min], ignore_index=True)
-            elif df_max is not None and not df_max.empty:
-                df_combined = df_max
-            elif df_min is not None and not df_min.empty:
-                df_combined = df_min
-            else:
-                df_combined = None
-
-            if df_combined is not None and not df_combined.empty:
-                datasets.append((result_set.name, df_combined))
-
-        if not datasets:
-            area.comparison_all_rotations_widget.clear_data()
-            area.content_title.setText("All Column Rotations Comparison")
-            window.statusBar().showMessage("No column rotation data available for comparison")
-            return
-
-        area.comparison_all_rotations_widget.set_x_label("Column Rotation (%)")
-        area.comparison_all_rotations_widget.load_comparison_datasets(datasets)
-
-        result_set_names = [name for name, _ in datasets]
-        comparison_title = f"All Column Rotations - {' vs '.join(result_set_names)} Comparison"
-        area.content_title.setText(f"{comparison_title}")
-
-        total_points = sum(len(df) for _, df in datasets)
-        window.statusBar().showMessage(
-            f"Loaded {total_points} column rotation data points across {len(datasets)} result sets"
-        )
+        widget.set_x_label(view.x_label)
+        widget.load_comparison_datasets(datasets)
+        names = " vs ".join(name for name, _ in datasets)
+        area.content_title.setText(f"{view.title} - {names} Comparison")
 
     except Exception as exc:
-        area.comparison_all_rotations_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading comparison column rotations: {str(exc)}")
-        log_exception(exc, "Error loading data")
-
-
-def load_comparison_all_beam_rotations(
-    window: "ProjectDetailWindow", comparison_set, area: "ContentArea"
-) -> None:
-    """Load and display all beam rotations comparison across multiple result sets."""
-    try:
-        area.show_comparison_rotations()
-        datasets = []
-        data_service = _get_data_service(window)
-
-        for result_set_id in comparison_set.result_set_ids:
-            result_set = data_service.get_result_set_by_id(result_set_id)
-            if not result_set:
-                continue
-
-            df_max = window.result_service.get_all_beam_rotations_dataset(result_set_id, "Max")
-            df_min = window.result_service.get_all_beam_rotations_dataset(result_set_id, "Min")
-
-            if df_max is not None and not df_max.empty and df_min is not None and not df_min.empty:
-                df_combined = pd.concat([df_max, df_min], ignore_index=True)
-            elif df_max is not None and not df_max.empty:
-                df_combined = df_max
-            elif df_min is not None and not df_min.empty:
-                df_combined = df_min
-            else:
-                df_combined = None
-
-            if df_combined is not None and not df_combined.empty:
-                datasets.append((result_set.name, df_combined))
-
-        if not datasets:
-            area.comparison_all_rotations_widget.clear_data()
-            area.content_title.setText("All Beam Rotations Comparison")
-            window.statusBar().showMessage("No beam rotation data available for comparison")
-            return
-
-        area.comparison_all_rotations_widget.set_x_label("R3 Plastic Rotation (%)")
-        area.comparison_all_rotations_widget.load_comparison_datasets(datasets)
-
-        result_set_names = [name for name, _ in datasets]
-        comparison_title = f"All Beam Rotations - {' vs '.join(result_set_names)} Comparison"
-        area.content_title.setText(f"{comparison_title}")
-
-        total_points = sum(len(df) for _, df in datasets)
-        window.statusBar().showMessage(
-            f"Loaded {total_points} beam rotation data points across {len(datasets)} result sets"
-        )
-
-    except Exception as exc:
-        area.comparison_all_rotations_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading comparison beam rotations: {str(exc)}")
+        widget.clear_data()
+        area.show_message(f"Error loading {view.title.lower()} comparison: {exc}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -318,12 +92,12 @@ def load_comparison_joint_scatter(
         config = RESULT_CONFIGS.get(result_type_cache)
 
         if not config:
-            window.statusBar().showMessage(f"Unknown result type: {result_type}")
+            area.show_message(f"Unknown result type: {result_type}", error=True)
             return
 
         area.show_comparison_scatter()
 
-        data_service = _get_data_service(window)
+        data_service = window.data_service
 
         class _ResultSetLookup:
             def __init__(self, service):
@@ -346,7 +120,7 @@ def load_comparison_joint_scatter(
         if not datasets:
             area.comparison_joint_scatter_widget.clear_data()
             area.content_title.setText(f"{result_type} Comparison")
-            window.statusBar().showMessage(f"No {result_type} data available for comparison")
+            area.show_message(f"No {result_type} data available for comparison")
             return
 
         area.comparison_joint_scatter_widget.load_comparison_datasets(datasets, result_type)
@@ -355,13 +129,7 @@ def load_comparison_joint_scatter(
         comparison_title = f"All {result_type} - {' vs '.join(result_set_names)} Comparison"
         area.content_title.setText(f"{comparison_title}")
 
-        total_points = sum(len(df) * len(lc) for _, df, lc in datasets)
-        num_load_cases = len(datasets[0][2]) if datasets else 0
-        window.statusBar().showMessage(
-            f"Loaded {total_points} data points across {len(datasets)} result sets and {num_load_cases} load cases"
-        )
-
     except Exception as exc:
         area.comparison_joint_scatter_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading comparison joint scatter: {str(exc)}")
+        area.show_message(f"Error loading comparison joint scatter: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")

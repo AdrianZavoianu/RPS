@@ -9,16 +9,15 @@ pyqtgraph = "*"
 pandas = "*"
 openpyxl = "*"
 sqlalchemy = "*"
-alembic = "*"
 numpy = "*"
 
 [dev-packages]
+alembic = "*"
 pytest = "*"
 black = "*"
 flake8 = "*"
 flake8-pyproject = "*"
 pyinstaller = "*"
-pyqt6-tools = "*"
 pytest-cov = "*"
 
 [requires]

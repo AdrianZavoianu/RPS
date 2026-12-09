@@ -8,6 +8,9 @@ import pandas as pd
 
 from .report_models import ReportSection
 
+# Joint result types this loader can fetch; the report tree offers no others
+REPORTABLE_JOINT_TYPES = ("SoilPressures_Min", "VerticalDisplacements_Min")
+
 
 class ReportSectionLoader:
     """Fetch and cache datasets for report sections."""
@@ -20,10 +23,6 @@ class ReportSectionLoader:
         self.project_id = project_id
         self.analysis_context = analysis_context
         self._cache: dict[tuple, object] = {}
-
-    def clear_cache(self) -> None:
-        """Clear cached datasets."""
-        self._cache.clear()
 
     def needs_fetch(self, sections: Iterable[ReportSection]) -> bool:
         """Return True if any section is missing in the cache."""

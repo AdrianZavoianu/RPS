@@ -70,7 +70,7 @@ def test_import_all_persists_story_drifts(sqlite_session_factory, tmp_path):
     session = SessionLocal()
     try:
         project = session.query(Project).filter_by(name="Test Tower").one()
-        result_set = session.query(ResultSet).filter_by(project_id=project.id).one()
+        session.query(ResultSet).filter_by(project_id=project.id).one()
         load_cases = session.query(LoadCase).filter_by(project_id=project.id).all()
         stories = (
             session.query(Story).filter_by(project_id=project.id).order_by(Story.sort_order).all()

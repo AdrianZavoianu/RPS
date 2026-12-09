@@ -3,7 +3,6 @@
 from typing import Dict, List, Tuple
 import pandas as pd
 from pathlib import Path
-import re
 
 from utils.pushover_utils import detect_direction
 

@@ -10,19 +10,11 @@ Note: This importer handles two element types:
 """
 
 import logging
-from typing import Dict, List, Set, Any
+from typing import Dict, Set, Any
 
 import pandas as pd
 
-from database.models import (
-    Element,
-    Story,
-    LoadCase,
-    WallShear,
-    QuadRotation,
-    ElementResultsCache,
-    ResultCategory,
-)
+from database.models import Element, QuadRotation, WallShear
 from processing.pushover.pushover_base_importer import BasePushoverImporter
 from processing.pushover.pushover_wall_parser import PushoverWallParser
 
@@ -44,7 +36,6 @@ class PushoverWallImporter(BasePushoverImporter):
         self._parser = None
         # Separate cache for quad elements
         self.quads_cache: Dict[str, Element] = {}
-        self._result_category_id = None
 
     def _get_parser(self) -> PushoverWallParser:
         """Get or create parser instance (cached)."""
@@ -260,127 +251,13 @@ class PushoverWallImporter(BasePushoverImporter):
 
     def _build_cache(self):
         """Build element results cache for wall shears and quad rotations."""
-        # Delete existing cache entries
-        self.session.query(ElementResultsCache).filter(
-            ElementResultsCache.result_set_id == self.result_set_id,
-            ElementResultsCache.result_type.in_(
-                ["WallShears_V2", "WallShears_V3", "QuadRotations"]
-            ),
-        ).delete(synchronize_session=False)
-
-        # Build cache for wall shears
-        self._cache_wall_shears("V2")
-        self._cache_wall_shears("V3")
-
-        # Build cache for quad rotations
-        self._cache_quad_rotations()
-
+        self._delete_element_cache(["WallShears_V2", "WallShears_V3", "QuadRotations"])
+        for direction in ("V2", "V3"):
+            self._cache_element_values(
+                WallShear, f"WallShears_{direction}", "force", WallShear.direction == direction
+            )
+        self._cache_element_values(QuadRotation, "QuadRotations", "rotation")
         logger.info("Built element cache for wall shears and quad rotations")
-
-    def _cache_wall_shears(self, direction: str):
-        """Build cache for one wall shear direction (V2 or V3)."""
-        load_case_ids = self._get_load_case_ids()
-        if not load_case_ids:
-            return
-
-        records = (
-            self.session.query(
-                WallShear,
-                LoadCase.name,
-                WallShear.element_id,
-                WallShear.story_id,
-                WallShear.story_sort_order,
-            )
-            .join(LoadCase, WallShear.load_case_id == LoadCase.id)
-            .filter(
-                WallShear.load_case_id.in_(load_case_ids),
-                WallShear.direction == direction,
-                WallShear.result_category_id == self._get_or_create_result_category_id(),
-            )
-            .all()
-        )
-
-        logger.info(f"Query returned {len(records)} wall shear records for {direction}")
-
-        if not records:
-            return
-
-        element_story_data = {}
-        for shear, load_case_name, element_id, story_id, story_sort_order in records:
-            key = (element_id, story_id)
-            if key not in element_story_data:
-                element_story_data[key] = {
-                    "results_matrix": {},
-                    "story_sort_order": story_sort_order,
-                }
-            element_story_data[key]["results_matrix"][load_case_name] = shear.force
-
-        result_type = f"WallShears_{direction}"
-        for (element_id, story_id), data in element_story_data.items():
-            cache_entry = ElementResultsCache(
-                project_id=self.project_id,
-                result_set_id=self.result_set_id,
-                element_id=element_id,
-                story_id=story_id,
-                result_type=result_type,
-                story_sort_order=data["story_sort_order"],
-                results_matrix=data["results_matrix"],
-            )
-            self.session.add(cache_entry)
-
-        logger.info(f"Created {len(element_story_data)} cache entries for {result_type}")
-
-    def _cache_quad_rotations(self):
-        """Build cache for quad rotations."""
-        load_case_ids = self._get_load_case_ids()
-        if not load_case_ids:
-            return
-
-        records = (
-            self.session.query(
-                QuadRotation,
-                LoadCase.name,
-                QuadRotation.element_id,
-                QuadRotation.story_id,
-                QuadRotation.story_sort_order,
-            )
-            .join(LoadCase, QuadRotation.load_case_id == LoadCase.id)
-            .filter(
-                QuadRotation.load_case_id.in_(load_case_ids),
-                QuadRotation.result_category_id == self._get_or_create_result_category_id(),
-            )
-            .all()
-        )
-
-        logger.info(f"Query returned {len(records)} quad rotation records")
-
-        if not records:
-            return
-
-        element_story_data = {}
-        for rotation, load_case_name, element_id, story_id, story_sort_order in records:
-            key = (element_id, story_id)
-            if key not in element_story_data:
-                element_story_data[key] = {
-                    "results_matrix": {},
-                    "story_sort_order": story_sort_order,
-                }
-            element_story_data[key]["results_matrix"][load_case_name] = rotation.rotation
-
-        result_type = "QuadRotations"
-        for (element_id, story_id), data in element_story_data.items():
-            cache_entry = ElementResultsCache(
-                project_id=self.project_id,
-                result_set_id=self.result_set_id,
-                element_id=element_id,
-                story_id=story_id,
-                result_type=result_type,
-                story_sort_order=data["story_sort_order"],
-                results_matrix=data["results_matrix"],
-            )
-            self.session.add(cache_entry)
-
-        logger.info(f"Created {len(element_story_data)} cache entries for {result_type}")
 
     @staticmethod
     def _format_quad_name(value) -> str:
@@ -395,29 +272,3 @@ class PushoverWallImporter(BasePushoverImporter):
         except (TypeError, ValueError):
             pass
         return text
-
-    def _get_or_create_result_category_id(self) -> int:
-        """Create a result category so raw records stay scoped to this pushover result set."""
-        if self._result_category_id is not None:
-            return self._result_category_id
-
-        category = (
-            self.session.query(ResultCategory)
-            .filter(
-                ResultCategory.result_set_id == self.result_set_id,
-                ResultCategory.category_name == "Pushover",
-                ResultCategory.category_type == "Elements",
-            )
-            .first()
-        )
-        if not category:
-            category = ResultCategory(
-                result_set_id=self.result_set_id,
-                category_name="Pushover",
-                category_type="Elements",
-            )
-            self.session.add(category)
-            self.session.flush()
-
-        self._result_category_id = category.id
-        return category.id

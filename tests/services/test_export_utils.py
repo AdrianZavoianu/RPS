@@ -6,7 +6,6 @@ import pytest
 
 from config.result_config import RESULT_CONFIGS
 from services.export.utils import (
-    build_filename,
     classify_result_scope,
     extract_base_type,
     extract_direction,
@@ -30,11 +29,6 @@ def test_extract_base_type_splits_once():
     assert extract_base_type("Drifts_X") == "Drifts"
     assert extract_base_type("WallShears_V2") == "WallShears"
     assert extract_base_type("QuadRotations") == "QuadRotations"
-
-
-def test_build_filename_handles_formats():
-    assert build_filename("Foo", "excel") == "Foo.xlsx"
-    assert build_filename("Foo", "csv") == "Foo.csv"
 
 
 def test_get_result_config_known_type():

@@ -41,17 +41,9 @@ class TestPlotFactoryImports:
 
     def test_convenience_functions_exist(self):
         """Test that convenience functions exist."""
-        from gui.components.plot_factory import (
-            create_element_scatter_plot,
-            create_building_profile_plot,
-            set_plot_range,
-            clear_plot,
-        )
+        from gui.components.plot_factory import create_building_profile_plot
 
-        assert callable(create_element_scatter_plot)
         assert callable(create_building_profile_plot)
-        assert callable(set_plot_range)
-        assert callable(clear_plot)
 
 
 class TestPlotColors:
@@ -163,18 +155,3 @@ class TestPlotWidgetCreation:
         # Check label was set
         plot_item = plot.getPlotItem()
         assert plot_item.getAxis("bottom").labelText == "Force [kN]"
-
-    def test_clear_plot_removes_items(self):
-        """Test that clear_plot removes plot items."""
-        import pyqtgraph as pg
-        from gui.components.plot_factory import create_plot_widget, clear_plot
-
-        plot = create_plot_widget()
-
-        # Add some items
-        plot.plot([1, 2, 3], [1, 2, 3])
-        assert len(plot.getPlotItem().listDataItems()) > 0
-
-        # Clear
-        clear_plot(plot)
-        assert len(plot.getPlotItem().listDataItems()) == 0

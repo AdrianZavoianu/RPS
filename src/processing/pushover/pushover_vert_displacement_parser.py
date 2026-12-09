@@ -47,19 +47,15 @@ class PushoverVertDisplacementParser(BasePushoverParser):
     PRIMARY_SHEET = "Joint Displacements"
     VALID_DIRECTIONS = ("X", "Y")
 
-    def __init__(self, file_path):
-        super().__init__(file_path)
+    def __init__(self, file_path, excel_data=None):
+        super().__init__(file_path, excel_data)
         self._foundation_joints = None
 
     def _parse_direction(self, direction: str) -> PushoverVertDisplacementResults:
         results = PushoverVertDisplacementResults(direction=direction)
-
-        try:
-            results.vert_displacements = self._extract_vert_displacements(direction)
-        except Exception as e:
-            logger.warning(f"Failed to extract vertical displacements for {direction}: {e}")
-            results.vert_displacements = None
-
+        results.vert_displacements = self._extract_if_present(
+            self.PRIMARY_SHEET, self._extract_vert_displacements, direction
+        )
         return results
 
     def _extract_vert_displacements(self, direction: str) -> pd.DataFrame:
@@ -71,14 +67,14 @@ class PushoverVertDisplacementParser(BasePushoverParser):
         Returns:
             DataFrame with columns: Story, Label, Unique Name, [Output Cases...]
         """
-        foundation_joints = self.get_foundation_joints()
+        # Read the columns first: a sheet without them is an error, not "no foundation joints"
+        df = self._read_sheet(self.PRIMARY_SHEET)
+        df = df[["Story", "Label", "Unique Name", "Output Case", "Step Type", "Uz"]]
 
+        foundation_joints = self.get_foundation_joints()
         if not foundation_joints:
             logger.warning("No foundation joints found in Fou or Joint Displacements")
             return pd.DataFrame()
-
-        df = self._read_sheet(self.PRIMARY_SHEET)
-        df = df[["Story", "Label", "Unique Name", "Output Case", "Step Type", "Uz"]]
 
         # Convert Unique Name to string for filtering (drop decimal part)
         df["Unique Name"] = normalize_joint_names(df["Unique Name"])
@@ -148,14 +144,10 @@ class PushoverVertDisplacementParser(BasePushoverParser):
 
         # --- Priority 2: auto-detect from Joint Displacements ------------
         if self.validate_sheet_exists(self.PRIMARY_SHEET):
-            try:
-                df = self._read_sheet(self.PRIMARY_SHEET)
-                joints = detect_foundation_joints(df)
-                if joints:
-                    self._foundation_joints = joints
-                    return joints
-            except Exception as e:
-                logger.debug(f"Auto-detection of foundation joints failed: {e}")
+            joints = detect_foundation_joints(self._read_sheet(self.PRIMARY_SHEET))
+            if joints:
+                self._foundation_joints = joints
+                return joints
 
         logger.warning("No foundation joints found (Fou empty or absent, auto-detect empty)")
         self._foundation_joints = []
@@ -187,22 +179,3 @@ class PushoverVertDisplacementParser(BasePushoverParser):
 
         cases = self._filter_by_direction_regex(df, direction.upper())["Output Case"].unique()
         return sorted(cases.tolist())
-
-    def get_foundation_joints_with_data(self) -> List[str]:
-        """Get list of foundation joints that have displacement data."""
-        foundation_joints = self.get_foundation_joints()
-
-        if not foundation_joints:
-            return []
-
-        df = self._read_sheet(self.PRIMARY_SHEET)
-
-        if "Unique Name" not in df.columns:
-            return []
-
-        df["Unique Name"] = normalize_joint_names(df["Unique Name"])
-        joints_with_data = (
-            df[df["Unique Name"].isin(foundation_joints)]["Unique Name"].unique().tolist()
-        )
-
-        return sorted(joints_with_data)

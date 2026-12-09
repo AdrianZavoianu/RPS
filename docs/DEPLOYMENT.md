@@ -77,12 +77,14 @@ The build process is controlled by `RPS.spec`. Key configurations:
 
 **Included Resources**:
 - `resources/` - Application icons and assets
-- `alembic/` - Database migration scripts
-- `alembic.ini` - Migration configuration
+- `pyproject.toml` - copied beside `RPS.exe` after the build; exchange receipts read the
+  producer version from it
+
+Alembic is a dev tool and is not bundled: the application creates its databases from the
+models (`create_all`).
 
 **Hidden Imports** (required for PyInstaller):
 - SQLAlchemy dialects (sqlite)
-- Alembic migration tools
 - PyQt6 modules (QtPrintSupport, sip)
 - Pandas/NumPy internals
 
@@ -93,7 +95,7 @@ The build process is controlled by `RPS.spec`. Key configurations:
 - **Name**: RPS.exe
 - **Console**: Disabled (windowed application)
 - **UPX Compression**: Enabled
-- **Icon**: Currently disabled (requires .ico format)
+- **Icon**: `resources/icons/RPS.ico`
 
 ---
 
@@ -117,8 +119,8 @@ powershell -command "Compress-Archive -Path 'dist\RPS\*' -DestinationPath 'RPS_v
 ```
 RPS/
 ├── RPS.exe                  # Main executable (18MB)
+├── pyproject.toml           # Version read by exchange receipts
 └── _internal/               # Dependencies and libraries
-    ├── alembic/             # Database migrations
     ├── resources/           # Icons and assets
     ├── *.pyd                # Python extension modules
     ├── *.dll                # PyQt6, NumPy, Pandas libraries
@@ -198,11 +200,6 @@ pipenv install --dev
 - Add missing module to the list
 - Rebuild
 
-**Error: "Icon must be .ico format"**
-- Currently, icon is disabled in `RPS.spec`
-- To enable: Convert `resources/icons/RPS_Logo.png` to `.ico`
-- Update line 83 in `RPS.spec` with icon path
-
 **Build succeeds but .exe crashes**
 - Check `build\RPS\warn-RPS.txt` for warnings
 - Run in console mode to see error messages:
@@ -223,7 +220,7 @@ pipenv install --dev
 
 **Database errors on launch**
 - RPS will auto-create databases
-- Verify user has write permissions to `%APPDATA%\RPS\data\`
+- Verify the user can write to the `data` folder next to `RPS.exe`
 
 **Missing DLLs**
 - Ensure `_internal/` folder is present next to RPS.exe

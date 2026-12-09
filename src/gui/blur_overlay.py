@@ -1,6 +1,6 @@
 """Blur overlay widget for modal dialogs."""
 
-from PyQt6.QtWidgets import QWidget, QGraphicsBlurEffect
+from PyQt6.QtWidgets import QWidget
 from PyQt6.QtCore import Qt, QRect, QPropertyAnimation, QEasingCurve, pyqtProperty
 from PyQt6.QtGui import QPainter, QColor
 

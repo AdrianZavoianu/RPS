@@ -21,7 +21,7 @@ class StubParser:
         )
         return df, ["LC1"], ["F1"]
 
-    def get_vertical_displacements(self):
+    def get_vertical_displacements(self, foundation_joints=None):
         df = pd.DataFrame(
             [
                 {
@@ -76,3 +76,48 @@ def test_foundation_importer_creates_joint_results_and_reuses_context():
     )
 
     session.close()
+
+
+class TwoCaseParser:
+    """Soil pressures for LC1 and LC2."""
+
+    def get_soil_pressures(self):
+        df = pd.DataFrame(
+            [
+                {"Output Case": case, "Shell Object": "F1", "Unique Name": "F1", "Soil Pressure": p}
+                for case, p in (("LC1", -12.3), ("LC2", -8.1))
+            ]
+        )
+        return df, ["LC1", "LC2"], ["F1"]
+
+
+def _soil_pressure_cases(allowed_load_cases):
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    with sessionmaker(bind=engine)() as session:
+        project = models.Project(name="P1")
+        session.add(project)
+        session.flush()
+        result_set = models.ResultSet(project_id=project.id, name="DES")
+        session.add(result_set)
+        session.flush()
+        FoundationImporter(
+            session=session,
+            parser=TwoCaseParser(),
+            project_id=project.id,
+            result_set_id=result_set.id,
+            allowed_load_cases=allowed_load_cases,
+        ).import_soil_pressures()
+        return sorted(
+            case
+            for (case,) in session.query(models.LoadCase.name)
+            .join(models.SoilPressure, models.SoilPressure.load_case_id == models.LoadCase.id)
+            .all()
+        )
+
+
+def test_allowed_load_cases_limit_the_import():
+    assert _soil_pressure_cases(None) == ["LC1", "LC2"]
+    assert _soil_pressure_cases({"LC2"}) == ["LC2"]
+    # An empty selection imports nothing; it never means "no filter"
+    assert _soil_pressure_cases(set()) == []

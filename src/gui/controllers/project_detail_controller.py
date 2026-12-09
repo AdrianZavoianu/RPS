@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Dict, Optional
 
 from config.analysis_types import AnalysisType, normalize_analysis_type
 from services.pushover_context import build_pushover_mapping, strip_direction_suffixes
-from .types import CacheRepositoryProtocol
+from .types import LoadCaseSourceProtocol
 
 
 @dataclass
@@ -23,9 +23,9 @@ class SelectionState:
 class ProjectDetailController:
     """Encapsulates selection and context state for ProjectDetailWindow."""
 
-    def __init__(self, project_id: int, cache_repo: CacheRepositoryProtocol) -> None:
+    def __init__(self, project_id: int, load_cases: LoadCaseSourceProtocol) -> None:
         self.project_id = project_id
-        self.cache_repo = cache_repo
+        self.load_cases = load_cases
         self.selection = SelectionState()
         # Cache for pushover load case mappings: result_set_id -> mapping
         self._pushover_mappings: Dict[int, Dict[str, str]] = {}
@@ -66,7 +66,7 @@ class ProjectDetailController:
         if result_set_id in self._pushover_mappings:
             return dict(self._pushover_mappings[result_set_id])
 
-        load_cases_with_suffix = self.cache_repo.get_distinct_load_cases(
+        load_cases_with_suffix = self.load_cases.get_global_load_cases(
             self.project_id, result_set_id
         )
         if not load_cases_with_suffix:

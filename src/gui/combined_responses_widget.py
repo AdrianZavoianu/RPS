@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from types import MethodType
+from typing import TYPE_CHECKING
 
 import pandas as pd
 import pyqtgraph as pg
@@ -16,10 +17,13 @@ from PyQt6.QtWidgets import (
 )
 
 from config.visual_config import series_color, ZERO_LINE_COLOR, STORY_PADDING_STANDARD
-from gui.components.plot_factory import create_building_profile_plot, set_plot_range
+from gui.components.plot_factory import create_building_profile_plot
 from gui.maxmin_data_processor import MaxMinDataProcessor
 from gui.components.plot_builder import PlotBuilder
 from config.result_config import get_config
+
+if TYPE_CHECKING:
+    from services.result_service.models import MaxMinDataset
 
 
 class CombinedResponsesWidget(QWidget):
@@ -116,16 +120,7 @@ class CombinedResponsesWidget(QWidget):
         # Extract load cases from Drifts (or any)
         self.load_cases = []
         if "Drifts" in datasets:
-            df = datasets["Drifts"].data
-            # Get columns for any direction, just to extract load case names
-            max_cols = [col for col in df.columns if "Max_" in col]
-            cases = set()
-            for col in max_cols:
-                # E.g., Max_DES_X
-                parts = col.split("_")
-                if len(parts) >= 2:
-                    cases.add(parts[1])
-            self.load_cases = sorted(list(cases))
+            self.load_cases = self._load_case_names(datasets["Drifts"])
 
         # Update combo box
         self.loadcase_combo.blockSignals(True)
@@ -147,6 +142,20 @@ class CombinedResponsesWidget(QWidget):
         stories = df["Story"].tolist() if "Story" in df.columns else []
         stories = [s for s in stories if str(s).lower() != "base"]
         return list(reversed(stories))
+
+    @staticmethod
+    def _load_case_names(dataset) -> list:
+        """Load cases of a MaxMin dataset: "Max_MCE_TH01_X" is load case "MCE_TH01"."""
+        suffixes = tuple(f"_{direction}" for direction in dataset.directions)
+        cases = set()
+        for col in dataset.data.columns:
+            if not col.startswith("Max_"):
+                continue
+            for suffix in suffixes:
+                if col.endswith(suffix):
+                    cases.add(col[len("Max_") : -len(suffix)])
+                    break
+        return sorted(cases)
 
     def _on_combo_changed(self):
         self._update_plots()

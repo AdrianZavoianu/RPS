@@ -5,7 +5,6 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from database.base import Base
-from database.models import Project, LoadCase, Story
 from database.repositories import ProjectRepository, LoadCaseRepository, StoryRepository
 
 

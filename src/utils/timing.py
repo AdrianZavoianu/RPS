@@ -1,4 +1,4 @@
-"""Timing utilities: performance decorator, timing context, and phase timers.
+"""Timing utilities: performance decorator and phase timers.
 
 Performance timing usage:
     from utils.timing import timed
@@ -51,33 +51,6 @@ def timed(func: F) -> F:
             raise
 
     return wrapper  # type: ignore
-
-
-class TimingContext:
-    """Context manager for timing code blocks.
-
-    Only active when RPS_PERF_DEBUG=1 environment variable is set.
-
-    Example:
-        with TimingContext("cache_build"):
-            build_cache()
-            validate_cache()
-    """
-
-    def __init__(self, name: str):
-        self.name = name
-        self.start: float = 0
-
-    def __enter__(self) -> "TimingContext":
-        if PERF_DEBUG:
-            self.start = perf_counter()
-        return self
-
-    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
-        if PERF_DEBUG:
-            elapsed = perf_counter() - self.start
-            status = "failed" if exc_val else "completed"
-            logger.debug(f"PERF: {self.name} {status} in {elapsed:.3f}s")
 
 
 class PhaseTimer:

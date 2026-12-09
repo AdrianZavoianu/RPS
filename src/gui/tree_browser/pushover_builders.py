@@ -8,6 +8,12 @@ from PyQt6.QtWidgets import QTreeWidgetItem
 
 from typing import TYPE_CHECKING, List
 
+from gui.tree_browser.element_builders import (
+    add_beam_rotations_section,
+    add_brace_axials_section,
+    add_directional_section,
+    add_foundation_section,
+)
 from gui.tree_browser.joint_reactions_builders import add_joint_reactions_section
 
 if TYPE_CHECKING:
@@ -62,9 +68,16 @@ def add_pushover_result_set(
     )
     global_item.setExpanded(True)
 
-    add_pushover_global_result_type(browser, global_item, "Story Drifts", result_set.id)
-    add_pushover_global_result_type(browser, global_item, "Story Forces", result_set.id)
-    add_pushover_global_result_type(browser, global_item, "Floor Displacements", result_set.id)
+    for label, cache_type in (
+        ("Story Drifts", "Drifts"),
+        ("Story Forces", "Forces"),
+        ("Floor Displacements", "Displacements"),
+    ):
+        if browser._has_data_for(result_set.id, cache_type):
+            add_pushover_global_result_type(browser, global_item, label, result_set.id)
+
+    if global_item.childCount() == 0:
+        result_set_item.removeChild(global_item)
 
     # Elements category
     elements_item = QTreeWidgetItem(result_set_item)
@@ -95,8 +108,8 @@ def add_pushover_result_set(
     joints_item.setExpanded(True)
 
     add_pushover_joint_displacements_section(browser, joints_item, result_set.id)
-    add_pushover_soil_pressures_section(browser, joints_item, result_set.id)
-    add_pushover_vertical_displacements_section(browser, joints_item, result_set.id)
+    add_foundation_section(browser, joints_item, result_set.id, "SoilPressures", "Pushover")
+    add_foundation_section(browser, joints_item, result_set.id, "VerticalDisplacements", "Pushover")
     add_joint_reactions_section(browser, joints_item, result_set.id, category="Pushover")
 
     if joints_item.childCount() == 0:
@@ -228,83 +241,12 @@ def add_pushover_walls_section(
     quad_elements = [elem for elem in browser.elements if elem.element_type == "Quad"]
 
     if has_wall_shears:
-        add_pushover_shears_section(browser, walls_parent, result_set_id, wall_elements)
+        add_directional_section(
+            browser, walls_parent, result_set_id, wall_elements, "WallShears", "Pushover"
+        )
 
     if has_quad_rotations:
         add_pushover_quad_rotations_section(browser, walls_parent, result_set_id, quad_elements)
-
-
-def add_pushover_shears_section(
-    browser: "ResultsTreeBrowser",
-    parent_item: QTreeWidgetItem,
-    result_set_id: int,
-    wall_elements: List,
-) -> None:
-    """Add Shears subsection under Walls for pushover piers."""
-    shears_parent = QTreeWidgetItem(parent_item)
-    shears_parent.setText(0, "Shears")
-    shears_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_wall_result_type_parent",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "WallShears",
-        },
-    )
-    shears_parent.setExpanded(True)
-
-    if not wall_elements:
-        placeholder = QTreeWidgetItem(shears_parent)
-        placeholder.setText(0, "No piers/walls found")
-        placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
-        return
-
-    for element in wall_elements:
-        pier_item = QTreeWidgetItem(shears_parent)
-        pier_item.setText(0, f"{element.name}")
-        pier_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "pushover_wall_element",
-                "result_set_id": result_set_id,
-                "element_id": element.id,
-                "element_name": element.name,
-            },
-        )
-        pier_item.setExpanded(True)
-
-        # V2 Direction
-        v2_item = QTreeWidgetItem(pier_item)
-        v2_item.setText(0, "V2")
-        v2_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "pushover_wall_result",
-                "result_set_id": result_set_id,
-                "result_type": "WallShears",
-                "direction": "V2",
-                "element_id": element.id,
-            },
-        )
-
-        # V3 Direction
-        v3_item = QTreeWidgetItem(pier_item)
-        v3_item.setText(0, "V3")
-        v3_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "pushover_wall_result",
-                "result_set_id": result_set_id,
-                "result_type": "WallShears",
-                "direction": "V3",
-                "element_id": element.id,
-            },
-        )
 
 
 def add_pushover_quad_rotations_section(
@@ -391,84 +333,13 @@ def add_pushover_columns_section(
     column_elements = [elem for elem in browser.elements if elem.element_type == "Column"]
 
     if has_column_shears:
-        add_pushover_column_shears_section(browser, columns_parent, result_set_id, column_elements)
+        add_directional_section(
+            browser, columns_parent, result_set_id, column_elements, "ColumnShears", "Pushover"
+        )
 
     if has_column_rotations:
         add_pushover_column_rotations_section(
             browser, columns_parent, result_set_id, column_elements
-        )
-
-
-def add_pushover_column_shears_section(
-    browser: "ResultsTreeBrowser",
-    parent_item: QTreeWidgetItem,
-    result_set_id: int,
-    column_elements: List,
-) -> None:
-    """Add Column Shears subsection with columns."""
-    shears_parent = QTreeWidgetItem(parent_item)
-    shears_parent.setText(0, "Shears")
-    shears_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_column_result_type_parent",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "ColumnShears",
-        },
-    )
-    shears_parent.setExpanded(True)
-
-    if not column_elements:
-        placeholder = QTreeWidgetItem(shears_parent)
-        placeholder.setText(0, "No columns found")
-        placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
-        return
-
-    for element in column_elements:
-        column_item = QTreeWidgetItem(shears_parent)
-        column_item.setText(0, f"{element.name}")
-        column_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "pushover_column_element",
-                "result_set_id": result_set_id,
-                "element_id": element.id,
-                "element_name": element.name,
-            },
-        )
-        column_item.setExpanded(True)
-
-        # V2 Direction
-        v2_item = QTreeWidgetItem(column_item)
-        v2_item.setText(0, "V2")
-        v2_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "pushover_column_shear_result",
-                "result_set_id": result_set_id,
-                "result_type": "ColumnShears",
-                "direction": "V2",
-                "element_id": element.id,
-            },
-        )
-
-        # V3 Direction
-        v3_item = QTreeWidgetItem(column_item)
-        v3_item.setText(0, "V3")
-        v3_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "pushover_column_shear_result",
-                "result_set_id": result_set_id,
-                "result_type": "ColumnShears",
-                "direction": "V3",
-                "element_id": element.id,
-            },
         )
 
 
@@ -583,62 +454,8 @@ def add_pushover_beams_section(
     beams_parent.setExpanded(False)
 
     beam_elements = [elem for elem in browser.elements if elem.element_type == "Beam"]
-    add_pushover_beam_rotations_section(browser, beams_parent, result_set_id, beam_elements)
-
-
-def add_pushover_beam_rotations_section(
-    browser: "ResultsTreeBrowser",
-    parent_item: QTreeWidgetItem,
-    result_set_id: int,
-    beam_elements: List,
-) -> None:
-    """Add Beam Rotations subsection with Plot and Table views."""
-    rotations_parent = QTreeWidgetItem(parent_item)
-    rotations_parent.setText(0, "Rotations (R3 Plastic)")
-    rotations_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_beam_result_type_parent",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "BeamRotations",
-        },
-    )
-    rotations_parent.setExpanded(False)
-
-    if not beam_elements:
-        placeholder = QTreeWidgetItem(rotations_parent)
-        placeholder.setText(0, "No beams found")
-        placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
-        return
-
-    # Plot tab
-    plot_item = QTreeWidgetItem(rotations_parent)
-    plot_item.setText(0, "Plot")
-    plot_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_beam_rotations_plot",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "BeamRotations",
-        },
-    )
-
-    # Table tab
-    table_item = QTreeWidgetItem(rotations_parent)
-    table_item.setText(0, "Table")
-    table_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_beam_rotations_table",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "BeamRotations",
-        },
+    add_beam_rotations_section(
+        browser, beams_parent, result_set_id, beam_elements, category="Pushover"
     )
 
 
@@ -666,123 +483,9 @@ def add_pushover_braces_section(
     braces_parent.setExpanded(False)
 
     brace_elements = [elem for elem in browser.elements if elem.element_type == "Brace"]
-    add_pushover_brace_axials_section(browser, braces_parent, result_set_id, brace_elements)
-
-
-def add_pushover_brace_axials_section(
-    browser: "ResultsTreeBrowser",
-    parent_item: QTreeWidgetItem,
-    result_set_id: int,
-    brace_elements: List,
-) -> None:
-    """Add pushover brace axial force plot, table, and per-brace views."""
-    axials_parent = QTreeWidgetItem(parent_item)
-    axials_parent.setText(0, "Axial Forces")
-    axials_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_brace_result_type_parent",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "BraceAxials",
-        },
+    add_brace_axials_section(
+        browser, braces_parent, result_set_id, brace_elements, category="Pushover"
     )
-    axials_parent.setExpanded(False)
-
-    plot_item = QTreeWidgetItem(axials_parent)
-    plot_item.setText(0, "Plot")
-    plot_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "brace_axials_plot",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "AllBraceAxials",
-            "element_id": -1,
-        },
-    )
-
-    table_item = QTreeWidgetItem(axials_parent)
-    table_item.setText(0, "Table")
-    table_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "brace_axials_table",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "BraceAxialsTable",
-            "element_id": -1,
-        },
-    )
-
-    if not brace_elements:
-        placeholder = QTreeWidgetItem(axials_parent)
-        placeholder.setText(0, "No braces found")
-        placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
-        return
-
-    for element in brace_elements:
-        brace_item = QTreeWidgetItem(axials_parent)
-        brace_item.setText(0, element.name)
-        brace_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "element_parent",
-                "result_set_id": result_set_id,
-                "category": "Pushover",
-                "element_id": element.id,
-                "element_name": element.name,
-            },
-        )
-        brace_item.setExpanded(False)
-
-        min_item = QTreeWidgetItem(brace_item)
-        min_item.setText(0, "Min")
-        min_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "result_type",
-                "result_set_id": result_set_id,
-                "category": "Pushover",
-                "result_type": "BraceAxials",
-                "direction": "Min",
-                "element_id": element.id,
-            },
-        )
-
-        max_item = QTreeWidgetItem(brace_item)
-        max_item.setText(0, "Max")
-        max_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "result_type",
-                "result_set_id": result_set_id,
-                "category": "Pushover",
-                "result_type": "BraceAxials",
-                "direction": "Max",
-                "element_id": element.id,
-            },
-        )
-
-        maxmin_item = QTreeWidgetItem(brace_item)
-        maxmin_item.setText(0, "Max/Min")
-        maxmin_item.setData(
-            0,
-            Qt.ItemDataRole.UserRole,
-            {
-                "type": "maxmin_results",
-                "result_set_id": result_set_id,
-                "category": "Pushover",
-                "result_type": "MaxMinBraceAxials",
-                "element_id": element.id,
-            },
-        )
 
 
 def add_pushover_joint_displacements_section(
@@ -842,99 +545,5 @@ def add_pushover_joint_displacements_section(
             "result_set_id": result_set_id,
             "result_type": "JointDisplacements_Uz",
             "direction": "Uz",
-        },
-    )
-
-
-def add_pushover_soil_pressures_section(
-    browser: "ResultsTreeBrowser", parent_item: QTreeWidgetItem, result_set_id: int
-) -> None:
-    """Add Soil Pressures section for pushover foundation results."""
-    has_soil_pressures = browser._has_data_for(result_set_id, "SoilPressures_Min")
-
-    if not has_soil_pressures:
-        return
-
-    soil_parent = QTreeWidgetItem(parent_item)
-    soil_parent.setText(0, "Soil Pressures (Min)")
-    soil_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {"type": "pushover_soil_pressure_parent", "result_set_id": result_set_id},
-    )
-    soil_parent.setExpanded(False)
-
-    # Plot tab
-    plot_item = QTreeWidgetItem(soil_parent)
-    plot_item.setText(0, "Plot")
-    plot_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_soil_pressure_plot",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "AllSoilPressures",
-        },
-    )
-
-    # Table tab
-    table_item = QTreeWidgetItem(soil_parent)
-    table_item.setText(0, "Table")
-    table_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_soil_pressure_table",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "SoilPressuresTable",
-        },
-    )
-
-
-def add_pushover_vertical_displacements_section(
-    browser: "ResultsTreeBrowser", parent_item: QTreeWidgetItem, result_set_id: int
-) -> None:
-    """Add Vertical Displacements section for pushover foundation results."""
-    has_vert_displacements = browser._has_data_for(result_set_id, "VerticalDisplacements_Min")
-
-    if not has_vert_displacements:
-        return
-
-    vert_disp_parent = QTreeWidgetItem(parent_item)
-    vert_disp_parent.setText(0, "Vertical Displacements (Min)")
-    vert_disp_parent.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {"type": "pushover_vertical_displacement_parent", "result_set_id": result_set_id},
-    )
-    vert_disp_parent.setExpanded(False)
-
-    # Plot tab
-    plot_item = QTreeWidgetItem(vert_disp_parent)
-    plot_item.setText(0, "Plot")
-    plot_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_vertical_displacement_plot",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "AllVerticalDisplacements",
-        },
-    )
-
-    # Table tab
-    table_item = QTreeWidgetItem(vert_disp_parent)
-    table_item.setText(0, "Table")
-    table_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_vertical_displacement_table",
-            "result_set_id": result_set_id,
-            "category": "Pushover",
-            "result_type": "VerticalDisplacementsTable",
         },
     )

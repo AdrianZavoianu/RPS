@@ -20,19 +20,11 @@ a = Analysis(
     datas=[
         # Include resources (icons, etc.)
         (str(project_root / 'resources'), 'resources'),
-        # Include alembic migrations
-        (str(project_root / 'alembic'), 'alembic'),
-        (str(project_root / 'alembic.ini'), '.'),
     ],
     hiddenimports=[
         # SQLAlchemy dialects
         'sqlalchemy.dialects.sqlite',
         'sqlalchemy.sql.default_comparator',
-        # Alembic
-        'alembic',
-        'alembic.script',
-        'alembic.runtime',
-        'alembic.operations',
         # PyQt6 modules
         'PyQt6.QtPrintSupport',
         'PyQt6.QtSvg',
@@ -93,3 +85,10 @@ coll = COLLECT(
     upx_exclude=[],
     name='RPS',
 )
+
+# Exchange receipts read the producer version from <app>/pyproject.toml
+# (services/exchange_receipt.py resolves it two levels above the module, i.e. next to RPS.exe).
+# PyInstaller only collects data under _internal, so copy it beside the executable.
+import shutil
+
+shutil.copy2(project_root / 'pyproject.toml', Path(DISTPATH) / 'RPS' / 'pyproject.toml')

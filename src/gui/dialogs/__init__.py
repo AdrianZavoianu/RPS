@@ -8,11 +8,7 @@ from .import_ import (  # Using import_ to avoid Python keyword conflict
     TimeHistoryImportDialog,
 )
 from .comparison import ComparisonSetDialog
-from .load_case import (
-    LoadCaseSelectionDialog,
-    LoadCaseConflictDialog,
-    SheetConflictDialog,
-)
+from .load_case import LoadCaseConflictDialog
 from .settings import DiagnosticsDialog
 from .manage_results_dialog import ManageResultsDialog
 from .rename_dialog import RenameDialog
@@ -27,9 +23,7 @@ __all__ = [
     # Comparison dialogs
     "ComparisonSetDialog",
     # Load case dialogs
-    "LoadCaseSelectionDialog",
     "LoadCaseConflictDialog",
-    "SheetConflictDialog",
     # Settings dialogs
     "DiagnosticsDialog",
     # Management dialogs

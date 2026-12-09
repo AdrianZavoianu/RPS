@@ -43,25 +43,18 @@ class PushoverJointReactionsParser(BasePushoverParser):
     VALID_DIRECTIONS = ("X", "Y")
     VALUE_COLUMN = "FZ"
 
-    def __init__(self, file_path):
-        super().__init__(file_path)
+    def __init__(self, file_path, excel_data=None):
+        super().__init__(file_path, excel_data)
         self._foundation_joints = None
 
     def _parse_direction(self, direction: str) -> PushoverJointReactionsResults:
         results = PushoverJointReactionsResults(direction=direction)
-
-        try:
-            results.max_reactions = self._extract_reactions(direction, "Max")
-        except Exception as e:
-            logger.warning(f"Failed to extract Max joint reactions for {direction}: {e}")
-            results.max_reactions = None
-
-        try:
-            results.min_reactions = self._extract_reactions(direction, "Min")
-        except Exception as e:
-            logger.warning(f"Failed to extract Min joint reactions for {direction}: {e}")
-            results.min_reactions = None
-
+        results.max_reactions = self._extract_if_present(
+            self.PRIMARY_SHEET, self._extract_reactions, direction, "Max"
+        )
+        results.min_reactions = self._extract_if_present(
+            self.PRIMARY_SHEET, self._extract_reactions, direction, "Min"
+        )
         return results
 
     def _extract_reactions(self, direction: str, step_type: str) -> pd.DataFrame:
@@ -77,14 +70,14 @@ class PushoverJointReactionsParser(BasePushoverParser):
         Returns:
             Wide-format DataFrame: Story, Label, Unique Name, [Output Cases...]
         """
-        foundation_joints = self.get_foundation_joints()
+        # Read the columns first: a sheet without them is an error, not "no foundation joints"
+        df = self._read_sheet(self.PRIMARY_SHEET)
+        df = df[["Story", "Label", "Unique Name", "Output Case", "Step Type", self.VALUE_COLUMN]]
 
+        foundation_joints = self.get_foundation_joints()
         if not foundation_joints:
             logger.warning("No foundation joints found in FOU sheet")
             return pd.DataFrame()
-
-        df = self._read_sheet(self.PRIMARY_SHEET)
-        df = df[["Story", "Label", "Unique Name", "Output Case", "Step Type", self.VALUE_COLUMN]]
 
         # Convert Unique Name to string for filtering (drop decimal part)
         df["Unique Name"] = df["Unique Name"].astype(str).str.split(".").str[0]
@@ -153,49 +146,38 @@ class PushoverJointReactionsParser(BasePushoverParser):
         # --- Priority 1: explicit FOU sheet (case-insensitive) -----------
         sheet_name = self._find_fou_sheet()
         if sheet_name:
-            try:
-                raw = pd.read_excel(self.excel_data, sheet_name=sheet_name, header=None)
-            except Exception as e:
-                logger.error(f"Failed to read FOU sheet: {e}")
-                raw = None
+            raw = pd.read_excel(self.excel_data, sheet_name=sheet_name, header=None)
 
-            if raw is not None:
-                joints: List[str] = []
-                for col in raw.columns:
-                    series = raw[col].astype(str).str.strip()
-                    header_rows = series[series.str.lower() == "unique name"].index
-                    if len(header_rows) == 0:
-                        continue
-                    start = header_rows[0] + 1
-                    values = raw[col].iloc[start:].dropna()
-                    joints = [
-                        str(v).split(".")[0] for v in values if str(v).strip() not in ("", "nan")
-                    ]
-                    break
+            joints: List[str] = []
+            for col in raw.columns:
+                series = raw[col].astype(str).str.strip()
+                header_rows = series[series.str.lower() == "unique name"].index
+                if len(header_rows) == 0:
+                    continue
+                start = header_rows[0] + 1
+                values = raw[col].iloc[start:].dropna()
+                joints = [str(v).split(".")[0] for v in values if str(v).strip() not in ("", "nan")]
+                break
 
-                # Dedupe while preserving order
-                seen = set()
-                ordered = []
-                for j in joints:
-                    if j not in seen:
-                        seen.add(j)
-                        ordered.append(j)
+            # Dedupe while preserving order
+            seen = set()
+            ordered = []
+            for j in joints:
+                if j not in seen:
+                    seen.add(j)
+                    ordered.append(j)
 
-                if ordered:
-                    self._foundation_joints = ordered
-                    return ordered
+            if ordered:
+                self._foundation_joints = ordered
+                return ordered
 
         # --- Priority 2: auto-detect from Joint Displacements ------------
         jd_sheet = "Joint Displacements"
         if self.validate_sheet_exists(jd_sheet):
-            try:
-                df = self._read_sheet(jd_sheet)
-                detected = detect_foundation_joints(df)
-                if detected:
-                    self._foundation_joints = detected
-                    return detected
-            except Exception as e:
-                logger.debug(f"Auto-detection of foundation joints failed: {e}")
+            detected = detect_foundation_joints(self._read_sheet(jd_sheet))
+            if detected:
+                self._foundation_joints = detected
+                return detected
 
         logger.warning("No foundation joints found (FOU sheet absent, auto-detect empty)")
         return []

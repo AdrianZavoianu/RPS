@@ -6,7 +6,6 @@ import logging
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Set
 
-from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
@@ -17,19 +16,18 @@ from PyQt6.QtWidgets import (
     QListWidget,
     QLineEdit,
     QProgressBar,
-    QScrollArea,
     QTextEdit,
     QVBoxLayout,
-    QWidget,
-    QCheckBox,
     QComboBox,
     QRadioButton,
     QButtonGroup,
 )
 
+from gui.dialogs.import_.close_guard import CloseGuard
 from gui.styles import COLORS
 from gui.design_tokens import FormStyles
 from gui.ui_helpers import create_styled_button
+from gui.components.load_case_checklist import LoadCaseChecklist
 from processing.import_preparation import PrescanResult
 from services.project_service import (
     ProjectContext,
@@ -46,8 +44,10 @@ EXCEL_PATTERNS: Sequence[str] = ("*.xlsx", "*.xls")
 logger = logging.getLogger(__name__)
 
 
-class FolderImportDialog(QDialog):
+class FolderImportDialog(CloseGuard, QDialog):
     """Dialog for batch importing Excel files from a folder."""
+
+    worker_attributes = ("scan_worker", "import_worker")
 
     def __init__(
         self,
@@ -200,55 +200,13 @@ class FolderImportDialog(QDialog):
         loadcases_layout = QVBoxLayout(loadcases_group)
         loadcases_layout.setContentsMargins(0, 4, 0, 0)
 
-        # Quick actions at top
-        lc_actions_layout = QHBoxLayout()
-        self.select_all_lc_btn = create_styled_button("All", "secondary", "sm")
-        self.select_all_lc_btn.clicked.connect(self._select_all_load_cases)
-        self.select_all_lc_btn.setEnabled(False)
-        lc_actions_layout.addWidget(self.select_all_lc_btn)
-
-        self.select_none_lc_btn = create_styled_button("None", "secondary", "sm")
-        self.select_none_lc_btn.clicked.connect(self._select_none_load_cases)
-        self.select_none_lc_btn.setEnabled(False)
-        lc_actions_layout.addWidget(self.select_none_lc_btn)
-
-        lc_actions_layout.addStretch()
-        loadcases_layout.addLayout(lc_actions_layout)
-
-        # Scrollable load case list
-        self.load_case_scroll = QScrollArea()
-        self.load_case_scroll.setWidgetResizable(True)
-        self.load_case_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.load_case_scroll.setStyleSheet(f"""
-            QScrollArea {{
-                border: 1px solid {COLORS['border']};
-                border-radius: 4px;
-                background-color: {COLORS['background']};
-            }}
-        """)
-
-        # Container for load case checkboxes
-        self.load_case_container = QWidget()
-        self.load_case_layout = QVBoxLayout(self.load_case_container)
-        self.load_case_layout.setContentsMargins(0, 0, 0, 0)
-        self.load_case_layout.setSpacing(0)
-
-        self.load_case_placeholder = QLabel("No load cases detected.\nSelect files to scan.")
-
-        self.load_case_placeholder.setWordWrap(True)
-        self.load_case_placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.load_case_placeholder.setStyleSheet(f"color: {COLORS['muted']}; padding: 20px;")
-        self.load_case_layout.addWidget(self.load_case_placeholder)
-        self.load_case_layout.addStretch()
-
-        self.load_case_scroll.setWidget(self.load_case_container)
-        loadcases_layout.addWidget(self.load_case_scroll)
+        self.load_case_list = LoadCaseChecklist("No load cases detected.\nSelect files to scan.")
+        self.load_case_list.changed.connect(self.update_import_button)
+        loadcases_layout.addWidget(self.load_case_list)
 
         # Load cases - Keep at 3, multiply by 10 for precision (30)
         data_row.addWidget(loadcases_group, stretch=30)
 
-        # Track load case checkboxes
-        self.load_case_checkboxes = {}  # load_case_name → QCheckBox
         self.load_case_sources = {}  # load_case_name → [(file, sheet), ...]
         self.all_load_cases = set()
 
@@ -503,7 +461,7 @@ class FolderImportDialog(QDialog):
                 self.log_output.append(f"  ... and {len(multi_source_lcs) - 5} more")
 
         # Populate UI
-        self._populate_load_case_list(sorted(all_load_cases))
+        self.load_case_list.set_load_cases(sorted(all_load_cases))
 
         self.log_output.append(f"- Found {len(all_load_cases)} unique load case(s)")
         self._set_scan_controls_enabled(True)
@@ -521,77 +479,22 @@ class FolderImportDialog(QDialog):
     def _set_scan_controls_enabled(self, enabled: bool) -> None:
         """Enable/disable controls during scan."""
         self.browse_btn.setEnabled(enabled)
-        self.select_all_lc_btn.setEnabled(enabled and bool(self.load_case_checkboxes))
-        self.select_none_lc_btn.setEnabled(enabled and bool(self.load_case_checkboxes))
+        self.load_case_list.set_buttons_enabled(enabled)
 
     def _clear_load_case_list(self) -> None:
-        """Clear all load case widgets from the container."""
-        # Remove all checkbox widgets
-        while self.load_case_layout.count() > 0:
-            item = self.load_case_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
-
-        self.load_case_checkboxes.clear()
+        """Forget the scanned load cases and show the placeholder."""
+        self.load_case_list.clear()
         self.all_load_cases = set()
         self.load_case_sources = {}
 
-        # Show placeholder
-        self.load_case_placeholder = QLabel("No load cases detected.\nSelect files to scan.")
-        self.load_case_placeholder.setWordWrap(True)
-        self.load_case_placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.load_case_placeholder.setStyleSheet(f"color: {COLORS['muted']}; padding: 20px;")
-        self.load_case_layout.addWidget(self.load_case_placeholder)
-        self.load_case_layout.addStretch()
-
-        # Disable action buttons
-        self.select_all_lc_btn.setEnabled(False)
-        self.select_none_lc_btn.setEnabled(False)
-
-    def _populate_load_case_list(self, load_cases: List[str]) -> None:
-        """Populate the load case list with checkboxes."""
-        # Remove placeholder
-        while self.load_case_layout.count() > 0:
-            item = self.load_case_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
-
-        # Add checkboxes for each load case (shared design-token styling)
-        checkbox_style = FormStyles.checkbox(indent=False)
-        for lc in load_cases:
-            checkbox = QCheckBox(lc)
-            checkbox.setChecked(True)  # Default: all selected
-            checkbox.setStyleSheet(checkbox_style)
-
-            self.load_case_layout.addWidget(checkbox)
-            self.load_case_checkboxes[lc] = checkbox
-
-        self.load_case_layout.addStretch()
-
-        # Enable action buttons
-        self.select_all_lc_btn.setEnabled(True)
-        self.select_none_lc_btn.setEnabled(True)
-
-    def _select_all_load_cases(self) -> None:
-        """Select all load case checkboxes."""
-        for checkbox in self.load_case_checkboxes.values():
-            checkbox.setChecked(True)
-
-    def _select_none_load_cases(self) -> None:
-        """Deselect all load case checkboxes."""
-        for checkbox in self.load_case_checkboxes.values():
-            checkbox.setChecked(False)
-
     def _get_selected_load_cases(self) -> Set[str]:
-        """Get the set of selected load cases from checkboxes."""
-        selected = set()
-        for lc, checkbox in self.load_case_checkboxes.items():
-            if checkbox.isChecked():
-                selected.add(lc)
-        return selected
+        """The ticked load cases."""
+        return set(self.load_case_list.selected())
 
     def update_import_button(self) -> None:
         """Enable/disable the import button based on current inputs."""
+        if self.import_worker is not None or self.import_stats is not None:
+            return  # importing, or the button has become Close
         project_name = self.project_input.text().strip()
 
         is_new_mode = self.rb_new.isChecked()
@@ -605,8 +508,8 @@ class FolderImportDialog(QDialog):
         has_project = bool(project_name)
         has_result_set = bool(result_set_name)
         scan_complete = self.scan_worker is None  # Scanning is not in progress
+        has_load_cases = bool(self._get_selected_load_cases())
 
-        validation_message = ""
         is_valid = True
 
         # Check for duplicate result set if creating new
@@ -620,6 +523,7 @@ class FolderImportDialog(QDialog):
             and has_files
             and has_project
             and has_result_set
+            and has_load_cases
             and is_valid
             and scan_complete
         )
@@ -702,40 +606,35 @@ class FolderImportDialog(QDialog):
             self.log_output.append("- Result types: all supported sheets")
         self.log_output.append(f"- Processing {len(self._excel_files)} file(s)...")
 
-        # Get selected load cases from inline UI
         selected_load_cases = self._get_selected_load_cases()
-        use_enhanced = len(selected_load_cases) > 0  # Use enhanced if load cases are selected
+        if not selected_load_cases:
+            self.log_output.append("- Tick at least one load case before importing.")
+            self._set_controls_enabled(True)
+            self.progress_label.setText("Ready to import")
+            return
+        self.log_output.append(f"- {len(selected_load_cases)} load case(s) selected")
+
+        # Check for conflicts and resolve if needed
+        conflict_resolution = self._handle_conflicts(selected_load_cases)
+        if conflict_resolution is None:
+            # User cancelled conflict resolution
+            self.log_output.append("- Import cancelled by user")
+            self._set_controls_enabled(True)
+            return
 
         existing_data_resolution = None
-        if use_enhanced:
-            self.log_output.append(
-                f"- Enhanced import: {len(selected_load_cases)} load case(s) selected"
+        if not is_new_mode:
+            existing_data_resolution = self._handle_existing_data_conflicts(
+                context, result_set_name, selected_load_cases
             )
-
-            # Check for conflicts and resolve if needed
-            conflict_resolution = self._handle_conflicts(selected_load_cases)
-            if conflict_resolution is None:
+            if existing_data_resolution is None:
                 # User cancelled conflict resolution
                 self.log_output.append("- Import cancelled by user")
                 self._set_controls_enabled(True)
                 return
 
-            if not is_new_mode:
-                existing_data_resolution = self._handle_existing_data_conflicts(
-                    context, result_set_name, selected_load_cases
-                )
-                if existing_data_resolution is None:
-                    # User cancelled conflict resolution
-                    self.log_output.append("- Import cancelled by user")
-                    self._set_controls_enabled(True)
-                    return
-        else:
-            self.log_output.append("- Standard import: all load cases will be imported")
-            selected_load_cases = None
-            conflict_resolution = None
-
         prescan_result = self._prescan_result
-        if use_enhanced and prescan_result is None:
+        if prescan_result is None:
             self.log_output.append(
                 "- Load case scan missing; importer will perform a fresh prescan."
             )
@@ -745,8 +644,6 @@ class FolderImportDialog(QDialog):
             folder_path=self.folder_path,
             result_set_name=result_set_name,
             result_types=self.result_types,
-            use_enhanced=use_enhanced,
-            parent_widget=self,
             selected_load_cases=selected_load_cases,
             conflict_resolution=conflict_resolution,
             prescan_result=prescan_result,
@@ -817,6 +714,8 @@ class FolderImportDialog(QDialog):
         self.progress_label.setText("Checking existing database records...")
         QApplication.processEvents()
 
+        # The session closes before the modal dialog: it must not hold the database while the
+        # user decides.
         session = context.session_factory()()
         try:
             conflicts = detect_existing_result_set_conflicts(
@@ -827,28 +726,25 @@ class FolderImportDialog(QDialog):
                 prescan_result=self._prescan_result,
                 result_types=self.result_types,
             )
-
-            if not conflicts:
-                self.log_output.append("- No existing database conflicts detected")
-                return {}
-
-            # Show conflict resolution dialog
-            self.log_output.append(
-                f"- Detected {len(conflicts)} load case(s) already in the database"
-            )
-            self.progress_label.setText("Waiting for user input...")
-            conflict_dialog = ExistingDataConflictDialog(conflicts, self)
-
-            if not conflict_dialog.exec():
-                return None  # User cancelled
-
-            resolution = conflict_dialog.get_resolution()
-            self.log_output.append("- Database conflicts resolved")
-            self.progress_label.setText("Starting import...")
-            return resolution
-
         finally:
             session.close()
+
+        if not conflicts:
+            self.log_output.append("- No existing database conflicts detected")
+            return {}
+
+        # Show conflict resolution dialog
+        self.log_output.append(f"- Detected {len(conflicts)} load case(s) already in the database")
+        self.progress_label.setText("Waiting for user input...")
+        conflict_dialog = ExistingDataConflictDialog(conflicts, self)
+
+        if not conflict_dialog.exec():
+            return None  # User cancelled
+
+        resolution = conflict_dialog.get_resolution()
+        self.log_output.append("- Database conflicts resolved")
+        self.progress_label.setText("Starting import...")
+        return resolution
 
     def _set_controls_enabled(self, enabled: bool) -> None:
         self.import_btn.setEnabled(enabled)

@@ -165,50 +165,6 @@ def configure_time_series(
         view_box.setMouseEnabled(x=True, y=False)
 
 
-def set_plot_range(
-    plot_widget: pg.PlotWidget,
-    *,
-    x_min: Optional[float] = None,
-    x_max: Optional[float] = None,
-    y_min: Optional[float] = None,
-    y_max: Optional[float] = None,
-    padding: float = 0.05,
-) -> None:
-    """Set the visible range for a plot with optional padding.
-
-    Args:
-        plot_widget: PlotWidget to configure
-        x_min: Minimum X value (None for auto)
-        x_max: Maximum X value (None for auto)
-        y_min: Minimum Y value (None for auto)
-        y_max: Maximum Y value (None for auto)
-        padding: Padding factor (0.05 = 5% padding)
-    """
-    if x_min is not None and x_max is not None:
-        x_range = x_max - x_min
-        plot_widget.setXRange(x_min - x_range * padding, x_max + x_range * padding, padding=0)
-
-    if y_min is not None and y_max is not None:
-        y_range = y_max - y_min
-        plot_widget.setYRange(y_min - y_range * padding, y_max + y_range * padding, padding=0)
-
-
-def clear_plot(plot_widget: pg.PlotWidget) -> None:
-    """Clear all items from a plot while preserving configuration.
-
-    Args:
-        plot_widget: PlotWidget to clear
-    """
-    plot_widget.clear()
-
-
-# Convenience function for common pattern: scatter plot with element display
-def create_element_scatter_plot() -> pg.PlotWidget:
-    """Create a plot configured for element-level scatter visualization."""
-    plot = create_plot_widget(plot_type="scatter")
-    return plot
-
-
 # Convenience function for common pattern: building profile plot
 def create_building_profile_plot(x_label: str, y_label: str = "Story") -> pg.PlotWidget:
     """Create a plot configured for building profile display.

@@ -5,13 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict, List
 
-import pytest
 
 from processing.import_preparation import (
     ImportPreparationService,
     detect_conflicts,
     detect_existing_result_set_conflicts,
-    determine_allowed_load_cases,
     get_existing_load_cases_by_task_for_result_set,
 )
 
@@ -136,29 +134,6 @@ def test_detect_conflicts_flags_duplicate_load_cases() -> None:
     assert conflicts == {"DES_X": {"Story Drifts": ["file1.xlsx", "file2.xlsx"]}}
 
 
-def test_determine_allowed_load_cases_honors_resolution() -> None:
-    file_sheets = {"Story Drifts": ["DES_X", "MCE_X"]}
-    selected = {"DES_X", "MCE_X"}
-    resolution = {
-        "Story Drifts": {
-            "DES_X": "file1.xlsx",
-            "MCE_X": None,
-        }
-    }
-    already_imported = {"Story Drifts": {"SOME_OTHER_LC"}}
-
-    allowed, skipped = determine_allowed_load_cases(
-        file_name="file1.xlsx",
-        file_sheets=file_sheets,
-        selected_load_cases=selected,
-        resolution=resolution,
-        already_imported=already_imported,
-    )
-
-    assert allowed == {"DES_X"}
-    assert "MCE_X (user skipped)" in skipped["Story Drifts"]
-
-
 def test_get_existing_load_cases_by_task_groups_cache_result_types(
     db_session, sample_project, sample_result_set, sample_stories
 ) -> None:
@@ -195,7 +170,7 @@ def test_get_existing_load_cases_by_task_groups_cache_result_types(
         db_session, sample_project.id, sample_result_set.id
     )
 
-    assert existing["Story Drifts"] == {"LC1_X"}
+    assert existing["Story Drifts"] == {"LC1"}
     assert existing["Quad Rotations"] == {"LC2"}
 
 
@@ -256,3 +231,45 @@ def test_detect_existing_result_set_conflicts_finds_cached_load_cases() -> None:
     finally:
         session.close()
         engine.dispose()
+
+
+def test_existing_load_cases_strip_the_direction_of_global_cache_keys(
+    db_session, sample_project, sample_result_set
+) -> None:
+    """Story caches key by f"{case}_{direction}"; element caches by the case alone."""
+    from database.models import ElementResultsCache, GlobalResultsCache, Story
+    from processing.import_preparation import get_existing_load_cases_by_task_for_result_set
+
+    story = Story(project_id=sample_project.id, name="L1", sort_order=0)
+    db_session.add(story)
+    db_session.flush()
+    ids = {"project_id": sample_project.id, "result_set_id": sample_result_set.id}
+    db_session.add_all(
+        [
+            GlobalResultsCache(
+                **ids,
+                result_type="Drifts",
+                story_id=story.id,
+                results_matrix={"MCE_X_01_X": 0.1, "MCE_X_01_Y": 0.2, "TH01_X": 0.3},
+            ),
+            GlobalResultsCache(
+                **ids, result_type="Accelerations", story_id=story.id, results_matrix={"TH02_UX": 1}
+            ),
+            ElementResultsCache(
+                **ids,
+                result_type="WallShears_V2",
+                element_id=1,
+                story_id=story.id,
+                results_matrix={"TH_03": 5.0},
+            ),
+        ]
+    )
+    db_session.flush()
+
+    existing = get_existing_load_cases_by_task_for_result_set(
+        db_session, sample_project.id, sample_result_set.id
+    )
+
+    assert existing["Story Drifts"] == {"MCE_X_01", "TH01"}
+    assert existing["Story Accelerations"] == {"TH02"}
+    assert existing["Pier Forces"] == {"TH_03"}

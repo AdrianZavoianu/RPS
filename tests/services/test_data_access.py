@@ -11,7 +11,6 @@ from services.data_access import (
     PushoverCurvePointInfo,
     ElementInfo,
     StoryInfo,
-    LoadCaseInfo,
 )
 
 
@@ -120,19 +119,6 @@ class TestDTOs:
         assert info.name == "Level 5"
         assert info.sort_order == 5
 
-    def test_load_case_info_from_model(self):
-        """Test LoadCaseInfo.from_model conversion."""
-        mock_model = MagicMock()
-        mock_model.id = 12
-        mock_model.name = "TH01"
-        mock_model.case_type = "TimeHistory"
-
-        info = LoadCaseInfo.from_model(mock_model)
-
-        assert info.id == 12
-        assert info.name == "TH01"
-        assert info.case_type == "TimeHistory"
-
 
 class TestDataAccessService:
     """Tests for DataAccessService methods."""
@@ -160,8 +146,6 @@ class TestDataAccessService:
 
     def test_get_result_set_names(self, mock_session_factory):
         """Test getting result set names by IDs."""
-        mock_session = mock_session_factory.return_value
-
         mock_rs1 = MagicMock()
         mock_rs1.id = 1
         mock_rs1.name = "DES"

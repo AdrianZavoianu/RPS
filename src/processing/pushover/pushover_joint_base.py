@@ -10,7 +10,6 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Set, Any
 
-import pandas as pd
 from sqlalchemy.orm import Session
 
 from database.models import (
@@ -18,6 +17,7 @@ from database.models import (
     LoadCase,
     JointResultsCache,
 )
+from processing.pushover.pushover_base_importer import get_or_create_pushover_load_case
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +75,7 @@ class BasePushoverJointImporter(ABC):
             self._log_progress("Loading result set...", 0, 100)
 
             # Get existing result set
-            self.result_set = self.session.query(ResultSet).get(self.result_set_id)
+            self.result_set = self.session.get(ResultSet, self.result_set_id)
             if not self.result_set:
                 raise ValueError(f"Result set ID {self.result_set_id} not found")
 
@@ -107,7 +107,7 @@ class BasePushoverJointImporter(ABC):
 
             return stats
 
-        except Exception as e:
+        except Exception:
             self.session.rollback()
             logger.exception(f"{self.__class__.__name__} import failed")
             raise
@@ -167,24 +167,9 @@ class BasePushoverJointImporter(ABC):
 
     def _get_or_create_load_case(self, load_case_name: str) -> LoadCase:
         """Get or create load case."""
-        if load_case_name in self.load_cases_cache:
-            return self.load_cases_cache[load_case_name]
-
-        load_case = (
-            self.session.query(LoadCase)
-            .filter(LoadCase.project_id == self.project_id, LoadCase.name == load_case_name)
-            .first()
+        return get_or_create_pushover_load_case(
+            self.session, self.project_id, load_case_name, self.load_cases_cache
         )
-
-        if not load_case:
-            load_case = LoadCase(
-                project_id=self.project_id, name=load_case_name, case_type="Pushover"
-            )
-            self.session.add(load_case)
-            self.session.flush()
-
-        self.load_cases_cache[load_case_name] = load_case
-        return load_case
 
     def _delete_existing_cache(self, result_types: List[str]) -> None:
         """Delete existing cache entries for specified result types."""

@@ -34,8 +34,6 @@ if TYPE_CHECKING:
     from database.models import (
         ComparisonSet,
         Element,
-        LoadCase,
-        Project,
         PushoverCase,
         PushoverCurvePoint,
         ResultSet,
@@ -48,6 +46,15 @@ logger = logging.getLogger(__name__)
 # =============================================================================
 # Data Transfer Objects (DTOs)
 # =============================================================================
+
+
+@dataclass(frozen=True)
+class AvailableResultTypes:
+    """Distinct cache result types held by some result sets, in the order the database gives."""
+
+    global_types: List[str]  # base names: "Drifts", "Forces", ...
+    element_types: List[str]  # full keys: "WallShears_V2", "BeamRotations_R3Plastic", ...
+    joint_types: List[str]  # full keys: "SoilPressures_Min", "JointDrifts_X", ...
 
 
 @dataclass
@@ -164,40 +171,6 @@ class StoryInfo:
             id=model.id,
             name=model.name,
             sort_order=getattr(model, "sort_order", 0),
-        )
-
-
-@dataclass
-class LoadCaseInfo:
-    """Lightweight load case information for UI."""
-
-    id: int
-    name: str
-    case_type: Optional[str] = None
-
-    @classmethod
-    def from_model(cls, model: "LoadCase") -> "LoadCaseInfo":
-        return cls(
-            id=model.id,
-            name=model.name,
-            case_type=getattr(model, "case_type", None),
-        )
-
-
-@dataclass
-class ProjectInfo:
-    """Lightweight project information for UI."""
-
-    id: int
-    name: str
-    description: Optional[str] = None
-
-    @classmethod
-    def from_model(cls, model: "Project") -> "ProjectInfo":
-        return cls(
-            id=model.id,
-            name=model.name,
-            description=getattr(model, "description", None),
         )
 
 
@@ -346,22 +319,6 @@ class DataAccessService:
     # =========================================================================
     # Projects
     # =========================================================================
-
-    def get_project_by_name(self, name: str) -> Optional[ProjectInfo]:
-        """Get a project by name within the project database.
-
-        Args:
-            name: Project name
-
-        Returns:
-            ProjectInfo or None if not found
-        """
-        from database.repositories import ProjectRepository
-
-        with self._session_scope() as session:
-            repo = ProjectRepository(session)
-            project = repo.get_by_name(name)
-            return ProjectInfo.from_model(project) if project else None
 
     # =========================================================================
     # Comparison Sets
@@ -583,23 +540,6 @@ class DataAccessService:
             element = repo.get_by_id(element_id)
             return ElementInfo.from_model(element) if element else None
 
-    def get_elements_by_type(self, project_id: int, element_type: str) -> List[ElementInfo]:
-        """Get all elements of a specific type for a project.
-
-        Args:
-            project_id: Project ID
-            element_type: Element type ("Wall", "Column", "Beam", "Quad")
-
-        Returns:
-            List of ElementInfo DTOs
-        """
-        from database.repositories import ElementRepository
-
-        with self._session_scope() as session:
-            repo = ElementRepository(session)
-            elements = repo.get_by_project_and_type(project_id, element_type)
-            return [ElementInfo.from_model(e) for e in elements]
-
     def get_elements(self, project_id: int) -> List[ElementInfo]:
         """Get all elements for a project."""
         from database.repositories import ElementRepository
@@ -633,22 +573,6 @@ class DataAccessService:
     # Load Cases
     # =========================================================================
 
-    def get_load_cases(self, project_id: int) -> List[LoadCaseInfo]:
-        """Get all load cases for a project.
-
-        Args:
-            project_id: Project ID
-
-        Returns:
-            List of LoadCaseInfo DTOs
-        """
-        from database.repositories import LoadCaseRepository
-
-        with self._session_scope() as session:
-            repo = LoadCaseRepository(session)
-            load_cases = repo.get_by_project(project_id)
-            return [LoadCaseInfo.from_model(lc) for lc in load_cases]
-
     # =========================================================================
     # Time Series
     # =========================================================================
@@ -665,7 +589,7 @@ class DataAccessService:
         Returns:
             Dict mapping result_set_id to list of load case names
         """
-        from processing.time_history_importer import TimeSeriesRepository
+        from database.repositories import TimeSeriesRepository
 
         with self._session_scope() as session:
             repo = TimeSeriesRepository(session)
@@ -680,7 +604,7 @@ class DataAccessService:
         direction: str,
     ) -> List[object]:
         """Get raw time series entries for plotting (short-lived session)."""
-        from processing.time_history_importer import TimeSeriesRepository
+        from database.repositories import TimeSeriesRepository
 
         with self._session_scope() as session:
             repo = TimeSeriesRepository(session)
@@ -696,86 +620,36 @@ class DataAccessService:
     # Projects (Catalog)
     # =========================================================================
 
-    def check_project_name_exists(self, name: str) -> bool:
-        """Check if a project name already exists in the catalog.
-
-        Args:
-            name: Project name to check
-
-        Returns:
-            True if project with name exists
-        """
-        from database.catalog_repository import CatalogProjectRepository
-        from database.session import get_catalog_session
-
-        with get_catalog_session() as session:
-            repo = CatalogProjectRepository(session)
-            existing = repo.get_by_name(name)
-            return existing is not None
-
     # =========================================================================
     # Cache Type Discovery (for export dialogs, comparison dialogs, etc.)
     # =========================================================================
 
-    def get_available_global_types(self, result_set_ids: List[int]) -> List[str]:
-        """Get distinct global result types available in the cache.
-
-        Args:
-            result_set_ids: List of result set IDs to query
-
-        Returns:
-            List of distinct result type strings
-        """
-        from database.models import GlobalResultsCache
+    def get_global_load_cases(self, project_id: int, result_set_id: int) -> List[str]:
+        """Load case keys (``{case}_{direction}``) of the set's global results cache."""
+        from database.repositories import CacheRepository
 
         with self._session_scope() as session:
-            types = (
-                session.query(GlobalResultsCache.result_type)
-                .filter(GlobalResultsCache.result_set_id.in_(result_set_ids))
-                .distinct()
-                .all()
-            )
-            return [t[0] for t in types]
+            return CacheRepository(session).get_distinct_load_cases(project_id, result_set_id)
 
-    def get_available_element_types(self, result_set_ids: List[int]) -> List[str]:
-        """Get distinct element result types available in the cache.
-
-        Args:
-            result_set_ids: List of result set IDs to query
-
-        Returns:
-            List of distinct result type strings
-        """
-        from database.models import ElementResultsCache
+    def get_available_types(self, result_set_ids: List[int]) -> AvailableResultTypes:
+        """The global, element and joint cache result types any of the result sets holds."""
+        from database.models import ElementResultsCache, GlobalResultsCache, JointResultsCache
 
         with self._session_scope() as session:
-            types = (
-                session.query(ElementResultsCache.result_type)
-                .filter(ElementResultsCache.result_set_id.in_(result_set_ids))
-                .distinct()
-                .all()
+
+            def distinct(model) -> List[str]:
+                rows = (
+                    session.query(model.result_type)
+                    .filter(model.result_set_id.in_(result_set_ids))
+                    .distinct()
+                )
+                return [result_type for (result_type,) in rows]
+
+            return AvailableResultTypes(
+                global_types=distinct(GlobalResultsCache),
+                element_types=distinct(ElementResultsCache),
+                joint_types=distinct(JointResultsCache),
             )
-            return [t[0] for t in types]
-
-    def get_available_joint_types(self, result_set_ids: List[int]) -> List[str]:
-        """Get distinct joint result types available in the cache.
-
-        Args:
-            result_set_ids: List of result set IDs to query
-
-        Returns:
-            List of distinct result type strings
-        """
-        from database.models import JointResultsCache
-
-        with self._session_scope() as session:
-            types = (
-                session.query(JointResultsCache.result_type)
-                .filter(JointResultsCache.result_set_id.in_(result_set_ids))
-                .distinct()
-                .all()
-            )
-            return [t[0] for t in types]
 
     def has_time_series(self, result_set_id: int) -> bool:
         """Check if a result set has time series data.
@@ -815,26 +689,6 @@ class DataAccessService:
             )
             return [ResultSetInfo.from_model(rs) for rs in result_sets]
 
-    def get_result_set_by_name(self, project_id: int, name: str) -> Optional[ResultSetInfo]:
-        """Get a result set by name within a project.
-
-        Args:
-            project_id: Project ID
-            name: Result set name
-
-        Returns:
-            ResultSetInfo or None if not found
-        """
-        from database.models import ResultSet
-
-        with self._session_scope() as session:
-            rs = (
-                session.query(ResultSet)
-                .filter(ResultSet.project_id == project_id, ResultSet.name == name)
-                .first()
-            )
-            return ResultSetInfo.from_model(rs) if rs else None
-
     def get_global_cache_with_matrix(self, result_set_id: int) -> List[tuple]:
         """Get global cache entries with result matrices for report building.
 
@@ -853,43 +707,3 @@ class DataAccessService:
                 .all()
             )
             return list(results)
-
-    def get_available_element_types_for_result_set(self, result_set_id: int) -> List[str]:
-        """Get distinct element result types for a single result set.
-
-        Args:
-            result_set_id: Result set ID
-
-        Returns:
-            List of distinct result type strings
-        """
-        from database.models import ElementResultsCache
-
-        with self._session_scope() as session:
-            types = (
-                session.query(ElementResultsCache.result_type)
-                .filter(ElementResultsCache.result_set_id == result_set_id)
-                .distinct()
-                .all()
-            )
-            return [t[0] for t in types]
-
-    def get_available_joint_types_for_result_set(self, result_set_id: int) -> List[str]:
-        """Get distinct joint result types for a single result set.
-
-        Args:
-            result_set_id: Result set ID
-
-        Returns:
-            List of distinct result type strings
-        """
-        from database.models import JointResultsCache
-
-        with self._session_scope() as session:
-            types = (
-                session.query(JointResultsCache.result_type)
-                .filter(JointResultsCache.result_set_id == result_set_id)
-                .distinct()
-                .all()
-            )
-            return [t[0] for t in types]

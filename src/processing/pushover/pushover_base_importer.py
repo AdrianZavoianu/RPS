@@ -15,14 +15,75 @@ Subclasses implement:
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Set, Any
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set
 import logging
 
 from sqlalchemy.orm import Session
 
-from database.models import Project, ResultSet, Story, LoadCase, Element
+from database.models import (
+    Element,
+    ElementResultsCache,
+    LoadCase,
+    ResultCategory,
+    ResultSet,
+    Story,
+)
 
 logger = logging.getLogger(__name__)
+
+
+def pushover_category_id(session: Session, result_set_id: int, category_type: str) -> int:
+    """Id of the result set's "Pushover" category of `category_type`, created on first use.
+
+    Raw pushover rows carry it so two result sets that share case names stay apart.
+    """
+    category = (
+        session.query(ResultCategory)
+        .filter_by(
+            result_set_id=result_set_id, category_name="Pushover", category_type=category_type
+        )
+        .first()
+    )
+    if category is None:
+        category = ResultCategory(
+            result_set_id=result_set_id, category_name="Pushover", category_type=category_type
+        )
+        session.add(category)
+        session.flush()
+    return category.id
+
+
+def get_or_create_pushover_load_case(
+    session: Session, project_id: int, name: str, cache: Dict[str, LoadCase]
+) -> LoadCase:
+    """The project's load case `name` (created as a pushover case on first use), kept in `cache`."""
+    if name in cache:
+        return cache[name]
+    load_case = (
+        session.query(LoadCase)
+        .filter(LoadCase.project_id == project_id, LoadCase.name == name)
+        .first()
+    )
+    if not load_case:
+        load_case = LoadCase(project_id=project_id, name=name, case_type="Pushover")
+        session.add(load_case)
+        session.flush()
+    cache[name] = load_case
+    return load_case
+
+
+def delete_scoped_rows(session: Session, model, category_id: int, project_id: int, cases, *filters):
+    """Delete this category's `model` rows for the named load cases before they are re-imported.
+
+    Rows without a category (imported before rows were scoped) are left for the readers, which
+    show them only while the result set has no scoped rows.
+    """
+    case_ids = session.query(LoadCase.id).filter(
+        LoadCase.project_id == project_id, LoadCase.name.in_(list(cases))
+    )
+    session.query(model).filter(
+        model.result_category_id == category_id, model.load_case_id.in_(case_ids), *filters
+    ).delete(synchronize_session=False)
 
 
 class BasePushoverImporter(ABC):
@@ -75,6 +136,8 @@ class BasePushoverImporter(ABC):
         # Story ordering
         self.story_order: Dict[tuple, int] = {}
 
+        self._result_category_id: Optional[int] = None
+
     def import_all(self) -> Dict[str, Any]:
         """Import all pushover results using template method pattern.
 
@@ -89,7 +152,7 @@ class BasePushoverImporter(ABC):
             self._log_progress("Loading result set...", 0, 100)
 
             # Get existing result set
-            self.result_set = self.session.query(ResultSet).get(self.result_set_id)
+            self.result_set = self.session.get(ResultSet, self.result_set_id)
             if not self.result_set:
                 raise ValueError(f"Result set ID {self.result_set_id} not found")
 
@@ -115,7 +178,7 @@ class BasePushoverImporter(ABC):
             # Step 3: Flush all records
             self._log_progress("Flushing data...", 85, 100)
             self.session.flush()
-            logger.info(f"Flushed all records to database")
+            logger.info("Flushed all records to database")
 
             # Step 4: Build cache
             self._log_progress("Building cache...", 90, 100)
@@ -127,7 +190,7 @@ class BasePushoverImporter(ABC):
 
             return stats
 
-        except Exception as e:
+        except Exception:
             self.session.rollback()
             logger.exception(f"{self.__class__.__name__} import failed")
             raise
@@ -207,24 +270,9 @@ class BasePushoverImporter(ABC):
         Returns:
             LoadCase entity
         """
-        if load_case_name in self.load_cases_cache:
-            return self.load_cases_cache[load_case_name]
-
-        load_case = (
-            self.session.query(LoadCase)
-            .filter(LoadCase.project_id == self.project_id, LoadCase.name == load_case_name)
-            .first()
+        return get_or_create_pushover_load_case(
+            self.session, self.project_id, load_case_name, self.load_cases_cache
         )
-
-        if not load_case:
-            load_case = LoadCase(
-                project_id=self.project_id, name=load_case_name, case_type="Pushover"
-            )
-            self.session.add(load_case)
-            self.session.flush()
-
-        self.load_cases_cache[load_case_name] = load_case
-        return load_case
 
     def _get_or_create_element(self, element_name: str, element_type: str) -> Element:
         """Get or create an element entity.
@@ -259,6 +307,62 @@ class BasePushoverImporter(ABC):
 
         self.elements_cache[cache_key] = element
         return element
+
+    def _get_or_create_result_category_id(self) -> int:
+        """The result set's ("Pushover", "Elements") category id; element rows carry it."""
+        if self._result_category_id is None:
+            self._result_category_id = pushover_category_id(
+                self.session, self.result_set_id, "Elements"
+            )
+        return self._result_category_id
+
+    def _delete_element_cache(self, result_types: Sequence[str]) -> None:
+        """Drop this result set's element cache rows of `result_types` before they are rebuilt."""
+        self.session.query(ElementResultsCache).filter(
+            ElementResultsCache.result_set_id == self.result_set_id,
+            ElementResultsCache.result_type.in_(list(result_types)),
+        ).delete(synchronize_session=False)
+
+    def _cache_element_values(self, model, result_type: str, value_field: str, *filters) -> None:
+        """Cache `model`'s `value_field` as one row per element and story, keyed by load case.
+
+        Reads this result set's rows (its category) of the load cases this run imported, narrowed
+        by `filters`; a row without a value is left out of the matrix.
+        """
+        load_case_ids = self._get_load_case_ids()
+        if not load_case_ids:
+            logger.warning("No load cases in cache for %s", result_type)
+            return
+
+        records = (
+            self.session.query(model, LoadCase.name)
+            .join(LoadCase, model.load_case_id == LoadCase.id)
+            .filter(
+                model.result_category_id == self._get_or_create_result_category_id(),
+                model.load_case_id.in_(load_case_ids),
+                *filters,
+            )
+            .all()
+        )
+        entries: Dict[tuple, ElementResultsCache] = {}
+        for record, load_case_name in records:
+            value = getattr(record, value_field)
+            if value is None:
+                continue
+            key = (record.element_id, record.story_id)
+            if key not in entries:
+                entries[key] = ElementResultsCache(
+                    project_id=self.project_id,
+                    result_set_id=self.result_set_id,
+                    element_id=record.element_id,
+                    story_id=record.story_id,
+                    result_type=result_type,
+                    story_sort_order=record.story_sort_order,
+                    results_matrix={},
+                )
+            entries[key].results_matrix[load_case_name] = value
+        self.session.add_all(entries.values())
+        logger.info("Created %s cache entries for %s", len(entries), result_type)
 
     def _get_load_case_ids(self) -> List[int]:
         """Get list of load case IDs from cache.

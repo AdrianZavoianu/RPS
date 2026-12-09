@@ -41,7 +41,15 @@ def test_invalidate_result_set_clears_targeted_caches():
     }
 
     service._maxmin_cache = {("Drifts", 1): "drop", ("Drifts", 3): "keep"}
-    service._comparison_cache = {("Drifts", (1, 2)): "drop", ("Drifts", (3, 4)): "keep"}
+    # Real key shapes: (scope, type, direction, element_id, unique_name, set ids, metric) and
+    # (scope, type, direction, element_id, set ids). Element 1 is not result set 1.
+    pair = ("global", "Drifts", "X", None, None, (1, 2), "Avg")
+    other = ("element", "WallShears", "V2", 1, None, (3, 4), "Avg")
+    service._comparison_cache = {pair: "drop", other: "keep"}
+    service._load_case_comparison_cache = {
+        ("global", "Drifts", "X", None, (2, 1)): "drop",
+        ("element", "WallShears", "V2", 1, (3, 4)): "keep",
+    }
     service._category_cache = {1: "drop", 5: "keep"}
 
     service.invalidate_result_set(1)
@@ -58,8 +66,8 @@ def test_invalidate_result_set_clears_targeted_caches():
     assert ("Drifts", 1) not in service._maxmin_cache
     assert ("Drifts", 3) in service._maxmin_cache
 
-    assert ("Drifts", (1, 2)) not in service._comparison_cache
-    assert ("Drifts", (3, 4)) in service._comparison_cache
+    assert list(service._comparison_cache) == [other]
+    assert list(service._load_case_comparison_cache) == [("element", "WallShears", "V2", 1, (3, 4))]
 
     assert 1 not in service._category_cache
     assert 5 in service._category_cache

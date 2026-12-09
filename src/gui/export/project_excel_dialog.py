@@ -164,9 +164,7 @@ class ExportProjectExcelDialog(QDialog):
 
         from services.export.service import ProjectExportExcelOptions
 
-        options = ProjectExportExcelOptions(
-            output_path=output_path, include_all_results=True  # Always include all results
-        )
+        options = ProjectExportExcelOptions(output_path=output_path)
 
         self.progress_bar.setVisible(True)
         self.status_label.setVisible(True)
@@ -211,18 +209,7 @@ class ExportProjectExcelDialog(QDialog):
     @staticmethod
     def _groupbox_style() -> str:
         """GroupBox style matching export results dialog."""
-        base = FormStyles.group_box()
-        extras = """
-            /* Remove background for Export Options group */
-            QGroupBox#exportOptionsGroup {{
-                background-color: transparent;
-                border: none;
-            }}
-            QGroupBox#exportOptionsGroup QCheckBox {{
-                background-color: transparent;
-            }}
-        """
-        return base + extras
+        return FormStyles.group_box()
 
     @staticmethod
     def _checkbox_style() -> str:

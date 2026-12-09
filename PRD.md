@@ -28,7 +28,7 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 
 ## Core user workflows
 1. Create/open a project from the project grid.
-2. Import results (single file or folder batch) with load case prescan and conflict resolution.
+2. Import results from a folder batch with load case prescan and conflict resolution.
 3. Browse results via the tree and inspect tables/plots by direction, element, or joint.
 4. Create comparison sets across multiple result sets and review ratio analysis.
 5. Generate a PDF report for NLTHA global results.
@@ -44,7 +44,7 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 
 ### Import
 - When a SIP project store is configured, stage a workbook and `rps.import-receipt.v1` for complete, partial, and package-refused imports, with actual row counts and explicit staging failures ([contract](docs/RESULT_PACKAGE.md#import-receipt-in-a-sip-project-store)).
-- Support single-file import and folder batch import.
+- Support folder batch import (a folder may hold a single workbook).
 - Prescan folders to discover load cases, detect conflicts, and collect foundation joints.
 - Import NLTHA and pushover foundation vertical displacements without a manual
   Fou sheet. Prefer a populated Fou sheet case-insensitively; otherwise detect
@@ -69,6 +69,26 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
   sheet of a versioned package. Accept legacy documents without `schema_version`
   with a warning and their existing sheet check. See
   [the contract](docs/RESULT_PACKAGE.md).
+
+### SAS job review
+- Open the exact published workbook in a native read-only preview, showing
+  package validation, warnings, raw SHA-256 and observed IMPORT_DATA row counts.
+  Counts retain workbook granularity; cache matrices are not expanded into
+  inferred entities or imported-row counts.
+- Open a completed import receipt at its witnessed job data root, selecting the
+  receipt's existing result set by ID and analysis context. Display receipt and
+  workbook identities and observed imported/skipped counts. Open never imports.
+- Report Running only for the actually loaded target. Missing data, changed
+  bytes, mismatched native identities and foreign instance evidence must be
+  distinguishable refusals. Navigation away withdraws the receipt association.
+- Two jobs on one checkout have independent databases, settings, logs and
+  lifecycle state. Closing one must leave the other running.
+- SAS Down preserves pending edits and active operations. The owner resolves
+  open dialogs or edits before closing; no forced termination is offered.
+- Success measures: schema-valid readiness, exact non-first result-set selection,
+  unchanged store/databases on Open, verified row granularity, simultaneous-job
+  isolation and clean/refused close tests. Native supervisor timing and desktop
+  behavior require coordinator acceptance after implementation review.
 
 ### Processing and data model
 - Normalize results into ORM tables and build cache tables for fast queries.
@@ -112,11 +132,12 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 
 ### Diagnostics and logging
 - Write JSON logs to `data/logs/rps.log` with import lifecycle events.
-- Provide an in-app Diagnostics dialog to tail logs and open log folders.
+- Provide an in-app Diagnostics dialog to tail logs and open log folders, opened from
+  the Doc page (Troubleshooting > Diagnostics & Logs).
 
 ### Configuration and extensibility
 - Define result types in `config/result_config.py`.
-- Register transformers in `processing/result_transformers.py`.
+- Register transformers in `services/result_service/transformers.py`.
 - Provide extension points for new result types, import sources, and UI views.
 
 ## Non-functional requirements
@@ -153,7 +174,7 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 - SQLite limits for very large datasets.
 - Element results limited to piers (no full 3D model coverage).
 - Time-series support is global results only (no element-level time series).
-- PDF report sections cover soil pressures and vertical displacements only; joint drift and joint acceleration sections are not implemented.
+- Joint report sections cover soil pressures and vertical displacements only; joint drifts, accelerations and displacements are not offered in the report.
 - Soil pressure import discards story and global coordinates; joint acceleration and joint displacement imports cover UX/UY only.
 
 ## Success metrics

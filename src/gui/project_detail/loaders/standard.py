@@ -29,20 +29,15 @@ def load_standard_dataset(
 
         if not dataset:
             area.standard_view.clear()
-            window.statusBar().showMessage(f"No data available for {result_type} ({direction})")
+            area.show_message(f"No data available for {result_type} ({direction})")
             return
 
         area.content_title.setText(f"{dataset.meta.display_name}")
         area.standard_view.set_dataset(dataset, shorthand_mapping=shorthand_mapping)
 
-        story_count = len(dataset.data.index)
-        window.statusBar().showMessage(
-            f"Loaded {story_count} stories for {dataset.meta.display_name}"
-        )
-
     except Exception as exc:
         area.standard_view.clear()
-        window.statusBar().showMessage(f"Error loading results: {str(exc)}")
+        area.show_message(f"Error loading results: {str(exc)}", error=True)
         log_exception(exc, "Error loading results")
 
 
@@ -71,61 +66,17 @@ def load_element_dataset(
 
         if not dataset:
             area.standard_view.clear()
-            window.statusBar().showMessage("No data available for element results")
+            area.show_message("No data available for element results")
             return
 
         area.content_title.setText(f"{dataset.meta.display_name}")
         logger.debug("Passing mapping to standard_view: %s", shorthand_mapping is not None)
         area.standard_view.set_dataset(dataset, shorthand_mapping=shorthand_mapping)
 
-        story_count = len(dataset.data.index)
-        window.statusBar().showMessage(
-            f"Loaded {story_count} stories for {dataset.meta.display_name}"
-        )
-
     except Exception as exc:
         area.standard_view.clear()
-        window.statusBar().showMessage(f"Error loading element results: {str(exc)}")
+        area.show_message(f"Error loading element results: {str(exc)}", error=True)
         log_exception(exc, "Error loading element results")
-
-
-def load_joint_dataset(
-    window: "ProjectDetailWindow",
-    result_type: str,
-    result_set_id: int,
-    area: "ContentArea",
-) -> None:
-    """Load and display joint-level results (soil pressures, etc.)."""
-    try:
-        logger.debug(
-            "load_joint_dataset called: result_type=%s, result_set_id=%s, active_context=%s",
-            result_type,
-            result_set_id,
-            window.controller.get_active_context().value,
-        )
-
-        dataset, shorthand_mapping = window.view_controller.get_joint_view(
-            window.result_service, result_type, result_set_id
-        )
-
-        if not dataset:
-            area.standard_view.clear()
-            window.statusBar().showMessage("No data available for joint results")
-            return
-
-        area.content_title.setText(f"{dataset.meta.display_name}")
-        logger.debug("Passing mapping to standard_view: %s", shorthand_mapping is not None)
-        area.standard_view.set_dataset(dataset, shorthand_mapping=shorthand_mapping)
-
-        element_count = len(dataset.data.index)
-        window.statusBar().showMessage(
-            f"Loaded {element_count} foundation elements for {dataset.meta.display_name}"
-        )
-
-    except Exception as exc:
-        area.standard_view.clear()
-        window.statusBar().showMessage(f"Error loading joint results: {str(exc)}")
-        log_exception(exc, "Error loading data")
 
 
 def load_maxmin_dataset(
@@ -141,20 +92,15 @@ def load_maxmin_dataset(
         if not dataset or dataset.data.empty:
             area.maxmin_widget.clear_data()
             area.content_title.setText("Max/Min Results")
-            window.statusBar().showMessage("No absolute max/min data available")
+            area.show_message("No absolute max/min data available")
             return
 
         area.maxmin_widget.load_dataset(dataset)
         area.content_title.setText(f"{dataset.meta.display_name}")
 
-        story_count = len(dataset.data.index)
-        window.statusBar().showMessage(
-            f"Loaded {dataset.meta.display_name} for {story_count} stories"
-        )
-
     except Exception as exc:
         area.maxmin_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading Max/Min results: {str(exc)}")
+        area.show_message(f"Error loading Max/Min results: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")
 
 
@@ -174,18 +120,13 @@ def load_element_maxmin_dataset(
         if not dataset or dataset.data.empty:
             area.maxmin_widget.clear_data()
             area.content_title.setText("Element Max/Min Results")
-            window.statusBar().showMessage("No element max/min data available")
+            area.show_message("No element max/min data available")
             return
 
         area.maxmin_widget.load_dataset(dataset)
         area.content_title.setText(f"{dataset.meta.display_name}")
 
-        story_count = len(dataset.data.index)
-        window.statusBar().showMessage(
-            f"Loaded {dataset.meta.display_name} for {story_count} stories"
-        )
-
     except Exception as exc:
         area.maxmin_widget.clear_data()
-        window.statusBar().showMessage(f"Error loading element Max/Min results: {str(exc)}")
+        area.show_message(f"Error loading element Max/Min results: {str(exc)}", error=True)
         log_exception(exc, "Error loading data")

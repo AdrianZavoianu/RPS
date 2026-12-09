@@ -39,18 +39,18 @@ class PushoverJointParser(BasePushoverParser):
 
     def _parse_direction(self, direction: str) -> PushoverJointResults:
         results = PushoverJointResults(direction=direction)
-
         for attr, column in (
             ("displacements_ux", "Ux"),
             ("displacements_uy", "Uy"),
             ("displacements_uz", "Uz"),
         ):
-            try:
-                setattr(results, attr, self._extract_joint_displacements(direction, column))
-            except Exception as e:
-                logger.warning(f"Failed to extract {column} displacements for {direction}: {e}")
-                setattr(results, attr, None)
-
+            setattr(
+                results,
+                attr,
+                self._extract_if_present(
+                    self.PRIMARY_SHEET, self._extract_joint_displacements, direction, column
+                ),
+            )
         return results
 
     def _filter_direction_pattern(self, df: pd.DataFrame, direction: str) -> pd.DataFrame:
@@ -116,22 +116,3 @@ class PushoverJointParser(BasePushoverParser):
         df = self._read_sheet(self.PRIMARY_SHEET)
         cases = self._filter_direction_pattern(df, direction.upper())["Output Case"].unique()
         return sorted(cases.tolist())
-
-    def get_joints(self) -> List[str]:
-        """Get list of all unique joints in the file.
-
-        Returns:
-            List of unique joint identifiers (Story-Label-UniqueName)
-        """
-        df = self._read_sheet(self.PRIMARY_SHEET)
-
-        joints = (
-            df.apply(
-                lambda row: f"{row['Story']}-{row['Label']}-{int(float(row['Unique Name']))}",
-                axis=1,
-            )
-            .unique()
-            .tolist()
-        )
-
-        return sorted(joints)

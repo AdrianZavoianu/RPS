@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from .excel_parser import ExcelParser
-from .data_deleter import TASK_CACHE_RESULT_TYPES
+from .import_tasks import TASK_CACHE_RESULT_TYPES
 
 
 @dataclass
@@ -259,91 +259,6 @@ def detect_conflicts(
     return conflicts
 
 
-def determine_allowed_load_cases(
-    file_name: str,
-    file_sheets: Dict[str, List[str]],
-    selected_load_cases: Set[str],
-    resolution: Dict[str, Dict[str, Optional[str]]],
-    already_imported: Dict[str, Set[str]],
-) -> Tuple[Set[str], Dict[str, List[str]]]:
-    """Decide which load cases can be imported for a single file."""
-    allowed: Set[str] = set()
-    skipped_by_sheet: Dict[str, List[str]] = defaultdict(list)
-
-    for sheet_name, load_cases in file_sheets.items():
-        sheet_resolution = resolution.get(sheet_name, {})
-        for load_case in load_cases:
-            if load_case not in selected_load_cases:
-                continue
-
-            if load_case in sheet_resolution:
-                winner = sheet_resolution[load_case]
-                if winner is None:
-                    skipped_by_sheet[sheet_name].append(f"{load_case} (user skipped)")
-                    continue
-                elif winner != file_name:
-                    skipped_by_sheet[sheet_name].append(f"{load_case} (using {winner})")
-                    continue
-
-            if load_case in already_imported.get(sheet_name, set()):
-                skipped_by_sheet[sheet_name].append(f"{load_case} (already imported)")
-                continue
-
-            allowed.add(load_case)
-
-    return allowed, dict(skipped_by_sheet)
-
-
-def get_existing_load_cases_for_result_set(
-    session,
-    project_id: int,
-    result_set_id: int,
-) -> Set[str]:
-    """Query distinct load case names that already have data in any cache table for the given result set.
-
-    We query the cache tables since they denormalize data and represent the fully built
-    result set state.
-    """
-    from database.models.cache import GlobalResultsCache, ElementResultsCache, JointResultsCache
-
-    existing_load_cases = set()
-
-    # Check global cache (Drifts, Accelerations, Forces, Displacements)
-    global_entries = (
-        session.query(GlobalResultsCache.results_matrix)
-        .filter(GlobalResultsCache.project_id == project_id)
-        .filter(GlobalResultsCache.result_set_id == result_set_id)
-        .all()
-    )
-    for (matrix,) in global_entries:
-        if isinstance(matrix, dict):
-            existing_load_cases.update(matrix.keys())
-
-    # Check element cache (WallShears, ColumnShears, ColumnAxials, BraceAxials, Rotations)
-    element_entries = (
-        session.query(ElementResultsCache.results_matrix)
-        .filter(ElementResultsCache.project_id == project_id)
-        .filter(ElementResultsCache.result_set_id == result_set_id)
-        .all()
-    )
-    for (matrix,) in element_entries:
-        if isinstance(matrix, dict):
-            existing_load_cases.update(matrix.keys())
-
-    # Check joint cache (SoilPressures)
-    joint_entries = (
-        session.query(JointResultsCache.results_matrix)
-        .filter(JointResultsCache.project_id == project_id)
-        .filter(JointResultsCache.result_set_id == result_set_id)
-        .all()
-    )
-    for (matrix,) in joint_entries:
-        if isinstance(matrix, dict):
-            existing_load_cases.update(matrix.keys())
-
-    return existing_load_cases
-
-
 def get_existing_load_cases_by_task_for_result_set(
     session,
     project_id: int,
@@ -365,24 +280,35 @@ def get_existing_load_cases_by_task_for_result_set(
         task_label: set() for task_label in TASK_CACHE_RESULT_TYPES
     }
 
+    # Global (story) cache keys are f"{load_case}_{direction}" (cache_builder); direction
+    # tokens hold no underscore, so the last one splits them. Element and joint keys are names.
     cache_queries = [
-        session.query(GlobalResultsCache.result_type, GlobalResultsCache.results_matrix)
-        .filter(GlobalResultsCache.project_id == project_id)
-        .filter(GlobalResultsCache.result_set_id == result_set_id),
-        session.query(ElementResultsCache.result_type, ElementResultsCache.results_matrix)
-        .filter(ElementResultsCache.project_id == project_id)
-        .filter(ElementResultsCache.result_set_id == result_set_id),
-        session.query(JointResultsCache.result_type, JointResultsCache.results_matrix)
-        .filter(JointResultsCache.project_id == project_id)
-        .filter(JointResultsCache.result_set_id == result_set_id),
+        (
+            session.query(GlobalResultsCache.result_type, GlobalResultsCache.results_matrix)
+            .filter(GlobalResultsCache.project_id == project_id)
+            .filter(GlobalResultsCache.result_set_id == result_set_id),
+            lambda key: key.rsplit("_", 1)[0],
+        ),
+        (
+            session.query(ElementResultsCache.result_type, ElementResultsCache.results_matrix)
+            .filter(ElementResultsCache.project_id == project_id)
+            .filter(ElementResultsCache.result_set_id == result_set_id),
+            lambda key: key,
+        ),
+        (
+            session.query(JointResultsCache.result_type, JointResultsCache.results_matrix)
+            .filter(JointResultsCache.project_id == project_id)
+            .filter(JointResultsCache.result_set_id == result_set_id),
+            lambda key: key,
+        ),
     ]
 
-    for query in cache_queries:
+    for query, load_case_of in cache_queries:
         for result_type, matrix in query.all():
             task_label = result_type_to_task.get(result_type)
             if not task_label or not isinstance(matrix, dict):
                 continue
-            existing_by_task[task_label].update(matrix.keys())
+            existing_by_task[task_label].update(load_case_of(key) for key in matrix)
 
     return existing_by_task
 
@@ -436,10 +362,7 @@ def detect_existing_result_set_conflicts(
                 task_available = task_sheets_available(
                     task, lambda sheet_name: sheet_name in available_sheets
                 )
-                if (
-                    task.label == "Vertical Displacements"
-                    and "Vertical Displacements" in available_sheets
-                ):
+                if task.load_case_sheet and task.load_case_sheet in available_sheets:
                     task_available = True
                 if not task_available:
                     continue
@@ -447,8 +370,8 @@ def detect_existing_result_set_conflicts(
                 task_cases: Set[str] = set()
                 for sheet_name in task.sheets:
                     task_cases.update(file_sheets.get(sheet_name, []))
-                if task.label == "Vertical Displacements":
-                    task_cases.update(file_sheets.get("Vertical Displacements", []))
+                if task.load_case_sheet:
+                    task_cases.update(file_sheets.get(task.load_case_sheet, []))
 
                 for load_case in (
                     selected_load_cases & task_cases & existing_by_task.get(task.label, set())

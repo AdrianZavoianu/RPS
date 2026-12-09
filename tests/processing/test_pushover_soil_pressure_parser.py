@@ -46,7 +46,6 @@ def test_missing_soil_pressures_sheet_returns_empty_directions():
         parser = PushoverSoilPressureParser(Path("other.xlsx"))
     assert parser.get_available_directions() == []
     assert parser.get_output_cases("X") == []
-    assert parser.get_foundation_elements() == []
 
 
 def test_available_directions_detects_x_and_y():

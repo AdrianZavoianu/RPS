@@ -454,7 +454,7 @@ def test_no_displacements_or_manual_list_resolves_no_joints(workbook_parser):
 
 
 def test_prescan_detects_without_fou_and_reads_uppercase_manual_only_file(tmp_path):
-    from processing.folder_importer import TARGET_SHEETS
+    from processing.import_tasks import TARGET_SHEETS
     from processing.import_preparation import ImportPreparationService
 
     detected = _write_foundation_workbook(tmp_path / "detected.xlsx")
@@ -474,16 +474,17 @@ def test_prescan_detects_without_fou_and_reads_uppercase_manual_only_file(tmp_pa
 def test_folder_imports_vertical_displacements_when_only_requested_type(tmp_path, in_memory_engine):
     from sqlalchemy.orm import sessionmaker
     from database.models import VerticalDisplacement
-    from processing.folder_importer import FolderImporter
+    from processing.folder_importer import EnhancedFolderImporter
 
     _write_foundation_workbook(tmp_path / "foundation.xlsx")
     sessions = sessionmaker(bind=in_memory_engine)
-    importer = FolderImporter(
+    importer = EnhancedFolderImporter(
         folder_path=str(tmp_path),
         project_name="Foundation",
         result_set_name="DES",
         result_types=["Vertical Displacements"],
         session_factory=sessions,
+        selected_load_cases={"EQ_X"},
     )
     stats = importer.import_all()
     assert stats["errors"] == []
@@ -507,19 +508,19 @@ def test_selective_import_resolves_foundation_joints_and_imports_once(
 ):
     from sqlalchemy.orm import sessionmaker
     from database.models import VerticalDisplacement
-    from processing.selective_data_importer import SelectiveDataImporter
+    from processing.data_importer import DataImporter
 
     path = _write_foundation_workbook(
         tmp_path / "foundation.xlsx", fou_rows=manual, fou_sheet="FOU"
     )
     sessions = sessionmaker(bind=in_memory_engine)
-    importer = SelectiveDataImporter(
+    importer = DataImporter(
         file_path=str(path),
         project_name="Foundation",
         result_set_name="DES",
         result_types=["Vertical Displacements"],
         session_factory=sessions,
-        allowed_load_cases={"EQ_X"},
+        allowed_load_cases_by_task={"Vertical Displacements": {"EQ_X"}},
         foundation_joints=shared,
         generate_cache=False,
     )
@@ -533,6 +534,33 @@ def test_selective_import_resolves_foundation_joints_and_imports_once(
             assert {row.unique_name for row in rows} == expected
     finally:
         importer.parser.close()
+
+
+def test_reimporting_vertical_displacements_replaces_the_load_case(tmp_path, in_memory_engine):
+    """Like soil pressures and the joint tables, a re-imported load case replaces its rows."""
+    from sqlalchemy.orm import sessionmaker
+    from database.models import VerticalDisplacement
+    from processing.data_importer import DataImporter
+
+    path = _write_foundation_workbook(tmp_path / "foundation.xlsx")
+    sessions = sessionmaker(bind=in_memory_engine)
+    for _ in range(2):
+        importer = DataImporter(
+            file_path=str(path),
+            project_name="Foundation",
+            result_set_name="DES",
+            result_types=["Vertical Displacements"],
+            session_factory=sessions,
+            allowed_load_cases_by_task={"Vertical Displacements": {"EQ_X"}},
+            generate_cache=False,
+        )
+        try:
+            assert importer.import_all()["errors"] == []
+        finally:
+            importer.parser.close()
+
+    with sessions() as session:
+        assert session.query(VerticalDisplacement).count() == 1
 
 
 def test_pushover_imports_detected_joints_without_fou(
