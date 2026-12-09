@@ -20,6 +20,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import pyqtSignal
 
+from gui.dialogs.import_.close_guard import CloseGuard
 from gui.design_tokens import FormStyles
 from gui.ui_helpers import create_styled_button
 from gui.components.load_case_checklist import LoadCaseChecklist
@@ -31,11 +32,13 @@ from gui.dialogs.import_.time_history_import_workers import (
 )
 
 
-class TimeHistoryImportDialog(QDialog):
+class TimeHistoryImportDialog(CloseGuard, QDialog):
     """Dialog for importing time history (time series) data from a folder of Excel files.
 
     Thread Safety: Uses session_factory to create thread-safe sessions in worker threads.
     """
+
+    worker_attributes = ("prescan_worker", "worker")
 
     import_completed = pyqtSignal(int)  # Emit count when import succeeds
 

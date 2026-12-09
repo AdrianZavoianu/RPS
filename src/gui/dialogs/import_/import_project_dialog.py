@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import QThread, pyqtSignal
 
+from gui.dialogs.import_.close_guard import CloseGuard
 from gui.ui_helpers import create_styled_button, create_styled_label
 from gui.design_tokens import FormStyles
 from gui.styles import COLORS
@@ -49,8 +50,10 @@ class ImportProjectWorker(QThread):
         self.progress.emit(message, current, total)
 
 
-class ImportProjectDialog(QDialog):
+class ImportProjectDialog(CloseGuard, QDialog):
     """Dialog for importing complete projects from Excel files."""
+
+    worker_attributes = ("worker",)
 
     def __init__(self, excel_path: Path, parent=None):
         super().__init__(parent)

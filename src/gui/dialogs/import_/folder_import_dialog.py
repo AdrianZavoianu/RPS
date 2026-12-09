@@ -23,6 +23,7 @@ from PyQt6.QtWidgets import (
     QButtonGroup,
 )
 
+from gui.dialogs.import_.close_guard import CloseGuard
 from gui.styles import COLORS
 from gui.design_tokens import FormStyles
 from gui.ui_helpers import create_styled_button
@@ -43,8 +44,10 @@ EXCEL_PATTERNS: Sequence[str] = ("*.xlsx", "*.xls")
 logger = logging.getLogger(__name__)
 
 
-class FolderImportDialog(QDialog):
+class FolderImportDialog(CloseGuard, QDialog):
     """Dialog for batch importing Excel files from a folder."""
+
+    worker_attributes = ("scan_worker", "import_worker")
 
     def __init__(
         self,

@@ -26,6 +26,7 @@ from PyQt6.QtWidgets import (
 
 from utils.error_handling import format_failures
 
+from gui.dialogs.import_.close_guard import CloseGuard
 from gui.styles import COLORS
 from gui.icons.qss import qss_icon_url
 from gui.design_tokens import FormStyles
@@ -37,13 +38,15 @@ from gui.dialogs.import_.pushover_global_import_workers import (
 )
 
 
-class PushoverGlobalImportDialog(QDialog):
+class PushoverGlobalImportDialog(CloseGuard, QDialog):
     """Dialog for importing pushover global results from a folder.
 
     Follows the same design pattern as NLTHA folder import dialog.
 
     Thread Safety: Uses session_factory to create thread-safe sessions in worker threads.
     """
+
+    worker_attributes = ("scan_worker", "import_worker")
 
     import_completed = pyqtSignal(dict)  # stats dictionary
 
