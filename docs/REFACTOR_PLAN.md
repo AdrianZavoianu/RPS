@@ -852,4 +852,46 @@ flags, expansion, icon and the signals each click emits).
   alphabetically. Worker, export package and `data_access.py`: 2,406 → 1,900 lines.
 - Gate at `9e2b6eb`: pytest 1,252 passed (860 + 392), 0 failed; flake8 0; black clean; strict
   layering audit clean.
-
+- **R19** (`b70421a..4b8b5ed`), ten commits, each family characterised first:
+  - Comparison builders (`b70421a`, `eefdbb9`): one `_compare()` loop behind the three
+    `build_*_comparison` wrappers (682 → 418 lines). The test covers a missing set id, a set
+    with no data and a set missing the metric or joint. Visible change: a set that fails
+    part-way no longer contributes the rows it read before failing. Real data: the Typical
+    NLTHA comparisons are identical before and after (`..\RPS_Data\refactor-general\r19-cmp-*.json`).
+  - Loader families (`34f7acc`, `616b149`): `tests/gui/test_view_routes.py` pins what 85 tree
+    selections show; then `POINT_VIEWS`, `COMPARISON_POINT_VIEWS` and `JOINT_VIEWS` with one
+    loader each, and `view_loaders.SELECTION_VIEWS` replaces the event handler's if-chain
+    (loaders, `view_loaders.py` and `event_handlers.py`: 1,788 → 1,057 lines). Visible changes:
+    error messages name the view ("Error loading all quad rotations: …"), the empty quad
+    comparison is titled "All Quad Rotations Comparison", and the "> " title prefix is gone.
+  - Import dialogs (`2bc0ec3`, `d5c3711`): `gui/components/load_case_checklist.py` replaces the
+    four checklists, and the pushover-global and time-history dialogs no longer paint checkmark
+    PNGs into `%TEMP%` (checkboxes use `FormStyles.checkbox()`). `CloseGuard` keeps all five
+    import dialogs open while their scan or import worker runs ("Still working"). Dialogs plus
+    checklist: 3,647 → 3,379 lines.
+  - Scatter widgets (`faf22a0`, `86a06cb`): each part existed twice, not three or four times (the
+    legend card three times, counting the averaged comparison plot).
+    `gui/components/scatter_parts.py` holds `HoverCrosshair`, `ResultSetLegend`, the scatter
+    palette and `joint_value_label()` (widgets plus parts: 2,108 → 1,932 lines). Visible changes:
+    the joint comparison legend uses the square swatch and type of the others; an unknown joint
+    type raises instead of labelling the axis "Value". The scatter palette (orange first) still
+    differs from the line comparisons' (blue first): left to the owner, marked `TODO`.
+  - Moves (`e8d4701`, `4b8b5ed`): `services/result_service/transformers.py` and
+    `database/repositories/time_series.py`; `services` no longer imports `processing`. The
+    pushover importers use `Session.get`. No behaviour change.
+  - In all: `src` 2,416 lines removed, 988 added; tests 1,232 added, 102 removed.
+- Gate at `4b8b5ed`: pytest 1,374 passed (865 + 509), 0 failed, 0 skipped; flake8 0; black clean;
+  strict layering audit clean, with no services→processing edge left.
+- **R20** landed in S1 (`387e5e4`): `alembic` is a dev package and `RPS.spec` bundles neither
+  the folder nor its imports. `docs/DEPLOYMENT.md` still listed them in the bundle; corrected
+  with R21. Not verified: no frozen build was made on this branch (§4's frozen-build smoke).
+- **R21**: `ARCHITECTURE.md` now states the GUI-worker rule (§1), 32 per-project tables (§2),
+  transformers as display-time code with the generic registry (§4, §5, §11), import without
+  transformers (§6), the shared scatter and import-dialog parts (§8), `SELECTION_VIEWS` for new
+  views (§11), current test counts (§10) and the provider cache size (§12); "element results
+  limited to piers" is gone from §13. `CLAUDE.md` gets the build script and the table count with
+  the two hinge tables; `dev_watch.py` (deleted in `98b712c`) leaves `CLAUDE.md`, `AGENTS.md`,
+  `README.md` and `CONTRIBUTING.md`. `docs/DEPLOYMENT.md`: no alembic in the bundle,
+  `pyproject.toml` beside `RPS.exe`, the icon is set, and the data folder is next to `RPS.exe`
+  (`config/runtime_paths.py`), not `%APPDATA%`. The audit's §8 step 4 item did not hold
+  (`dataset_loaders.py` exists and holds the wrappers it names) and was dropped.
