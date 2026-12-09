@@ -46,7 +46,7 @@ RESULT_CONFIGS['NewType'] = ResultTypeConfig(
     color_scheme='blue_orange', decimal_places=2
 )
 
-# processing/result_transformers.py
+# services/result_service/transformers.py
 TRANSFORMERS['NewType'] = NewTypeTransformer()
 ```
 
@@ -83,12 +83,12 @@ class MyRepository(BaseRepository[MyModel]):
 - `database/repositories/` - Domain repositories (project, story, element, cache, etc.)
 - `database/repositories/base.py` - Generic CRUD operations (BaseRepository)
 - `services/result_service/` - Data retrieval layer (service.py, providers.py, dataset_builder.py)
+- `services/result_service/transformers.py` - Display-time data transformation
 
 ### Import System
 - `processing/import_preparation.py` - Prescan service with parallel scanning
 - `processing/folder_importer.py` - Main import with conflict resolution
 - `processing/excel_parser.py` - Excel sheet parsing
-- `processing/result_transformers.py` - Data transformation
 
 ### UI
 - `gui/project_detail/` - Project detail window (window.py, view_loaders.py, event_handlers.py, content.py)

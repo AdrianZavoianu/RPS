@@ -137,7 +137,7 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 
 ### Configuration and extensibility
 - Define result types in `config/result_config.py`.
-- Register transformers in `processing/result_transformers.py`.
+- Register transformers in `services/result_service/transformers.py`.
 - Provide extension points for new result types, import sources, and UI views.
 
 ## Non-functional requirements

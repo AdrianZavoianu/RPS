@@ -589,7 +589,7 @@ class DataAccessService:
         Returns:
             Dict mapping result_set_id to list of load case names
         """
-        from processing.time_history_importer import TimeSeriesRepository
+        from database.repositories import TimeSeriesRepository
 
         with self._session_scope() as session:
             repo = TimeSeriesRepository(session)
@@ -604,7 +604,7 @@ class DataAccessService:
         direction: str,
     ) -> List[object]:
         """Get raw time series entries for plotting (short-lived session)."""
-        from processing.time_history_importer import TimeSeriesRepository
+        from database.repositories import TimeSeriesRepository
 
         with self._session_scope() as session:
             repo = TimeSeriesRepository(session)

@@ -3,7 +3,7 @@
 import pytest
 import pandas as pd
 
-from processing.result_transformers import (
+from services.result_service.transformers import (
     GenericResultTransformer,
     QuadRotationTransformer,
     BeamRotationTransformer,

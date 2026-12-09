@@ -5,7 +5,7 @@ from typing import Iterable, List, Optional
 import pandas as pd
 
 from config.result_config import get_config
-from processing.result_transformers import get_transformer
+from .transformers import get_transformer
 
 from .metadata import build_display_label
 from .models import ResultDataset, ResultDatasetMeta

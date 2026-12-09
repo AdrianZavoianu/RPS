@@ -208,7 +208,7 @@ RESULT_CONFIGS = {
 
 **Adding new type**:
 1. Add config to `RESULT_CONFIGS`
-2. Create transformer in `processing/result_transformers.py`
+2. Create transformer in `services/result_service/transformers.py`
 3. Register in `TRANSFORMERS` dict
 
 **Color Schemes** (`utils/color_utils.py`):
