@@ -33,14 +33,14 @@ class _StubDataService:
             found.update(source.get(result_set_id, set()))
         return sorted(found)
 
-    def get_available_global_types(self, result_set_ids):
-        return self._collect(self._global, result_set_ids)
+    def get_available_types(self, result_set_ids):
+        from services.data_access import AvailableResultTypes
 
-    def get_available_element_types(self, result_set_ids):
-        return self._collect(self._element, result_set_ids)
-
-    def get_available_joint_types(self, result_set_ids):
-        return self._collect(self._joint, result_set_ids)
+        return AvailableResultTypes(
+            global_types=self._collect(self._global, result_set_ids),
+            element_types=self._collect(self._element, result_set_ids),
+            joint_types=self._collect(self._joint, result_set_ids),
+        )
 
 
 @pytest.fixture

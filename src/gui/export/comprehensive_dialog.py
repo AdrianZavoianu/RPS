@@ -382,7 +382,7 @@ class ComprehensiveExportDialog(QDialog):
                 # Use DataAccessService to get full type names
                 result_set_ids = [rs_id for rs_id, _ in self.available_result_sets]
                 data_service = DataAccessService(self.context.session)
-                element_full_types = data_service.get_available_element_types(result_set_ids)
+                element_full_types = data_service.get_available_types(result_set_ids).element_types
 
                 # Find all variants of this base type
                 for full_type in element_full_types:
@@ -393,7 +393,7 @@ class ComprehensiveExportDialog(QDialog):
                 # Use DataAccessService to get full type names
                 result_set_ids = [rs_id for rs_id, _ in self.available_result_sets]
                 data_service = DataAccessService(self.context.session)
-                joint_full_types = data_service.get_available_joint_types(result_set_ids)
+                joint_full_types = data_service.get_available_types(result_set_ids).joint_types
 
                 # Find all variants of this base type
                 for full_type in joint_full_types:

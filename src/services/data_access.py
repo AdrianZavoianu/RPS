@@ -48,6 +48,15 @@ logger = logging.getLogger(__name__)
 # =============================================================================
 
 
+@dataclass(frozen=True)
+class AvailableResultTypes:
+    """Distinct cache result types held by some result sets, in the order the database gives."""
+
+    global_types: List[str]  # base names: "Drifts", "Forces", ...
+    element_types: List[str]  # full keys: "WallShears_V2", "BeamRotations_R3Plastic", ...
+    joint_types: List[str]  # full keys: "SoilPressures_Min", "JointDrifts_X", ...
+
+
 @dataclass
 class ResultSetInfo:
     """Lightweight result set information for UI."""
@@ -622,65 +631,25 @@ class DataAccessService:
         with self._session_scope() as session:
             return CacheRepository(session).get_distinct_load_cases(project_id, result_set_id)
 
-    def get_available_global_types(self, result_set_ids: List[int]) -> List[str]:
-        """Get distinct global result types available in the cache.
-
-        Args:
-            result_set_ids: List of result set IDs to query
-
-        Returns:
-            List of distinct result type strings
-        """
-        from database.models import GlobalResultsCache
+    def get_available_types(self, result_set_ids: List[int]) -> AvailableResultTypes:
+        """The global, element and joint cache result types any of the result sets holds."""
+        from database.models import ElementResultsCache, GlobalResultsCache, JointResultsCache
 
         with self._session_scope() as session:
-            types = (
-                session.query(GlobalResultsCache.result_type)
-                .filter(GlobalResultsCache.result_set_id.in_(result_set_ids))
-                .distinct()
-                .all()
+
+            def distinct(model) -> List[str]:
+                rows = (
+                    session.query(model.result_type)
+                    .filter(model.result_set_id.in_(result_set_ids))
+                    .distinct()
+                )
+                return [result_type for (result_type,) in rows]
+
+            return AvailableResultTypes(
+                global_types=distinct(GlobalResultsCache),
+                element_types=distinct(ElementResultsCache),
+                joint_types=distinct(JointResultsCache),
             )
-            return [t[0] for t in types]
-
-    def get_available_element_types(self, result_set_ids: List[int]) -> List[str]:
-        """Get distinct element result types available in the cache.
-
-        Args:
-            result_set_ids: List of result set IDs to query
-
-        Returns:
-            List of distinct result type strings
-        """
-        from database.models import ElementResultsCache
-
-        with self._session_scope() as session:
-            types = (
-                session.query(ElementResultsCache.result_type)
-                .filter(ElementResultsCache.result_set_id.in_(result_set_ids))
-                .distinct()
-                .all()
-            )
-            return [t[0] for t in types]
-
-    def get_available_joint_types(self, result_set_ids: List[int]) -> List[str]:
-        """Get distinct joint result types available in the cache.
-
-        Args:
-            result_set_ids: List of result set IDs to query
-
-        Returns:
-            List of distinct result type strings
-        """
-        from database.models import JointResultsCache
-
-        with self._session_scope() as session:
-            types = (
-                session.query(JointResultsCache.result_type)
-                .filter(JointResultsCache.result_set_id.in_(result_set_ids))
-                .distinct()
-                .all()
-            )
-            return [t[0] for t in types]
 
     def has_time_series(self, result_set_id: int) -> bool:
         """Check if a result set has time series data.
@@ -738,43 +707,3 @@ class DataAccessService:
                 .all()
             )
             return list(results)
-
-    def get_available_element_types_for_result_set(self, result_set_id: int) -> List[str]:
-        """Get distinct element result types for a single result set.
-
-        Args:
-            result_set_id: Result set ID
-
-        Returns:
-            List of distinct result type strings
-        """
-        from database.models import ElementResultsCache
-
-        with self._session_scope() as session:
-            types = (
-                session.query(ElementResultsCache.result_type)
-                .filter(ElementResultsCache.result_set_id == result_set_id)
-                .distinct()
-                .all()
-            )
-            return [t[0] for t in types]
-
-    def get_available_joint_types_for_result_set(self, result_set_id: int) -> List[str]:
-        """Get distinct joint result types for a single result set.
-
-        Args:
-            result_set_id: Result set ID
-
-        Returns:
-            List of distinct result type strings
-        """
-        from database.models import JointResultsCache
-
-        with self._session_scope() as session:
-            types = (
-                session.query(JointResultsCache.result_type)
-                .filter(JointResultsCache.result_set_id == result_set_id)
-                .distinct()
-                .all()
-            )
-            return [t[0] for t in types]

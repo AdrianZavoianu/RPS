@@ -174,7 +174,9 @@ def test_report_tree_offers_only_joint_types_it_can_load(qt_app):
         "JointAccelerations_Y",
         "JointDisplacements_X",
     ]
-    data_service = SimpleNamespace(get_available_joint_types_for_result_set=lambda rs: stored)
+    data_service = SimpleNamespace(
+        get_available_types=lambda ids: SimpleNamespace(joint_types=stored)
+    )
 
     offered = ReportCheckboxTree._get_available_joint_types(None, 1, data_service)
 

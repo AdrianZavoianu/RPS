@@ -8,7 +8,9 @@ import pandas as pd
 from sqlalchemy.orm import Session
 from types import SimpleNamespace
 from database.repositories import ProjectRepository, ResultSetRepository
-from database.models import GlobalResultsCache, ElementResultsCache, JointResultsCache, PushoverCase
+from database.models import JointResultsCache, PushoverCase
+from services.data_access import DataAccessService
+
 from .utils import unique_excel_sheet_name
 
 
@@ -356,31 +358,10 @@ class ExportDiscoveryService:
     def discover_result_types(self, result_set_ids: List[int], analysis_context: str):
         session = self.session_factory()
         try:
-            global_types = set(
-                rt
-                for (rt,) in session.query(GlobalResultsCache.result_type)
-                .filter(GlobalResultsCache.result_set_id.in_(result_set_ids))
-                .distinct()
-                .all()
-            )
-
-            element_types_raw = set(
-                rt
-                for (rt,) in session.query(ElementResultsCache.result_type)
-                .filter(ElementResultsCache.result_set_id.in_(result_set_ids))
-                .distinct()
-                .all()
-            )
-            element_types = {rt.split("_")[0] for rt in element_types_raw}
-
-            joint_types_raw = set(
-                rt
-                for (rt,) in session.query(JointResultsCache.result_type)
-                .filter(JointResultsCache.result_set_id.in_(result_set_ids))
-                .distinct()
-                .all()
-            )
-            joint_types = {rt.split("_")[0] for rt in joint_types_raw}
+            available = DataAccessService(self.session_factory).get_available_types(result_set_ids)
+            global_types = set(available.global_types)
+            element_types = {rt.split("_")[0] for rt in available.element_types}
+            joint_types = {rt.split("_")[0] for rt in available.joint_types}
 
             if analysis_context == "Pushover":
                 # If pushover cases exist, add Curves to global types

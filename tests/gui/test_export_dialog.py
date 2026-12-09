@@ -183,18 +183,21 @@ class TestExportDialogs:
             def __init__(self, session):
                 pass
 
-            def get_available_element_types(self, result_set_ids):
-                return ["WallShearHinges_Displacement"]
+            def get_available_types(self, result_set_ids):
+                from services.data_access import AvailableResultTypes
 
-            def get_available_joint_types(self, result_set_ids):
-                return [
-                    "JointReactions_Max",
-                    "JointReactions_Min",
-                    "JointDrifts_X",
-                    "JointDrifts_Y",
-                    "JointAccelerations_X",
-                    "JointAccelerations_Y",
-                ]
+                return AvailableResultTypes(
+                    global_types=[],
+                    element_types=["WallShearHinges_Displacement"],
+                    joint_types=[
+                        "JointReactions_Max",
+                        "JointReactions_Min",
+                        "JointDrifts_X",
+                        "JointDrifts_Y",
+                        "JointAccelerations_X",
+                        "JointAccelerations_Y",
+                    ],
+                )
 
         monkeypatch.setattr(comprehensive_dialog, "DataAccessService", DataServiceStub)
         dialog = comprehensive_dialog.ComprehensiveExportDialog(

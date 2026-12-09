@@ -99,16 +99,14 @@ def get_available_result_types(window, result_sets):
     for result_set in result_sets:
         types_for_set = set()
 
-        global_types = data_service.get_available_global_types([result_set.id])
-        types_for_set.update(global_types)
+        available = data_service.get_available_types([result_set.id])
+        types_for_set.update(available.global_types)
 
-        element_types = data_service.get_available_element_types([result_set.id])
-        for result_type in element_types:
+        for result_type in available.element_types:
             base_type = result_type.split("_")[0]
             types_for_set.add(base_type)
 
-        joint_types = data_service.get_available_joint_types([result_set.id])
-        for result_type in joint_types:
+        for result_type in available.joint_types:
             types_for_set.add(result_type)
             base_type = result_type.split("_")[0]
             types_for_set.add(base_type)

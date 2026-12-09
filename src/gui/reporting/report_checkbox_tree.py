@@ -312,7 +312,7 @@ class ReportCheckboxTree(QTreeWidget):
 
         Returns list of available element result types (e.g., BeamRotations, ColumnRotations).
         """
-        types = data_service.get_available_element_types_for_result_set(result_set_id)
+        types = data_service.get_available_types([result_set_id]).element_types
 
         available = []
         for result_type in types:
@@ -348,7 +348,7 @@ class ReportCheckboxTree(QTreeWidget):
 
         Returns list of available joint result types (e.g., SoilPressures_Min).
         """
-        types = data_service.get_available_joint_types_for_result_set(result_set_id)
+        types = data_service.get_available_types([result_set_id]).joint_types
 
         available = []
         for result_type in types:
