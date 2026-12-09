@@ -6,7 +6,6 @@ import logging
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Set
 
-from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
@@ -17,11 +16,8 @@ from PyQt6.QtWidgets import (
     QListWidget,
     QLineEdit,
     QProgressBar,
-    QScrollArea,
     QTextEdit,
     QVBoxLayout,
-    QWidget,
-    QCheckBox,
     QComboBox,
     QRadioButton,
     QButtonGroup,
@@ -30,6 +26,7 @@ from PyQt6.QtWidgets import (
 from gui.styles import COLORS
 from gui.design_tokens import FormStyles
 from gui.ui_helpers import create_styled_button
+from gui.components.load_case_checklist import LoadCaseChecklist
 from processing.import_preparation import PrescanResult
 from services.project_service import (
     ProjectContext,
@@ -200,55 +197,13 @@ class FolderImportDialog(QDialog):
         loadcases_layout = QVBoxLayout(loadcases_group)
         loadcases_layout.setContentsMargins(0, 4, 0, 0)
 
-        # Quick actions at top
-        lc_actions_layout = QHBoxLayout()
-        self.select_all_lc_btn = create_styled_button("All", "secondary", "sm")
-        self.select_all_lc_btn.clicked.connect(self._select_all_load_cases)
-        self.select_all_lc_btn.setEnabled(False)
-        lc_actions_layout.addWidget(self.select_all_lc_btn)
-
-        self.select_none_lc_btn = create_styled_button("None", "secondary", "sm")
-        self.select_none_lc_btn.clicked.connect(self._select_none_load_cases)
-        self.select_none_lc_btn.setEnabled(False)
-        lc_actions_layout.addWidget(self.select_none_lc_btn)
-
-        lc_actions_layout.addStretch()
-        loadcases_layout.addLayout(lc_actions_layout)
-
-        # Scrollable load case list
-        self.load_case_scroll = QScrollArea()
-        self.load_case_scroll.setWidgetResizable(True)
-        self.load_case_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.load_case_scroll.setStyleSheet(f"""
-            QScrollArea {{
-                border: 1px solid {COLORS['border']};
-                border-radius: 4px;
-                background-color: {COLORS['background']};
-            }}
-        """)
-
-        # Container for load case checkboxes
-        self.load_case_container = QWidget()
-        self.load_case_layout = QVBoxLayout(self.load_case_container)
-        self.load_case_layout.setContentsMargins(0, 0, 0, 0)
-        self.load_case_layout.setSpacing(0)
-
-        self.load_case_placeholder = QLabel("No load cases detected.\nSelect files to scan.")
-
-        self.load_case_placeholder.setWordWrap(True)
-        self.load_case_placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.load_case_placeholder.setStyleSheet(f"color: {COLORS['muted']}; padding: 20px;")
-        self.load_case_layout.addWidget(self.load_case_placeholder)
-        self.load_case_layout.addStretch()
-
-        self.load_case_scroll.setWidget(self.load_case_container)
-        loadcases_layout.addWidget(self.load_case_scroll)
+        self.load_case_list = LoadCaseChecklist("No load cases detected.\nSelect files to scan.")
+        self.load_case_list.changed.connect(self.update_import_button)
+        loadcases_layout.addWidget(self.load_case_list)
 
         # Load cases - Keep at 3, multiply by 10 for precision (30)
         data_row.addWidget(loadcases_group, stretch=30)
 
-        # Track load case checkboxes
-        self.load_case_checkboxes = {}  # load_case_name → QCheckBox
         self.load_case_sources = {}  # load_case_name → [(file, sheet), ...]
         self.all_load_cases = set()
 
@@ -503,7 +458,7 @@ class FolderImportDialog(QDialog):
                 self.log_output.append(f"  ... and {len(multi_source_lcs) - 5} more")
 
         # Populate UI
-        self._populate_load_case_list(sorted(all_load_cases))
+        self.load_case_list.set_load_cases(sorted(all_load_cases))
 
         self.log_output.append(f"- Found {len(all_load_cases)} unique load case(s)")
         self._set_scan_controls_enabled(True)
@@ -521,75 +476,17 @@ class FolderImportDialog(QDialog):
     def _set_scan_controls_enabled(self, enabled: bool) -> None:
         """Enable/disable controls during scan."""
         self.browse_btn.setEnabled(enabled)
-        self.select_all_lc_btn.setEnabled(enabled and bool(self.load_case_checkboxes))
-        self.select_none_lc_btn.setEnabled(enabled and bool(self.load_case_checkboxes))
+        self.load_case_list.set_buttons_enabled(enabled)
 
     def _clear_load_case_list(self) -> None:
-        """Clear all load case widgets from the container."""
-        # Remove all checkbox widgets
-        while self.load_case_layout.count() > 0:
-            item = self.load_case_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
-
-        self.load_case_checkboxes.clear()
+        """Forget the scanned load cases and show the placeholder."""
+        self.load_case_list.clear()
         self.all_load_cases = set()
         self.load_case_sources = {}
 
-        # Show placeholder
-        self.load_case_placeholder = QLabel("No load cases detected.\nSelect files to scan.")
-        self.load_case_placeholder.setWordWrap(True)
-        self.load_case_placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.load_case_placeholder.setStyleSheet(f"color: {COLORS['muted']}; padding: 20px;")
-        self.load_case_layout.addWidget(self.load_case_placeholder)
-        self.load_case_layout.addStretch()
-
-        # Disable action buttons
-        self.select_all_lc_btn.setEnabled(False)
-        self.select_none_lc_btn.setEnabled(False)
-
-    def _populate_load_case_list(self, load_cases: List[str]) -> None:
-        """Populate the load case list with checkboxes."""
-        # Remove placeholder
-        while self.load_case_layout.count() > 0:
-            item = self.load_case_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
-
-        # Add checkboxes for each load case (shared design-token styling)
-        checkbox_style = FormStyles.checkbox(indent=False)
-        for lc in load_cases:
-            checkbox = QCheckBox(lc)
-            checkbox.setChecked(True)  # Default: all selected
-            checkbox.setStyleSheet(checkbox_style)
-            checkbox.toggled.connect(lambda _checked: self.update_import_button())
-
-            self.load_case_layout.addWidget(checkbox)
-            self.load_case_checkboxes[lc] = checkbox
-
-        self.load_case_layout.addStretch()
-
-        # Enable action buttons
-        self.select_all_lc_btn.setEnabled(True)
-        self.select_none_lc_btn.setEnabled(True)
-
-    def _select_all_load_cases(self) -> None:
-        """Select all load case checkboxes."""
-        for checkbox in self.load_case_checkboxes.values():
-            checkbox.setChecked(True)
-
-    def _select_none_load_cases(self) -> None:
-        """Deselect all load case checkboxes."""
-        for checkbox in self.load_case_checkboxes.values():
-            checkbox.setChecked(False)
-
     def _get_selected_load_cases(self) -> Set[str]:
-        """Get the set of selected load cases from checkboxes."""
-        selected = set()
-        for lc, checkbox in self.load_case_checkboxes.items():
-            if checkbox.isChecked():
-                selected.add(lc)
-        return selected
+        """The ticked load cases."""
+        return set(self.load_case_list.selected())
 
     def update_import_button(self) -> None:
         """Enable/disable the import button based on current inputs."""

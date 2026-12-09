@@ -1,7 +1,5 @@
 """Time history import dialog for NLTHA Time Series data."""
 
-import os
-import tempfile
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Set
 
@@ -12,22 +10,19 @@ from PyQt6.QtWidgets import (
     QLabel,
     QLineEdit,
     QFileDialog,
-    QCheckBox,
     QMessageBox,
     QProgressBar,
     QTextEdit,
-    QScrollArea,
-    QWidget,
     QComboBox,
     QGroupBox,
     QListWidget,
     QApplication,
 )
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QPainter, QColor, QPixmap, QPen
+from PyQt6.QtCore import pyqtSignal
 
 from gui.design_tokens import FormStyles
 from gui.ui_helpers import create_styled_button
+from gui.components.load_case_checklist import LoadCaseChecklist
 from gui.styles import COLORS
 from gui.dialogs.import_.time_history_import_workers import (
     EXCEL_PATTERNS,
@@ -57,7 +52,6 @@ class TimeHistoryImportDialog(QDialog):
         self._file_load_cases: Dict[str, str] = {}  # file_path -> load_case_name
         self._load_case_files: Dict[str, List[str]] = {}  # load_case -> [file_paths]
         self._conflict_resolution: Dict[str, str] = {}  # load_case -> chosen_file
-        self.load_case_checkboxes: dict[str, QCheckBox] = {}
 
         self.setWindowTitle(f"Load Time Series - {project_name}")
         self.setModal(True)
@@ -168,48 +162,9 @@ class TimeHistoryImportDialog(QDialog):
         loadcases_layout = QVBoxLayout(loadcases_group)
         loadcases_layout.setContentsMargins(0, 4, 0, 0)
 
-        # Quick actions
-        lc_actions_layout = QHBoxLayout()
-        self.select_all_btn = create_styled_button("All", "secondary", "sm")
-        self.select_all_btn.clicked.connect(self._select_all_load_cases)
-        self.select_all_btn.setEnabled(False)
-        lc_actions_layout.addWidget(self.select_all_btn)
-
-        self.select_none_btn = create_styled_button("None", "secondary", "sm")
-        self.select_none_btn.clicked.connect(self._select_none_load_cases)
-        self.select_none_btn.setEnabled(False)
-        lc_actions_layout.addWidget(self.select_none_btn)
-
-        lc_actions_layout.addStretch()
-        loadcases_layout.addLayout(lc_actions_layout)
-
-        # Scrollable load case list
-        self.load_case_scroll = QScrollArea()
-        self.load_case_scroll.setWidgetResizable(True)
-        self.load_case_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.load_case_scroll.setStyleSheet(f"""
-            QScrollArea {{
-                border: 1px solid {COLORS['border']};
-                border-radius: 4px;
-                background-color: {COLORS['background']};
-            }}
-        """)
-
-        self.load_case_container = QWidget()
-        self.load_case_layout = QVBoxLayout(self.load_case_container)
-        self.load_case_layout.setContentsMargins(0, 0, 0, 0)
-        self.load_case_layout.setSpacing(0)
-
-        self.load_case_placeholder = QLabel("No load cases detected.\nSelect a folder to scan.")
-
-        self.load_case_placeholder.setWordWrap(True)
-        self.load_case_placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.load_case_placeholder.setStyleSheet(f"color: {COLORS['muted']}; padding: 20px;")
-        self.load_case_layout.addWidget(self.load_case_placeholder)
-        self.load_case_layout.addStretch()
-
-        self.load_case_scroll.setWidget(self.load_case_container)
-        loadcases_layout.addWidget(self.load_case_scroll)
+        self.load_case_list = LoadCaseChecklist("No load cases detected.\nSelect a folder to scan.")
+        self.load_case_list.changed.connect(self._update_import_button)
+        loadcases_layout.addWidget(self.load_case_list)
 
         data_row.addWidget(loadcases_group, stretch=30)
 
@@ -378,7 +333,14 @@ class TimeHistoryImportDialog(QDialog):
                 self.status_text.append(f"  ... and {len(conflicts) - 5} more")
 
         # Populate UI
-        self._populate_load_case_list(sorted(self._load_case_files.keys()))
+        self.load_case_list.set_load_cases(
+            sorted(self._load_case_files),
+            labels={
+                load_case: f"{load_case} ({len(files)} files)"
+                for load_case, files in self._load_case_files.items()
+                if len(files) > 1
+            },
+        )
         self.status_text.append(f"- Found {len(self._load_case_files)} unique load case(s)")
 
         self._set_scan_controls_enabled(True)
@@ -396,120 +358,15 @@ class TimeHistoryImportDialog(QDialog):
     def _set_scan_controls_enabled(self, enabled: bool):
         """Enable/disable controls during scan."""
         self.browse_btn.setEnabled(enabled)
-        self.select_all_btn.setEnabled(enabled and bool(self.load_case_checkboxes))
-        self.select_none_btn.setEnabled(enabled and bool(self.load_case_checkboxes))
+        self.load_case_list.set_buttons_enabled(enabled)
 
     def _clear_load_case_list(self):
-        """Clear all load case widgets from the container."""
-        while self.load_case_layout.count() > 0:
-            item = self.load_case_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
-
-        self.load_case_checkboxes.clear()
-
-        self.load_case_placeholder = QLabel("No load cases detected.\nSelect a folder to scan.")
-
-        self.load_case_placeholder.setWordWrap(True)
-        self.load_case_placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.load_case_placeholder.setStyleSheet(f"color: {COLORS['muted']}; padding: 20px;")
-        self.load_case_layout.addWidget(self.load_case_placeholder)
-        self.load_case_layout.addStretch()
-
-        self.select_all_btn.setEnabled(False)
-        self.select_none_btn.setEnabled(False)
-
-    def _populate_load_case_list(self, load_cases: List[str]):
-        """Populate the load case list with checkboxes."""
-        while self.load_case_layout.count() > 0:
-            item = self.load_case_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
-
-        # Create checkmark image
-        checkmark_pixmap = QPixmap(18, 18)
-        checkmark_pixmap.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(checkmark_pixmap)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(QColor("#ffffff"), 2.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        painter.drawLine(4, 9, 7, 12)
-        painter.drawLine(7, 12, 14, 5)
-        painter.end()
-
-        temp_dir = tempfile.gettempdir()
-        checkmark_path = os.path.join(temp_dir, "rps_ts_checkbox_check.png")
-        checkmark_pixmap.save(checkmark_path, "PNG")
-        checkmark_url = checkmark_path.replace("\\", "/")
-
-        for lc in load_cases:
-            # Show file count in label if conflicts
-            files = self._load_case_files.get(lc, [])
-            if len(files) > 1:
-                label = f"{lc} ({len(files)} files)"
-            else:
-                label = lc
-
-            checkbox = QCheckBox(label)
-            checkbox.setChecked(True)
-            checkbox.stateChanged.connect(self._update_import_button)
-
-            checkbox.setStyleSheet(f"""
-                QCheckBox {{
-                    color: {COLORS['text']};
-                    font-size: 13px;
-                    padding: 6px 8px;
-                    spacing: 8px;
-                }}
-                QCheckBox::indicator {{
-                    width: 18px;
-                    height: 18px;
-                    border: 2px solid {COLORS['border']};
-                    border-radius: 3px;
-                    background-color: {COLORS['background']};
-                }}
-                QCheckBox::indicator:hover {{
-                    border-color: {COLORS['accent']};
-                    background-color: {COLORS['card']};
-                }}
-                QCheckBox::indicator:checked {{
-                    background-color: {COLORS['accent']};
-                    border-color: {COLORS['accent']};
-                    image: url({checkmark_url});
-                }}
-                QCheckBox::indicator:checked:hover {{
-                    background-color: #5a99a8;
-                    border-color: #5a99a8;
-                }}
-                QCheckBox:hover {{
-                    background-color: rgba(255, 255, 255, 0.03);
-                    border-radius: 4px;
-                }}
-            """)
-
-            self.load_case_layout.addWidget(checkbox)
-            self.load_case_checkboxes[lc] = checkbox
-
-        self.load_case_layout.addStretch()
-        self.select_all_btn.setEnabled(True)
-        self.select_none_btn.setEnabled(True)
-
-    def _select_all_load_cases(self):
-        """Select all load case checkboxes."""
-        for checkbox in self.load_case_checkboxes.values():
-            checkbox.setChecked(True)
-
-    def _select_none_load_cases(self):
-        """Deselect all load case checkboxes."""
-        for checkbox in self.load_case_checkboxes.values():
-            checkbox.setChecked(False)
+        """Forget the scanned load cases and show the placeholder."""
+        self.load_case_list.clear()
 
     def _get_selected_load_cases(self) -> Set[str]:
-        """Get the set of selected load cases from checkboxes."""
-        selected = set()
-        for lc, checkbox in self.load_case_checkboxes.items():
-            if checkbox.isChecked():
-                selected.add(lc)
-        return selected
+        """The ticked load cases."""
+        return set(self.load_case_list.selected())
 
     def _update_import_button(self):
         """Enable import button when all requirements are met."""

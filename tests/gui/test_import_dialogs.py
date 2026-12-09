@@ -19,7 +19,8 @@ def test_folder_import_dialog_setup_ui(qt_app):
     assert dialog.import_btn.isEnabled() is False
     assert dialog.folder_input is not None
     assert dialog.result_set_input is not None
-    assert dialog.load_case_checkboxes == {}
+    assert dialog.load_case_list.checkboxes == {}
+    assert dialog.load_case_list.select_all_btn.isEnabled() is False
 
 
 def test_folder_import_dialog_prescan(qt_app):
@@ -39,9 +40,9 @@ def test_folder_import_dialog_prescan(qt_app):
 
     dialog._on_scan_finished(prescan)
 
-    assert set(dialog.load_case_checkboxes.keys()) == {"DES_X", "DES_Y", "MCE_X"}
-    assert dialog.select_all_lc_btn.isEnabled() is True
-    assert dialog.select_none_lc_btn.isEnabled() is True
+    assert dialog.load_case_list.selected() == ["DES_X", "DES_Y", "MCE_X"]
+    assert dialog.load_case_list.select_all_btn.isEnabled() is True
+    assert dialog.load_case_list.select_none_btn.isEnabled() is True
 
 
 def test_folder_import_requires_a_ticked_load_case(qt_app, tmp_path):
@@ -60,10 +61,10 @@ def test_folder_import_requires_a_ticked_load_case(qt_app, tmp_path):
         )
         assert dialog.import_btn.isEnabled() is True
 
-        dialog._select_none_load_cases()
+        dialog.load_case_list.select_none_btn.click()
         assert dialog.import_btn.isEnabled() is False
 
-        dialog.load_case_checkboxes["DES_Y"].setChecked(True)
+        dialog.load_case_list.checkboxes["DES_Y"].setChecked(True)
         assert dialog.import_btn.isEnabled() is True
 
 
@@ -160,7 +161,7 @@ def test_time_history_import_dialog_load_cases(qt_app, monkeypatch):
 
     dialog._on_scan_finished(file_load_cases)
 
-    assert set(dialog.load_case_checkboxes.keys()) == {"TH01", "TH02"}
+    assert dialog.load_case_list.selected() == ["TH01", "TH02"]
     assert dialog.import_btn.isEnabled() is True
 
 

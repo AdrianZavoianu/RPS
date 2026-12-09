@@ -7,13 +7,10 @@ Follows the same design pattern as NLTHA folder import.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Callable, List
+from typing import Callable
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6 import sip
-from PyQt6.QtGui import QColor, QPainter, QPen, QPixmap
+from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import (
-    QCheckBox,
     QComboBox,
     QDialog,
     QGroupBox,
@@ -23,10 +20,8 @@ from PyQt6.QtWidgets import (
     QListWidget,
     QMessageBox,
     QProgressBar,
-    QScrollArea,
     QTextEdit,
     QVBoxLayout,
-    QWidget,
 )
 
 from utils.error_handling import format_failures
@@ -35,6 +30,7 @@ from gui.styles import COLORS
 from gui.icons.qss import qss_icon_url
 from gui.design_tokens import FormStyles
 from gui.ui_helpers import create_styled_button
+from gui.components.load_case_checklist import LoadCaseChecklist
 from gui.dialogs.import_.pushover_global_import_workers import (
     PushoverImportWorker,
     PushoverScanWorker,
@@ -77,8 +73,6 @@ class PushoverGlobalImportDialog(QDialog):
         self.brace_files = []  # Brace results files
         self.reaction_files = []  # Joint reaction (FZ) results files
         self.soil_pressure_files = []  # Standalone soil pressure results files
-        self.load_case_checkboxes_x = {}  # load_case → QCheckBox
-        self.load_case_checkboxes_y = {}
         self.scan_worker = None
         self.import_worker = None
         self.existing_result_sets = []  # List of existing pushover result sets
@@ -157,44 +151,8 @@ class PushoverGlobalImportDialog(QDialog):
         loadcases_x_layout.setContentsMargins(0, 4, 0, 0)
         loadcases_x_layout.setSpacing(4)
 
-        # Select all/none buttons
-        lc_x_buttons = QHBoxLayout()
-        lc_x_buttons.setSpacing(4)
-        self.select_all_x_btn = create_styled_button("All", "secondary", "sm")
-        self.select_none_x_btn = create_styled_button("None", "secondary", "sm")
-        self.select_all_x_btn.clicked.connect(self._select_all_x)
-        self.select_none_x_btn.clicked.connect(self._select_none_x)
-        self.select_all_x_btn.setEnabled(False)
-        self.select_none_x_btn.setEnabled(False)
-        lc_x_buttons.addWidget(self.select_all_x_btn)
-        lc_x_buttons.addWidget(self.select_none_x_btn)
-        lc_x_buttons.addStretch()
-        loadcases_x_layout.addLayout(lc_x_buttons)
-
-        # Scroll area for checkboxes
-        self.load_case_scroll_x = QScrollArea()
-        self.load_case_scroll_x.setWidgetResizable(True)
-        self.load_case_scroll_x.setStyleSheet(f"""
-            QScrollArea {{
-                border: 1px solid {COLORS['border']};
-                border-radius: 4px;
-                background-color: {COLORS['background']};
-            }}
-        """)
-
-        self.load_case_container_x = QWidget()
-        self.load_case_layout_x = QVBoxLayout(self.load_case_container_x)
-        self.load_case_layout_x.setContentsMargins(0, 0, 0, 0)
-        self.load_case_layout_x.setSpacing(0)
-
-        self.load_case_placeholder_x = QLabel("Scanning...")
-        self.load_case_placeholder_x.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.load_case_placeholder_x.setStyleSheet(f"color: {COLORS['muted']}; padding: 20px;")
-        self.load_case_layout_x.addWidget(self.load_case_placeholder_x)
-        self.load_case_layout_x.addStretch()
-
-        self.load_case_scroll_x.setWidget(self.load_case_container_x)
-        loadcases_x_layout.addWidget(self.load_case_scroll_x)
+        self.load_cases_x = LoadCaseChecklist("Scanning...")
+        loadcases_x_layout.addWidget(self.load_cases_x)
 
         data_row.addWidget(loadcases_x_group, stretch=30)
 
@@ -205,44 +163,8 @@ class PushoverGlobalImportDialog(QDialog):
         loadcases_y_layout.setContentsMargins(0, 4, 0, 0)
         loadcases_y_layout.setSpacing(4)
 
-        # Select all/none buttons
-        lc_y_buttons = QHBoxLayout()
-        lc_y_buttons.setSpacing(4)
-        self.select_all_y_btn = create_styled_button("All", "secondary", "sm")
-        self.select_none_y_btn = create_styled_button("None", "secondary", "sm")
-        self.select_all_y_btn.clicked.connect(self._select_all_y)
-        self.select_none_y_btn.clicked.connect(self._select_none_y)
-        self.select_all_y_btn.setEnabled(False)
-        self.select_none_y_btn.setEnabled(False)
-        lc_y_buttons.addWidget(self.select_all_y_btn)
-        lc_y_buttons.addWidget(self.select_none_y_btn)
-        lc_y_buttons.addStretch()
-        loadcases_y_layout.addLayout(lc_y_buttons)
-
-        # Scroll area for checkboxes
-        self.load_case_scroll_y = QScrollArea()
-        self.load_case_scroll_y.setWidgetResizable(True)
-        self.load_case_scroll_y.setStyleSheet(f"""
-            QScrollArea {{
-                border: 1px solid {COLORS['border']};
-                border-radius: 4px;
-                background-color: {COLORS['background']};
-            }}
-        """)
-
-        self.load_case_container_y = QWidget()
-        self.load_case_layout_y = QVBoxLayout(self.load_case_container_y)
-        self.load_case_layout_y.setContentsMargins(0, 0, 0, 0)
-        self.load_case_layout_y.setSpacing(0)
-
-        self.load_case_placeholder_y = QLabel("Scanning...")
-        self.load_case_placeholder_y.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.load_case_placeholder_y.setStyleSheet(f"color: {COLORS['muted']}; padding: 20px;")
-        self.load_case_layout_y.addWidget(self.load_case_placeholder_y)
-        self.load_case_layout_y.addStretch()
-
-        self.load_case_scroll_y.setWidget(self.load_case_container_y)
-        loadcases_y_layout.addWidget(self.load_case_scroll_y)
+        self.load_cases_y = LoadCaseChecklist("Scanning...")
+        loadcases_y_layout.addWidget(self.load_cases_y)
 
         data_row.addWidget(loadcases_y_group, stretch=30)
 
@@ -455,10 +377,14 @@ class PushoverGlobalImportDialog(QDialog):
                 self.files_list.addItem(f"🔬 {file_path.name} (Soil Pressures)")
 
         # Populate load case checkboxes
-        if load_cases_x:
-            self._populate_load_case_list(load_cases_x, "X")
-        if load_cases_y:
-            self._populate_load_case_list(load_cases_y, "Y")
+        for checklist, load_cases in (
+            (self.load_cases_x, load_cases_x),
+            (self.load_cases_y, load_cases_y),
+        ):
+            if load_cases:
+                checklist.set_load_cases(load_cases)
+            else:
+                checklist.clear("No load cases found")
 
         # Update status
         standalone_soil = [f for f in self.soil_pressure_files if f not in global_set]
@@ -521,117 +447,12 @@ class PushoverGlobalImportDialog(QDialog):
         """Handle scan error."""
         self.progress_label.setText("Scan failed")
         self.progress_bar.setValue(0)
-        for placeholder in (self.load_case_placeholder_x, self.load_case_placeholder_y):
-            # A previous successful scan replaced the placeholders with checkboxes.
-            if not sip.isdeleted(placeholder):
-                placeholder.setText("No load cases found")
+        for checklist in (self.load_cases_x, self.load_cases_y):
+            # A previous successful scan replaced the placeholder with checkboxes.
+            if checklist.placeholder is not None:
+                checklist.placeholder.setText("No load cases found")
         self.log(f"ERROR: {error}", error=True)
         QMessageBox.warning(self, "Scan Failed", f"Failed to scan folder:\n\n{error}")
-
-    def _populate_load_case_list(self, load_cases: List[str], direction: str):
-        """Populate load case checkboxes for a direction."""
-        if direction == "X":
-            layout = self.load_case_layout_x
-            checkboxes_dict = self.load_case_checkboxes_x
-            select_all_btn = self.select_all_x_btn
-            select_none_btn = self.select_none_x_btn
-        else:  # Y
-            layout = self.load_case_layout_y
-            checkboxes_dict = self.load_case_checkboxes_y
-            select_all_btn = self.select_all_y_btn
-            select_none_btn = self.select_none_y_btn
-
-        # Clear placeholder
-        while layout.count() > 0:
-            item = layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
-
-        # Create checkmark image
-        import tempfile
-        import os
-
-        checkmark_pixmap = QPixmap(18, 18)
-        checkmark_pixmap.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(checkmark_pixmap)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(QColor("#ffffff"), 2.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        painter.drawLine(4, 9, 7, 12)
-        painter.drawLine(7, 12, 14, 5)
-        painter.end()
-
-        temp_dir = tempfile.gettempdir()
-        checkmark_path = os.path.join(temp_dir, f"rps_checkbox_check_{direction}.png")
-        checkmark_pixmap.save(checkmark_path, "PNG")
-        checkmark_url = checkmark_path.replace("\\", "/")
-
-        # Add checkboxes
-        for lc in load_cases:
-            checkbox = QCheckBox(lc)
-            checkbox.setChecked(True)  # All selected by default
-
-            checkbox.setStyleSheet(f"""
-                QCheckBox {{
-                    color: {COLORS['text']};
-                    font-size: 13px;
-                    padding: 6px 8px;
-                    spacing: 8px;
-                }}
-                QCheckBox::indicator {{
-                    width: 18px;
-                    height: 18px;
-                    border: 2px solid {COLORS['border']};
-                    border-radius: 3px;
-                    background-color: {COLORS['background']};
-                }}
-                QCheckBox::indicator:hover {{
-                    border-color: {COLORS['accent']};
-                    background-color: {COLORS['card']};
-                }}
-                QCheckBox::indicator:checked {{
-                    background-color: {COLORS['accent']};
-                    border-color: {COLORS['accent']};
-                    image: url({checkmark_url});
-                }}
-                QCheckBox::indicator:checked:hover {{
-                    background-color: #5a99a8;
-                    border-color: #5a99a8;
-                    image: url({checkmark_url});
-                }}
-                QCheckBox:hover {{
-                    background-color: rgba(255, 255, 255, 0.03);
-                    border-radius: 4px;
-                }}
-            """)
-
-            layout.addWidget(checkbox)
-            checkboxes_dict[lc] = checkbox
-
-        layout.addStretch()
-
-        # Enable buttons
-        select_all_btn.setEnabled(True)
-        select_none_btn.setEnabled(True)
-
-    def _select_all_x(self):
-        """Select all X direction load cases."""
-        for checkbox in self.load_case_checkboxes_x.values():
-            checkbox.setChecked(True)
-
-    def _select_none_x(self):
-        """Deselect all X direction load cases."""
-        for checkbox in self.load_case_checkboxes_x.values():
-            checkbox.setChecked(False)
-
-    def _select_all_y(self):
-        """Select all Y direction load cases."""
-        for checkbox in self.load_case_checkboxes_y.values():
-            checkbox.setChecked(True)
-
-    def _select_none_y(self):
-        """Deselect all Y direction load cases."""
-        for checkbox in self.load_case_checkboxes_y.values():
-            checkbox.setChecked(False)
 
     def log(self, message: str, error: bool = False, warning: bool = False):
         """Add message to log."""
@@ -657,8 +478,8 @@ class PushoverGlobalImportDialog(QDialog):
             return
 
         # Get selected load cases
-        selected_x = [lc for lc, cb in self.load_case_checkboxes_x.items() if cb.isChecked()]
-        selected_y = [lc for lc, cb in self.load_case_checkboxes_y.items() if cb.isChecked()]
+        selected_x = self.load_cases_x.selected()
+        selected_y = self.load_cases_y.selected()
 
         if not selected_x and not selected_y:
             QMessageBox.warning(
@@ -670,11 +491,8 @@ class PushoverGlobalImportDialog(QDialog):
         self.import_btn.setEnabled(False)
         self.result_set_combo.setEnabled(False)
 
-        # Disable all checkboxes
-        for cb in self.load_case_checkboxes_x.values():
-            cb.setEnabled(False)
-        for cb in self.load_case_checkboxes_y.values():
-            cb.setEnabled(False)
+        self.load_cases_x.setEnabled(False)
+        self.load_cases_y.setEnabled(False)
 
         self.log(f"Starting import: {result_set_name}")
         soil_log = (
@@ -845,10 +663,8 @@ class PushoverGlobalImportDialog(QDialog):
         # Re-enable UI
         self.import_btn.setEnabled(True)
         self.result_set_combo.setEnabled(True)
-        for cb in self.load_case_checkboxes_x.values():
-            cb.setEnabled(True)
-        for cb in self.load_case_checkboxes_y.values():
-            cb.setEnabled(True)
+        self.load_cases_x.setEnabled(True)
+        self.load_cases_y.setEnabled(True)
 
         QMessageBox.critical(
             self, "Import Failed", f"Failed to import pushover global results:\n\n{error}"
