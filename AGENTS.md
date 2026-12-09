@@ -16,7 +16,6 @@
 - `pipenv install --dev` — install application and development dependencies.
 - `pipenv run alembic upgrade head` — sync the dev migration template (`data/migration_schema.db`) after model changes.
 - `pipenv run python src/main.py` — launch the desktop client.
-- `pipenv run python dev_watch.py` — enable hot-reload when iterating on UI code.
 - `pipenv run pytest` — execute all automated tests.
 - `pipenv run black src tests` and `pipenv run flake8` — format and lint before pushing.
 

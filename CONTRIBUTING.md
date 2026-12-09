@@ -37,12 +37,6 @@ RPS is a desktop application written in Python 3.11+ using the PyQt6 toolkit, SQ
    pipenv run python src/main.py
    ```
 
-5. **Enable hot-reload for GUI iteration:**
-   If you are modifying UI components under `src/gui/`, you can use our dev watcher to automatically reload changes:
-   ```bash
-   pipenv run python dev_watch.py
-   ```
-
 ---
 
 ## 2. Code Quality & Coding Style

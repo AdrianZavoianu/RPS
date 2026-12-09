@@ -61,6 +61,9 @@ and coordinator-owned desktop qualification.
   (`tests/gui/test_gui_data_boundary.py`)
 - Sessions via `database.session.project_session_factory` / `get_catalog_session`
 - Controller dependencies typed in `gui.controllers.types`
+- A GUI worker calls one processing entry point (`EnhancedFolderImporter.import_all`,
+  `scan_pushover_folder()`, `import_pushover_results()`, ...). It does not sequence importers or
+  own transactions; the processing side commits
 - Export pipeline lives in `services/export/`
 - Result-package imports optionally stage `rps.import-receipt.v1` and workbook artifacts through `services/exchange_receipt.py`; CGK publishes them ([contract](docs/RESULT_PACKAGE.md#import-receipt-in-a-sip-project-store)).
 
@@ -74,7 +77,7 @@ and coordinator-owned desktop qualification.
 
 ---
 
-## 2. Data Model (31 per-project tables + 1 catalog table)
+## 2. Data Model (32 per-project tables + 1 catalog table)
 
 ### Catalog Database (`data/catalog.db`)
 - `catalog_projects` - Project metadata + DB paths
@@ -206,10 +209,9 @@ RESULT_CONFIGS = {
 }
 ```
 
-**Adding new type**:
-1. Add config to `RESULT_CONFIGS`
-2. Create transformer in `services/result_service/transformers.py`
-3. Register in `TRANSFORMERS` dict
+**Adding new type**: add its config to `RESULT_CONFIGS`. Every config gets a
+`GenericResultTransformer` (see Transformer Pattern); write a subclass only when the type's
+cache columns need a different filter.
 
 **Color Schemes** (`utils/color_utils.py`):
 - `blue_orange` - Default (low=blue, high=orange)
@@ -246,15 +248,15 @@ class BaseRepository(Generic[ModelT]):
 - `ElementDatasetProvider` (element-specific)
 - `JointDatasetProvider` (foundation/joint; splits story/label for story-scoped types)
 
-### Transformer Pattern
+### Transformer Pattern (`services/result_service/transformers.py`)
 
-```python
-class DriftTransformer(BaseTransformer):
-    def transform(self, df: pd.DataFrame, ...) -> List[StoryDrift]:
-        # Parse DataFrame, create model objects
-```
-
-Registration: `TRANSFORMERS['Drifts_X'] = DriftTransformer()`
+Transformers shape cached wide frames for display; import does not use them.
+`ResultTransformer.transform(df, skip_summary)` keeps the type's columns (`filter_columns`),
+turns cache keys back into load case names (only the trailing `_{direction}` is removed) and
+adds Avg/Max/Min unless `skip_summary` (pushover). `TRANSFORMERS` holds a
+`GenericResultTransformer` per `RESULT_CONFIGS` key plus the quad rotation, beam rotation and
+soil pressure subclasses, which keep every column; `get_transformer()` raises on an unknown
+type. The only consumer is `dataset_builder.py`.
 
 ---
 
@@ -264,7 +266,7 @@ Registration: `TRANSFORMERS['Drifts_X'] = DriftTransformer()`
 1. User selects folder → `FolderImportDialog`
 2. Scan files → `ImportPreparationService` (parallel with ThreadPoolExecutor)
 3. User ticks load cases (Import stays disabled until at least one is ticked) → resolve conflicts
-4. Import → `EnhancedFolderImporter` → `ExcelParser` → `TRANSFORMERS`
+4. Import → `EnhancedFolderImporter` → `ExcelParser` → importers
 5. Build cache → `DataImporter._generate_cache()`
 
 Each workbook is one transaction: the deletes of the results it replaces ("replace" in the
@@ -542,7 +544,8 @@ engineering-project acceptance is claimed.
 the nearest point and shows its value plus the host identification.
 
 ```python
-self._inspector = PointInspector(self.plot_widget)   # chains onto the crosshair hover hook
+self._crosshair = HoverCrosshair(self.plot_widget)   # first: the inspector chains onto its hover hook
+self._inspector = PointInspector(self.plot_widget)
 ...
 self.plot_widget.clear()
 self._inspector.begin_plot()                          # re-attach overlays, forget old points
@@ -553,6 +556,12 @@ Payloads are built by `build_row_payloads()` from `ROTATION_IDENTITY_FIELDS` /
 `JOINT_IDENTITY_FIELDS`; only columns present in the dataset are shown, and a value
 repeated under two names is shown once. Overlay items carry `HIGHLIGHT_ITEM_NAME` /
 `READOUT_ITEM_NAME` so they can be told apart from data layers.
+
+The scatters share `gui/components/scatter_parts.py`: `HoverCrosshair` (re-attach it with
+`reattach()` after `plot.clear()`), `ResultSetLegend` (also used by the averaged comparison plot),
+the scatter result-set palette and `joint_value_label()`. Import dialogs share
+`gui/components/load_case_checklist.py` and `CloseGuard` (`gui/dialogs/import_/close_guard.py`),
+which keeps a dialog open while its worker runs.
 
 ### Story-Scoped Joint Views
 
@@ -631,18 +640,18 @@ children is removed. A set with no availability entry has no data. Pushover sets
 
 ## 10. Testing
 
-- **1,075 tests** (0 skipped) as of 2026-10-19
+- **1,374 tests** as of 2026-12-09 (collected per directory)
 
 | Area | Tests |
 |------|-------|
-| `tests/processing/` | 422 |
-| `tests/gui/` | 272 |
-| `tests/utils/` | 107 |
-| `tests/services/` | 183 |
-| `tests/database/` | 37 |
-| `tests/config/` | 18 |
-| `tests/integration/` | 35 |
-| `tests/` root | 1 |
+| `tests/processing/` | 390 |
+| `tests/gui/` | 447 |
+| `tests/utils/` | 75 |
+| `tests/services/` | 265 |
+| `tests/database/` | 46 |
+| `tests/config/` | 19 |
+| `tests/integration/` | 62 |
+| `tests/` root | 70 |
 
 Feature-level suites worth knowing about:
 - `tests/processing/test_joint_drifts.py`, `test_joint_accelerations.py`,
@@ -662,13 +671,15 @@ Tests needing real workbooks skip when `test_input/` is absent, so the suite run
 
 ### Adding Result Types
 1. `RESULT_CONFIGS['NewType'] = ResultTypeConfig(...)`
-2. `class NewTypeTransformer(BaseTransformer): ...`
-3. `TRANSFORMERS['NewType'] = NewTypeTransformer()`
+2. Only if its cache columns need another filter: subclass `GenericResultTransformer` and add it
+   in `_build_transformer_registry()`
 
 ### Adding UI Views
 1. Create widget extending `QWidget`
 2. Add to `gui/project_detail/content.py` in `build_content_area()` and `ContentArea`
-3. Wire loaders in `gui/project_detail/view_loaders.py` and tree click handlers
+3. Map the tree's result type to (content-area show method, loader) in
+   `view_loaders.SELECTION_VIEWS`; families of similar views are tables there
+   (`POINT_VIEWS`, `COMPARISON_POINT_VIEWS`, `JOINT_VIEWS`, `STORY_JOINT_VIEWS`) with one loader each
 4. Optional: add convenience wrappers in `gui/project_detail/dataset_loaders.py`
 
 ### Adding Import Sources
@@ -682,7 +693,8 @@ Tests needing real workbooks skip when `test_input/` is absent, so the suite run
 
 **Caching**:
 - Cache tables: Wide format, indexed by result_set_id
-- `ResultDataService`: Multi-level in-memory caching with LRU eviction
+- `ResultDataService` providers: up to 100 datasets each (`RPS_MAX_CACHE_SIZE`), least recently
+  used evicted first
 
 **Bulk Operations**:
 - `bulk_create()` for batch inserts
@@ -698,7 +710,6 @@ Tests needing real workbooks skip when `test_input/` is absent, so the suite run
 
 - Single-user desktop app (no concurrent access)
 - SQLite limits (no server-side processing)
-- Element results limited to piers
 - Time-series: global results only (element-level future)
 - `Element.unique_name` generally holds the label, not the ETABS numeric id;
   beam, wall-shear, and brace-axial hinge results retain their source frame id separately.

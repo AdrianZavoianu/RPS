@@ -25,13 +25,12 @@ pipenv run alembic upgrade head
 
 # Run
 pipenv run python src/main.py
-pipenv run python dev_watch.py  # Hot-reload
 
 # Test
 pipenv run pytest tests/ -v
 
-# Build
-pipenv run pyinstaller src/main.py --onefile --windowed --name RPS
+# Build (folder build in dist\RPS plus a zip; see docs/DEPLOYMENT.md)
+build.bat
 ```
 
 ---
@@ -59,11 +58,11 @@ class MyRepository(BaseRepository[MyModel]):
         return self.session.query(self.model).filter(...).all()
 ```
 
-### Data Model (31 tables: 30 per-project + 1 catalog)
+### Data Model (33 tables: 32 per-project + 1 catalog)
 - **Catalog** (separate catalog DB): CatalogProject
 - **Core**: Project, Story, LoadCase, ResultSet, ComparisonSet, ResultCategory, Element
 - **Global Results**: StoryDrift, StoryAcceleration, StoryForce, StoryDisplacement
-- **Element Results**: WallShear, QuadRotation, ColumnShear, ColumnAxial, BraceAxial, ColumnRotation, BeamRotation
+- **Element Results**: WallShear, WallShearHinge, QuadRotation, ColumnShear, ColumnAxial, BraceAxial, BraceAxialHinge, ColumnRotation, BeamRotation
 - **Foundation**: SoilPressure, VerticalDisplacement
 - **Story-scoped joints**: JointDrift, JointAcceleration, JointDisplacement
 - **Pushover**: PushoverCase, PushoverCurvePoint
