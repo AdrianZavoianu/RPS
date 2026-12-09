@@ -19,10 +19,10 @@ from gui.components.point_inspector import (
     PointInspector,
     build_row_payloads,
     create_plot_toggle,
-    format_crosshair_template,
     format_point_value,
 )
 from gui.design_tokens import PALETTE
+from gui.components.scatter_parts import HoverCrosshair
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +32,6 @@ class AllRotationsWidget(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._crosshair_enabled = True  # checked and enabled by default
         self._x_label = "Quad Rotation (%)"
         self.setup_ui()
         self.current_data_max = None
@@ -80,32 +79,7 @@ class AllRotationsWidget(QWidget):
         self.plot_widget = create_plot_widget(show_border=False, grid_alpha=0.35)
         self.plot_widget.getAxis("bottom").enableAutoSIPrefix(False)
 
-        # ── Crosshair: cyan vertical line with built-in bottom label ──
-        _CYAN = PALETTE["accent_secondary"]
-        self._vline = pg.InfiniteLine(
-            angle=90,
-            movable=False,
-            pen=pg.mkPen(QColor(_CYAN), width=1, style=Qt.PenStyle.DashLine),
-            label="{value:.2f} %",
-            labelOpts={
-                "position": 0.04,  # 0 = bottom of line, 1 = top
-                "color": QColor(_CYAN),
-                "fill": pg.mkBrush(QColor(22, 27, 34, 220)),  # dark semi-transparent bg
-                "movable": False,
-            },
-        )
-        self._vline.setVisible(False)
-
-        self.plot_widget.addItem(self._vline, ignoreBounds=True)
-
-        # Rate-limited mouse-move signal (~60 fps)
-        self._mouse_proxy = pg.SignalProxy(
-            self.plot_widget.scene().sigMouseMoved,
-            rateLimit=60,
-            slot=self._on_mouse_moved,
-        )
-        vb = self.plot_widget.getViewBox()
-        vb.hoverEvent = self._on_vb_hover
+        self._crosshair = HoverCrosshair(self.plot_widget)
 
         # Point inspection mode (chains onto the crosshair hover hook above)
         self._inspector = PointInspector(self.plot_widget)
@@ -133,28 +107,7 @@ class AllRotationsWidget(QWidget):
 
     def _on_crosshair_toggled(self, checked: bool):
         """Enable or disable the hover crosshair."""
-        self._crosshair_enabled = checked
-        if not checked:
-            self._vline.setVisible(False)
-
-    def _on_mouse_moved(self, evt):
-        """Update the vertical crosshair line on mouse move (only when enabled)."""
-        if not self._crosshair_enabled:
-            return
-        pos = evt[0]  # SignalProxy wraps events in a tuple
-        vb = self.plot_widget.getViewBox()
-        if not self.plot_widget.sceneBoundingRect().contains(pos):
-            self._vline.setVisible(False)
-            return
-
-        mouse_point = vb.mapSceneToView(pos)
-        self._vline.setPos(mouse_point.x())
-        self._vline.setVisible(True)
-
-    def _on_vb_hover(self, ev):
-        """Hide crosshair when mouse leaves the ViewBox."""
-        if ev.isExit():
-            self._vline.setVisible(False)
+        self._crosshair.set_enabled(checked)
 
     def set_x_label(self, label: str):
         """Update the X-axis label for both plots.
@@ -165,18 +118,7 @@ class AllRotationsWidget(QWidget):
         self._x_label = label
         self.plot_widget.setLabel("bottom", label)
         self.histogram_widget.setLabel("bottom", label)
-        self._set_crosshair_label_unit(label)
-
-    def _set_crosshair_label_unit(self, label: str):
-        """Keep the hover label unit aligned with the current x-axis label."""
-        label_format = format_crosshair_template(label)
-        line_label = getattr(self._vline, "label", None)
-        if line_label is None:
-            return
-        if hasattr(line_label, "setFormat"):
-            line_label.setFormat(label_format)
-        else:
-            line_label.format = label_format
+        self._crosshair.set_unit(label)
 
     def load_dataset(self, df_max: pd.DataFrame, df_min: pd.DataFrame, show_averages: bool = True):
         """Load and display all rotation data points (both Max and Min).
@@ -204,7 +146,7 @@ class AllRotationsWidget(QWidget):
         """Plot scatter plot with both Max and Min data, story bins, and vertical jitter."""
         self.plot_widget.clear()
         # Re-add persistent crosshair line (clear() removes everything)
-        self.plot_widget.addItem(self._vline, ignoreBounds=True)
+        self._crosshair.reattach()
         self._inspector.begin_plot()
 
         # Use whichever dataframe is available to get story info
@@ -544,8 +486,7 @@ class AllRotationsWidget(QWidget):
         self.plot_widget.clear()
         self.histogram_widget.clear()
         # Re-add crosshair line (clear() removes it) and hide until next hover
-        self.plot_widget.addItem(self._vline, ignoreBounds=True)
-        self._vline.setVisible(False)
+        self._crosshair.reattach()
         self._inspector.begin_plot()
         self.current_data_max = None
         self.current_data_min = None

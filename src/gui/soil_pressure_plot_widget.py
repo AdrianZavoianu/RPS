@@ -5,6 +5,7 @@ import pandas as pd
 import pyqtgraph as pg
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget, QTabWidget
 
+from gui.components.scatter_parts import joint_value_label
 from gui.components.point_inspector import (
     JOINT_IDENTITY_FIELDS,
     PointInspector,
@@ -97,32 +98,7 @@ class SoilPressurePlotWidget(QWidget):
             self.clear_data()
             return
 
-        # Update axis labels based on the dataset being rendered
-        if value_label:
-            label = value_label
-        elif result_type == "VerticalDisplacements":
-            label = "Vertical Displacement (mm)"
-        elif result_type.startswith("JointDisplacements"):
-            label = "Joint Displacement (mm)"
-            if result_type.endswith("_X"):
-                label = "Joint Displacement UX (mm)"
-            elif result_type.endswith("_Y"):
-                label = "Joint Displacement UY (mm)"
-        elif result_type.startswith("JointAccelerations"):
-            label = "Joint Acceleration (g)"
-            if result_type.endswith("_X"):
-                label = "Joint Acceleration UX (g)"
-            elif result_type.endswith("_Y"):
-                label = "Joint Acceleration UY (g)"
-        elif result_type.startswith("JointDrifts") or result_type == "JointDrifts":
-            label = "Joint Drift [%]"
-            if result_type.endswith("_X"):
-                label = "Joint Drift X [%]"
-            elif result_type.endswith("_Y"):
-                label = "Joint Drift Y [%]"
-        else:
-            label = "Soil Pressure (kN/m²)"
-
+        label = value_label or joint_value_label(result_type)
         self._value_label = label
         self.plot_widget.setLabel("bottom", "Load Case")
         self.plot_widget.setLabel("left", label)

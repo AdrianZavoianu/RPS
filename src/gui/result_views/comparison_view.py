@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from gui.components.scatter_parts import ResultSetLegend
 from gui.components.results_table_header import NumericTableWidgetItem
 from gui.styles import COLORS
 from gui.icons.qt_adapter import IconColors, get_icon
@@ -66,20 +67,12 @@ class ComparisonPlotWidget(QWidget):
 
         main_layout.addWidget(plot_widget, 1)  # Plot takes available space
 
-        # Create external legend container on the right side
-        legend_container = QWidget()
-        legend_container.setStyleSheet("background-color: transparent;")
-        legend_layout = QVBoxLayout(legend_container)
-        legend_layout.setContentsMargins(12, 0, 0, 0)  # Add left padding
-        legend_layout.setSpacing(8)
-        legend_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-
-        main_layout.addWidget(legend_container, 0)  # Legend doesn't stretch
+        legend = ResultSetLegend()
+        main_layout.addWidget(legend, 0)  # Legend doesn't stretch
 
         # Store references
         container._plot_widget = plot_widget
-        container._legend_layout = legend_layout
-        container._legend_items = []
+        container._legend = legend
         container._legend_col = 0
 
         return container
@@ -89,45 +82,8 @@ class ComparisonPlotWidget(QWidget):
         return container._plot_widget
 
     def _add_legend_item(self, container, color: str, label: str):
-        """Add a legend item to the external legend."""
-        legend_item = QWidget()
-
-        item_layout = QHBoxLayout(legend_item)
-        item_layout.setContentsMargins(8, 0, 0, 0)  # Add left padding inside card
-        item_layout.setSpacing(8)
-
-        # Color indicator (small colored square)
-        color_indicator = QLabel()
-        color_indicator.setStyleSheet(f"""
-            QLabel {{
-                background-color: {color};
-                border: none;
-                border-radius: 2px;
-                min-width: 12px;
-                max-width: 12px;
-                min-height: 12px;
-                max-height: 12px;
-            }}
-        """)
-
-        # Label text
-        text_label = QLabel(label)
-        text_label.setStyleSheet("""
-            QLabel {
-                color: #d1d5db;
-                font-size: 11pt;
-                font-weight: 600;
-                background-color: transparent;
-                border: none;
-            }
-        """)
-
-        item_layout.addWidget(color_indicator)
-        item_layout.addWidget(text_label)
-        item_layout.addStretch()
-
-        container._legend_layout.addWidget(legend_item)
-        container._legend_items.append(legend_item)
+        """Add a legend row beside the plot."""
+        container._legend.add(color, label)
 
     def clear_plots(self):
         """Clear the plot."""
@@ -141,10 +97,7 @@ class ComparisonPlotWidget(QWidget):
         plot.clear()
 
         # Clear external legend
-        for item in container._legend_items:
-            container._legend_layout.removeWidget(item)
-            item.deleteLater()
-        container._legend_items.clear()
+        container._legend.clear()
         container._legend_col = 0
 
 
