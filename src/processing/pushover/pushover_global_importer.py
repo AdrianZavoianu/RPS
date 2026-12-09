@@ -535,7 +535,7 @@ class PushoverGlobalImporter:
         # Create cache entries (one per story per result type)
         logger.info(f"Creating {len(story_data)} cache entries for {result_type}")
         for story_id, data in story_data.items():
-            story_name = self.session.query(Story).get(story_id).name
+            story_name = self.session.get(Story, story_id).name
             load_case_count = len(data["results_matrix"])
             logger.debug(f"  {story_name}: {load_case_count} load cases")
 

@@ -39,7 +39,7 @@ def mock_session():
     mock_result_set = MagicMock()
     mock_result_set.id = 1
     mock_result_set.name = "TestResultSet"
-    session.query.return_value.get.return_value = mock_result_set
+    session.get.return_value = mock_result_set
 
     return session
 
@@ -166,7 +166,7 @@ class TestImportAll:
 
     def test_import_all_raises_for_missing_result_set(self, mock_session, tmp_path):
         """import_all raises error if result set not found."""
-        mock_session.query.return_value.get.return_value = None
+        mock_session.get.return_value = None
 
         file_path = tmp_path / "test.xlsx"
         file_path.touch()

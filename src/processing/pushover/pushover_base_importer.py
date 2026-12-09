@@ -152,7 +152,7 @@ class BasePushoverImporter(ABC):
             self._log_progress("Loading result set...", 0, 100)
 
             # Get existing result set
-            self.result_set = self.session.query(ResultSet).get(self.result_set_id)
+            self.result_set = self.session.get(ResultSet, self.result_set_id)
             if not self.result_set:
                 raise ValueError(f"Result set ID {self.result_set_id} not found")
 
