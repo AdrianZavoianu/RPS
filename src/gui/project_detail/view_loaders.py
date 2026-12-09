@@ -1,4 +1,6 @@
-"""View loader function facade for ProjectDetailWindow."""
+"""View loader facade for ProjectDetailWindow, and the view each tree selection shows."""
+
+from functools import partial
 
 from .loaders.standard import (
     load_standard_dataset,
@@ -7,44 +9,21 @@ from .loaders.standard import (
     load_element_maxmin_dataset,
 )
 from .loaders.rotations import (
-    load_all_rotations,
-    load_all_wall_shear_hinge_displacements,
-    load_all_brace_axial_hinge_displacements,
-    load_all_column_rotations,
-    load_all_beam_rotations,
-    load_all_brace_axials,
+    POINT_VIEWS,
+    load_point_view,
     load_beam_rotations_table,
     load_brace_axials_table,
 )
 from .loaders.comparisons import (
-    load_comparison_all_rotations,
-    load_comparison_all_wall_shear_hinge_displacements,
-    load_comparison_all_brace_axial_hinge_displacements,
-    load_comparison_all_column_rotations,
-    load_comparison_all_beam_rotations,
+    COMPARISON_POINT_VIEWS,
+    load_comparison_point_view,
     load_comparison_joint_scatter,
 )
 from .loaders.foundation import (
-    load_all_soil_pressures,
-    load_soil_pressures_table,
-    load_all_vertical_displacements,
-    load_vertical_displacements_table,
-    load_joint_reactions_compression,
-    load_joint_reactions_compression_table,
-    load_joint_reactions_tension,
-    load_joint_reactions_tension_table,
-    load_joint_drifts_x_plot,
-    load_joint_drifts_x_table,
-    load_joint_drifts_y_plot,
-    load_joint_drifts_y_table,
-    load_joint_accelerations_x_plot,
-    load_joint_accelerations_x_table,
-    load_joint_accelerations_y_plot,
-    load_joint_accelerations_y_table,
-    load_joint_displacements_x_plot,
-    load_joint_displacements_x_table,
-    load_joint_displacements_y_plot,
-    load_joint_displacements_y_table,
+    load_joint_plot,
+    load_joint_table,
+    load_story_joint_plot,
+    load_story_joint_table,
     reload_story_joint_view,
 )
 from .loaders.pushover import (
@@ -59,43 +38,63 @@ __all__ = [
     "load_element_dataset",
     "load_maxmin_dataset",
     "load_element_maxmin_dataset",
-    "load_all_rotations",
-    "load_all_wall_shear_hinge_displacements",
-    "load_all_brace_axial_hinge_displacements",
-    "load_all_column_rotations",
-    "load_all_beam_rotations",
-    "load_all_brace_axials",
+    "load_point_view",
     "load_beam_rotations_table",
     "load_brace_axials_table",
-    "load_comparison_all_rotations",
-    "load_comparison_all_wall_shear_hinge_displacements",
-    "load_comparison_all_brace_axial_hinge_displacements",
-    "load_comparison_all_column_rotations",
-    "load_comparison_all_beam_rotations",
+    "COMPARISON_POINT_VIEWS",
+    "load_comparison_point_view",
     "load_comparison_joint_scatter",
-    "load_all_soil_pressures",
-    "load_soil_pressures_table",
-    "load_all_vertical_displacements",
-    "load_vertical_displacements_table",
-    "load_joint_reactions_compression",
-    "load_joint_reactions_compression_table",
-    "load_joint_reactions_tension",
-    "load_joint_reactions_tension_table",
-    "load_joint_drifts_x_plot",
-    "load_joint_drifts_x_table",
-    "load_joint_drifts_y_plot",
-    "load_joint_drifts_y_table",
-    "load_joint_accelerations_x_plot",
-    "load_joint_accelerations_x_table",
-    "load_joint_accelerations_y_plot",
-    "load_joint_accelerations_y_table",
-    "load_joint_displacements_x_plot",
-    "load_joint_displacements_x_table",
-    "load_joint_displacements_y_plot",
-    "load_joint_displacements_y_table",
+    "load_joint_plot",
+    "load_joint_table",
+    "load_story_joint_plot",
+    "load_story_joint_table",
     "reload_story_joint_view",
     "load_pushover_curve",
     "load_all_pushover_curves",
     "load_time_series_global",
     "load_combined_responses",
+    "SELECTION_VIEWS",
 ]
+
+
+def _selection_views() -> dict:
+    """Tree result type -> (content-area view to show, loader(window, result_set_id, area))."""
+    views = {
+        **{
+            tree_type: ("show_all_rotations", partial(load_point_view, tree_type=tree_type))
+            for tree_type in POINT_VIEWS
+        },
+        "BeamRotationsTable": ("show_beam_table", load_beam_rotations_table),
+        "BraceAxialsTable": ("show_beam_table", load_brace_axials_table),
+        "CombinedResponses": ("show_combined_responses", load_combined_responses),
+    }
+    joint_views = {
+        "SoilPressures": "SoilPressures_Min",
+        "VerticalDisplacements": "VerticalDisplacements_Min",
+        "JointReactionsMax": "JointReactions_Max",
+        "JointReactionsMin": "JointReactions_Min",
+    }
+    for name, result_type in joint_views.items():
+        views[f"All{name}"] = (
+            "show_soil_pressure",
+            partial(load_joint_plot, result_type=result_type),
+        )
+        views[f"{name}Table"] = (
+            "show_beam_table",
+            partial(load_joint_table, result_type=result_type),
+        )
+    for name in ("JointDrifts", "JointAccelerations", "JointDisplacements"):
+        for axis in ("X", "Y"):
+            result_type = f"{name}_{axis}"
+            views[f"All{name}{axis}"] = (
+                "show_soil_pressure",
+                partial(load_story_joint_plot, result_type=result_type),
+            )
+            views[f"{name}{axis}Table"] = (
+                "show_beam_table",
+                partial(load_story_joint_table, result_type=result_type),
+            )
+    return views
+
+
+SELECTION_VIEWS = _selection_views()

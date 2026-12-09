@@ -7,6 +7,8 @@ or between result types - keeps the level the user picked.
 
 from __future__ import annotations
 
+from functools import partial
+
 import pandas as pd
 import pytest
 
@@ -95,12 +97,24 @@ def _stories_in_selector(area):
 @pytest.mark.parametrize(
     "loader, result_type",
     [
-        (foundation.load_joint_drifts_x_plot, "JointDrifts_X"),
-        (foundation.load_joint_drifts_y_table, "JointDrifts_Y"),
-        (foundation.load_joint_accelerations_x_plot, "JointAccelerations_X"),
-        (foundation.load_joint_accelerations_y_table, "JointAccelerations_Y"),
-        (foundation.load_joint_displacements_x_plot, "JointDisplacements_X"),
-        (foundation.load_joint_displacements_y_table, "JointDisplacements_Y"),
+        (partial(foundation.load_story_joint_plot, result_type="JointDrifts_X"), "JointDrifts_X"),
+        (partial(foundation.load_story_joint_table, result_type="JointDrifts_Y"), "JointDrifts_Y"),
+        (
+            partial(foundation.load_story_joint_plot, result_type="JointAccelerations_X"),
+            "JointAccelerations_X",
+        ),
+        (
+            partial(foundation.load_story_joint_table, result_type="JointAccelerations_Y"),
+            "JointAccelerations_Y",
+        ),
+        (
+            partial(foundation.load_story_joint_plot, result_type="JointDisplacements_X"),
+            "JointDisplacements_X",
+        ),
+        (
+            partial(foundation.load_story_joint_table, result_type="JointDisplacements_Y"),
+            "JointDisplacements_Y",
+        ),
     ],
 )
 def test_selector_lists_every_story_in_building_order(window, loader, result_type):
@@ -115,7 +129,7 @@ def test_selector_lists_every_story_in_building_order(window, loader, result_typ
 def test_plot_shows_only_the_selected_story(window):
     area = window.content_area
 
-    foundation.load_joint_drifts_x_plot(window, 1, area)
+    foundation.load_story_joint_plot(window, 1, area, "JointDrifts_X")
 
     plotted = area.soil_pressure_plot_widget.current_data
     assert set(plotted["Story"]) == {"L07"}
@@ -125,7 +139,7 @@ def test_plot_shows_only_the_selected_story(window):
 def test_table_drops_the_story_column_and_labels_the_joint(window):
     area = window.content_area
 
-    foundation.load_joint_drifts_x_table(window, 1, area)
+    foundation.load_story_joint_table(window, 1, area, "JointDrifts_X")
 
     headers = [
         area.beam_rotations_table.horizontalHeaderItem(i).text()
@@ -139,12 +153,12 @@ def test_table_drops_the_story_column_and_labels_the_joint(window):
 def test_story_carries_from_plot_to_table(window):
     """The whole point of sharing the selector between the two views."""
     area = window.content_area
-    foundation.load_joint_drifts_x_plot(window, 1, area)
+    foundation.load_story_joint_plot(window, 1, area, "JointDrifts_X")
 
     area.story_selector.setCurrentIndex(1)  # L06
     assert area.current_story() == "L06"
 
-    foundation.load_joint_drifts_x_table(window, 1, area)
+    foundation.load_story_joint_table(window, 1, area, "JointDrifts_X")
 
     assert area.current_story() == "L06"
     assert "L06" in area.content_title.text()
@@ -153,14 +167,14 @@ def test_story_carries_from_plot_to_table(window):
 @pytest.mark.parametrize(
     "loader",
     [
-        foundation.load_joint_accelerations_y_plot,
-        foundation.load_joint_displacements_y_plot,
+        partial(foundation.load_story_joint_plot, result_type="JointAccelerations_Y"),
+        partial(foundation.load_story_joint_plot, result_type="JointDisplacements_Y"),
     ],
 )
 def test_story_carries_across_result_types(window, loader):
     """Drifts, accelerations and displacements share one story selection."""
     area = window.content_area
-    foundation.load_joint_drifts_x_plot(window, 1, area)
+    foundation.load_story_joint_plot(window, 1, area, "JointDrifts_X")
     area.story_selector.setCurrentIndex(2)  # BML
 
     loader(window, 1, area)
@@ -172,7 +186,7 @@ def test_story_carries_across_result_types(window, loader):
 def test_changing_story_re_renders_the_active_view(window):
     area = window.content_area
     area.show_beam_table()
-    foundation.load_joint_drifts_x_table(window, 1, area)
+    foundation.load_story_joint_table(window, 1, area, "JointDrifts_X")
 
     area.story_selector.setCurrentIndex(1)
 
@@ -182,7 +196,7 @@ def test_changing_story_re_renders_the_active_view(window):
 
 def test_story_falls_back_when_missing_from_the_new_dataset(window):
     area = window.content_area
-    foundation.load_joint_drifts_x_plot(window, 1, area)
+    foundation.load_story_joint_plot(window, 1, area, "JointDrifts_X")
     area.story_selector.setCurrentIndex(2)
     assert area.current_story() == "BML"
 
@@ -191,7 +205,7 @@ def test_story_falls_back_when_missing_from_the_new_dataset(window):
     limited.data = limited.data[limited.data["Story"] == "L07"].reset_index(drop=True)
     window._datasets = {"JointDrifts_Y": limited}
 
-    foundation.load_joint_drifts_y_plot(window, 1, area)
+    foundation.load_story_joint_plot(window, 1, area, "JointDrifts_Y")
 
     assert area.current_story() == "L07"
 
@@ -205,7 +219,7 @@ def test_selector_is_hidden_when_there_is_no_data(qt_app):
     area = build_content_area()
     win = _FakeWindow(area, datasets={"JointDrifts_X": None})
 
-    foundation.load_joint_drifts_x_plot(win, 1, area)
+    foundation.load_story_joint_plot(win, 1, area, "JointDrifts_X")
 
     assert area.story_selector_row.isHidden()
     # The status bar is hidden; the message is shown in the content area (R5)
@@ -217,14 +231,14 @@ def test_empty_table_explains_itself(qt_app):
     area = build_content_area()
     win = _FakeWindow(area, datasets={"JointAccelerations_X": None})
 
-    foundation.load_joint_accelerations_x_table(win, 1, area)
+    foundation.load_story_joint_table(win, 1, area, "JointAccelerations_X")
 
     assert area.beam_rotations_table.item(0, 0).text() == "No joint accelerations data available"
 
 
 def test_other_views_hide_the_selector(window):
     area = window.content_area
-    foundation.load_joint_drifts_x_plot(window, 1, area)
+    foundation.load_story_joint_plot(window, 1, area, "JointDrifts_X")
     assert not area.story_selector_row.isHidden()
 
     area.show_standard()

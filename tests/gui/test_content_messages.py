@@ -42,7 +42,7 @@ def test_a_raising_service_shows_an_error_in_place_of_the_view(area):
 
 
 def test_no_data_is_a_visible_message(area):
-    from gui.project_detail.loaders.foundation import load_all_soil_pressures
+    from gui.project_detail.loaders.foundation import load_joint_plot
 
     window = SimpleNamespace(
         result_service=SimpleNamespace(get_joint_dataset=lambda *a, **k: None),
@@ -50,7 +50,7 @@ def test_no_data_is_a_visible_message(area):
     )
     area.show_soil_pressure()
 
-    load_all_soil_pressures(window, 1, area)
+    load_joint_plot(window, 1, area, "SoilPressures_Min")
 
     assert area.message_label.isVisible()
     assert area.message_label.property("error") is False

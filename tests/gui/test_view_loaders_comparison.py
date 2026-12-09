@@ -101,7 +101,7 @@ def test_load_comparison_all_beam_rotations(monkeypatch):
         {"get_all_beam_rotations_dataset": staticmethod(lambda _rs_id, _mm=None: df)},
     )
 
-    view_loaders.load_comparison_all_beam_rotations(window, comparison_set, area)
+    view_loaders.load_comparison_point_view(window, comparison_set, area, "AllBeamRotations")
 
     assert area.show_called
     assert area.comparison_all_rotations_widget.loaded
@@ -130,7 +130,9 @@ def test_load_comparison_all_wall_shear_hinges_keeps_both_signs():
         {"get_all_wall_shear_hinge_displacements_dataset": staticmethod(get_displacements)},
     )
 
-    view_loaders.load_comparison_all_wall_shear_hinge_displacements(window, comparison_set, area)
+    view_loaders.load_comparison_point_view(
+        window, comparison_set, area, "AllWallShearHingeDisplacements"
+    )
 
     assert area.show_called
     assert area.comparison_all_rotations_widget.x_label.endswith("(mm)")
@@ -163,7 +165,9 @@ def test_load_comparison_all_brace_axial_hinges_keeps_both_signs():
         {"get_all_brace_axial_hinge_displacements_dataset": staticmethod(get_displacements)},
     )
 
-    view_loaders.load_comparison_all_brace_axial_hinge_displacements(window, comparison_set, area)
+    view_loaders.load_comparison_point_view(
+        window, comparison_set, area, "AllBraceAxialHingeDisplacements"
+    )
 
     assert area.show_called
     assert "U1" in area.comparison_all_rotations_widget.x_label

@@ -85,7 +85,7 @@ POINT_VIEWS = [
         "All Quad Rotations",
         "Quad Rotation (%)",
         "No quad rotation data available",
-        "Error loading all rotations",
+        "Error loading all quad rotations",
     ),
     (
         "AllWallShearHingeDisplacements",
@@ -93,7 +93,7 @@ POINT_VIEWS = [
         "All Wall Shear Hinge Displacements",
         "Wall Shear Hinge U2 Plastic Displacement (mm)",
         "No wall shear-hinge displacement data available",
-        "Error loading wall shear-hinge displacements",
+        "Error loading all wall shear hinge displacements",
     ),
     (
         "AllBraceAxialHingeDisplacements",
@@ -101,7 +101,7 @@ POINT_VIEWS = [
         "All Brace Axial Hinge Displacements",
         "Brace Axial Hinge U1 Plastic Displacement (mm)",
         "No brace axial-hinge displacement data available",
-        "Error loading brace axial-hinge displacements",
+        "Error loading all brace axial hinge displacements",
     ),
     (
         "AllColumnRotations",
@@ -125,7 +125,7 @@ POINT_VIEWS = [
         "All Brace Axial Forces",
         "Brace Axial Force (kN)",
         "No brace axial data available",
-        "Error loading all brace axials",
+        "Error loading all brace axial forces",
     ),
 ]
 
@@ -180,28 +180,28 @@ COMPARISON_POINT_VIEWS = [
         ("All", "QuadRotations"),
         "get_all_quad_rotations_dataset",
         "All Quad Rotations - RS1 vs RS2 Comparison",
-        "All Rotations Comparison",
+        "All Quad Rotations Comparison",
         "Quad Rotation (%)",
         "No quad rotation data available for comparison",
-        "Error loading comparison all rotations",
+        "Error loading all quad rotations comparison",
     ),
     (
         ("AllWallShearHinges", "WallShearHinges"),
         "get_all_wall_shear_hinge_displacements_dataset",
-        "> All Wall Shear Hinge Displacements - RS1 vs RS2 Comparison",
+        "All Wall Shear Hinge Displacements - RS1 vs RS2 Comparison",
         "All Wall Shear Hinge Displacements Comparison",
         "Wall Shear Hinge U2 Plastic Displacement (mm)",
         "No wall shear-hinge displacement data available for comparison",
-        "Error loading wall shear-hinge comparison",
+        "Error loading all wall shear hinge displacements comparison",
     ),
     (
         ("AllBraceAxialHinges", "BraceAxialHinges"),
         "get_all_brace_axial_hinge_displacements_dataset",
-        "> All Brace Axial Hinge Displacements - RS1 vs RS2 Comparison",
+        "All Brace Axial Hinge Displacements - RS1 vs RS2 Comparison",
         "All Brace Axial Hinge Displacements Comparison",
         "Brace Axial Hinge U1 Plastic Displacement (mm)",
         "No brace axial-hinge displacement data available for comparison",
-        "Error loading brace axial-hinge comparison",
+        "Error loading all brace axial hinge displacements comparison",
     ),
     (
         ("AllColumns", "ColumnRotations"),
@@ -210,7 +210,7 @@ COMPARISON_POINT_VIEWS = [
         "All Column Rotations Comparison",
         "Column Rotation (%)",
         "No column rotation data available for comparison",
-        "Error loading comparison column rotations",
+        "Error loading all column rotations comparison",
     ),
     (
         ("AllBeams", "BeamRotations"),
@@ -219,7 +219,7 @@ COMPARISON_POINT_VIEWS = [
         "All Beam Rotations Comparison",
         "R3 Plastic Rotation (%)",
         "No beam rotation data available for comparison",
-        "Error loading comparison beam rotations",
+        "Error loading all beam rotations comparison",
     ),
 ]
 

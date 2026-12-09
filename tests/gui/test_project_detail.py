@@ -38,7 +38,7 @@ class TestViewLoaders:
         assert hasattr(view_loaders, "load_element_dataset")
         assert hasattr(view_loaders, "load_maxmin_dataset")
         assert hasattr(view_loaders, "load_pushover_curve")
-        assert hasattr(view_loaders, "load_all_rotations")
+        assert hasattr(view_loaders, "load_point_view")
 
 
 class TestEventHandlers:
