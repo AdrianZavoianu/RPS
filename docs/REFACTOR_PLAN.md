@@ -835,4 +835,21 @@ flags, expansion, icon and the signals each click emits).
   (covered by the ordering test's failure case).
 - Gate at `cb7cd3c`: pytest 1,244 passed (857 + 387), 0 failed; flake8 0; black clean; strict
   layering audit clean.
+- **R17** (`8eff13e..9e2b6eb`), four commits. First a characterisation of the worker's three
+  modes (combined workbook, per-file Excel, per-file CSV) over a fake data layer. Then
+  (`5ec245d`) `ExportService.get_export_frame()` and `get_curve_frames()` are the one frame
+  provider; the worker is a loop over `_tables()` plus a writer per mode (566 → 273 lines).
+  Then (`97ff9e6`) `services/export/beam_rotations.py` builds the beam rotation export table
+  for the per-type export and the project workbook; the table view's beam table stays
+  separate (it scales x100, always summarises and filters its own scope). Then (`9e2b6eb`) one
+  `DataAccessService.get_available_types(result_set_ids)` replaces five methods and export
+  discovery's own three queries. Real-data check: every file of the three modes for the
+  Typical NLTHA DES and 711Vic pushover sets, and the types offered, compared after each change
+  (`..\RPS_Data\refactor-general\r17-*.json`). Visible changes: a per-file CSV export of a
+  global type with no data is skipped instead of reported as an error; the combined workbook
+  lists a pushover set's curves as skipped when it has none; the per-type pushover beam
+  rotation sheet lists X cases before Y cases (import order, as every other sheet) instead of
+  alphabetically. Worker, export package and `data_access.py`: 2,406 → 1,900 lines.
+- Gate at `9e2b6eb`: pytest 1,252 passed (860 + 392), 0 failed; flake8 0; black clean; strict
+  layering audit clean.
 
