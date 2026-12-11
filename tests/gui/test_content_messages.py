@@ -75,6 +75,40 @@ def test_a_message_keeps_the_story_selector(area):
     assert area.story_selector_row.isVisible()
 
 
+def _comparison_window(area):
+    comparison_set = SimpleNamespace(result_set_ids=[1, 2])
+    return SimpleNamespace(
+        content_area=area,
+        content_title=area.content_title,
+        data_service=SimpleNamespace(
+            get_comparison_set_by_id=lambda _id: comparison_set,
+            get_element_by_id=lambda _id: SimpleNamespace(name="P1"),
+        ),
+        result_service=SimpleNamespace(get_comparison_dataset=lambda **kwargs: None),
+    )
+
+
+@pytest.mark.parametrize("element", [False, True])
+def test_comparison_without_data_shows_a_message(area, element):
+    from gui.project_detail import event_handlers
+
+    window = _comparison_window(area)
+    # A story-scoped joint view was on screen before: its story selector does not apply here
+    area.show_soil_pressure()
+    area.set_story_options(["L2", "L1"], "L1")
+
+    if element:
+        event_handlers.on_comparison_element_selected(window, 5, "WallShears", 1, "V2")
+    else:
+        event_handlers.on_comparison_selected(window, 5, "Drifts", "X")
+
+    assert area.message_label.isVisible()
+    assert area.message_label.property("error") is False
+    assert area.message_label.text() == "No comparison data available"
+    assert not area.comparison_view.isVisible()
+    assert not area.story_selector_row.isVisible()
+
+
 def test_combined_responses_name_a_failed_type(area):
     from gui.project_detail.loaders.combined import load_combined_responses
 

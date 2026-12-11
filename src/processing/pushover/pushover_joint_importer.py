@@ -141,8 +141,9 @@ class PushoverJointImporter(BasePushoverJointImporter):
             if displacement_type not in displacement_data:
                 continue
 
-            # Create joint identifier (Story-Label format for shell_object)
-            shell_object = f"{story}-{label}"
+            # "Story - Label", as the NLTHA story-scoped joint caches store it: the joint
+            # dataset provider splits it back into Story and Label
+            shell_object = f"{story} - {label}"
 
             cache_entry = self._create_cache_entry(
                 shell_object=shell_object,

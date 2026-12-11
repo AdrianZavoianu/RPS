@@ -190,10 +190,6 @@
     "path": "NLTHA / DES / Envelopes / Global / Floors Displacements / Max/Min Floors Displacements"
    },
    {
-    "emitted": [],
-    "path": "NLTHA / DES / Envelopes / Global / "
-   },
-   {
     "emitted": [
      [
       "selection_changed",
@@ -1192,10 +1188,6 @@
     "path": "NLTHA / SLE / Envelopes / Global / Drifts / Max/Min Drifts"
    },
    {
-    "emitted": [],
-    "path": "NLTHA / SLE / Envelopes / Global / "
-   },
-   {
     "emitted": [
      [
       "selection_changed",
@@ -1510,14 +1502,6 @@
     "has_icon": true,
     "icon": "result.floor-displacement",
     "path": "NLTHA / DES / Envelopes / Global / Floors Displacements / Max/Min Floors Displacements"
-   },
-   {
-    "data": null,
-    "expanded": false,
-    "flags": 61,
-    "has_icon": false,
-    "icon": null,
-    "path": "NLTHA / DES / Envelopes / Global / "
    },
    {
     "data": {
@@ -3011,14 +2995,6 @@
     "path": "NLTHA / SLE / Envelopes / Global / Drifts / Max/Min Drifts"
    },
    {
-    "data": null,
-    "expanded": false,
-    "flags": 61,
-    "has_icon": false,
-    "icon": null,
-    "path": "NLTHA / SLE / Envelopes / Global / "
-   },
-   {
     "data": {
      "category": "Envelopes",
      "direction": "",
@@ -3288,10 +3264,6 @@
      ]
     ],
     "path": "NLTHA / DES / Envelopes / Global / Floors Displacements / Max/Min Floors Displacements"
-   },
-   {
-    "emitted": [],
-    "path": "NLTHA / DES / Envelopes / Global / "
    },
    {
     "emitted": [
@@ -3762,14 +3734,6 @@
     "has_icon": true,
     "icon": "result.floor-displacement",
     "path": "NLTHA / DES / Envelopes / Global / Floors Displacements / Max/Min Floors Displacements"
-   },
-   {
-    "data": null,
-    "expanded": false,
-    "flags": 61,
-    "has_icon": false,
-    "icon": null,
-    "path": "NLTHA / DES / Envelopes / Global / "
    },
    {
     "data": {
@@ -4661,10 +4625,6 @@
      ]
     ],
     "path": "NLTHA / DES / Envelopes / Global / Floors Displacements / Max/Min Floors Displacements"
-   },
-   {
-    "emitted": [],
-    "path": "NLTHA / DES / Envelopes / Global / "
    },
    {
     "emitted": [
@@ -5758,10 +5718,6 @@
      ]
     ],
     "path": "NLTHA / SLE / Envelopes / Global / Floors Displacements / Max/Min Floors Displacements"
-   },
-   {
-    "emitted": [],
-    "path": "NLTHA / SLE / Envelopes / Global / "
    },
    {
     "emitted": [
@@ -7636,14 +7592,6 @@
     "path": "NLTHA / DES / Envelopes / Global / Floors Displacements / Max/Min Floors Displacements"
    },
    {
-    "data": null,
-    "expanded": false,
-    "flags": 61,
-    "has_icon": false,
-    "icon": null,
-    "path": "NLTHA / DES / Envelopes / Global / "
-   },
-   {
     "data": {
      "category": "Envelopes",
      "direction": "",
@@ -9240,14 +9188,6 @@
     "has_icon": true,
     "icon": "result.floor-displacement",
     "path": "NLTHA / SLE / Envelopes / Global / Floors Displacements / Max/Min Floors Displacements"
-   },
-   {
-    "data": null,
-    "expanded": false,
-    "flags": 61,
-    "has_icon": false,
-    "icon": null,
-    "path": "NLTHA / SLE / Envelopes / Global / "
    },
    {
     "data": {
@@ -12213,16 +12153,7 @@
     "path": "Pushover / PUSH / Joints / Joint Displacements"
    },
    {
-    "emitted": [
-     [
-      "selection_changed",
-      3,
-      "Pushover",
-      "JointDisplacements_Ux",
-      "Ux",
-      -7
-     ]
-    ],
+    "emitted": [],
     "path": "Pushover / PUSH / Joints / Joint Displacements / Ux (mm)"
    },
    {
@@ -12231,11 +12162,28 @@
       "selection_changed",
       3,
       "Pushover",
-      "JointDisplacements_Uy",
-      "Uy",
+      "AllJointDisplacementsUx",
+      "",
       -7
      ]
     ],
+    "path": "Pushover / PUSH / Joints / Joint Displacements / Ux (mm) / Plot"
+   },
+   {
+    "emitted": [
+     [
+      "selection_changed",
+      3,
+      "Pushover",
+      "JointDisplacementsUxTable",
+      "",
+      -7
+     ]
+    ],
+    "path": "Pushover / PUSH / Joints / Joint Displacements / Ux (mm) / Table"
+   },
+   {
+    "emitted": [],
     "path": "Pushover / PUSH / Joints / Joint Displacements / Uy (mm)"
    },
    {
@@ -12244,12 +12192,55 @@
       "selection_changed",
       3,
       "Pushover",
-      "JointDisplacements_Uz",
-      "Uz",
+      "AllJointDisplacementsUy",
+      "",
       -7
      ]
     ],
+    "path": "Pushover / PUSH / Joints / Joint Displacements / Uy (mm) / Plot"
+   },
+   {
+    "emitted": [
+     [
+      "selection_changed",
+      3,
+      "Pushover",
+      "JointDisplacementsUyTable",
+      "",
+      -7
+     ]
+    ],
+    "path": "Pushover / PUSH / Joints / Joint Displacements / Uy (mm) / Table"
+   },
+   {
+    "emitted": [],
     "path": "Pushover / PUSH / Joints / Joint Displacements / Uz (mm)"
+   },
+   {
+    "emitted": [
+     [
+      "selection_changed",
+      3,
+      "Pushover",
+      "AllJointDisplacementsUz",
+      "",
+      -7
+     ]
+    ],
+    "path": "Pushover / PUSH / Joints / Joint Displacements / Uz (mm) / Plot"
+   },
+   {
+    "emitted": [
+     [
+      "selection_changed",
+      3,
+      "Pushover",
+      "JointDisplacementsUzTable",
+      "",
+      -7
+     ]
+    ],
+    "path": "Pushover / PUSH / Joints / Joint Displacements / Uz (mm) / Table"
    },
    {
     "emitted": [],
@@ -13190,7 +13181,7 @@
      "direction": "Ux",
      "result_set_id": 3,
      "result_type": "JointDisplacements_Ux",
-     "type": "pushover_joint_displacement_result"
+     "type": "pushover_joint_displacement_parent"
     },
     "expanded": false,
     "flags": 61,
@@ -13200,10 +13191,38 @@
    },
    {
     "data": {
+     "category": "Pushover",
+     "direction": "Ux",
+     "result_set_id": 3,
+     "result_type": "JointDisplacements_Ux",
+     "type": "pushover_joint_displacement_plot"
+    },
+    "expanded": false,
+    "flags": 61,
+    "has_icon": true,
+    "icon": "core.plot",
+    "path": "Pushover / PUSH / Joints / Joint Displacements / Ux (mm) / Plot"
+   },
+   {
+    "data": {
+     "category": "Pushover",
+     "direction": "Ux",
+     "result_set_id": 3,
+     "result_type": "JointDisplacements_Ux",
+     "type": "pushover_joint_displacement_table"
+    },
+    "expanded": false,
+    "flags": 61,
+    "has_icon": true,
+    "icon": "core.table",
+    "path": "Pushover / PUSH / Joints / Joint Displacements / Ux (mm) / Table"
+   },
+   {
+    "data": {
      "direction": "Uy",
      "result_set_id": 3,
      "result_type": "JointDisplacements_Uy",
-     "type": "pushover_joint_displacement_result"
+     "type": "pushover_joint_displacement_parent"
     },
     "expanded": false,
     "flags": 61,
@@ -13213,16 +13232,72 @@
    },
    {
     "data": {
+     "category": "Pushover",
+     "direction": "Uy",
+     "result_set_id": 3,
+     "result_type": "JointDisplacements_Uy",
+     "type": "pushover_joint_displacement_plot"
+    },
+    "expanded": false,
+    "flags": 61,
+    "has_icon": true,
+    "icon": "core.plot",
+    "path": "Pushover / PUSH / Joints / Joint Displacements / Uy (mm) / Plot"
+   },
+   {
+    "data": {
+     "category": "Pushover",
+     "direction": "Uy",
+     "result_set_id": 3,
+     "result_type": "JointDisplacements_Uy",
+     "type": "pushover_joint_displacement_table"
+    },
+    "expanded": false,
+    "flags": 61,
+    "has_icon": true,
+    "icon": "core.table",
+    "path": "Pushover / PUSH / Joints / Joint Displacements / Uy (mm) / Table"
+   },
+   {
+    "data": {
      "direction": "Uz",
      "result_set_id": 3,
      "result_type": "JointDisplacements_Uz",
-     "type": "pushover_joint_displacement_result"
+     "type": "pushover_joint_displacement_parent"
     },
     "expanded": false,
     "flags": 61,
     "has_icon": true,
     "icon": "result.vertical-displacement",
     "path": "Pushover / PUSH / Joints / Joint Displacements / Uz (mm)"
+   },
+   {
+    "data": {
+     "category": "Pushover",
+     "direction": "Uz",
+     "result_set_id": 3,
+     "result_type": "JointDisplacements_Uz",
+     "type": "pushover_joint_displacement_plot"
+    },
+    "expanded": false,
+    "flags": 61,
+    "has_icon": true,
+    "icon": "core.plot",
+    "path": "Pushover / PUSH / Joints / Joint Displacements / Uz (mm) / Plot"
+   },
+   {
+    "data": {
+     "category": "Pushover",
+     "direction": "Uz",
+     "result_set_id": 3,
+     "result_type": "JointDisplacements_Uz",
+     "type": "pushover_joint_displacement_table"
+    },
+    "expanded": false,
+    "flags": 61,
+    "has_icon": true,
+    "icon": "core.table",
+    "path": "Pushover / PUSH / Joints / Joint Displacements / Uz (mm) / Table"
    },
    {
     "data": {

@@ -137,8 +137,10 @@ def on_item_clicked(
         _handle_pushover_beam_rotations_plot(browser, data)
     elif item_type == "pushover_beam_rotations_table":
         _handle_pushover_beam_rotations_table(browser, data)
-    elif item_type == "pushover_joint_displacement_result":
-        _handle_pushover_joint_displacement_result(browser, data)
+    elif item_type == "pushover_joint_displacement_plot":
+        _handle_pushover_joint_displacement(browser, data, "All{}")
+    elif item_type == "pushover_joint_displacement_table":
+        _handle_pushover_joint_displacement(browser, data, "{}Table")
     elif item_type == "pushover_soil_pressure_plot":
         _handle_pushover_soil_pressure_plot(browser, data)
     elif item_type == "pushover_soil_pressure_table":
@@ -479,18 +481,13 @@ def _handle_pushover_beam_rotations_table(browser: "ResultsTreeBrowser", data: d
     browser.selection_changed.emit(result_set_id, category, "BeamRotationsTable", "", -1)
 
 
-def _handle_pushover_joint_displacement_result(browser: "ResultsTreeBrowser", data: dict) -> None:
-    """Handle pushover joint displacement result click."""
-    result_set_id = data.get("result_set_id")
-    result_type = data.get("result_type")
-    direction = data.get("direction")
-
-    logger.debug(
-        "Browser: pushover_joint_displacement_result clicked - result_type=%s, direction=%s",
-        result_type,
-        direction,
-    )
-    browser.selection_changed.emit(result_set_id, "Pushover", result_type, direction, -7)
+def _handle_pushover_joint_displacement(
+    browser: "ResultsTreeBrowser", data: dict, view_pattern: str
+) -> None:
+    """Pushover joint displacement Plot/Table click: "JointDisplacements_Ux" becomes the
+    story-scoped view route "AllJointDisplacementsUx" or "JointDisplacementsUxTable"."""
+    view = view_pattern.format(data["result_type"].replace("_", ""))
+    browser.selection_changed.emit(data["result_set_id"], "Pushover", view, "", -7)
 
 
 def _handle_pushover_soil_pressure_plot(browser: "ResultsTreeBrowser", data: dict) -> None:
