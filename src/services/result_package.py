@@ -14,7 +14,7 @@ from typing import Any
 SCHEMA_VERSION = "rps.result-package.v0"
 LEGACY_WARNING = "Legacy package: no version or digest"
 
-# Derived from result_config and import_results; see docs/RESULT_PACKAGE.md.
+# Derived from result_config and import_database_json; see docs/RESULT_PACKAGE.md.
 STORAGE_UNITS = {"length": "mm", "force": "kN", "acceleration": "g", "drift": "ratio"}
 CONVENTIONS = {
     "story_sort_order": "0 is the top story, increasing downward",

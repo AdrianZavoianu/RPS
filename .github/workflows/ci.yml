@@ -14,7 +14,8 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          # Pipfile.lock pins python_full_version; pipenv sync refuses any other patch release.
+          python-version: "3.11.3"
 
       - name: Install pipenv
         run: python -m pip install pipenv
@@ -30,6 +31,12 @@ jobs:
 
       - name: Format
         run: pipenv run black --check src tests
+
+      - name: Layering
+        run: pipenv run python scripts/layering_audit.py --strict --disallow gui:database
+
+      - name: Repository hygiene
+        run: pipenv run python scripts/check_repo_hygiene.py
 
       - name: Tests
         run: pipenv run pytest
