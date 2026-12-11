@@ -30,8 +30,9 @@ class PushoverJointParser(BasePushoverParser):
 
     Extracts displacement values (Ux, Uy, Uz) for each joint at pushover steps.
 
-    Unlike most pushover parsers, joints support only uni-directional cases and
-    match direction via the `[_/]X[+-]` pattern in the Output Case name.
+    Like the other joint parsers, only uni-directional cases are supported; the
+    direction is matched in the Output Case name by `_filter_by_direction_regex`, so
+    "Push Modal X" and "Push_Mod_X+Ecc+" are both X cases.
     """
 
     PRIMARY_SHEET = "Joint Displacements"
@@ -53,11 +54,6 @@ class PushoverJointParser(BasePushoverParser):
             )
         return results
 
-    def _filter_direction_pattern(self, df: pd.DataFrame, direction: str) -> pd.DataFrame:
-        """Filter rows whose Output Case matches the `[_/]{direction}[+-]` pattern."""
-        pattern = f"[_/]{direction}[+-]"  # Matches _X+, _X-, /Y+ etc.
-        return df[df["Output Case"].str.contains(pattern, na=False, regex=True)]
-
     def _extract_joint_displacements(
         self, direction: str, displacement_column: str
     ) -> pd.DataFrame:
@@ -71,7 +67,7 @@ class PushoverJointParser(BasePushoverParser):
         """
         df = self._read_sheet(self.PRIMARY_SHEET)
         df = df[["Story", "Label", "Unique Name", "Output Case", "Step Type", displacement_column]]
-        df = self._filter_direction_pattern(df, direction)
+        df = self._filter_by_direction_regex(df, direction)
 
         # Preserve joint order from Excel
         story_order = df["Story"].unique().tolist()
@@ -114,5 +110,5 @@ class PushoverJointParser(BasePushoverParser):
     def get_output_cases(self, direction: str) -> List[str]:
         """Get list of output cases for a direction."""
         df = self._read_sheet(self.PRIMARY_SHEET)
-        cases = self._filter_direction_pattern(df, direction.upper())["Output Case"].unique()
+        cases = self._filter_by_direction_regex(df, direction.upper())["Output Case"].unique()
         return sorted(cases.tolist())

@@ -211,7 +211,6 @@ def add_global_section(
 
     # Combined Responses: drawn from whichever global types the set has
     combined_item = QTreeWidgetItem(global_item)
-    combined_item = QTreeWidgetItem(global_item)
     combined_item.setText(0, "Combined Responses")
     combined_item.setData(
         0,

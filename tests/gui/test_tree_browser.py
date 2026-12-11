@@ -675,3 +675,52 @@ def test_pushover_beam_rotations_without_beams_show_a_placeholder(qt_app):
     placeholder = section.child(0)
     assert placeholder.text(0) == "No beams found"
     assert placeholder.flags() == Qt.ItemFlag.NoItemFlags
+
+
+def test_pushover_joint_displacements_open_a_plot_and_a_table_per_component(qt_app):
+    """Each component's Plot and Table emit a selection that has a view route."""
+    from PyQt6.QtCore import Qt
+
+    from gui.project_detail.view_loaders import SELECTION_VIEWS
+    from gui.tree_browser import ResultsTreeBrowser
+
+    browser = ResultsTreeBrowser(project_id=1)
+    browser.populate_tree(
+        [MockResultSet(2, "PUSH", "Pushover")],
+        [],
+        [],
+        available_result_types={
+            2: {
+                "JointDisplacements",
+                "JointDisplacements_Ux",
+                "JointDisplacements_Uy",
+                "JointDisplacements_Uz",
+            }
+        },
+    )
+    [section] = browser.tree.findItems(
+        "Joint Displacements", Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchRecursive
+    )
+    emitted = []
+    browser.selection_changed.connect(lambda *args: emitted.append(args))
+
+    children = {}
+    for index in range(section.childCount()):
+        component = section.child(index)
+        children[component.text(0)] = [
+            component.child(i).text(0) for i in range(component.childCount())
+        ]
+        for i in range(component.childCount()):
+            browser.on_item_clicked(component.child(i), 0)
+
+    assert children == {
+        "Ux (mm)": ["Plot", "Table"],
+        "Uy (mm)": ["Plot", "Table"],
+        "Uz (mm)": ["Plot", "Table"],
+    }
+    assert emitted == [
+        (2, "Pushover", f"{prefix}JointDisplacements{component}{suffix}", "", -7)
+        for component in ("Ux", "Uy", "Uz")
+        for prefix, suffix in (("All", ""), ("", "Table"))
+    ]
+    assert all(tree_type in SELECTION_VIEWS for _, _, tree_type, _, _ in emitted)

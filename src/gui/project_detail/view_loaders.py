@@ -20,6 +20,7 @@ from .loaders.comparisons import (
     load_comparison_joint_scatter,
 )
 from .loaders.foundation import (
+    STORY_JOINT_VIEWS,
     load_joint_plot,
     load_joint_table,
     load_story_joint_plot,
@@ -83,17 +84,16 @@ def _selection_views() -> dict:
             "show_beam_table",
             partial(load_joint_table, result_type=result_type),
         )
-    for name in ("JointDrifts", "JointAccelerations", "JointDisplacements"):
-        for axis in ("X", "Y"):
-            result_type = f"{name}_{axis}"
-            views[f"All{name}{axis}"] = (
-                "show_soil_pressure",
-                partial(load_story_joint_plot, result_type=result_type),
-            )
-            views[f"{name}{axis}Table"] = (
-                "show_beam_table",
-                partial(load_story_joint_table, result_type=result_type),
-            )
+    for result_type in STORY_JOINT_VIEWS:
+        name, axis = result_type.split("_")
+        views[f"All{name}{axis}"] = (
+            "show_soil_pressure",
+            partial(load_story_joint_plot, result_type=result_type),
+        )
+        views[f"{name}{axis}Table"] = (
+            "show_beam_table",
+            partial(load_story_joint_table, result_type=result_type),
+        )
     return views
 
 

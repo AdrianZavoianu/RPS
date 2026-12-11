@@ -506,44 +506,34 @@ def add_pushover_joint_displacements_section(
     )
     joint_disp_parent.setExpanded(True)
 
-    # Ux direction
-    ux_item = QTreeWidgetItem(joint_disp_parent)
-    ux_item.setText(0, "Ux (mm)")
-    ux_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_joint_displacement_result",
-            "result_set_id": result_set_id,
-            "result_type": "JointDisplacements_Ux",
-            "direction": "Ux",
-        },
-    )
+    # One story-scoped Plot and Table per displacement component
+    for component in ("Ux", "Uy", "Uz"):
+        result_type = f"JointDisplacements_{component}"
+        component_item = QTreeWidgetItem(joint_disp_parent)
+        component_item.setText(0, f"{component} (mm)")
+        component_item.setData(
+            0,
+            Qt.ItemDataRole.UserRole,
+            {
+                "type": "pushover_joint_displacement_parent",
+                "result_set_id": result_set_id,
+                "result_type": result_type,
+                "direction": component,
+            },
+        )
+        component_item.setExpanded(False)
 
-    # Uy direction
-    uy_item = QTreeWidgetItem(joint_disp_parent)
-    uy_item.setText(0, "Uy (mm)")
-    uy_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_joint_displacement_result",
-            "result_set_id": result_set_id,
-            "result_type": "JointDisplacements_Uy",
-            "direction": "Uy",
-        },
-    )
-
-    # Uz direction
-    uz_item = QTreeWidgetItem(joint_disp_parent)
-    uz_item.setText(0, "Uz (mm)")
-    uz_item.setData(
-        0,
-        Qt.ItemDataRole.UserRole,
-        {
-            "type": "pushover_joint_displacement_result",
-            "result_set_id": result_set_id,
-            "result_type": "JointDisplacements_Uz",
-            "direction": "Uz",
-        },
-    )
+        for view in ("plot", "table"):
+            view_item = QTreeWidgetItem(component_item)
+            view_item.setText(0, view.capitalize())
+            view_item.setData(
+                0,
+                Qt.ItemDataRole.UserRole,
+                {
+                    "type": f"pushover_joint_displacement_{view}",
+                    "result_set_id": result_set_id,
+                    "category": "Pushover",
+                    "result_type": result_type,
+                    "direction": component,
+                },
+            )

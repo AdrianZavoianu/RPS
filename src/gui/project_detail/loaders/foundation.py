@@ -61,10 +61,10 @@ def _fill_joint_table(
     dataset,
     df,
     title: str,
-    decimals: int = 2,
     rename: dict | None = None,
 ) -> None:
-    """Wide joint table: mapped headers, load cases and summary colour-graded."""
+    """Wide joint table: mapped headers, load cases and summary colour-graded, values shown
+    with the result type's configured decimal places."""
     table = area.beam_rotations_table
     table.clear()
     area.content_title.setText(title)
@@ -82,7 +82,7 @@ def _fill_joint_table(
         load_case_cols=list(dataset.load_case_columns),
         summary_cols=dataset.summary_columns,
         color_scheme=dataset.config.color_scheme,
-        decimals=decimals,
+        decimals=dataset.config.decimal_places,
     )
 
 
@@ -161,6 +161,15 @@ STORY_JOINT_VIEWS = {
         "title": "Joint Displacements - Y Direction",
         "value_label": "Joint Displacement UY (mm)",
         "noun": "joint displacements",
+    },
+    # Pushover joint displacements are cached per component (pushover_joint_importer)
+    **{
+        f"JointDisplacements_{component}": {
+            "title": f"Joint Displacements - {component}",
+            "value_label": f"Joint Displacement {component} (mm)",
+            "noun": "joint displacements",
+        }
+        for component in ("Ux", "Uy", "Uz")
     },
     "JointAccelerations_X": {
         "title": "Joint Accelerations - X Direction",
@@ -283,7 +292,6 @@ def load_story_joint_table(
             dataset,
             df,
             f"{dataset.meta.display_name} - {story}",
-            decimals=dataset.config.decimal_places,
             rename={"Label": "Joint"},
         )
 
