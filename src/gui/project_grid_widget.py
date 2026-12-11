@@ -18,9 +18,19 @@ from PyQt6.QtWidgets import (
 
 from gui.icons.qt_adapter import get_icon
 
+SORT_CREATED = "created"
+SORT_NAME = "name"
+# (label, key) in the order the sort control lists them; the first is the default.
+SORT_OPTIONS = (("Newest first", SORT_CREATED), ("Name", SORT_NAME))
+
 
 class ProjectGridWidget(QWidget):
-    """Displays project summary cards in a responsive grid."""
+    """Displays project summary cards in a responsive grid.
+
+    The grid shows the projects it was given, filtered by a text (case-insensitive
+    substring of the name or description) and sorted by creation date (newest first) or
+    name. Both happen on the held list; nothing is re-queried.
+    """
 
     def __init__(
         self,
@@ -32,6 +42,10 @@ class ProjectGridWidget(QWidget):
         self._on_open = on_open
         self._on_delete = on_delete
         self._projects: List[Dict] = []
+        self._visible: List[Dict] = []
+        self._needle = ""
+        self._filter_text = ""
+        self._sort_key = SORT_CREATED
         self._current_columns: int = 0
 
         self._grid = QGridLayout()
@@ -52,6 +66,38 @@ class ProjectGridWidget(QWidget):
         """Clear all project cards."""
         self.set_projects([])
 
+    def set_filter_text(self, text: str) -> None:
+        """Show only projects whose name or description contains `text`; blank shows all."""
+        needle = text.strip().casefold()
+        if needle == self._needle:
+            return
+        self._needle = needle
+        self._filter_text = text.strip()
+        self._render()
+
+    def set_sort_key(self, key: str) -> None:
+        """Order the cards by `key`, one of the keys in `SORT_OPTIONS`."""
+        if key not in {option_key for _, option_key in SORT_OPTIONS}:
+            raise ValueError(f"Unknown project sort key: {key!r}")
+        if key == self._sort_key:
+            return
+        self._sort_key = key
+        self._render()
+
+    def visible_project_names(self) -> List[str]:
+        """Names of the cards on show, in display order."""
+        return [project["name"] for project in self._visible]
+
+    def focus_first_card(self) -> bool:
+        """Give keyboard focus to the first card's Open button; False when no card shows."""
+        if not self._visible:
+            return False
+        first = self._grid.itemAtPosition(0, 0)
+        first.widget().findChild(QPushButton, "cardPrimaryAction").setFocus(
+            Qt.FocusReason.OtherFocusReason
+        )
+        return True
+
     # ------------------------------------------------------------------
     # QWidget overrides
     # ------------------------------------------------------------------
@@ -59,38 +105,60 @@ class ProjectGridWidget(QWidget):
     def resizeEvent(self, event):
         """Re-render cards when available width changes."""
         super().resizeEvent(event)
-        if not self._projects:
+        if not self._visible:
             return
 
         new_columns = self._determine_columns(len(self._projects))
         if new_columns != self._current_columns:
-            self._render(reuse_placeholder=False)
+            self._render()
 
     # ------------------------------------------------------------------
     # Internal helpers
     # ------------------------------------------------------------------
 
-    def _render(self, reuse_placeholder: bool = True) -> None:
-        self._clear_layout()
+    def _filtered_sorted(self) -> List[Dict]:
+        projects = self._projects
+        if self._needle:
+            projects = [
+                project
+                for project in projects
+                if self._needle in project["name"].casefold()
+                or self._needle in (project.get("description") or "").casefold()
+            ]
+        if self._sort_key == SORT_NAME:
+            return sorted(projects, key=lambda project: project["name"].casefold())
+        # created_at is nullable in the catalog: undated projects go last, as the catalog
+        # query (created_at desc in SQLite) already ordered them.
+        dated = [project for project in projects if project.get("created_at") is not None]
+        undated = [project for project in projects if project.get("created_at") is None]
+        return sorted(dated, key=lambda project: project["created_at"], reverse=True) + undated
 
-        if not self._projects:
-            if reuse_placeholder:
-                placeholder = QLabel(
-                    "No projects imported yet. Use the Home page to import results."
-                )
-                placeholder.setObjectName("pageBodyText")
-                placeholder.setWordWrap(True)
-                self._grid.addWidget(placeholder, 0, 0)
+    def _render(self) -> None:
+        self._clear_layout()
+        for col in range(self._grid.columnCount()):
+            self._grid.setColumnStretch(col, 0)
+        self._visible = self._filtered_sorted()
+
+        if not self._visible:
+            if self._projects:
+                text = f'No projects match "{self._filter_text}".'
+            else:
+                text = "No projects imported yet. Use the Home page to import results."
+            placeholder = QLabel(text)
+            placeholder.setObjectName("pageBodyText")
+            placeholder.setWordWrap(True)
+            self._grid.addWidget(placeholder, 0, 0)
             self._current_columns = 0
             return
 
+        # Columns follow the whole list, so filtering leaves the card size unchanged.
         columns = self._determine_columns(len(self._projects))
         self._current_columns = columns
 
         for col in range(columns):
             self._grid.setColumnStretch(col, 1)
 
-        for index, project in enumerate(self._projects):
+        for index, project in enumerate(self._visible):
             row_idx = index // columns
             col_idx = index % columns
             card = self._create_project_card(project)

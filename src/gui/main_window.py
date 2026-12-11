@@ -18,18 +18,21 @@ from PyQt6.QtWidgets import (
     QLineEdit,
     QTextEdit,
     QApplication,
+    QComboBox,
 )
-from PyQt6.QtCore import Qt, QSize
-from PyQt6.QtGui import QPixmap
+from PyQt6.QtCore import QEvent, Qt, QSize
+from PyQt6.QtGui import QAction, QKeySequence, QPixmap, QShortcut
 from PyQt6.QtWidgets import QMessageBox
 from datetime import datetime
 
 from .window_utils import enable_dark_title_bar
 from .window_chrome import install_window_chrome
 from .project_detail import ProjectDetailWindow
-from .project_grid_widget import ProjectGridWidget
+from .project_grid_widget import SORT_OPTIONS, ProjectGridWidget
+from .design_tokens import FormStyles
+from .icons.qt_adapter import IconColors, get_icon
 from .styles import COLORS
-from .ui_helpers import create_styled_button
+from .ui_helpers import create_styled_button, create_styled_label
 from .icon_utils import colored_logo_image
 from .dialogs.settings.diagnostics_dialog import DiagnosticsDialog
 from .controllers.project_controller import ProjectController
@@ -255,6 +258,36 @@ class MainWindow(QMainWindow):
         controls.addWidget(import_project_button)
 
         controls.addStretch()
+
+        # Filter: Ctrl+F focuses it; Esc clears it and moves to the first card; Enter or
+        # Down moves to the first card (the results tree's filter behaves the same way).
+        self.project_filter_edit = QLineEdit()
+        self.project_filter_edit.setPlaceholderText("Filter projects (Ctrl+F)")
+        self.project_filter_edit.setAccessibleName("Filter projects")
+        self.project_filter_edit.setToolTip(
+            "Show only projects whose name or description contains this text (Esc clears)"
+        )
+        self.project_filter_edit.setClearButtonEnabled(True)
+        clear_action = self.project_filter_edit.findChild(QAction)
+        clear_action.setIcon(get_icon("core.close", colors=IconColors.secondary()))
+        self.project_filter_edit.setStyleSheet(FormStyles.line_edit())
+        self.project_filter_edit.setMinimumWidth(280)
+        self.project_filter_edit.installEventFilter(self)
+        self.project_filter_edit.returnPressed.connect(self._focus_first_project)
+        controls.addWidget(self.project_filter_edit)
+
+        controls.addWidget(create_styled_label("Sort", "muted"))
+        self.project_sort_combo = QComboBox()
+        self.project_sort_combo.setAccessibleName("Sort projects")
+        for label, key in SORT_OPTIONS:
+            self.project_sort_combo.addItem(label, key)
+        controls.addWidget(self.project_sort_combo)
+
+        self._find_shortcut = QShortcut(QKeySequence(QKeySequence.StandardKey.Find), self)
+        # Window scope: project windows and dialogs keep their own Ctrl+F.
+        self._find_shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
+        self._find_shortcut.activated.connect(self._focus_project_filter)
+
         outer_layout.addLayout(controls)
 
         self.projects_scroll = QScrollArea()
@@ -268,7 +301,32 @@ class MainWindow(QMainWindow):
         self.projects_scroll.setWidget(self.project_grid)
         outer_layout.addWidget(self.projects_scroll)
 
+        self.project_filter_edit.textChanged.connect(self.project_grid.set_filter_text)
+        self.project_sort_combo.currentIndexChanged.connect(
+            lambda _: self.project_grid.set_sort_key(self.project_sort_combo.currentData())
+        )
+
         return page
+
+    def _focus_project_filter(self) -> None:
+        if self.stack.currentWidget() is not self.projects_page:
+            self._show_projects()
+        self.project_filter_edit.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        self.project_filter_edit.selectAll()
+
+    def _focus_first_project(self) -> None:
+        self.project_grid.focus_first_card()
+
+    def eventFilter(self, watched, event):
+        if watched is self.project_filter_edit and event.type() == QEvent.Type.KeyPress:
+            if event.key() == Qt.Key.Key_Escape:
+                self.project_filter_edit.clear()
+                self._focus_first_project()
+                return True
+            if event.key() == Qt.Key.Key_Down:
+                self._focus_first_project()
+                return True
+        return super().eventFilter(watched, event)
 
     def _build_docs_page(self) -> QWidget:
         """Create documentation placeholder page."""
@@ -348,13 +406,12 @@ class MainWindow(QMainWindow):
         self.project_grid.set_projects(project_rows)
 
     def _open_project_detail(self, project_name: str):
-        """Open project detail window."""
+        """Open project detail window (the window itself is the feedback)."""
         # If window already exists, bring it to front
         if project_name in self._project_windows:
             existing_window = self._project_windows[project_name]
             existing_window.raise_()
             existing_window.activateWindow()
-            self.statusBar().showMessage(f"Opened project: {project_name}", 3000)
             return
 
         context = self.project_controller.get_context(project_name)
@@ -384,8 +441,6 @@ class MainWindow(QMainWindow):
             detail_window.showMaximized()
         else:
             detail_window.show()
-
-        self.statusBar().showMessage(f"Opened project: {project_name}", 3000)
 
     def _delete_project(self, project_name: str):
         """Delete a project after confirmation."""
@@ -425,7 +480,6 @@ class MainWindow(QMainWindow):
                     "Project Deleted",
                     f"Project '{project_name}' has been successfully deleted.",
                 )
-                self.statusBar().showMessage(f"Deleted project: {project_name}", 5000)
                 self._refresh_projects()
             else:
                 QMessageBox.warning(
@@ -455,9 +509,18 @@ class MainWindow(QMainWindow):
         if not name:
             return
 
+        # ensure_context returns an existing project of that name unchanged, so check first:
+        # otherwise a taken name looks like a successful creation.
+        if self.project_controller.get_context(name) is not None:
+            QMessageBox.warning(
+                self,
+                "Project Exists",
+                f"A project named '{name}' already exists. Nothing was created.",
+            )
+            return
+
         try:
             context = self.project_controller.ensure_context(name, description)
-            self.statusBar().showMessage(f"Project ready: {context.name}", 5000)
         except Exception as exc:
             QMessageBox.critical(
                 self,
@@ -467,6 +530,7 @@ class MainWindow(QMainWindow):
             return
 
         self._refresh_projects()
+        QMessageBox.information(self, "Project Created", f"Project '{context.name}' was created.")
 
     def _on_folder_import(self):
         """Handle folder import action."""
@@ -504,11 +568,10 @@ class MainWindow(QMainWindow):
         # Show import dialog with preview
         from .dialogs.import_.import_project_dialog import ImportProjectDialog
 
+        # The dialog confirms success ("Import Complete") or shows the failure itself
         dialog = ImportProjectDialog(Path(file_path), self)
         if dialog.exec():
-            # Import successful - refresh projects list
             self._refresh_projects()
-            self.statusBar().showMessage("Project imported successfully!", 5000)
 
 
 class CreateProjectDialog(QDialog):
