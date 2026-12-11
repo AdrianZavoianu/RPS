@@ -184,8 +184,8 @@ def test_exported_values_match_source_workbooks(isolated_application_storage, tm
         result_set_name="DES",
         session_factory=context.session_factory(),
     ).import_all()
-    assert stats["errors"] == []
-    assert stats["files_processed"] == 3
+    assert stats.errors == []
+    assert stats.files_processed == 3
     with context.session() as session:
         [result_set_id] = [rs.id for rs in session.query(ResultSet).filter_by(name="DES")]
 
