@@ -2,7 +2,7 @@
 
 **RPS (Results Processing System)** - Structural engineering results processor (ETABS/SAP2000)
 **Stack**: PyQt6 + PyQtGraph + SQLite + SQLAlchemy + Pandas
-**Status**: Production-ready (v2.24 - August 2026)
+**Status**: Production-ready (version in `pyproject.toml`, 2.25.0)
 
 ---
 
@@ -17,8 +17,8 @@
 ## Development Commands
 
 ```bash
-# Setup (DBs are auto-created from the models on first run)
-pipenv install --dev
+# Setup: install exactly Pipfile.lock (DBs are auto-created from the models on first run)
+pipenv sync --dev
 
 # Migrations (dev only: keeps data/migration_schema.db in sync when models change)
 pipenv run alembic upgrade head
@@ -44,10 +44,10 @@ RESULT_CONFIGS['NewType'] = ResultTypeConfig(
     name='NewType', unit='kN', direction='X',
     color_scheme='blue_orange', decimal_places=2
 )
-
-# services/result_service/transformers.py
-TRANSFORMERS['NewType'] = NewTypeTransformer()
 ```
+Every config gets a `GenericResultTransformer` automatically
+(`services/result_service/transformers.py`); subclass it only when the type's cache columns
+need another filter.
 
 ### Repository Pattern
 ```python
@@ -126,7 +126,8 @@ class MyRepository(BaseRepository[MyModel]):
 2. Import Global Results → Select existing result set
 
 **Key Points**:
-- Direction from Output Case NAME (regex: `[_/]{direction}[+-]`)
+- Direction from the Output Case name: X or Y when that letter appears (case-insensitive),
+  XY when both do (`utils/pushover_utils.detect_direction`)
 - Joints imported automatically with global results
 - Result types use `_Min` suffix: `SoilPressures_Min`, `VerticalDisplacements_Min`
 - Joint reactions (foundation FZ envelopes): `JointReactions_Max` (compression) / `JointReactions_Min` (tension), joint list from FOU sheet
@@ -176,6 +177,14 @@ load case, hinge, result set - whichever the dataset carries).
 - To add it to a plot: build the widget's payloads with `build_row_payloads()` and call
   `inspector.begin_plot()` after `plot.clear()`, then `inspector.add_points(item, payloads)`
 
+### Plot Images and Table Copy
+- A plot made by `gui/components/plot_factory.create_plot_widget()` gets the "Copy image" /
+  "Save image as..." context menu (`gui/components/plot_image_export.py`). When the view draws
+  a legend outside the plot, set the `plotExportRoot` property to `True` on the container
+  holding both, so the image includes it
+- Every `ClickableTableWidget` (`gui/components/results_table_header.py`) gets "Copy table" /
+  "Copy column" and Ctrl+C (`gui/components/table_clipboard.py`)
+
 ### Adding UI Components
 Follow DESIGN.md:
 - Colors: `COLORS['card']` (#161b22), `COLORS['accent']` (#4a7d89)
@@ -210,5 +219,4 @@ Follow DESIGN.md:
 
 ---
 
-**Last Updated**: 2026-08-20
-**Version**: 2.24
+**Last Updated**: 2026-12-11

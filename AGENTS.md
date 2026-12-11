@@ -13,7 +13,7 @@
 - Product docs live at the repo root: `ARCHITECTURE.md`, `DESIGN.md`, and `PRD.md`.
 
 ## Build, Test, and Development Commands
-- `pipenv install --dev` — install application and development dependencies.
+- `pipenv sync --dev` — install application and development dependencies exactly as locked in `Pipfile.lock` (CI and `build.bat` do the same); use `pipenv install <package>` only to add or change a dependency, which re-locks.
 - `pipenv run alembic upgrade head` — sync the dev migration template (`data/migration_schema.db`) after model changes.
 - `pipenv run python src/main.py` — launch the desktop client.
 - `pipenv run pytest` — execute all automated tests.
@@ -27,7 +27,7 @@
 - When updating UI, align with `DESIGN.md` and reuse helpers in `gui/ui_helpers.py`.
 
 ## Testing Guidelines
-- Name test modules `test_<feature>.py` and keep them aligned with the feature under test (see `tests/processing/test_cache_builder_config.py` mirroring `processing/cache_builder.py`).
+- Name test modules `test_<feature>.py` and keep them aligned with the feature under test (see `tests/processing/test_cache_builder_config.py` mirroring `processing/cache_builder_config.py`).
 - Reuse fixtures from `tests/conftest.py` for temporary SQLite databases; place new shared fixtures there.
 - For parsers or plotting logic, add regression samples under `test_input/` or `resources/` and assert dataframe shape and key metrics.
 - Aim for coverage parity with touched modules and include at least one failure-mode test for new ETABS data transforms.

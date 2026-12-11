@@ -22,20 +22,19 @@ RPS is a desktop application written in Python 3.11+ using the PyQt6 toolkit, SQ
    cd RPS
    ```
 
-2. **Install application & development dependencies:**
+2. **Install application & development dependencies (exactly as locked):**
    ```bash
-   pipenv install --dev
+   pipenv sync --dev
    ```
 
-3. **Initialize the local SQLite database & run schema migrations:**
-   ```bash
-   pipenv run alembic upgrade head
-   ```
-
-4. **Launch the desktop application:**
+3. **Launch the desktop application** (the catalog and project SQLite databases are created
+   from the models on first use; no migration step is needed):
    ```bash
    pipenv run python src/main.py
    ```
+
+After changing a model, sync the dev migration template with
+`pipenv run alembic upgrade head` (see `AGENTS.md`).
 
 ---
 
@@ -70,7 +69,7 @@ pipenv run flake8
 Automated testing is crucial to prevent regressions, especially when working with engineering datasets where accuracy is critical.
 
 * **Test Suite:** We use **pytest** for unit and integration testing.
-* **File Naming:** Test modules must be named `test_<feature>.py` and reside under a directory mirroring `src/` (e.g., tests mirroring `src/processing/cache` should be placed under `tests/processing/test_cache.py`).
+* **File Naming:** Test modules must be named `test_<feature>.py` and reside under a directory mirroring `src/` (e.g., tests of `src/processing/cache_builder_config.py` live in `tests/processing/test_cache_builder_config.py`).
 * **Shared Fixtures:** Re-use fixtures defined in `tests/conftest.py` for temporary SQLite database sessions rather than instantiating raw DB connections.
 * **Coverage:** Keep test coverage at parity with the touched modules. For parser updates or new data transforms, add regression Excel samples under `test_input/` or `resources/` and assert dataframe shape and metric validity.
 * **Executing Tests:**

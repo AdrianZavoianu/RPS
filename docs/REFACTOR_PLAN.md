@@ -1,6 +1,7 @@
 # Refactor plan: whole codebase (`/refactor general`)
 
-Status: **planned, nothing implemented.** Written 2026-12-09 against `main` @ `49cb2dc`
+Status: **implemented through R21** (see [Results](#results)) and merged to `main` in
+`76f3b69`. Written 2026-12-09 against `main` @ `49cb2dc`
 ("Before refactor"). Produced by a `/partner-plan` run (two independent proposals, cross-critique,
 one reconciliation round; see [Partner record](#partner-record)). File and line references are
 valid at `49cb2dc` and shift once `ui/integration` is merged (stage S0).
@@ -596,7 +597,8 @@ commit per change, with the gate run in the foreground.
   **Not done:** the interactive frozen import of the OPS pilot workbook with a configured store;
   the owner should run it once.
 - Left as found: `services/result_package.py:17` (contract code) still names the deleted
-  `import_results` module in a comment.
+  `import_results` module in a comment. **Resolved** in `a88be18`: the comment names
+  `import_database_json`.
 
 **S2** (2026-12-09), `10dbe76..9d3647a`:
 - **R1** (`9cd3544`): Joint Displacements, Joint Reactions, Joint Accelerations, Joint Drifts
@@ -885,6 +887,8 @@ flags, expansion, icon and the signals each click emits).
 - **R20** landed in S1 (`387e5e4`): `alembic` is a dev package and `RPS.spec` bundles neither
   the folder nor its imports. `docs/DEPLOYMENT.md` still listed them in the bundle; corrected
   with R21. Not verified: no frozen build was made on this branch (§4's frozen-build smoke).
+  **Resolved** in `a88be18`: `build.bat` step 4 smoke-tests every frozen build
+  (`pyproject.toml` beside `RPS.exe`, `RPS.exe --verify-icons` exits 0 and writes its report).
 - **R21**: `ARCHITECTURE.md` now states the GUI-worker rule (§1), 32 per-project tables (§2),
   transformers as display-time code with the generic registry (§4, §5, §11), import without
   transformers (§6), the shared scatter and import-dialog parts (§8), `SELECTION_VIEWS` for new

@@ -23,8 +23,8 @@ Historical notes that may be out of date:
 - [Result package v0](RESULT_PACKAGE.md) - Authoritative producer contract, storage
   units, conventions, digest rule, workbook README rows and JSON sidecar behavior
 - [Result package plan](RESULT_PACKAGE_PLAN.md) - R1-R6 complete
-- [Refactor plan](REFACTOR_PLAN.md) - whole-codebase pass at `49cb2dc`, planned 2026-12-09,
-  nothing implemented
+- [Refactor plan](REFACTOR_PLAN.md) - whole-codebase pass planned 2026-12-09 at `49cb2dc`;
+  implemented through R21 and merged to `main` (`76f3b69`)
 - [Producer schema](contracts/result_package_v0.schema.json) - JSON Schema 2020-12
 - [Typical DES workbook](../tests/resources/result_package/typical-des-v0.xlsx),
   [JSON](../tests/resources/result_package/typical-des-v0.json) and
