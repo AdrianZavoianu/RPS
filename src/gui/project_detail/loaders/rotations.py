@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from config.result_config import RESULT_CONFIGS
+from config.result_config import RESULT_CONFIGS, get_config
 from gui.controllers.table_builder import (
     apply_headers,
     populate_beam_rotations_table,
@@ -146,13 +146,20 @@ def load_brace_axials_table(
         )
         apply_headers(table, display_names)
 
-        summary_cols = [col for col in ["Avg", "Max", "Min"] if col in df.columns]
+        # Per-envelope summaries from get_brace_axials_table_dataset
+        summary_cols = [col for col in ("Avg Max", "Avg Min", "Max", "Min") if col in df.columns]
         load_case_cols = [
             col for col in df.columns if col not in {"Story", "Brace"} and col not in summary_cols
         ]
-        config = RESULT_CONFIGS.get("BraceAxials")
-        color_scheme = config.color_scheme if config else "blue_orange"
-        populate_foundation_table(table, df, load_case_cols, summary_cols, color_scheme)
+        config = get_config("BraceAxials")
+        populate_foundation_table(
+            table,
+            df,
+            load_case_cols,
+            summary_cols,
+            config.color_scheme,
+            decimals=config.decimal_places,
+        )
 
     except Exception as exc:
         table.clear()
