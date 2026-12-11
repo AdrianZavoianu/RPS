@@ -9,7 +9,13 @@ from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from .excel_parser import ExcelParser
+from .import_stats import ImportIssue
 from .import_tasks import TASK_CACHE_RESULT_TYPES
+
+
+def is_foundation_joint_sheet(sheet_name: str) -> bool:
+    """The optional "Fou" sheet listing foundation joints (any case, as the parser reads it)."""
+    return sheet_name.strip().lower() == "fou"
 
 
 @dataclass
@@ -19,6 +25,13 @@ class FilePrescanSummary:
     load_cases_by_sheet: Dict[str, List[str]]
     available_sheets: Set[str]
     foundation_joints: List[str]
+    # Sheets present that no importer reads, in workbook order
+    unrecognised_sheets: List[str]
+
+    @property
+    def recognised_sheets(self) -> List[str]:
+        unrecognised = set(self.unrecognised_sheets)
+        return sorted(sheet for sheet in self.available_sheets if sheet not in unrecognised)
 
 
 @dataclass
@@ -29,7 +42,8 @@ class PrescanResult:
     file_summaries: Dict[str, FilePrescanSummary] = field(default_factory=dict)
     foundation_joints: List[str] = field(default_factory=list)
     files_scanned: int = 0
-    errors: List[str] = field(default_factory=list)
+    # Every workbook or sheet that could not be read, with its full message
+    errors: List[ImportIssue] = field(default_factory=list)
 
 
 class ImportPreparationService:
@@ -68,12 +82,14 @@ class ImportPreparationService:
 
         def _scan_file(
             file_path: Path,
-        ) -> Tuple[str, Dict[str, List[str]], List[str], List[str], List[str], Set[str]]:
+        ) -> Tuple[str, Dict[str, List[str]], List[str], List[ImportIssue], List[str], List[str]]:
+            file_name = file_path.name
             parser = self._parser_factory(file_path)
             load_cases_by_sheet: Dict[str, List[str]] = {}
             sheets_found: List[str] = []
-            sheets_errored: List[str] = []
-            available_sheets = set(parser.get_available_sheets())
+            sheet_errors: List[ImportIssue] = []
+            sheets = list(parser.get_available_sheets())
+            available_sheets = set(sheets)
             foundation_joints: List[str] = []
 
             for sheet_name, result_labels in self._target_sheets.items():
@@ -88,16 +104,16 @@ class ImportPreparationService:
                         load_cases_by_sheet[sheet_name] = load_cases
                         sheets_found.append(f"{sheet_name}({len(load_cases)})")
                 except Exception as exc:  # noqa: PERF203
-                    sheets_errored.append(f"{sheet_name}: {str(exc)[:30]}")
+                    sheet_errors.append(ImportIssue(file_name, sheet_name, str(exc)))
 
-            if (
-                any(sheet.strip().lower() == "fou" for sheet in available_sheets)
-                or "Joint Displacements" in available_sheets
-            ):
+            fou_sheet = next((sheet for sheet in sheets if is_foundation_joint_sheet(sheet)), None)
+            if fou_sheet is not None or "Joint Displacements" in available_sheets:
                 try:
                     foundation_joints = parser.get_foundation_joints()
                 except Exception as exc:  # noqa: PERF203
-                    sheets_errored.append(f"Foundation joints: {str(exc)[:30]}")
+                    sheet_errors.append(
+                        ImportIssue(file_name, fou_sheet or "Joint Displacements", str(exc))
+                    )
 
             if "Joint Displacements" in available_sheets:
                 if result_types is None or "vertical displacements" in result_types:
@@ -110,15 +126,15 @@ class ImportPreparationService:
                             load_cases_by_sheet["Vertical Displacements"] = load_cases
                             sheets_found.append(f"Vertical Displacements({len(load_cases)})")
                     except Exception as exc:  # noqa: PERF203
-                        sheets_errored.append(f"Joint Displacements: {str(exc)[:30]}")
+                        sheet_errors.append(ImportIssue(file_name, "Joint Displacements", str(exc)))
 
             return (
-                file_path.name,
+                file_name,
                 load_cases_by_sheet,
                 sheets_found,
-                sheets_errored,
+                sheet_errors,
                 foundation_joints,
-                available_sheets,
+                sheets,
             )
 
         with ThreadPoolExecutor(max_workers=min(6, len(excel_files) or 1)) as executor:
@@ -135,43 +151,55 @@ class ImportPreparationService:
                         file_name,
                         load_cases_by_sheet,
                         sheets_found,
-                        sheets_errored,
+                        sheet_errors,
                         joints,
-                        available_sheets,
+                        sheets,
                     ) = future.result()
-
-                    if load_cases_by_sheet:
-                        result.file_load_cases[file_name] = load_cases_by_sheet
-
-                    result.file_summaries[file_name] = FilePrescanSummary(
-                        load_cases_by_sheet=load_cases_by_sheet,
-                        available_sheets=available_sheets,
-                        foundation_joints=joints,
-                    )
-
-                    for joint in joints:
-                        if joint not in foundation_seen:
-                            foundation_seen.add(joint)
-                            result.foundation_joints.append(joint)
-
-                    if progress_callback and (sheets_found or sheets_errored):
-                        if sheets_found:
-                            progress_callback(
-                                f"  ✓ {', '.join(sheets_found[:3])}"
-                                f"{'...' if len(sheets_found) > 3 else ''}",
-                                idx,
-                                len(excel_files),
-                            )
-                        if sheets_errored:
-                            progress_callback(
-                                f"  ✗ {sheets_errored[0]}",
-                                idx,
-                                len(excel_files),
-                            )
                 except Exception as exc:  # noqa: PERF203
-                    result.errors.append(f"{file_path.name}: {exc}")
+                    result.errors.append(ImportIssue(file_path.name, None, str(exc)))
+                    if progress_callback:
+                        progress_callback(f"  ✗ {file_path.name}: {exc}", idx, len(excel_files))
+                    continue
 
+                if load_cases_by_sheet:
+                    result.file_load_cases[file_name] = load_cases_by_sheet
+
+                result.file_summaries[file_name] = FilePrescanSummary(
+                    load_cases_by_sheet=load_cases_by_sheet,
+                    available_sheets=set(sheets),
+                    foundation_joints=joints,
+                    unrecognised_sheets=[
+                        sheet for sheet in sheets if not self.is_recognised_sheet(sheet)
+                    ],
+                )
+                result.errors.extend(sheet_errors)
+
+                for joint in joints:
+                    if joint not in foundation_seen:
+                        foundation_seen.add(joint)
+                        result.foundation_joints.append(joint)
+
+                if progress_callback:
+                    if sheets_found:
+                        progress_callback(
+                            f"  ✓ {', '.join(sheets_found[:3])}"
+                            f"{'...' if len(sheets_found) > 3 else ''}",
+                            idx,
+                            len(excel_files),
+                        )
+                    for issue in sheet_errors:
+                        progress_callback(
+                            f"  ✗ {issue.sheet}: {issue.message}", idx, len(excel_files)
+                        )
+
+        # Workers finish in any order; report the issues in file order
+        file_order = {path.name: index for index, path in enumerate(excel_files)}
+        result.errors.sort(key=lambda issue: file_order[issue.file])
         return result
+
+    def is_recognised_sheet(self, sheet_name: str) -> bool:
+        """Whether an importer reads this sheet (its task declarations, or the Fou list)."""
+        return sheet_name in self._target_sheets or is_foundation_joint_sheet(sheet_name)
 
     def _should_import_any(self, labels: Iterable[str], result_types: Optional[Set[str]]) -> bool:
         if not result_types:

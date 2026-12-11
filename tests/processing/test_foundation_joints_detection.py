@@ -487,9 +487,9 @@ def test_folder_imports_vertical_displacements_when_only_requested_type(tmp_path
         selected_load_cases={"EQ_X"},
     )
     stats = importer.import_all()
-    assert stats["errors"] == []
-    assert stats["files_processed"] == 1
-    assert stats["vertical_displacements"] == 1
+    assert stats.errors == []
+    assert stats.files_processed == 1
+    assert stats.record_counts["vertical_displacements"] == 1
     with sessions() as session:
         rows = session.query(VerticalDisplacement).all()
         assert [(row.unique_name, row.min_displacement) for row in rows] == [("101", -5.0)]

@@ -15,9 +15,11 @@ from PyQt6.QtWidgets import (
     QLabel,
     QListWidget,
     QLineEdit,
+    QMessageBox,
     QProgressBar,
     QTextEdit,
     QVBoxLayout,
+    QWidget,
     QComboBox,
     QRadioButton,
     QButtonGroup,
@@ -29,6 +31,7 @@ from gui.design_tokens import FormStyles
 from gui.ui_helpers import create_styled_button
 from gui.components.load_case_checklist import LoadCaseChecklist
 from processing.import_preparation import PrescanResult
+from processing.import_stats import FolderImportResult, ImportIssue, ImportOutcome, SkipReason
 from services.project_service import (
     ProjectContext,
     ensure_project_context,
@@ -42,6 +45,125 @@ EXCEL_PATTERNS: Sequence[str] = ("*.xlsx", "*.xls")
 
 
 logger = logging.getLogger(__name__)
+
+# Record counts of a folder import (DataImporter stats keys), in reading order
+COUNT_LABELS: Dict[str, str] = {
+    "drifts": "Story drifts",
+    "accelerations": "Story accelerations",
+    "forces": "Story forces",
+    "displacements": "Floor displacements",
+    "pier_forces": "Pier forces",
+    "column_forces": "Column forces",
+    "column_axials": "Column axials",
+    "brace_axials": "Brace axials",
+    "column_rotations": "Column rotations",
+    "beam_rotations": "Beam rotations",
+    "wall_shear_hinges": "Wall shear hinges",
+    "brace_axial_hinges": "Brace axial hinges",
+    "quad_rotations": "Quad rotations",
+    "soil_pressures": "Soil pressures",
+    "vertical_displacements": "Vertical displacements",
+    "joint_reactions": "Joint reactions",
+    "joint_drifts": "Joint drifts",
+    "joint_displacements": "Joint displacements",
+    "joint_accelerations": "Joint accelerations",
+}
+
+SKIP_REASON_TEXT: Dict[SkipReason, str] = {
+    SkipReason.UNREADABLE: "the workbook could not be read (see the errors below)",
+    SkipReason.NO_RECOGNISED_SHEET: "no sheet RPS imports",
+    SkipReason.NO_LOAD_CASES: "no load case could be read from its importable sheets",
+    SkipReason.NO_SELECTED_LOAD_CASES: (
+        "none of its load cases was ticked, or each one was taken from another workbook "
+        "or kept from the existing data"
+    ),
+}
+
+OUTCOME_COLORS: Dict[ImportOutcome, str] = {
+    ImportOutcome.COMPLETED: COLORS["success"],
+    ImportOutcome.COMPLETED_WITH_ERRORS: COLORS["warning"],
+    ImportOutcome.NOTHING_IMPORTED: COLORS["danger"],
+}
+
+
+def format_issue(issue: ImportIssue) -> str:
+    """One error in full: workbook, sheet when known, message."""
+    where = f"{issue.file} / {issue.sheet}" if issue.sheet else issue.file
+    return f"{where}: {issue.message}"
+
+
+def import_outcome_heading(result: FolderImportResult) -> str:
+    if result.outcome is ImportOutcome.COMPLETED:
+        return "Import completed."
+    if result.outcome is ImportOutcome.COMPLETED_WITH_ERRORS:
+        return f"Import completed with {len(result.errors)} error(s)."
+    return "Nothing was imported."
+
+
+def format_import_summary(result: FolderImportResult, result_set_name: Optional[str]) -> str:
+    """The completion message: outcome, every non-zero count, skipped workbooks, errors."""
+    lines = [import_outcome_heading(result)]
+    if result.project is not None:
+        lines.append(f"Project: {result.project}, result set: {result_set_name}")
+    lines.append(f"Workbooks imported: {result.files_processed} of {result.files_total}")
+    if result.project_id is not None:
+        lines.append(
+            f"The project now holds {result.project_load_cases} load case(s) "
+            f"and {result.project_stories} story(ies)."
+        )
+
+    counts = [(key, value) for key, value in result.record_counts.items() if value]
+    if counts:
+        order = list(COUNT_LABELS)
+        counts.sort(
+            key=lambda item: order.index(item[0]) if item[0] in COUNT_LABELS else len(order)
+        )
+        lines.append("Records imported:")
+        # A key without a label is shown by its name rather than hidden
+        lines.extend(f"  {COUNT_LABELS.get(key, key)}: {value:,}" for key, value in counts)
+
+    if result.skipped:
+        lines.append(f"Workbooks skipped ({len(result.skipped)}):")
+        for skip in result.skipped:
+            reason = SKIP_REASON_TEXT[skip.reason]
+            sheets = f"; sheets: {', '.join(skip.sheets)}" if skip.sheets else ""
+            lines.append(f"  {skip.file}: {reason}{sheets}")
+
+    if result.unrecognised_sheets:
+        lines.append("Sheets no importer reads (not imported):")
+        for file_name, sheets in result.unrecognised_sheets.items():
+            lines.append(f"  {file_name}: {', '.join(sheets)}")
+
+    if result.errors:
+        lines.append(f"Errors ({len(result.errors)}):")
+        lines.extend(f"  {format_issue(issue)}" for issue in result.errors)
+    return "\n".join(lines)
+
+
+def show_import_outcome(
+    parent: QWidget,
+    result: FolderImportResult,
+    result_set_name: Optional[str],
+    closing_line: str,
+) -> None:
+    """Tell the window that opened the import how it ended.
+
+    The icon follows the outcome, so a run with errors never reads as a success; the full
+    summary is under "Show Details".
+    """
+    box = QMessageBox(parent)
+    box.setWindowTitle("Folder Import")
+    box.setIcon(
+        QMessageBox.Icon.Information
+        if result.outcome is ImportOutcome.COMPLETED
+        else QMessageBox.Icon.Warning
+    )
+    box.setText(import_outcome_heading(result))
+    box.setInformativeText(
+        f"Workbooks imported: {result.files_processed} of {result.files_total}\n\n{closing_line}"
+    )
+    box.setDetailedText(format_import_summary(result, result_set_name))
+    box.exec()
 
 
 class FolderImportDialog(CloseGuard, QDialog):
@@ -67,7 +189,7 @@ class FolderImportDialog(CloseGuard, QDialog):
         self.folder_path: Optional[Path] = None
         self.project_name: Optional[str] = context.name if context else None
         self.result_set_name: Optional[str] = None
-        self.import_stats: Optional[dict] = None
+        self.import_result: Optional[FolderImportResult] = None
         self._excel_files: List[Path] = []
         self._lock_project_name = context is not None
         self._prescan_result: Optional[PrescanResult] = None
@@ -421,11 +543,14 @@ class FolderImportDialog(CloseGuard, QDialog):
         errors = prescan.errors
 
         if errors:
-            self.log_output.append("- Scan completed with warnings:")
-            for message in errors[:5]:
-                self.log_output.append(f"  • {message}")
-            if len(errors) > 5:
-                self.log_output.append(f"  • ...and {len(errors) - 5} more")
+            # Shown before the import starts: these sheets' load cases will not be imported
+            self.progress_label.setText(f"Scan found {len(errors)} problem(s)")
+            self.log_output.append(
+                f"- Scan could not read {len(errors)} sheet(s) or workbook(s); "
+                "their load cases will not be imported:"
+            )
+            for issue in errors:
+                self.log_output.append(f"  ! {format_issue(issue)}")
 
         if not file_load_cases:
             self.log_output.append("- No load cases found")
@@ -493,7 +618,7 @@ class FolderImportDialog(CloseGuard, QDialog):
 
     def update_import_button(self) -> None:
         """Enable/disable the import button based on current inputs."""
-        if self.import_worker is not None or self.import_stats is not None:
+        if self.import_worker is not None or self.import_result is not None:
             return  # importing, or the button has become Close
         project_name = self.project_input.text().strip()
 
@@ -761,43 +886,37 @@ class FolderImportDialog(CloseGuard, QDialog):
             self.progress_bar.setValue(percent)
         self.log_output.append(f"  {message} ({current}/{total})")
 
-    def on_finished(self, stats: dict) -> None:
-        """Handle successful import completion."""
-        if self.import_worker and hasattr(self.import_worker, "result_set_id"):
-            self._last_result_set_id = self.import_worker.result_set_id
-        self.import_stats = stats
+    def on_finished(self, result: FolderImportResult) -> None:
+        """Show the import's outcome; Close accepts only when something was imported."""
+        self.import_result = result
         self.import_worker = None
         self.progress_bar.setValue(100)
-        self.progress_label.setText("Import completed!")
-        self.log_output.append("- Import completed successfully.")
-        self.log_output.append(
-            f"  Files processed: {stats.get('files_processed', 0)}/{stats.get('files_total', 0)}"
-        )
-        self.log_output.append(f"  Load cases: {stats.get('load_cases', 0)}")
-        self.log_output.append(f"  Stories: {stats.get('stories', 0)}")
-        self.log_output.append(f"  Drifts: {stats.get('drifts', 0)}")
-        self.log_output.append(f"  Accelerations: {stats.get('accelerations', 0)}")
-        self.log_output.append(f"  Forces: {stats.get('forces', 0)}")
-        self.log_output.append(f"  Displacements: {stats.get('displacements', 0)}")
-        self._log_phase_timings(stats)
+        self.progress_label.setText(import_outcome_heading(result))
+        self.progress_label.setStyleSheet(f"color: {OUTCOME_COLORS[result.outcome]};")
+        self._log_phase_timings(result.phase_timings)
+        self.log_output.append("")
+        self.log_output.append(self.summary_text())
 
-        errors = stats.get("errors") or []
-        if errors:
-            self.log_output.append(f"- {len(errors)} error(s) encountered:")
-            for error in errors:
-                self.log_output.append(f"  ! {error}")
-
-        # Re-purpose import button as a close button
+        # Re-purpose import button as a close button. With nothing imported the dialog
+        # closes as rejected, so its callers neither refresh nor report a success.
         self.import_btn.setText("Close")
         self.import_btn.setEnabled(True)
         self.import_btn.clicked.disconnect()
-        self.import_btn.clicked.connect(self.accept)
+        nothing_imported = result.outcome is ImportOutcome.NOTHING_IMPORTED
+        self.import_btn.clicked.connect(self.reject if nothing_imported else self.accept)
         self.result_set_input.setEnabled(False)
         self.browse_btn.setEnabled(False)
 
+    def summary_text(self) -> str:
+        """The completion message of the finished import (for the dialog's callers too)."""
+        if self.import_result is None:
+            raise RuntimeError("No import has finished in this dialog")
+        return format_import_summary(self.import_result, self.result_set_name)
+
     @property
     def last_result_set_id(self) -> Optional[int]:
-        return getattr(self, "_last_result_set_id", None)
+        """The result set the import wrote into; None when nothing was imported."""
+        return self.import_result.result_set_id if self.import_result else None
 
     def on_error(self, error_message: str) -> None:
         """Handle worker errors."""
@@ -819,17 +938,16 @@ class FolderImportDialog(CloseGuard, QDialog):
         """Return the result set name used for the import."""
         return self.result_set_name
 
-    def get_import_stats(self) -> Optional[dict]:
-        """Return the statistics from the most recent import."""
-        return self.import_stats
+    def get_import_result(self) -> Optional[FolderImportResult]:
+        """Return the outcome of the finished import (None before one finishes)."""
+        return self.import_result
 
     # ------------------------------------------------------------------ #
     # Diagnostics
     # ------------------------------------------------------------------ #
 
-    def _log_phase_timings(self, stats: dict) -> None:
+    def _log_phase_timings(self, timings: List[dict]) -> None:
         """Emit the slowest sheet/file phases for troubleshooting."""
-        timings = stats.get("phase_timings") or []
         if not timings:
             return
 

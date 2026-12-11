@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 from typing import Iterable, Mapping, Optional
 
+from .import_stats import FolderImportResult
+
 
 def log_import_start(
     *,
@@ -75,6 +77,7 @@ def log_import_complete(
     file_name: str,
     stats: Mapping[str, object],
 ) -> None:
+    """Log one workbook's import with every count it reports."""
     logger.info(
         "Structured import finished",
         extra={
@@ -82,12 +85,50 @@ def log_import_complete(
             "project": project_name,
             "result_set": result_set_name,
             "file": file_name,
-            "records": {
-                k: stats.get(k)
-                for k in ("drifts", "accelerations", "forces", "displacements", "soil_pressures")
+            "counts": {
+                key: value
+                for key, value in stats.items()
+                if isinstance(value, int)
+                and not isinstance(value, bool)
+                and key not in ("project_id", "result_set_id")
             },
-            "load_cases": stats.get("load_cases"),
-            "stories": stats.get("stories"),
-            "errors": len(stats.get("errors", [])) if isinstance(stats.get("errors"), list) else 0,
+            "errors": list(stats.get("errors") or []),
+        },
+    )
+
+
+def log_folder_import_complete(
+    *,
+    logger: logging.Logger,
+    project_name: str,
+    result_set_name: str,
+    folder: str,
+    result: FolderImportResult,
+) -> None:
+    """Log a folder import's outcome: every count, each skipped workbook and each error."""
+    logger.info(
+        "Folder import finished",
+        extra={
+            "event": "import.folder.outcome",
+            "project": project_name,
+            "result_set": result_set_name,
+            "folder": folder,
+            "outcome": result.outcome.value,
+            "project_id": result.project_id,
+            "result_set_id": result.result_set_id,
+            "files_processed": result.files_processed,
+            "files_total": result.files_total,
+            "project_load_cases": result.project_load_cases,
+            "project_stories": result.project_stories,
+            "counts": dict(result.record_counts),
+            "skipped": [
+                {"file": skip.file, "reason": skip.reason.value, "sheets": list(skip.sheets)}
+                for skip in result.skipped
+            ],
+            "unrecognised_sheets": dict(result.unrecognised_sheets),
+            "errors": [
+                {"file": issue.file, "sheet": issue.sheet, "message": issue.message}
+                for issue in result.errors
+            ],
         },
     )

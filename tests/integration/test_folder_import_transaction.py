@@ -84,7 +84,7 @@ def seeded(isolated_application_storage, tmp_path):
     isolated_application_storage("folder")
     context = ensure_project_context("Folder Transaction")
     stats = _import(context, _folder(tmp_path, "seed", {"A.xlsx": {"LC1": 0.001, "LC2": 0.002}}))
-    assert stats["errors"] == [] and stats["files_processed"] == 1
+    assert stats.errors == [] and stats.files_processed == 1
     before = _snapshot(context)
     assert len(before["drifts"]) == 8 and before["cache"]
     replacement = _folder(tmp_path, "replace", {"A2.xlsx": {"LC1": 0.005}})
@@ -112,8 +112,8 @@ def test_failure_after_replacement_delete_keeps_old_rows(seeded, monkeypatch):
     monkeypatch.setattr(DataImporter, "_run_task", _fail_story_drifts("injected reader failure"))
     stats = _import(context, replacement, REPLACE_LC1)
 
-    assert stats["files_processed"] == 0
-    assert any("injected reader failure" in error for error in stats["errors"])
+    assert stats.files_processed == 0
+    assert any("injected reader failure" in error.message for error in stats.errors)
     assert _snapshot(context) == before
 
 
@@ -128,8 +128,8 @@ def test_failure_during_insert_keeps_old_rows(seeded, monkeypatch):
     monkeypatch.setattr(StoryDriftDataRepository, "bulk_create", insert_then_fail)
     stats = _import(context, replacement, REPLACE_LC1)
 
-    assert stats["files_processed"] == 0
-    assert any("injected insert failure" in error for error in stats["errors"])
+    assert stats.files_processed == 0
+    assert any("injected insert failure" in error.message for error in stats.errors)
     assert _snapshot(context) == before
 
 
@@ -142,8 +142,8 @@ def test_cache_failure_rolls_back_its_workbook(seeded, monkeypatch):
     monkeypatch.setattr(cache_builder.CacheBuilder, "generate_all", fail)
     stats = _import(context, replacement, REPLACE_LC1)
 
-    assert stats["files_processed"] == 0
-    assert any("injected cache failure" in error for error in stats["errors"])
+    assert stats.files_processed == 0
+    assert any("injected cache failure" in error.message for error in stats.errors)
     assert _snapshot(context) == before
 
 
@@ -155,7 +155,7 @@ def test_retry_after_failure_replaces_without_duplicates(seeded, monkeypatch):
 
     stats = _import(context, replacement, REPLACE_LC1)
 
-    assert stats["errors"] == [] and stats["files_processed"] == 1
+    assert stats.errors == [] and stats.files_processed == 1
     after = _snapshot(context)
     expected = [row for row in before["drifts"] if row[1] == "LC2"] + [
         (story, "LC1", direction, 0.005 * (index + 1))
@@ -187,8 +187,8 @@ def test_failed_middle_workbook_leaves_the_others_imported(
     monkeypatch.setattr(DataImporter, "_run_task", fail_for_b)
     stats = _import(context, folder)
 
-    assert stats["files_processed"] == 2
-    assert [error.split(":")[0] for error in stats["errors"]] == ["B.xlsx"]
+    assert stats.files_processed == 2
+    assert [error.file for error in stats.errors] == ["B.xlsx"]
     snapshot = _snapshot(context)
     assert {case for _, case, _, _ in snapshot["drifts"]} == {"LCA", "LCC"}
     assert len(snapshot["drifts"]) == 8

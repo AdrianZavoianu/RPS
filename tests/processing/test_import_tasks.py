@@ -6,7 +6,6 @@ from pathlib import Path
 
 from processing.data_importer import DataImporter
 from processing.import_tasks import DEFAULT_IMPORT_TASKS, ImportTask
-from processing.import_stats import ImportStatsAggregator
 
 
 class DummyTimer:
@@ -80,19 +79,6 @@ def test_run_import_tasks_updates_stats_when_handler_runs():
 
     assert harness.calls == ["Fake"]
     assert stats["drifts"] == 2
-
-
-def test_import_stats_aggregator_merges_numeric_and_errors():
-    aggregator = ImportStatsAggregator()
-    aggregator.merge({"drifts": 3, "project": "Tower"})
-    aggregator.extend_errors(["file1: boom"])
-    aggregator.merge({"drifts": 2, "accelerations": 5})
-
-    data = aggregator.as_dict()
-
-    assert data["drifts"] == 5
-    assert data["accelerations"] == 5
-    assert "errors" in data
 
 
 def _reader(task):

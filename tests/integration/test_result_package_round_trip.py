@@ -124,10 +124,10 @@ def test_typical_des_round_trip(isolated_application_storage, tmp_path, request)
     # Folder import in the desktop is deliberately nonrecursive.
     assert [path.name for path in importer.excel_files] == ["711Vic_DES180_all.xlsx"]
     stats = importer.import_all()
-    assert stats["errors"] == []
-    assert stats["files_processed"] == stats["files_total"] == 1
-    assert stats["stories"] > 0
-    assert stats["load_cases"] > 0
+    assert stats.errors == []
+    assert stats.files_processed == stats.files_total == 1
+    assert stats.project_stories > 0
+    assert stats.project_load_cases > 0
     rows_a = database_rows(context_a)
     workbook_a = tmp_path / "source.xlsx"
     document_a = export_project(context_a, workbook_a)
