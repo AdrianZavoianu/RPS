@@ -440,6 +440,22 @@ RESULT_TYPE_SPECS: Tuple[ResultTypeSpec, ...] = (
                 direction_suffix="_Y",
                 y_label="Joint Displacement UY (mm)",
             ),
+            # Pushover joint displacements, one variant per component
+            ResultTypeVariantSpec(
+                key_suffix="Ux",
+                direction_suffix="_Ux",
+                y_label="Joint Displacement Ux (mm)",
+            ),
+            ResultTypeVariantSpec(
+                key_suffix="Uy",
+                direction_suffix="_Uy",
+                y_label="Joint Displacement Uy (mm)",
+            ),
+            ResultTypeVariantSpec(
+                key_suffix="Uz",
+                direction_suffix="_Uz",
+                y_label="Joint Displacement Uz (mm)",
+            ),
         ),
     ),
     ResultTypeSpec(
@@ -522,6 +538,9 @@ def format_result_type_with_unit(result_type: str, direction: str = None) -> str
         "JointDisplacements": "Joint Displacements",
         "JointDisplacements_X": "Joint Displacements - X",
         "JointDisplacements_Y": "Joint Displacements - Y",
+        "JointDisplacements_Ux": "Joint Displacements - Ux",
+        "JointDisplacements_Uy": "Joint Displacements - Uy",
+        "JointDisplacements_Uz": "Joint Displacements - Uz",
     }
 
     # Get display name

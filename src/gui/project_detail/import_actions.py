@@ -13,8 +13,7 @@ logger = logging.getLogger(__name__)
 
 def load_data_from_folder(window):
     """Load data from folder into current project."""
-    from PyQt6.QtWidgets import QMessageBox
-    from gui.dialogs.import_.folder_import_dialog import FolderImportDialog
+    from gui.dialogs.import_.folder_import_dialog import FolderImportDialog, show_import_outcome
     from gui.ui_helpers import show_dialog_with_blur
 
     dialog = FolderImportDialog(window, context=window.context)
@@ -47,11 +46,11 @@ def load_data_from_folder(window):
                 )
                 window.load_standard_dataset(sel.result_type, sel.direction, sel.result_set_id)
 
-        QMessageBox.information(
+        show_import_outcome(
             window,
-            "Load Complete",
-            f"Successfully loaded data into project: {window.project_name}\n\n"
-            f"The results browser has been refreshed.",
+            dialog.get_import_result(),
+            dialog.get_result_set_name(),
+            "The results browser has been refreshed.",
         )
 
 

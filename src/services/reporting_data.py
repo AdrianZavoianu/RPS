@@ -235,10 +235,17 @@ class ReportingDataService:
         element_label: str,
         dir_field: Optional[str] = None,
         multiplier: float = 1.0,
+        hinges: bool = False,
     ) -> Optional[dict]:
+        """Top 10 table and story scatter of an element result.
+
+        One table row per story, element and direction; with `hinges`, per story, element and
+        generated hinge (an element can carry several hinges, told apart by the generated hinge
+        and its relative distance, as beam hinges are), shown in a "Hinge" column.
+        """
         import pandas as pd
-        from sqlalchemy import or_
         from database.models import LoadCase, Story, Element, ResultCategory
+        from services.result_service.rotation_builder import result_set_scope
 
         with self._session_scope() as session:
             base_query = (
@@ -255,11 +262,7 @@ class ReportingDataService:
                         getattr(model_cls, "result_category_id") == ResultCategory.id,
                     )
                     .filter(
-                        Story.project_id == project_id,
-                        or_(
-                            ResultCategory.result_set_id == result_set_id,
-                            ResultCategory.result_set_id.is_(None),
-                        ),
+                        Story.project_id == project_id, result_set_scope(model_cls, result_set_id)
                     )
                     .order_by(Story.sort_order, Element.name, LoadCase.name)
                     .all()
@@ -281,6 +284,7 @@ class ReportingDataService:
         if not records:
             return None
 
+        tag_column = "Hinge" if hinges else "Dir"
         data_dict = {}
         plot_data_max = []
         plot_data_min = []
@@ -316,8 +320,12 @@ class ReportingDataService:
             elif val is not None:
                 table_value = val * multiplier
 
-            direction_val = getattr(record_obj, dir_field, "") if dir_field else ""
-            key = (story.name, element.name, direction_val)
+            if hinges:
+                tag = record_obj.generated_hinge
+                key = (story.name, element.name, tag, record_obj.rel_dist)
+            else:
+                tag = getattr(record_obj, dir_field, "") if dir_field else ""
+                key = (story.name, element.name, tag)
 
             entry = data_dict.setdefault(
                 key,
@@ -325,7 +333,7 @@ class ReportingDataService:
                     "Story": story.name,
                     "StoryOrder": story.sort_order or 0,
                     element_label: element.name,
-                    "Dir": direction_val,
+                    tag_column: tag,
                 },
             )
             entry[load_case.name] = table_value
@@ -334,7 +342,7 @@ class ReportingDataService:
         if df.empty:
             return None
 
-        meta_cols = ["Story", "StoryOrder", element_label, "Dir"]
+        meta_cols = ["Story", "StoryOrder", element_label, tag_column]
         load_case_cols = [c for c in df.columns if c not in meta_cols]
 
         if not load_case_cols:
@@ -363,6 +371,42 @@ class ReportingDataService:
             "plot_data_max": plot_data_max,
             "plot_data_min": plot_data_min,
         }
+
+    def get_wall_shear_hinge_data(
+        self, project_id: int, result_set_id: int, analysis_context: str
+    ) -> Optional[dict]:
+        """Wall U2 plastic shear-hinge displacements, mm."""
+        from database.models import WallShearHinge
+
+        return self._get_generic_element_data(
+            project_id,
+            result_set_id,
+            analysis_context,
+            WallShearHinge,
+            "displacement",
+            "max_displacement",
+            "min_displacement",
+            "Wall",
+            hinges=True,
+        )
+
+    def get_brace_axial_hinge_data(
+        self, project_id: int, result_set_id: int, analysis_context: str
+    ) -> Optional[dict]:
+        """Brace U1 plastic axial-hinge displacements, mm."""
+        from database.models import BraceAxialHinge
+
+        return self._get_generic_element_data(
+            project_id,
+            result_set_id,
+            analysis_context,
+            BraceAxialHinge,
+            "displacement",
+            "max_displacement",
+            "min_displacement",
+            "Brace",
+            hinges=True,
+        )
 
     def get_wall_shear_data(
         self, project_id: int, result_set_id: int, analysis_context: str

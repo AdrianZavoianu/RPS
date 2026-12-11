@@ -5,7 +5,7 @@ Refactored from ETDB_Functions.py to be more modular and database-oriented.
 
 import logging
 from pathlib import Path
-from typing import List, Tuple, Optional, Dict, Any
+from typing import List, Tuple, Optional, Dict, Any, Sequence
 
 import pandas as pd
 
@@ -17,6 +17,10 @@ logger = logging.getLogger(__name__)
 # foundation joints.  ETABS may report small solver-noise values
 # (~1e-5 mm) even on restrained DOFs, so we use 0.001 mm.
 FOUNDATION_LATERAL_TOLERANCE_MM = 1e-3
+
+# Excel row of the first data row of an ETABS sheet: the table title, header and units rows
+# come first (read_sheet's default skiprows=[0, 2] drops the title and units)
+FIRST_DATA_ROW = 4
 
 
 def normalize_joint_names(values: pd.Series) -> pd.Series:
@@ -162,24 +166,39 @@ class ExcelParser:
             skiprows = [0, 2]  # Standard ETABS format
 
         try:
+            # Only an empty cell is missing: text such as "n/a" or "NA" is kept as written
+            # (pandas' default would read it as blank), so a numeric field can reject it
             df = self._get_excel_file().parse(
                 sheet_name=sheet_name,
                 skiprows=skiprows,
                 usecols=columns,
+                keep_default_na=False,
+                na_values=[""],
             )
             return df
         except Exception as e:
             raise ValueError(f"Error reading sheet '{sheet_name}': {e}")
 
-    def read_fields(self, sheet_name: str, fields: List[str]) -> pd.DataFrame:
+    @staticmethod
+    def _field_key(name: object) -> str:
+        # Punctuation counts: Story Drifts has both `Drift` and `Drift/` (the "1/424" text)
+        return "".join(str(name).lower().split())
+
+    def read_fields(
+        self, sheet_name: str, fields: List[str], numeric: Sequence[str] = ()
+    ) -> pd.DataFrame:
         """Read the named fields of a present ETABS sheet, located by header.
 
-        Headers match ignoring case, spaces and punctuation (ETABS writes `Ux` and `UX`, and
-        `Drift  X` with two spaces), so extra columns such as `Step Number` cannot shift values.
-        The result has one column per field, named as in `fields`, in that order.
+        Headers match ignoring case and spaces (ETABS writes `Ux` and `UX`, `Step Type` and
+        `StepType`, and `Drift  X` with two spaces), so extra columns such as `Step Number`
+        cannot shift values. The result has one column per field, named as in `fields`, in
+        that order. The `numeric` fields are converted to numbers: a blank cell stays
+        missing, any other cell that is not a number raises.
 
         Raises:
-            ValueError: if a field has no column, or more than one column matches it.
+            ValueError: naming the workbook, sheet and field, if a field has no column or more
+                than one column matches it, or (with the Excel row) if a numeric field holds
+                text.
         """
         try:
             header_row = self._get_excel_file().parse(
@@ -187,19 +206,16 @@ class ExcelParser:
             )
         except Exception as e:
             raise ValueError(f"Error reading sheet '{sheet_name}': {e}") from e
-        headers = [self._normalize_header_name(value) for value in header_row.iloc[0].tolist()]
+        headers = [self._field_key(value) for value in header_row.iloc[0].tolist()]
 
+        where = f"{self.file_path.name}, sheet '{sheet_name}'"
         position_of: Dict[str, int] = {}
         for field in fields:
-            matches = [
-                i
-                for i, header in enumerate(headers)
-                if header == self._normalize_header_name(field)
-            ]
+            matches = [i for i, header in enumerate(headers) if header == self._field_key(field)]
             if not matches:
-                raise ValueError(f"Sheet '{sheet_name}' has no '{field}' column")
+                raise ValueError(f"{where} has no '{field}' column")
             if len(matches) > 1:
-                raise ValueError(f"Sheet '{sheet_name}': '{field}' matches more than one column")
+                raise ValueError(f"{where}: '{field}' matches more than one column")
             position_of[field] = matches[0]
 
         positions = sorted(position_of.values())
@@ -207,7 +223,48 @@ class ExcelParser:
         # usecols returns sheet order; name each column by its field, then reorder
         field_at = {position: field for field, position in position_of.items()}
         df.columns = [field_at[position] for position in positions]
-        return df[list(fields)]
+        df = df[list(fields)].copy()
+        for field in numeric:
+            df[field] = self._to_numbers(
+                df[field], sheet_name, position_of[field], f"{where}, column '{field}'"
+            )
+        return df
+
+    def _to_numbers(
+        self, values: pd.Series, sheet_name: str, position: int, where: str
+    ) -> pd.Series:
+        """Convert one column read by `read_fields`; an empty cell stays missing.
+
+        Any other cell that is not a number raises, with its Excel row (the index is the data
+        row position). pandas reads an Excel error cell such as `#VALUE!` as missing, so the
+        missing cells of the column are looked up in the workbook itself.
+        """
+        numbers = pd.to_numeric(values, errors="coerce")
+        text = values.astype("string").str.strip()
+        invalid = (numbers.isna() & text.ne("")).fillna(False).astype(bool)
+        if invalid.any():
+            at = invalid.idxmax()
+            raise ValueError(
+                f"{where}, row {at + FIRST_DATA_ROW}: '{values[at]}' is not a number"
+                f" ({int(invalid.sum())} such cell(s) in the column)"
+            )
+        missing_rows = values.index[values.isna()] + FIRST_DATA_ROW
+        if len(missing_rows):
+            sheet = self._get_excel_file().book[sheet_name]
+            column = position + 1
+            rows = sheet.iter_rows(
+                min_row=int(missing_rows.min()),
+                max_row=int(missing_rows.max()),
+                min_col=column,
+                max_col=column,
+            )
+            for row in rows:
+                for cell in row:
+                    if getattr(cell, "data_type", None) == "e":
+                        raise ValueError(
+                            f"{where}, row {cell.row}: Excel error '{cell.value}' is not a number"
+                        )
+        return numbers
 
     def get_unique_values(self, df: pd.DataFrame, column_names: List[str]) -> Dict[str, List[Any]]:
         """Get unique values for specified columns.
@@ -239,10 +296,9 @@ class ExcelParser:
             sort_order = index in this list (0=first story in Excel, typically ground floor).
             For plotting: higher sort_order = higher in building.
         """
-        sheet = "Story Drifts"
-        columns = [0, 1, 3, 4, 5]  # Output Case, Story, Direction, Drift columns
-
-        df = self.read_sheet(sheet, columns)
+        df = self.read_fields(
+            "Story Drifts", ["Story", "Output Case", "Direction", "Drift"], numeric=["Drift"]
+        )
 
         # Get unique load cases and stories
         unique_vals = self.get_unique_values(df, ["Output Case", "Story"])
@@ -265,20 +321,11 @@ class ExcelParser:
             Format has separate Max/Min rows with Max UX/UY and Min UX/UY columns.
             Columns: [Story, Output Case, Step Type, Max UX, Max UY, Min UX, Min UY]
         """
-        sheet = "Diaphragm Accelerations"
-        # Columns: Story, Diaphragm, Output Case, Case Type, Step Type, Max UX, Max UY, ..., Min UX, Min UY
-        # Indices:   0       1          2           3          4         5       6             11      12
-        columns = [
-            0,
-            2,
-            4,
-            5,
-            6,
-            11,
-            12,
-        ]  # Story, Output Case, Step Type, Max UX, Max UY, Min UX, Min UY
-
-        df = self.read_sheet(sheet, columns)
+        df = self.read_fields(
+            "Diaphragm Accelerations",
+            ["Story", "Output Case", "Step Type", "Max UX", "Max UY", "Min UX", "Min UY"],
+            numeric=["Max UX", "Max UY", "Min UX", "Min UY"],
+        )
 
         # Get unique load cases and stories
         unique_vals = self.get_unique_values(df, ["Output Case", "Story"])
@@ -298,10 +345,11 @@ class ExcelParser:
         Note:
             Stories list preserves exact order from Excel (typically bottom to top from ETABS).
         """
-        sheet = "Story Forces"
-        columns = [0, 1, 3, 4, 6, 7]  # Output Case, Story, Location, Direction, VX, VY
-
-        df = self.read_sheet(sheet, columns)
+        df = self.read_fields(
+            "Story Forces",
+            ["Story", "Output Case", "Location", "VX", "VY"],
+            numeric=["VX", "VY"],
+        )
 
         # Get unique load cases and stories
         unique_vals = self.get_unique_values(df, ["Output Case", "Story"])
@@ -322,11 +370,11 @@ class ExcelParser:
             Stories list preserves exact order from Excel (typically bottom to top from ETABS).
             Returns raw row-based data: each row contains Story, Pier, Output Case, Location, V2, V3, etc.
         """
-        sheet = "Pier Forces"
-        # Columns: Story, Pier, Output Case, Step Type, Location, P, V2, V3, T, M2, M3
-        columns = [0, 1, 2, 4, 5, 7, 8]  # Story, Pier, Output Case, Location, P, V2, V3
-
-        df = self.read_sheet(sheet, columns)
+        df = self.read_fields(
+            "Pier Forces",
+            ["Story", "Pier", "Output Case", "Location", "V2", "V3"],
+            numeric=["V2", "V3"],
+        )
 
         # Get unique values
         unique_vals = self.get_unique_values(df, ["Output Case", "Story", "Pier"])
@@ -391,6 +439,7 @@ class ExcelParser:
             self._joint_displacements_df = self.read_fields(
                 "Joint Displacements",
                 ["Story", "Label", "Unique Name", "Output Case", "Step Type", "Ux", "Uy", "Uz"],
+                numeric=["Ux", "Uy", "Uz"],
             )
         return self._joint_displacements_df.copy()
 
@@ -447,22 +496,14 @@ class ExcelParser:
             Stories list preserves exact order from Excel (typically bottom to top from ETABS).
             Returns raw row-based data: each row contains Story, Column, Unique Name, Output Case, Location, V2, V3, etc.
         """
-        sheet = "Element Forces - Columns"
-        # Columns: Story, Column, Unique Name, Output Case, CaseType, Step Type, Location, P, V2, V3, T, M2, M3
-        # Indices:   0       1       2           3            4          5          6      7   8    9  10  11  12
-        columns = [
-            0,
-            1,
-            2,
-            3,
-            6,
-            7,
-            8,
-            9,
-        ]  # Story, Column, Unique Name, Output Case, Location, P, V2, V3
-
+        # The sheet's `Location` column is not read: column shears and axials are stored
+        # without a location (the position-based read never picked it up either)
         if self._column_forces_df is None:
-            self._column_forces_df = self.read_sheet(sheet, columns)
+            self._column_forces_df = self.read_fields(
+                "Element Forces - Columns",
+                ["Story", "Column", "Unique Name", "Output Case", "P", "V2", "V3"],
+                numeric=["P", "V2", "V3"],
+            )
         df = self._column_forces_df.copy()
 
         # Get unique values
@@ -486,13 +527,12 @@ class ExcelParser:
             multiple stations/elements per brace; downstream processing envelopes
             axial P values per story, brace, and load case.
         """
-        sheet = "Element Forces - Braces"
-        # Columns: Story, Brace, Unique Name, Output Case, Case Type, Step Type, Station, P
-        # Indices:   0      1      2            3            4          5          6        7
-        columns = [0, 1, 2, 3, 5, 6, 7]
-
         if self._brace_forces_df is None:
-            self._brace_forces_df = self.read_sheet(sheet, columns)
+            self._brace_forces_df = self.read_fields(
+                "Element Forces - Braces",
+                ["Story", "Brace", "Unique Name", "Output Case", "P"],
+                numeric=["P"],
+            )
         df = self._brace_forces_df.copy()
 
         unique_vals = self.get_unique_values(df, ["Output Case", "Story", "Brace"])
@@ -513,21 +553,11 @@ class ExcelParser:
             Returns raw row-based data: each row contains Story, quad Name, PropertyName (pier), Output Case, etc.
             PropertyName column contains the pier/wall identifier.
         """
-        sheet = "Quad Strain Gauge - Rotation"
-        # Columns: Story, Name, PropertyName, Output Case, CaseType, StepType, Direction, Rotation, MaxRotation, MinRotation
-        columns = [
-            0,
-            1,
-            2,
-            3,
-            5,
-            6,
-            7,
-            8,
-            9,
-        ]  # Story, Name, PropertyName, Output Case, StepType, Direction, Rotation, MaxRotation, MinRotation
-
-        df = self.read_sheet(sheet, columns)
+        df = self.read_fields(
+            "Quad Strain Gauge - Rotation",
+            ["Story", "Name", "PropertyName", "Output Case", "StepType", "Rotation"],
+            numeric=["Rotation"],
+        )
 
         # Get unique values
         unique_vals = self.get_unique_values(df, ["Output Case", "Story", "PropertyName"])
@@ -550,24 +580,14 @@ class ExcelParser:
             Stories list preserves exact order from Excel (typically bottom to top from ETABS).
             Returns raw row-based data with R2 and R3 rotation values.
         """
-        sheet = "Fiber Hinge States"
-        # Columns: Story, Frame/Wall, Unique Name, Output Case, Step Type, R2, R3
-        # Actual indices: 0=Story, 1=Frame/Wall, 2=Unique Name, 3=Output Case, 5=Step Type, 20=R2, 21=R3
-        columns = [
-            0,
-            1,
-            2,
-            3,
-            5,
-            20,
-            21,
-        ]  # Story, Frame/Wall, Unique Name, Output Case, Step Type, R2, R3
-
-        df = self.read_sheet(sheet, columns)
+        df = self.read_fields(
+            "Fiber Hinge States",
+            ["Story", "Frame/Wall", "Unique Name", "Output Case", "R2", "R3"],
+            numeric=["R2", "R3"],
+        )
 
         # Filter only columns (Frame/Wall starts with 'C')
-        if "Frame/Wall" in df.columns:
-            df = df[df["Frame/Wall"].astype(str).str.startswith("C", na=False)].copy()
+        df = df[df["Frame/Wall"].astype(str).str.startswith("C", na=False)].copy()
 
         # Get unique values
         unique_vals = self.get_unique_values(df, ["Output Case", "Story", "Frame/Wall"])
@@ -578,6 +598,21 @@ class ExcelParser:
         # Keep stories in Excel order (no reversal - maintain source order)
 
         return df, load_cases, stories, columns_list
+
+    @staticmethod
+    def _hinge_fields(value_field: str) -> List[str]:
+        """Hinge States fields of one hinge family: the hinge identity plus its value column."""
+        return [
+            "Story",
+            "Frame/Wall",
+            "Unique Name",
+            "Output Case",
+            "Step Type",
+            "Hinge",
+            "Generated Hinge",
+            "Rel Dist",
+            value_field,
+        ]
 
     def get_hinge_states(self) -> Tuple[pd.DataFrame, List[str], List[str], List[str]]:
         """Parse hinge state data for beams from Excel file.
@@ -590,26 +625,12 @@ class ExcelParser:
             Stories list preserves exact order from Excel (typically bottom to top from ETABS).
             Returns raw row-based data with R3 Plastic rotation values.
         """
-        sheet = "Hinge States"
-        # Columns: Story, Frame/Wall, Unique Name, Output Case, Step Type, Hinge, Generated Hinge, Rel Dist, R3 Plastic
-        # Actual indices: 0=Story, 1=Frame/Wall, 2=Unique Name, 3=Output Case, 5=Step Type, 6=Hinge, 7=Generated Hinge, 8=Rel Dist, 21=R3 Plastic
-        columns = [
-            0,
-            1,
-            2,
-            3,
-            5,
-            6,
-            7,
-            8,
-            21,
-        ]  # Story, Frame/Wall, Unique Name, Output Case, Step Type, Hinge, Generated Hinge, Rel Dist, R3 Plastic
-
-        df = self.read_sheet(sheet, columns)
+        df = self.read_fields(
+            "Hinge States", self._hinge_fields("R3 Plastic"), numeric=["Rel Dist", "R3 Plastic"]
+        )
 
         # Filter only beams (Frame/Wall starts with 'B')
-        if "Frame/Wall" in df.columns:
-            df = df[df["Frame/Wall"].astype(str).str.startswith("B", na=False)].copy()
+        df = df[df["Frame/Wall"].astype(str).str.startswith("B", na=False)].copy()
 
         # Get unique values
         unique_vals = self.get_unique_values(df, ["Output Case", "Story", "Frame/Wall"])
@@ -628,15 +649,12 @@ class ExcelParser:
         remains beam-only and reads R3 Plastic rotations. Wall rows are selected
         by their ``W`` Frame/Wall prefix and retain hinge identity metadata.
         """
-        sheet = "Hinge States"
-        # Story, Frame/Wall, Unique Name, Output Case, Step Type, Hinge,
-        # Generated Hinge, Rel Dist, U2 Plastic
-        columns = [0, 1, 2, 3, 5, 6, 7, 8, 17]
-        df = self.read_sheet(sheet, columns)
+        df = self.read_fields(
+            "Hinge States", self._hinge_fields("U2 Plastic"), numeric=["Rel Dist", "U2 Plastic"]
+        )
 
-        if "Frame/Wall" in df.columns:
-            wall_names = df["Frame/Wall"].astype(str).str.upper()
-            df = df[wall_names.str.startswith("W", na=False)].copy()
+        wall_names = df["Frame/Wall"].astype(str).str.upper()
+        df = df[wall_names.str.startswith("W", na=False)].copy()
 
         unique_vals = self.get_unique_values(df, ["Output Case", "Story", "Frame/Wall"])
         return (
@@ -655,15 +673,12 @@ class ExcelParser:
         them separate from wall U2 shear hinges and beam R3 rotation hinges,
         even though ETABS exports all three families on the same sheet.
         """
-        sheet = "Hinge States"
-        # Story, Frame/Wall, Unique Name, Output Case, Step Type, Hinge,
-        # Generated Hinge, Rel Dist, U1 Plastic
-        columns = [0, 1, 2, 3, 5, 6, 7, 8, 16]
-        df = self.read_sheet(sheet, columns)
+        df = self.read_fields(
+            "Hinge States", self._hinge_fields("U1 Plastic"), numeric=["Rel Dist", "U1 Plastic"]
+        )
 
-        if "Frame/Wall" in df.columns:
-            brace_names = df["Frame/Wall"].astype(str).str.upper()
-            df = df[brace_names.str.startswith("D", na=False)].copy()
+        brace_names = df["Frame/Wall"].astype(str).str.upper()
+        df = df[brace_names.str.startswith("D", na=False)].copy()
 
         unique_vals = self.get_unique_values(df, ["Output Case", "Story", "Frame/Wall"])
         return (
@@ -684,7 +699,9 @@ class ExcelParser:
             return pd.DataFrame(), [], []
 
         df = self.read_fields(
-            sheet, ["Story", "Label", "Unique Name", "Output Case", "Step Type", "FZ"]
+            sheet,
+            ["Story", "Label", "Unique Name", "Output Case", "Step Type", "FZ"],
+            numeric=["FZ"],
         )
         if df.empty:
             return pd.DataFrame(), [], []
@@ -695,8 +712,6 @@ class ExcelParser:
         for column in ("Label", "Unique Name"):
             df[column] = df[column].str.replace(r"\.0$", "", regex=True)
 
-        df["FZ"] = pd.to_numeric(df["FZ"], errors="coerce")
-        df = df.dropna(subset=["FZ"])
         df = df[(df["Story"] != "") & (df["Unique Name"] != "") & (df["Output Case"] != "")]
         df = df[df["Step Type"].isin(["Max", "Min"])].copy()
         if df.empty:
@@ -750,10 +765,8 @@ class ExcelParser:
         df = self.read_fields(
             "Soil Pressures",
             ["Shell Object", "Unique Name", "Output Case", "Step Type", "Soil Pressure"],
+            numeric=["Soil Pressure"],
         )
-
-        # Numeric safety
-        df["Soil Pressure"] = pd.to_numeric(df["Soil Pressure"], errors="coerce")
 
         # Filter to only Min step type (discard Max entries with value 1)
         df = df[df["Step Type"] == "Min"].copy()
@@ -762,12 +775,24 @@ class ExcelParser:
         grp = df.groupby(["Shell Object", "Unique Name", "Output Case"], as_index=False)[
             "Soil Pressure"
         ].min()
+        self._require_minimum(grp, "Soil Pressures", "Soil Pressure")
 
         # Get unique values
         load_cases = grp["Output Case"].unique().tolist()
         unique_elements = grp["Unique Name"].unique().tolist()
 
         return grp, load_cases, unique_elements
+
+    def _require_minimum(self, grp: pd.DataFrame, sheet_name: str, field: str) -> None:
+        """Raise when an element's Min rows all leave `field` blank: the minimum is stored."""
+        blank = grp[grp[field].isna()]
+        if not blank.empty:
+            first = blank.iloc[0]
+            raise ValueError(
+                f"{self.file_path.name}, sheet '{sheet_name}', column '{field}': every Min row of"
+                f" '{first['Unique Name']}' in '{first['Output Case']}' is blank"
+                f" ({len(blank)} such element/case pair(s))"
+            )
 
     def get_explicit_foundation_joints(self) -> List[str]:
         """Return the workbook's manual Fou list, if populated."""
@@ -837,9 +862,6 @@ class ExcelParser:
         if df.empty:
             return pd.DataFrame(), [], []
 
-        # Numeric safety for Uz
-        df["Uz"] = pd.to_numeric(df["Uz"], errors="coerce")
-
         # Filter to only Min step type (get minimum vertical displacement)
         df = df[df["Step Type"] == "Min"].copy()
 
@@ -854,6 +876,8 @@ class ExcelParser:
                 "Label": "first",  # Keep first Label for reference
             }
         )
+
+        self._require_minimum(grp, "Joint Displacements", "Uz")
 
         # Rename Uz column to match expected format
         grp = grp.rename(columns={"Uz": "Min Uz"})
@@ -890,8 +914,8 @@ class ExcelParser:
         df["Output Case"] = df["Output Case"].astype(str)
 
         # Magnitude only - Min rows carry the negative peak of the same envelope
-        df["Ux"] = pd.to_numeric(df["Ux"], errors="coerce").abs()
-        df["Uy"] = pd.to_numeric(df["Uy"], errors="coerce").abs()
+        df["Ux"] = df["Ux"].abs()
+        df["Uy"] = df["Uy"].abs()
 
         grp = (
             df.groupby(["Unique Name", "Output Case"], as_index=False)
@@ -941,7 +965,9 @@ class ExcelParser:
             return pd.DataFrame(), [], []
 
         df = self.read_fields(
-            sheet, ["Story", "Label", "Unique Name", "Output Case", "Step Type", "UX", "UY"]
+            sheet,
+            ["Story", "Label", "Unique Name", "Output Case", "Step Type", "UX", "UY"],
+            numeric=["UX", "UY"],
         )
 
         df["Unique Name"] = df["Unique Name"].astype(str)
@@ -950,8 +976,8 @@ class ExcelParser:
         df["Output Case"] = df["Output Case"].astype(str)
 
         # Magnitude only - Min rows carry the negative peak of the same envelope
-        df["UX"] = pd.to_numeric(df["UX"], errors="coerce").abs()
-        df["UY"] = pd.to_numeric(df["UY"], errors="coerce").abs()
+        df["UX"] = df["UX"].abs()
+        df["UY"] = df["UY"].abs()
 
         grp = (
             df.groupby(["Unique Name", "Output Case"], as_index=False)
@@ -1003,6 +1029,7 @@ class ExcelParser:
                 "Drift X",
                 "Drift Y",
             ],
+            numeric=["Disp X", "Disp Y", "Drift X", "Drift Y"],
         )
 
         df["Unique Name"] = df["Unique Name"].astype(str)
@@ -1010,11 +1037,8 @@ class ExcelParser:
         df["Label"] = df["Label"].astype(str)
         df["Output Case"] = df["Output Case"].astype(str)
 
-        # Numeric safety for drifts and displacements
-        df["Drift X"] = pd.to_numeric(df["Drift X"], errors="coerce").abs()
-        df["Drift Y"] = pd.to_numeric(df["Drift Y"], errors="coerce").abs()
-        df["Disp X"] = pd.to_numeric(df["Disp X"], errors="coerce")
-        df["Disp Y"] = pd.to_numeric(df["Disp Y"], errors="coerce")
+        df["Drift X"] = df["Drift X"].abs()
+        df["Drift Y"] = df["Drift Y"].abs()
 
         grp = (
             df.groupby(["Unique Name", "Output Case"], as_index=False)

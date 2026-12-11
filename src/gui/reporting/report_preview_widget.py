@@ -15,6 +15,8 @@ from .report_page_builder import ReportPageBuilder
 from .report_plot_renderer import ReportPlotRenderer
 from .report_table_renderer import ReportTableRenderer
 
+SELECT_SECTIONS_TEXT = "Select sections from the tree to preview"
+
 
 class ReportPageWidget(QWidget):
     """Widget representing a single A4 page in the preview."""
@@ -90,11 +92,11 @@ class ReportPreviewWidget(QScrollArea):
         self._layout.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
 
         self.setWidget(self._container)
-        self._show_empty_state()
+        self._show_empty_state(SELECT_SECTIONS_TEXT)
 
-    def _show_empty_state(self) -> None:
+    def _show_empty_state(self, text: str) -> None:
         self._clear_pages()
-        label = QLabel("Select sections from the tree to preview")
+        label = QLabel(text)
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         label.setStyleSheet(f"color: {COLORS['muted']}; font-size: 14px; padding: 40px;")
         self._layout.addWidget(label)
@@ -106,11 +108,12 @@ class ReportPreviewWidget(QScrollArea):
                 item.widget().deleteLater()
         self._pages.clear()
 
-    def set_sections(self, sections: list) -> None:
+    def set_sections(self, sections: list, empty_text: str = SELECT_SECTIONS_TEXT) -> None:
+        """Lay the sections out on pages; without sections show `empty_text`."""
         self._clear_pages()
 
         if not sections:
-            self._show_empty_state()
+            self._show_empty_state(empty_text)
             return
 
         # Distribute sections across pages

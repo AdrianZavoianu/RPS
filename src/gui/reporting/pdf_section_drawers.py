@@ -8,6 +8,8 @@ import numpy as np
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 
+from config.result_config import get_config
+
 from .constants import PRINT_COLORS, ROTATION_KINDS
 from .paint_primitives import nice_ticks
 from .report_table_renderer import joint_row_label
@@ -45,8 +47,9 @@ class PushoverSectionDrawer:
         plot_data_min = element_data.get("plot_data_min", [])
 
         # Table for top 10 elements
+        decimals = get_config(ROTATION_KINDS[kind].result_type).decimal_places
         table_h = self._draw_rotations_table(
-            kind, painter, x, y, width, top_10_df, load_cases, mm_to_px
+            kind, painter, x, y, width, top_10_df, load_cases, decimals, mm_to_px
         )
         current_y = y + table_h + int(3 * mm_to_px)
 
@@ -75,6 +78,7 @@ class PushoverSectionDrawer:
         width: int,
         df,
         load_cases: list,
+        decimals: int,
         mm_to_px: float,
     ) -> int:
         """Draw a beam or column rotations table of the top 10 elements. Returns height used."""
@@ -174,7 +178,7 @@ class PushoverSectionDrawer:
                 if pd.isna(val):
                     txt = "-"
                 else:
-                    txt = f"{val:.2f}"
+                    txt = f"{val:.{decimals}f}"
                 painter.drawText(cx, ry, lc_w, row_h, Qt.AlignmentFlag.AlignCenter, txt)
                 cx += lc_w
 
@@ -184,7 +188,7 @@ class PushoverSectionDrawer:
                 if pd.isna(val):
                     txt = "-"
                 else:
-                    txt = f"{val:.2f}"
+                    txt = f"{val:.{decimals}f}"
                 painter.drawText(cx, ry, summary_w, row_h, Qt.AlignmentFlag.AlignCenter, txt)
                 cx += summary_w
 
@@ -434,8 +438,9 @@ class PushoverSectionDrawer:
         plot_data = joint_data.get("plot_data", [])
 
         # Table for top 10 elements
+        decimals = get_config("SoilPressures_Min").decimal_places
         table_h = self._draw_soil_pressures_table(
-            painter, x, y, width, top_10_df, load_cases, mm_to_px
+            painter, x, y, width, top_10_df, load_cases, decimals, mm_to_px
         )
         current_y = y + table_h + int(3 * mm_to_px)
 
@@ -447,7 +452,15 @@ class PushoverSectionDrawer:
             )
 
     def _draw_soil_pressures_table(
-        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list, mm_to_px: float
+        self,
+        painter: QPainter,
+        x: int,
+        y: int,
+        width: int,
+        df,
+        load_cases: list,
+        decimals: int,
+        mm_to_px: float,
     ) -> int:
         """Draw soil pressures table showing top 10 elements. Returns height used."""
         import pandas as pd
@@ -530,7 +543,7 @@ class PushoverSectionDrawer:
                 if pd.isna(val):
                     txt = "-"
                 else:
-                    txt = f"{abs(val):.0f}"
+                    txt = f"{abs(val):.{decimals}f}"
                 painter.drawText(cx, ry, lc_w, row_h, Qt.AlignmentFlag.AlignCenter, txt)
                 cx += lc_w
 
@@ -540,7 +553,7 @@ class PushoverSectionDrawer:
                 if pd.isna(val):
                     txt = "-"
                 else:
-                    txt = f"{abs(val):.0f}"
+                    txt = f"{abs(val):.{decimals}f}"
                 painter.drawText(cx, ry, summary_w, row_h, Qt.AlignmentFlag.AlignCenter, txt)
                 cx += summary_w
 

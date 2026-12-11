@@ -204,8 +204,8 @@ def on_comparison_selected(
 
         if not dataset:
             window.content_title.setText(f"Comparison: {result_type} {direction}")
+            window.content_area.hide_story_selector()
             window.content_area.show_message("No comparison data available")
-            window.content_area.hide_all()
             return
 
         # Per-load-case breakdown for the supplementary view mode
@@ -283,8 +283,8 @@ def on_comparison_element_selected(
 
         if not dataset:
             window.content_title.setText(f"Comparison: {element.name} - {result_type}")
+            window.content_area.hide_story_selector()
             window.content_area.show_message("No comparison data available")
-            window.content_area.hide_all()
             return
 
         # Per-load-case breakdown for the supplementary view mode

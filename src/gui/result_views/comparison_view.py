@@ -56,6 +56,7 @@ class ComparisonPlotWidget(QWidget):
     def _create_plot_widget(self) -> QWidget:
         """Create a styled PyQtGraph plot widget with external legend."""
         container = QWidget()
+        container.setProperty("plotExportRoot", True)  # image export includes the legend
         main_layout = QHBoxLayout(container)
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(8)

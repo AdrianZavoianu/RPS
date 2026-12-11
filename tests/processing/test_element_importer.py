@@ -86,6 +86,7 @@ class StubParser:
                     "Frame/Wall": "B1",
                     "Output Case": "LC1",
                     "Unique Name": "B1",
+                    "Step Type": "Max",
                     "Hinge": "H1",
                     "Generated Hinge": "",
                     "Rel Dist": 0.5,

@@ -42,15 +42,18 @@ Quick guide for testing the RPS application on a clean computer without developm
 ### ✅ Basic Functionality
 
 **Project Management:**
-- [ ] Click "New Project" button
-- [ ] Enter project details (name, location, description)
-- [ ] Click "Create" - project card should appear
-- [ ] Click on project card to open project detail view
+- [ ] Click "Create New Project" (Home page)
+- [ ] Enter a project name and an optional description
+- [ ] Click "Create Project" - a confirmation appears and the card shows on the Projects page
+- [ ] Create a second project with the same name - it should be refused with a warning
+- [ ] On the Projects page, type in the filter (Ctrl+F) and switch the Sort between "Newest first" and "Name"
+- [ ] Click "Open" on a project card to open the project window
 
 **File Import:**
-- [ ] Click "Import Folder" button
+- [ ] Click "Import from Folder" (Home page) or "Load NLTHA Data" (project window)
 - [ ] Select a folder containing ETABS Excel exports
 - [ ] Progress dialog should show import progress
+- [ ] The dialog ends with "Import completed.", "Import completed with N error(s)." or "Nothing was imported.", listing skipped workbooks and sheets that were not imported
 - [ ] Results should appear in the tree browser (left panel)
 
 **Data Visualization:**
@@ -62,8 +65,12 @@ Quick guide for testing the RPS application on a clean computer without developm
 
 **Navigation:**
 - [ ] Expand/collapse tree sections
-- [ ] Switch between different result types
-- [ ] Click "Back to Projects" - return to main window
+- [ ] Switch between different result types, by click and with the arrow keys and Enter
+- [ ] Filter the tree (Ctrl+F), then press Esc to clear it
+- [ ] Open the result set's "Summary" - one governing value per result type
+- [ ] Right-click a plot - "Copy image" and "Save image as..." work
+- [ ] Right-click a table (or click it and press Ctrl+C) - the copy pastes into Excel cells
+- [ ] Close the project window - the main window stays open
 - [ ] Reopen project - data should persist
 
 ### ✅ Error Handling
@@ -124,7 +131,7 @@ Quick guide for testing the RPS application on a clean computer without developm
 
 1. Create a new project: "BatchTest"
 2. Prepare a folder with 20+ Excel files
-3. Use "Import Folder" feature
+3. Use "Import from Folder"
 4. Monitor progress dialog
 5. Verify all files imported successfully
 6. Check that all result types are available
@@ -188,11 +195,13 @@ Quick guide for testing the RPS application on a clean computer without developm
 1. Run as administrator (right-click → Run as admin)
 2. Check antivirus isn't blocking file writes
 
-### Issue: Import fails silently
-**Cause**: Invalid Excel file format or structure
+### Issue: Import reports errors or imports nothing
+**Cause**: Invalid Excel file format or structure. The import outcome names the workbook,
+sheet, column and row of the failure, and lists skipped workbooks and unread sheets
+(click "Show Details").
 **Solution**:
 1. Verify Excel file is from ETABS/SAP2000
-2. Check sheet names match expected format
+2. Check sheet names match expected format and that number columns hold numbers
 3. Try importing sample files from `test_input/`
 
 ### Issue: Plots don't display
@@ -287,6 +296,6 @@ The build is ready for deployment if:
 
 ---
 
-**Version**: 2.22.0
-**Last Updated**: 2026-01-24
+**Version**: see `pyproject.toml`
+**Last Updated**: 2026-12-11
 **Test Status**: Ready for validation

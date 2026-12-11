@@ -1,9 +1,13 @@
-# PRD - Results Processing System (RPS)
+# Product - Results Processing System (RPS)
+
+What RPS is, who it serves, its scope and requirements. How it is built is in
+[ARCHITECTURE.md](ARCHITECTURE.md); its visual and interaction design is in
+[DESIGN.md](DESIGN.md).
 
 ## Document info
 - Status: production-ready
 - Current release: v2.25 (2026-10-19)
-- Last updated: 2026-10-19
+- Last updated: 2026-12-11
 - Owner: Structural engineering tools team (internal)
 
 ## Product summary
@@ -31,7 +35,7 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 2. Import results from a folder batch with load case prescan and conflict resolution.
 3. Browse results via the tree and inspect tables/plots by direction, element, or joint.
 4. Create comparison sets across multiple result sets and review ratio analysis.
-5. Generate a PDF report for NLTHA global results.
+5. Generate a PDF report of selected global, element and joint sections of a result set.
 6. Export selected results (Excel/CSV) or export the full project.
 7. Use diagnostics to review logs when imports or exports fail.
 
@@ -40,7 +44,10 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 ### Project management
 - Maintain a catalog of projects with per-project SQLite databases under `data/projects/{slug}`.
 - Prevent duplicate windows for the same project (single-instance per project).
-- Support project delete/archive via catalog metadata.
+- Support project deletion via catalog metadata.
+- Filter the project grid by name or description (Ctrl+F) and sort it newest first or by
+  name, with an explicit state when no project matches.
+- Confirm a created project; refuse a name that is already taken.
 
 ### Import
 - When a SIP project store is configured, stage a workbook and `rps.import-receipt.v1` for complete, partial, and package-refused imports, with actual row counts and explicit staging failures ([contract](docs/RESULT_PACKAGE.md#import-receipt-in-a-sip-project-store)).
@@ -59,9 +66,20 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 - Import brace axial hinges from brace (`D...`) rows in `Hinge States` as U1
   plastic axial displacements in millimetres, independently of brace axial
   forces, wall shear hinges, and beam rotation hinges.
-- Import pushover curves (first) and pushover results (second) into existing result sets, including foundation joint reactions (FZ compression/tension envelopes).
+- Import pushover curves (first) and pushover results (second) into existing result sets, including foundation joint reactions (FZ compression/tension envelopes). Sheets the scan cannot read are listed in the import dialog before the import.
 - Import time-series NLTHA data and associate with existing result sets.
 - Provide progress updates and structured log events for each import phase.
+- End a folder import with its outcome: completed, completed with N errors, or nothing
+  imported. List every non-zero record count, each skipped workbook with its reason, the
+  sheets of imported workbooks that no importer reads, and every prescan or import error in
+  full (workbook, and sheet when known).
+- In the NLTHA folder import, read every sheet by column header, so extra columns (such as
+  Step Number) cannot shift values. A missing column, or text or an Excel error in a number column, stops
+  that workbook's import with an error naming the file, sheet, column and (for a cell) the
+  row; the folder's other workbooks still import.
+- In the time-history import, keep files whose scan failed in the list with the reason (they
+  are not imported), and report the stories dropped because the Story Drifts sheet does not
+  list them.
 - Validate versioned full-project result packages before creating a project or
   writing rows. Show package version, producer and digest state in preview, and
   display the exact contract refusal for unsupported versions, missing fields,
@@ -110,7 +128,17 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 - Use configuration-driven result types and transformers for extensibility.
 
 ### Visualization
-- Tree browser navigation for result sets, comparisons, and time-series.
+- Tree browser navigation for result sets, comparisons, and time-series, by mouse or
+  keyboard: Enter loads the current item and an arrow-key move loads where it stops. A filter
+  box (Ctrl+F, Esc clears) keeps matching items with their ancestors and subtrees.
+- A Summary view per result set (NLTHA and pushover): for every stored result type and
+  direction, the signed value of largest magnitude across locations and load cases, where it
+  occurs, its load case, the mean over load cases at that location (NLTHA only) and how many
+  load cases contributed. No engineering limits are applied.
+- Copy a plot image to the clipboard or save it as PNG from the plot's context menu; the image
+  includes the view's legend.
+- Copy a result table, or one column, as tab-separated text (context menu or Ctrl+C), in the
+  displayed order, without hidden rows or columns.
 - Standard result view: table + building profile plot for directional results.
 - Max/min envelope view where applicable (e.g., drifts).
 - Element views for walls/columns/beams/braces; joint views for foundation results (soil pressures, vertical displacements, joint reactions).
@@ -132,7 +160,13 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 - Offer a per-load-case mode alongside the averaged view: one plot per load case on a single scrollable page.
 
 ### Reporting and export
-- Generate PDF reports for NLTHA global results with preview and print.
+- Generate PDF reports with preview and print for NLTHA and pushover result sets: global
+  results, element results (including wall shear hinges and brace axial hinges) and joint
+  results (soil pressures, vertical displacements, joint reactions in compression and
+  tension, and joint drifts, accelerations and displacements per direction), plus pushover
+  curves for pushover sets. Pushover load cases print as shorthands with a key; tables use
+  each result type's configured decimals; truncation and sections left out for lack of data
+  are stated, never silent.
 - Context-aware export dialog (NLTHA vs Pushover) with filtered result sets and types.
 - Export every discovered global, element, joint, and curve result type to Excel or
   CSV, combined or per-result-set; CSV curve exports use one file per case.
@@ -180,14 +214,14 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 ## Constraints and assumptions
 - ETABS/SAP2000 Excel exports are the primary and supported input format.
 - Single-user concurrency model (no shared DB writes).
-- Element results currently focus on pier-based elements.
 
 ## Known limitations (current)
 - Single-user desktop app only (no concurrent multi-user access).
 - SQLite limits for very large datasets.
-- Element results limited to piers (no full 3D model coverage).
 - Time-series support is global results only (no element-level time series).
-- Joint report sections cover soil pressures and vertical displacements only; joint drifts, accelerations and displacements are not offered in the report.
+- A `Diaphragm Accelerations` sheet exported with Step By Step rows only (no Max/Min rows)
+  imports no story accelerations.
+- Rows with a blank Story or Output Case are dropped without a message.
 - Soil pressure import discards story and global coordinates; joint acceleration and joint displacement imports cover UX/UY only.
 
 ## Success metrics

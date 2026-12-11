@@ -73,7 +73,7 @@ class FolderImportWorker(QThread):
     """Worker thread for folder import to avoid blocking UI."""
 
     progress = pyqtSignal(str, int, int)  # message, current, total
-    finished = pyqtSignal(dict)  # stats (will include result_set_id)
+    finished = pyqtSignal(object)  # FolderImportResult
     error = pyqtSignal(str)  # error message
 
     def __init__(
@@ -126,19 +126,20 @@ class FolderImportWorker(QThread):
                 prescan_result=self.prescan_result,
                 existing_data_resolution=self.existing_data_resolution,
             )
-            stats = importer.import_all()
-            # Absent when nothing was imported; the caller then refreshes every cache.
-            self.result_set_id = stats.get("result_set_id")
-            self.finished.emit(stats)
+            result = importer.import_all()
+            # None when nothing was imported; the caller then refreshes every cache.
+            self.result_set_id = result.result_set_id
+            self.finished.emit(result)
             logger.info(
                 "Folder import worker finished",
                 extra={
                     "event": "import.folder.complete",
                     "project": self.context.name,
                     "result_set": self.result_set_name,
-                    "files_processed": stats.get("files_processed"),
-                    "files_total": stats.get("files_total"),
-                    "errors": len(stats.get("errors") or []),
+                    "outcome": result.outcome.value,
+                    "files_processed": result.files_processed,
+                    "files_total": result.files_total,
+                    "errors": len(result.errors),
                 },
             )
         except Exception as exc:  # pragma: no cover - UI feedback

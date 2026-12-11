@@ -241,10 +241,41 @@ class TestImportFile:
         with patch("processing.time_history_importer.TimeHistoryParser") as MockParser:
             MockParser.return_value.parse.return_value = mock_result
 
-            count = importer.import_file("test.xlsx")
+            result = importer.import_file("test.xlsx")
 
         # Should import 8 series (4 result types × 2 directions)
-        assert count == 8
+        assert result.records == 8
+        assert result.load_case_name == "TH01"
+        assert result.dropped_stories == {}
+
+    def test_reports_series_of_stories_outside_story_drifts(
+        self, db_session, sample_project, sample_result_set
+    ):
+        """Series of a story the Story Drifts sheet does not list are counted, not imported."""
+        importer = TimeHistoryImporter(
+            session=db_session,
+            project_id=sample_project.id,
+            result_set_id=sample_result_set.id,
+        )
+        mock_result = TimeHistoryParseResult(
+            load_case_name="TH01",
+            drifts_x=[TimeSeriesData("L1", "X", [0.0], [0.1], 0)],
+            forces_x=[
+                TimeSeriesData("L1", "X", [0.0], [100], 0),
+                TimeSeriesData("Base", "X", [0.0], [120], 1),
+            ],
+            forces_y=[TimeSeriesData("Base", "Y", [0.0], [60], 1)],
+            accelerations_x=[TimeSeriesData("Base", "X", [0.0], [10], 1)],
+            stories=["L1"],
+        )
+
+        with patch("processing.time_history_importer.TimeHistoryParser") as MockParser:
+            MockParser.return_value.parse.return_value = mock_result
+            result = importer.import_file("test.xlsx")
+
+        assert result.records == 2
+        assert result.dropped_stories == {"Base": 3}
+        assert db_session.query(TimeSeriesGlobalCache).count() == 2
 
     def test_skips_unselected_load_cases(self, db_session, sample_project, sample_result_set):
         """Should skip load cases not in selected_load_cases."""
@@ -264,9 +295,9 @@ class TestImportFile:
             MockParser.return_value.parse.return_value = mock_result
 
             # Only select TH01, not TH02
-            count = importer.import_file("test.xlsx", selected_load_cases={"TH01"})
+            result = importer.import_file("test.xlsx", selected_load_cases={"TH01"})
 
-        assert count == 0
+        assert result.records == 0
 
     def test_calls_progress_callback(self, db_session, sample_project, sample_result_set):
         """Should call progress callback during import."""

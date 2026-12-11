@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -28,7 +28,7 @@ from .import_preparation import (
 )
 from .data_importer import DataImporter
 from .base_importer import BaseFolderImporter
-from .import_stats import ImportStatsAggregator
+from .import_stats import FolderImportResult, ImportIssue, SkippedWorkbook, SkipReason
 from .import_tasks import DEFAULT_IMPORT_TASKS, TARGET_SHEETS, ImportTask
 from .import_runner import task_sheets_available
 from . import import_logging
@@ -101,12 +101,11 @@ class EnhancedFolderImporter(BaseFolderImporter):
             prescan_result.file_summaries if prescan_result else {}
         )
 
-    def import_all(self) -> Dict[str, Any]:
-        """
-        Import with load case selection and conflict resolution.
+    def import_all(self) -> FolderImportResult:
+        """Import with load case selection and conflict resolution.
 
-        Returns:
-            Dictionary with import statistics
+        The result carries the prescan's unreadable workbooks and sheets as errors: the
+        load cases of a sheet the prescan could not read are not imported.
         """
         if not self.excel_files:
             raise ValueError(f"No Excel files found in folder: {self.folder_path}")
@@ -121,90 +120,61 @@ class EnhancedFolderImporter(BaseFolderImporter):
 
         # Phase 1: Pre-scan all files for load cases and foundation joints
         self._report_progress("Scanning files for load cases...", 0, len(self.excel_files))
-        if self.prescan_result:
-            file_load_cases = self.prescan_result.file_load_cases
-            self.foundation_joints = list(self.prescan_result.foundation_joints)
-            self._file_summaries = self.prescan_result.file_summaries
-        else:
-            file_load_cases, self.foundation_joints = self._prescan_load_cases()
+        prescan = self.prescan_result or self._prescan()
+        file_load_cases = prescan.file_load_cases
+        self.foundation_joints = list(prescan.foundation_joints)
+        self._file_summaries = prescan.file_summaries
 
-        if not file_load_cases:
-            stats = {
-                "project": None,
-                "files_processed": 0,
-                "files_total": len(self.excel_files),
-                "load_cases": 0,
-                "errors": ["No load cases found in any files"],
-                "phase_timings": [],
-            }
-            import_logging.log_phase_timings(
-                logger=logger,
-                project_name=self.project_name,
-                result_set_name=self.result_set_name,
-                file_name=f"{self.folder_path}/*",
-                phase_timings=stats["phase_timings"],
+        if file_load_cases:
+            if self.selected_load_cases is None:
+                selected_load_cases, _ = self._collect_load_case_sources(file_load_cases)
+            else:
+                selected_load_cases = self.selected_load_cases
+            result = self._import_with_selection_and_resolution(
+                file_load_cases, selected_load_cases, self.conflict_resolution or {}
             )
-            import_logging.log_import_complete(
-                logger=logger,
-                project_name=self.project_name,
-                result_set_name=self.result_set_name,
-                file_name=f"{self.folder_path}/*",
-                stats=stats,
-            )
-            return stats
-
-        # Determine load cases to import
-        if self.selected_load_cases is None:
-            selected_load_cases, _ = self._collect_load_case_sources(file_load_cases)
         else:
-            selected_load_cases = self.selected_load_cases
+            result = FolderImportResult(files_total=len(self.excel_files))
+            result.skipped = [
+                self._skipped_without_load_cases(path.name) for path in self.excel_files
+            ]
+        result.errors[:0] = prescan.errors
 
-        resolution = self.conflict_resolution or {}
-
-        # Phase 5: Import with selections and resolutions
-        stats = self._import_with_selection_and_resolution(
-            file_load_cases, selected_load_cases, resolution
-        )
         import_logging.log_phase_timings(
             logger=logger,
             project_name=self.project_name,
             result_set_name=self.result_set_name,
             file_name=f"{self.folder_path}/*",
-            phase_timings=stats.get("phase_timings", []),
+            phase_timings=result.phase_timings,
         )
-        import_logging.log_import_complete(
+        import_logging.log_folder_import_complete(
             logger=logger,
             project_name=self.project_name,
             result_set_name=self.result_set_name,
-            file_name=f"{self.folder_path}/*",
-            stats=stats,
+            folder=str(self.folder_path),
+            result=result,
         )
-        return stats
+        return result
 
-    def _prescan_load_cases(self) -> Tuple[Dict[str, Dict[str, List[str]]], List[str]]:
-        """
-        Pre-scan all files to collect load cases and foundation joints.
-
-        Returns:
-            Tuple of (file_load_cases, foundation_joints)
-            file_load_cases = {
-                "file1.xlsx": {
-                    "Story Drifts": ["DES_X", "DES_Y", "MCE_X"],
-                    "Story Forces": ["DES_X", "DES_Y", "MCE_X"],
-                },
-                "file2.xlsx": {
-                    "Story Drifts": ["SLE_X", "SLE_Y"],
-                }
-            }
-            foundation_joints = ["J1", "J2", ...] from Fou sheet
-        """
-        result = self.preparation_service.prescan_files(
+    def _prescan(self) -> PrescanResult:
+        """Scan every workbook for its sheets, load cases and foundation joints."""
+        return self.preparation_service.prescan_files(
             self.excel_files,
             self.result_types,
             self._report_progress,
         )
-        self._file_summaries = result.file_summaries
-        return result.file_load_cases, result.foundation_joints
+
+    def _skipped_without_load_cases(self, file_name: str) -> SkippedWorkbook:
+        """Why a workbook the prescan found no load case in is not imported."""
+        summary = self._file_summaries.get(file_name)
+        if summary is None:
+            return SkippedWorkbook(file_name, SkipReason.UNREADABLE)
+        recognised = summary.recognised_sheets
+        if not recognised:
+            return SkippedWorkbook(
+                file_name, SkipReason.NO_RECOGNISED_SHEET, tuple(summary.unrecognised_sheets)
+            )
+        return SkippedWorkbook(file_name, SkipReason.NO_LOAD_CASES, tuple(recognised))
 
     @staticmethod
     def _load_cases_for_task(
@@ -388,7 +358,7 @@ class EnhancedFolderImporter(BaseFolderImporter):
         file_load_cases: Dict[str, Dict[str, List[str]]],
         selected_load_cases: Set[str],
         resolution: Dict[str, Dict[str, Optional[str]]],
-    ) -> Dict[str, Any]:
+    ) -> FolderImportResult:
         """Import files with load case selection and conflict resolution applied (sheet-aware).
 
         Each workbook commits on its own: one transaction holds the deletes of the results it
@@ -397,17 +367,7 @@ class EnhancedFolderImporter(BaseFolderImporter):
         A single folder-wide transaction was measured to block reads from an open project
         window ("database is locked") once it grew (plan R8, experiment E1).
         """
-        stats = {
-            "project": None,
-            "files_processed": 0,
-            "files_total": len(self.excel_files),
-            "load_cases": 0,
-            "load_cases_skipped": 0,
-            "stories": 0,
-            "errors": [],
-            "phase_timings": [],
-        }
-        aggregator = ImportStatsAggregator()
+        result = FolderImportResult(files_total=len(self.excel_files))
 
         incoming_by_task = self._collect_incoming_load_cases_by_task(
             file_load_cases,
@@ -425,10 +385,11 @@ class EnhancedFolderImporter(BaseFolderImporter):
             task.label: set(skip_by_task.get(task.label, set())) for task in DEFAULT_IMPORT_TASKS
         }
 
-        last_importer: Optional[DataImporter] = None
         for idx, file_path in enumerate(self.excel_files):
             file_name = file_path.name
             if file_name not in file_load_cases:
+                result.skipped.append(self._skipped_without_load_cases(file_name))
+                self._report_progress(f"  Skipping {file_name}", idx, len(self.excel_files))
                 continue
 
             self._report_progress(f"Importing {file_name}...", idx, len(self.excel_files))
@@ -447,6 +408,7 @@ class EnhancedFolderImporter(BaseFolderImporter):
             )
 
             if not allowed_load_cases:
+                result.skipped.append(SkippedWorkbook(file_name, SkipReason.NO_SELECTED_LOAD_CASES))
                 self._report_progress(
                     f"  Skipping {file_name} (no allowed load cases)",
                     idx,
@@ -479,7 +441,7 @@ class EnhancedFolderImporter(BaseFolderImporter):
                     )
                     file_stats = importer.import_all(session)
             except Exception as e:
-                stats["errors"].append(f"{file_name}: {str(e)}")
+                result.errors.append(ImportIssue(file_name, None, str(e)))
                 import_logging.log_import_failure(
                     logger=logger,
                     project_name=self.project_name,
@@ -489,28 +451,22 @@ class EnhancedFolderImporter(BaseFolderImporter):
                 )
                 continue
 
-            last_importer = importer
-            stats["project"] = file_stats.get("project", stats["project"])
-            stats["files_processed"] += 1
-            aggregator.merge(file_stats)
-            aggregator.extend_errors(file_stats.get("errors") or [])
-            stats["phase_timings"].extend(file_stats.get("phase_timings") or [])
+            result.add_workbook(file_name, file_stats)
+            unrecognised = self._file_summaries[file_name].unrecognised_sheets
+            if unrecognised:
+                result.unrecognised_sheets[file_name] = list(unrecognised)
 
             for task_label, task_load_cases in allowed_load_cases_by_task.items():
                 imported_load_cases_by_task.setdefault(task_label, set()).update(task_load_cases)
 
-        if last_importer is not None:
-            stats["result_set_id"] = last_importer.result_set_id
+        if result.project_id is not None:
             with session_scope(self._session_factory) as session:
-                project = ProjectRepository(session).get_by_name(self.project_name)
-                stats["load_cases"] = len(LoadCaseRepository(session).get_by_project(project.id))
-                stats["stories"] = len(StoryRepository(session).get_by_project(project.id))
-
-        agg_data = aggregator.as_dict()
-        agg_errors = agg_data.pop("errors", [])
-        stats.update(agg_data)
-        if agg_errors:
-            stats["errors"].extend(agg_errors)
+                result.project_load_cases = len(
+                    LoadCaseRepository(session).get_by_project(result.project_id)
+                )
+                result.project_stories = len(
+                    StoryRepository(session).get_by_project(result.project_id)
+                )
 
         self._report_progress("Import complete", len(self.excel_files), len(self.excel_files))
-        return stats
+        return result

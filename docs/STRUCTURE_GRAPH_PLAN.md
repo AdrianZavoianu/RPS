@@ -46,7 +46,7 @@ values and provenance sidecars. This plan precedes implementation.
    database counts; unknown-name skips against unconfigured imports; validation
    refusals; store preflight; legacy/no-store paths; retries and staging failures.
 6. Add one authoritative receipt section to `RESULT_PACKAGE.md`, plus one line
-   each in `ARCHITECTURE.md` and `PRD.md`. Run the required focused suite, full
+   each in `ARCHITECTURE.md` and `PRODUCT.md` (then `PRD.md`). Run the required focused suite, full
    pytest suite, repository Black check, and Flake8 on changed Python files.
 
 ## Boundaries

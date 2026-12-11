@@ -173,6 +173,9 @@ class ManageResultsDialog(QDialog):
         bottom_layout.addWidget(close_btn)
 
         main_layout.addLayout(bottom_layout)
+        # "+ Create Comparison" is primary too; Enter closes the dialog instead. Set once
+        # the button belongs to the dialog so Qt registers it as the dialog's default.
+        close_btn.setDefault(True)
 
     def _setup_result_sets_tab(self, parent: QWidget):
         layout = QVBoxLayout(parent)
@@ -363,7 +366,6 @@ class ManageResultsDialog(QDialog):
                 return
             try:
                 self.data_service.rename_result_set(rs.id, new_name)
-                self._invalidate_caches(rs.id)
                 self.has_changes = True
                 self._load_all_data()
             except ValueError as e:
@@ -393,7 +395,6 @@ class ManageResultsDialog(QDialog):
             try:
                 success = self.data_service.delete_result_set(rs.id)
                 if success:
-                    self._invalidate_caches(rs.id)
                     self.has_changes = True
                     self._load_all_data()
                 else:
@@ -428,7 +429,6 @@ class ManageResultsDialog(QDialog):
                     result_types=data["result_types"],
                     description=data["description"],
                 )
-                self._invalidate_comparison_caches()
                 self.has_changes = True
                 self._load_comparison_sets()
             except Exception as e:
@@ -450,7 +450,6 @@ class ManageResultsDialog(QDialog):
                     result_types=data["result_types"],
                     description=data["description"],
                 )
-                self._invalidate_comparison_caches()
                 self.has_changes = True
                 self._load_comparison_sets()
             except Exception as e:
@@ -470,7 +469,6 @@ class ManageResultsDialog(QDialog):
                 return
             try:
                 self.data_service.rename_comparison_set(cs.id, new_name)
-                self._invalidate_comparison_caches()
                 self.has_changes = True
                 self._load_comparison_sets()
             except ValueError as e:
@@ -487,30 +485,8 @@ class ManageResultsDialog(QDialog):
         ):
             try:
                 self.data_service.delete_comparison_set(cs.id)
-                self._invalidate_comparison_caches()
                 self.has_changes = True
                 self._load_comparison_sets()
             except Exception as e:
                 logger.error("Failed to delete comparison set: %s", e)
                 QMessageBox.critical(self, "Error", f"Failed to delete comparison set:\n{str(e)}")
-
-    # =========================================================================
-    # Cache Invalidation Helpers
-    # =========================================================================
-
-    def _invalidate_caches(self, result_set_id: int):
-        parent = self.parent()
-        if parent and hasattr(parent, "result_service") and parent.result_service:
-            try:
-                parent.result_service.invalidate_result_set(result_set_id)
-                parent.result_service.invalidate_comparison_cache()
-            except Exception as e:
-                logger.debug("Error invalidating cache: %s", e)
-
-    def _invalidate_comparison_caches(self):
-        parent = self.parent()
-        if parent and hasattr(parent, "result_service") and parent.result_service:
-            try:
-                parent.result_service.invalidate_comparison_cache()
-            except Exception as e:
-                logger.debug("Error invalidating comparison cache: %s", e)

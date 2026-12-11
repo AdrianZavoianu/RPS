@@ -6,10 +6,11 @@ This folder contains additional project documentation organized by category.
 
 Core documentation files remain in the project root for easy access:
 - **[README.md](../README.md)** - Project overview and quick start
+- **[PRODUCT.md](../PRODUCT.md)** - What RPS is, who it serves, requirements and roadmap
 - **[ARCHITECTURE.md](../ARCHITECTURE.md)** - Complete technical architecture
-- **[PRD.md](../PRD.md)** - Product requirements and roadmap
-- **[CLAUDE.md](../CLAUDE.md)** - Development guide for Claude Code
 - **[DESIGN.md](../DESIGN.md)** - Visual design system and UI guidelines
+- **[AGENTS.md](../AGENTS.md)** - Commands and conventions for developers and coding agents
+  (`CLAUDE.md` only imports it)
 
 ## Documentation Folders
 
@@ -23,8 +24,8 @@ Historical notes that may be out of date:
 - [Result package v0](RESULT_PACKAGE.md) - Authoritative producer contract, storage
   units, conventions, digest rule, workbook README rows and JSON sidecar behavior
 - [Result package plan](RESULT_PACKAGE_PLAN.md) - R1-R6 complete
-- [Refactor plan](REFACTOR_PLAN.md) - whole-codebase pass at `49cb2dc`, planned 2026-12-09,
-  nothing implemented
+- [Refactor plan](REFACTOR_PLAN.md) - whole-codebase pass planned 2026-12-09 at `49cb2dc`;
+  implemented through R21 and merged to `main` (`76f3b69`)
 - [Producer schema](contracts/result_package_v0.schema.json) - JSON Schema 2020-12
 - [Typical DES workbook](../tests/resources/result_package/typical-des-v0.xlsx),
   [JSON](../tests/resources/result_package/typical-des-v0.json) and
@@ -32,10 +33,9 @@ Historical notes that may be out of date:
 - [OPS pilot workbook](../tests/resources/result_package/ops-pilot-v0.xlsx),
   [JSON](../tests/resources/result_package/ops-pilot-v0.json) and
   [receipt](../tests/resources/result_package/ops-pilot-v0.source) - vendored OPS producer fixture (R5)
-- `AGENTS.md` - Agent configuration and usage
-- `DEPLOYMENT.md` - Deployment instructions
-- `TESTING_GUIDE.md` - Testing guidelines
-- `WINDOW_ICONS.md` - Icon system documentation
+- [DEPLOYMENT.md](DEPLOYMENT.md) - Build and deployment instructions
+- [TESTING_GUIDE.md](TESTING_GUIDE.md) - Manual testing of a build
+- [WINDOW_ICONS.md](WINDOW_ICONS.md) - Icon system documentation
 
 ## v2.25 — Result package v0 (2026-10-19)
 

@@ -330,11 +330,15 @@ class CacheBuilder:
     ) -> None:
         """Generic element cache builder for single-value result types.
 
+        Several records can share one (element, direction, story, load case): the quads of a
+        pier, the hinges and Max/Min step rows of a beam. Every ``value_of`` is a Max or
+        absolute envelope, so the cell keeps the largest of them.
+
         Args:
             model: SQLAlchemy element-result model (e.g., WallShear)
             element_type: Element.element_type filter (e.g., "Wall")
             result_type: Cache type name; may contain "{direction}" placeholder
-            value_of: callable(record) -> cached value
+            value_of: callable(record) -> cached value (a Max or absolute envelope)
             directions: expected direction values; seeds empty entry lists so
                 stale caches are cleared even when no data exists
             preserve_source_order: order query by model.id (source Excel order)
@@ -353,7 +357,9 @@ class CacheBuilder:
             if story.id not in story_data:
                 story_data[story.id] = {}
                 story_sort_orders[(key, story.id)] = record.story_sort_order
-            story_data[story.id][case_name] = value_of(record)
+            cases = story_data[story.id]
+            value = value_of(record)
+            cases[case_name] = max(cases.get(case_name, value), value)
 
         timestamp = datetime.utcnow()
         entries_by_type: Dict[str, list[dict]] = (
@@ -386,7 +392,8 @@ class CacheBuilder:
         """Generic element cache builder for min/max axial result types.
 
         Produces "{prefix}_Min" and "{prefix}_Max" caches from the model's
-        min_axial/max_axial fields.
+        min_axial/max_axial fields; records sharing an element, story and load case
+        reduce to the min of min_axial and the max of max_axial.
         """
         records = self._query_element_records(model, element_type)
 
@@ -401,9 +408,11 @@ class CacheBuilder:
                 story_data[story.id] = {"min": {}, "max": {}}
                 story_sort_orders[(elem_id, story.id)] = record.story_sort_order
 
-            story_data[story.id]["min"][case_name] = record.min_axial
+            mins = story_data[story.id]["min"]
+            mins[case_name] = min(mins.get(case_name, record.min_axial), record.min_axial)
             if record.max_axial is not None:
-                story_data[story.id]["max"][case_name] = record.max_axial
+                maxes = story_data[story.id]["max"]
+                maxes[case_name] = max(maxes.get(case_name, record.max_axial), record.max_axial)
 
         timestamp = datetime.utcnow()
         entries_by_kind: Dict[str, list[dict]] = {"min": [], "max": []}

@@ -52,9 +52,13 @@ addopts = [
     "--tb=short",
     "-ra",
 ]
+# Deprecations stay hidden for third-party code only; the last matching entry wins, so
+# those raised from the application's own packages and the tests are shown.
 filterwarnings = [
     "ignore::DeprecationWarning",
     "ignore::PendingDeprecationWarning",
+    "default::DeprecationWarning:(cli_sas|config|database|gui|main|processing|rps_sas_\\w+|services|tests|utils)(\\.|$)",
+    "default::PendingDeprecationWarning:(cli_sas|config|database|gui|main|processing|rps_sas_\\w+|services|tests|utils)(\\.|$)",
 ]
 
 [tool.coverage.run]

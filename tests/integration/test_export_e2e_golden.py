@@ -1,286 +1,225 @@
-"""
-End-to-end export regression tests using golden fixtures.
+"""Tracked ETABS workbooks -> folder import -> comprehensive export -> values read back.
 
-Tests the complete export pipeline from database to file output.
-Uses minimal fixture data to verify:
-- Context-aware filtering (NLTHA vs Pushover)
-- Result type discovery
-- Export formatting
-- File generation
+Three tracked workbooks go through the desktop folder import into a disposable project (the
+brace sheet cut to its first three story/brace row groups, copied verbatim, to keep the test
+fast); the comprehensive export worker then writes them in its three modes (one workbook per
+result set, one CSV per type, one combined workbook). Every exported load-case value is
+compared with a value computed here, independently of the parser, from the source rows:
+
+- Drifts (global, `Story Drifts`): the larger |Drift| of the Max/Min rows, rounded to 4
+  decimals by the import; exported as a ratio (the display multiplier of 100 is removed).
+- BraceAxials_Max / _Min (element, `Element Forces - Braces`): max / min P over every step
+  and station row, rounded to 1 decimal.
+- JointAccelerations_X (joint, `Joint Accelerations - Absolute`): the larger |UX| of the
+  Max/Min rows in mm/sec2, converted to g (/ 9810) and rounded to 3 decimals.
+
+Layouts, file and sheet names are pinned with fakes in tests/gui/test_export_worker_modes.py.
 """
 
-import pytest
-import json
+from __future__ import annotations
+
+import re
+import shutil
+from collections import defaultdict
 from pathlib import Path
-from unittest.mock import MagicMock
+
+import openpyxl
 import pandas as pd
-
-RESOURCES = Path(__file__).parent.parent / "resources"
-
-
-class TestExportContextFiltering:
-    """Test context-aware export filtering."""
-
-    def test_nltha_context_excludes_pushover_result_sets(self):
-        """NLTHA export context should not include Pushover result sets."""
-        # Mock result sets
-        mock_nltha_rs = MagicMock()
-        mock_nltha_rs.id = 1
-        mock_nltha_rs.name = "DES"
-        mock_nltha_rs.analysis_type = "NLTHA"
-
-        mock_push_rs = MagicMock()
-        mock_push_rs.id = 2
-        mock_push_rs.name = "Push_X"
-        mock_push_rs.analysis_type = "Pushover"
-
-        # Filter for NLTHA context (simulating what export dialog does)
-        all_sets = [mock_nltha_rs, mock_push_rs]
-        nltha_sets = [rs for rs in all_sets if rs.analysis_type != "Pushover"]
-
-        assert len(nltha_sets) == 1
-        assert nltha_sets[0].name == "DES"
-
-    def test_pushover_context_only_includes_pushover_result_sets(self):
-        """Pushover export context should only include Pushover result sets."""
-        mock_nltha_rs = MagicMock()
-        mock_nltha_rs.id = 1
-        mock_nltha_rs.name = "DES"
-        mock_nltha_rs.analysis_type = "NLTHA"
-
-        mock_push_rs = MagicMock()
-        mock_push_rs.id = 2
-        mock_push_rs.name = "Push_X"
-        mock_push_rs.analysis_type = "Pushover"
-
-        # Filter for Pushover context
-        push_sets = [rs for rs in [mock_nltha_rs, mock_push_rs] if rs.analysis_type == "Pushover"]
-
-        assert len(push_sets) == 1
-        assert push_sets[0].name == "Push_X"
-
-
-class TestExportResultTypeDiscovery:
-    """Test result type discovery for export."""
-
-    def test_discovers_global_result_types(self):
-        """Discovers global result types from cache."""
-        # Simulate what cache query returns
-        cache_results = [("Drifts_X",), ("Drifts_Y",), ("Forces_VX",), ("Forces_VY",)]
-
-        # Extract result types (simulating discovery logic)
-        result_types = [r[0] for r in cache_results]
-
-        assert "Drifts_X" in result_types
-        assert "Drifts_Y" in result_types
-        assert "Forces_VX" in result_types
-
-    def test_discovers_element_result_types(self):
-        """Discovers element result types from cache."""
-        mock_session = MagicMock()
-
-        # Mock ElementResultsCache query
-        mock_session.query.return_value.filter.return_value.distinct.return_value.all.return_value = [
-            ("WallShears_V2",),
-            ("WallShears_V3",),
-            ("QuadRotations",),
-        ]
-
-        result_types = [
-            r[0]
-            for r in mock_session.query.return_value.filter.return_value.distinct.return_value.all.return_value
-        ]
-
-        assert "WallShears_V2" in result_types
-        assert "QuadRotations" in result_types
-
-
-class TestExportFormatting:
-    """Test export data formatting."""
-
-    def test_format_dataframe_for_export(self):
-        """DataFrame is properly formatted for export."""
-        df = pd.DataFrame({"Story": ["Level 1", "Level 2"], "Value": [0.00251234, 0.00312345]})
-
-        # Round numeric columns (simulating export formatting)
-        formatted = df.copy()
-        formatted["Value"] = formatted["Value"].round(4)
-
-        # Values should be rounded
-        assert formatted["Value"].iloc[0] == pytest.approx(0.0025, rel=1e-3)
-
-    def test_export_includes_all_columns(self):
-        """Export includes all required columns."""
-        df = pd.DataFrame(
-            {
-                "Story": ["Level 1", "Level 2", "Level 3"],
-                "Case1": [0.001, 0.002, 0.003],
-                "Case2": [0.0015, 0.0025, 0.0035],
-            }
-        )
-
-        # Check columns
-        assert "Story" in df.columns
-        assert "Case1" in df.columns
-        assert "Case2" in df.columns
-        assert len(df.columns) == 3
-
-
-class TestExportFileGeneration:
-    """Test export file generation."""
-
-    def test_generates_excel_file(self, tmp_path):
-        """Generates valid Excel file."""
-        output_path = tmp_path / "test_export.xlsx"
-
-        df = pd.DataFrame({"Story": ["Level 1", "Level 2"], "Value": [100, 200]})
-
-        df.to_excel(output_path, index=False, engine="openpyxl")
-
-        assert output_path.exists()
-
-        # Verify readable
-        read_df = pd.read_excel(output_path)
-        assert len(read_df) == 2
-        assert list(read_df.columns) == ["Story", "Value"]
-
-    def test_generates_csv_file(self, tmp_path):
-        """Generates valid CSV file."""
-        output_path = tmp_path / "test_export.csv"
-
-        df = pd.DataFrame({"Story": ["Level 1", "Level 2"], "Value": [100, 200]})
-
-        df.to_csv(output_path, index=False)
-
-        assert output_path.exists()
-
-        # Verify readable
-        read_df = pd.read_csv(output_path)
-        assert len(read_df) == 2
-
-
-class TestGoldenFixtureValidation:
-    """Validate golden fixtures are correct."""
-
-    @pytest.fixture
-    def nltha_fixture(self):
-        """Load NLTHA golden fixture."""
-        return RESOURCES / "nltha" / "sample_des.xlsx"
-
-    @pytest.fixture
-    def pushover_fixture(self):
-        """Load Pushover golden fixture."""
-        return RESOURCES / "pushover" / "sample_push.xlsx"
-
-    def test_nltha_fixture_has_required_sheets(self, nltha_fixture):
-        """NLTHA fixture has required sheets."""
-        if not nltha_fixture.exists():
-            pytest.skip("NLTHA fixture not created yet")
-
-        excel = pd.ExcelFile(nltha_fixture)
-
-        assert "Story Drifts" in excel.sheet_names
-        assert "Story Forces" in excel.sheet_names
-        assert "Pier Forces" in excel.sheet_names
-
-    def test_nltha_fixture_story_drifts_structure(self, nltha_fixture):
-        """NLTHA Story Drifts has correct structure."""
-        if not nltha_fixture.exists():
-            pytest.skip("NLTHA fixture not created yet")
-
-        df = pd.read_excel(nltha_fixture, sheet_name="Story Drifts", header=0)
-
-        # Check required columns
-        assert "Story" in df.columns
-        assert "Output Case" in df.columns
-        assert "Drift" in df.columns
-
-    def test_nltha_fixture_matches_expected(self, nltha_fixture):
-        """NLTHA fixture matches expected output."""
-        if not nltha_fixture.exists():
-            pytest.skip("NLTHA fixture not created yet")
-
-        expected_path = RESOURCES / "nltha" / "expected" / "story_drifts.json"
-        if not expected_path.exists():
-            pytest.skip("Expected output not created yet")
-
-        with open(expected_path) as f:
-            expected = json.load(f)
-
-        df = pd.read_excel(nltha_fixture, sheet_name="Story Drifts", header=0)
-        # Drop units row
-        df = df.iloc[1:]
-
-        assert len(df) == expected["row_count"]
-        assert set(df["Story"].unique()) == set(expected["stories"])
-
-    def test_pushover_fixture_has_required_sheets(self, pushover_fixture):
-        """Pushover fixture has required sheets."""
-        if not pushover_fixture.exists():
-            pytest.skip("Pushover fixture not created yet")
-
-        excel = pd.ExcelFile(pushover_fixture)
-
-        assert "Pier Forces" in excel.sheet_names
-        assert "Joint Displacements" in excel.sheet_names
-        assert "Story Forces" in excel.sheet_names
-
-    def test_pushover_fixture_pier_forces_structure(self, pushover_fixture):
-        """Pushover Pier Forces has correct structure."""
-        if not pushover_fixture.exists():
-            pytest.skip("Pushover fixture not created yet")
-
-        df = pd.read_excel(pushover_fixture, sheet_name="Pier Forces", header=0)
-
-        # Check required columns
-        assert "Story" in df.columns
-        assert "Pier" in df.columns
-        assert "Output Case" in df.columns
-        assert "V2" in df.columns
-        assert "V3" in df.columns
-
-    def test_pushover_fixture_matches_expected(self, pushover_fixture):
-        """Pushover fixture matches expected output."""
-        if not pushover_fixture.exists():
-            pytest.skip("Pushover fixture not created yet")
-
-        expected_path = RESOURCES / "pushover" / "expected" / "pier_forces.json"
-        if not expected_path.exists():
-            pytest.skip("Expected output not created yet")
-
-        with open(expected_path) as f:
-            expected = json.load(f)
-
-        df = pd.read_excel(pushover_fixture, sheet_name="Pier Forces", header=0)
-        # Drop units row
-        df = df.iloc[1:]
-
-        assert len(df) == expected["row_count"]
-        assert set(df["Pier"].unique()) == set(expected["piers"])
-
-
-class TestExportServiceIntegration:
-    """Integration tests for export service."""
-
-    def test_export_service_handles_empty_result_set(self):
-        """Export service handles empty result set gracefully."""
-        # Simulate empty dataset
-        empty_dataset = MagicMock()
-        empty_dataset.data = pd.DataFrame()
-
-        # Should be handled gracefully
-        assert empty_dataset.data.empty is True
-
-    def test_extract_base_type_logic(self):
-        """Test base type extraction logic used by export service."""
-
-        # Simulate the extraction logic from ExportService
-        def extract_base_type(result_type: str) -> str:
-            if "_" in result_type:
-                return result_type.rsplit("_", 1)[0]
-            return result_type
-
-        # Test direction extraction
-        assert extract_base_type("Drifts_X") == "Drifts"
-        assert extract_base_type("WallShears_V2") == "WallShears"
-        assert extract_base_type("QuadRotations") == "QuadRotations"
+import pytest
+
+from database.models import ResultSet
+from processing.folder_importer import EnhancedFolderImporter
+from services.project_runtime import build_project_runtime
+from services.project_service import ensure_project_context
+
+ROOT = Path(__file__).resolve().parents[2]
+GLOBAL_WORKBOOK = ROOT / "test_input" / "Typical NLTHA DES" / "160" / "160Wil_DES_Global.xlsx"
+BRACE_WORKBOOK = ROOT / "test_input" / "7Bryce_DES_Braces_it3.xlsx"
+JOINT_WORKBOOK = ROOT / "tests" / "resources" / "nltha" / "joint_results_trimmed.xlsx"
+BRACE_SHEET = "Element Forces - Braces"
+BRACE_GROUPS = 3  # leading (Story, Brace) row groups kept; ETABS writes each one contiguously
+
+GRAVITY_MM_S2 = 9810
+TYPES = ("Drifts_X", "Drifts_Y", "BraceAxials_Max", "BraceAxials_Min", "JointAccelerations_X")
+# Columns that key an exported row; every column outside NOT_CASES is a load case.
+KEYS = {
+    "Drifts_X": ["Story"],
+    "Drifts_Y": ["Story"],
+    "BraceAxials_Max": ["Element", "Story"],
+    "BraceAxials_Min": ["Element", "Story"],
+    "JointAccelerations_X": ["Unique Name"],
+}
+NOT_CASES = {"Story", "Label", "Element", "Unique Name"}
+NOT_CASES |= {"Avg", "Max", "Min", "Average", "Maximum", "Minimum"}
+
+
+def sheet_rows(workbook: Path, sheet: str) -> list[tuple]:
+    book = openpyxl.load_workbook(workbook, read_only=True, data_only=True)
+    try:
+        return list(book[sheet].iter_rows(values_only=True))
+    finally:
+        book.close()
+
+
+def source_rows(workbook: Path, sheet: str) -> list[dict]:
+    """Data rows of an ETABS table: title row, header row, units row, then data."""
+    rows = sheet_rows(workbook, sheet)
+    header = rows[1]
+    return [dict(zip(header, row)) for row in rows[3:] if any(v is not None for v in row)]
+
+
+def write_trimmed_braces(path: Path) -> None:
+    """The brace sheet's three header rows and its first BRACE_GROUPS row groups, unchanged.
+
+    Reading stops at the first row of the next group, so every kept group is complete.
+    """
+    source = openpyxl.load_workbook(BRACE_WORKBOOK, read_only=True, data_only=True)
+    book = openpyxl.Workbook()
+    sheet = book.active
+    sheet.title = BRACE_SHEET
+    try:
+        rows = source[BRACE_SHEET].iter_rows(values_only=True)
+        for _ in range(3):
+            sheet.append(next(rows))
+        groups = []
+        for row in rows:
+            if row[:2] not in groups:  # Story, Brace
+                if len(groups) == BRACE_GROUPS:
+                    break
+                groups.append(row[:2])
+            sheet.append(row)
+        else:
+            raise AssertionError("the brace sheet has no row after the kept groups")
+    finally:
+        source.close()
+    book.save(path)
+    book.close()
+
+
+def expected_values(brace_workbook: Path) -> dict[str, dict[tuple, dict[str, float]]]:
+    """{result type: {row key: {load case: value}}} from the source sheets."""
+    expected: dict[str, dict] = {name: defaultdict(dict) for name in TYPES}
+
+    drifts: dict[tuple, float] = defaultdict(float)
+    for row in source_rows(GLOBAL_WORKBOOK, "Story Drifts"):
+        key = (row["Direction"], row["Story"], row["Output Case"])
+        drifts[key] = max(drifts[key], abs(row["Drift"]))
+    for (direction, story, case), value in drifts.items():
+        expected[f"Drifts_{direction}"][(story,)][case] = round(value, 4)
+
+    axials: dict[tuple, list] = defaultdict(list)
+    for row in source_rows(brace_workbook, BRACE_SHEET):
+        axials[(row["Brace"], row["Story"], row["Output Case"])].append(row["P"])
+    for (brace, story, case), values in axials.items():
+        expected["BraceAxials_Max"][(brace, story)][case] = round(max(values), 1)
+        expected["BraceAxials_Min"][(brace, story)][case] = round(min(values), 1)
+
+    accelerations: dict[tuple, float] = defaultdict(float)
+    for row in source_rows(JOINT_WORKBOOK, "Joint Accelerations - Absolute"):
+        key = (str(row["Unique Name"]), row["Output Case"])
+        accelerations[key] = max(accelerations[key], abs(row["UX"]))
+    for (joint, case), value in accelerations.items():
+        expected["JointAccelerations_X"][(joint,)][case] = round(value / GRAVITY_MM_S2, 3)
+
+    return {name: dict(rows) for name, rows in expected.items()}
+
+
+def exported_values(frame: pd.DataFrame, result_type: str) -> dict[tuple, dict[str, float]]:
+    keys = KEYS[result_type]
+    cases = [c for c in frame.columns if c not in NOT_CASES]
+    return {
+        tuple(str(row[k]) for k in keys): {case: row[case] for case in cases}
+        for _, row in frame.iterrows()
+    }
+
+
+def run_worker(context, result_service, result_set_id, out: Path, format_type, is_combined):
+    from gui.export.comprehensive_worker import ComprehensiveExportWorker
+
+    worker = ComprehensiveExportWorker(
+        context=context,
+        result_service=result_service,
+        result_set_ids=[result_set_id],
+        result_types=list(TYPES),
+        format_type=format_type,
+        is_combined=is_combined,
+        output_file=out / "combined.xlsx",
+        output_folder=out,
+    )
+    if is_combined:
+        out.mkdir()
+    outcomes = []
+    worker.finished.connect(lambda *args: outcomes.append(args))
+    worker.run()
+    [(success, message, _path, errors)] = outcomes
+    assert success and errors == [], message
+
+
+def tables_written(out: Path) -> dict[str, pd.DataFrame]:
+    """{file or sheet name with the timestamp masked: table} for every file in `out`."""
+    tables = {}
+    for path in sorted(out.iterdir()):
+        name = re.sub(r"\d{8}_\d{6}", "TS", path.name)
+        if path.suffix == ".csv":
+            tables[name] = pd.read_csv(path)
+        else:
+            for sheet, frame in pd.read_excel(path, sheet_name=None).items():
+                tables[f"{name}/{sheet}"] = frame
+    return tables
+
+
+def test_exported_values_match_source_workbooks(isolated_application_storage, tmp_path):
+    isolated_application_storage("storage")
+    folder = tmp_path / "input"
+    folder.mkdir()
+    shutil.copy(GLOBAL_WORKBOOK, folder)
+    shutil.copy(JOINT_WORKBOOK, folder)
+    brace_workbook = folder / BRACE_WORKBOOK.name
+    write_trimmed_braces(brace_workbook)
+
+    context = ensure_project_context("Export E2E")
+    stats = EnhancedFolderImporter(
+        folder_path=str(folder),
+        project_name=context.name,
+        result_set_name="DES",
+        session_factory=context.session_factory(),
+    ).import_all()
+    assert stats.errors == []
+    assert stats.files_processed == 3
+    with context.session() as session:
+        [result_set_id] = [rs.id for rs in session.query(ResultSet).filter_by(name="DES")]
+
+    runtime = build_project_runtime(context)
+    try:
+        for mode in ("excel", "csv", "combined"):
+            run_worker(
+                context,
+                runtime.result_service,
+                result_set_id,
+                tmp_path / mode,
+                format_type="csv" if mode == "csv" else "excel",
+                is_combined=mode == "combined",
+            )
+    finally:
+        runtime.dispose()
+
+    locations = {
+        "excel": lambda t: f"DES_NLTHA_Results_TS.xlsx/{t}",
+        "csv": lambda t: f"DES_NLTHA_{t}_TS.csv",
+        "combined": lambda t: f"combined.xlsx/DES_{t}",
+    }
+    expected = expected_values(brace_workbook)
+    assert len(expected["BraceAxials_Max"]) == BRACE_GROUPS
+    for mode, location in locations.items():
+        tables = tables_written(tmp_path / mode)
+        assert sorted(tables) == sorted(location(t) for t in TYPES), mode
+        for result_type in TYPES:
+            actual = exported_values(tables[location(result_type)], result_type)
+            want = expected[result_type]
+            assert actual.keys() == want.keys(), (mode, result_type)
+            for key, by_case in want.items():
+                assert actual[key] == pytest.approx(by_case, rel=1e-9, abs=1e-12), (
+                    mode,
+                    result_type,
+                    key,
+                )

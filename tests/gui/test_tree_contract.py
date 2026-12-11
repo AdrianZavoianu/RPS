@@ -279,6 +279,16 @@ def test_tree_matches_the_pre_r14_contract(qt_app):
     assert _differences(expected, build_all()) == []
 
 
+def test_every_node_has_a_label(qt_app):
+    unlabelled = [
+        f"{name}: {node['path']}"
+        for name, tree in build_all().items()
+        for node in tree["nodes"]
+        if not node["path"].rsplit(" / ", 1)[-1].strip()
+    ]
+    assert unlabelled == []
+
+
 def test_contract_detects_a_changed_payload_and_a_reordered_child(qt_app):
     expected = json.loads(GOLDEN.read_text(encoding="utf-8"))
     nodes = expected["mixed_with_comparisons"]["nodes"]

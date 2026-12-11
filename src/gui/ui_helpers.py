@@ -3,7 +3,8 @@ UI Helper functions for applying GMP-style component styling to PyQt6 widgets.
 """
 
 from PyQt6.QtWidgets import QPushButton, QLabel, QDialog, QWidget
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtGui import QKeyEvent
 from typing import Literal, Optional
 
 ButtonVariant = Literal["primary", "secondary", "danger", "danger_outline", "ghost"]
@@ -48,11 +49,32 @@ def apply_label_style(label: QLabel, style: LabelStyle) -> None:
     label.style().polish(label)
 
 
+class _FocusEnterButton(QPushButton):
+    """A button that is never a dialog's default but still takes Enter when focused.
+
+    Without auto-default, Qt passes Enter on a focused button up to the dialog, which
+    clicks the default (primary) button: tabbing to Cancel and pressing Enter would run
+    the primary action.
+    """
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.click()
+            return
+        super().keyPressEvent(event)
+
+
 def create_styled_button(
     text: str, variant: ButtonVariant = "primary", size: ButtonSize = "md"
 ) -> QPushButton:
     """
     Create a new QPushButton with GMP styling applied.
+
+    Only the primary variant is auto-default, so in a dialog Enter pressed in a field
+    runs the primary action (DESIGN.md: the primary button is the default). Qt would
+    otherwise make the first auto-default button in the focus chain the default, often
+    Cancel or a Browse button. A dialog with two primary buttons names its default with
+    ``setDefault`` once the button is in the dialog.
 
     Args:
         text: Button text
@@ -62,7 +84,12 @@ def create_styled_button(
     Returns:
         Styled QPushButton
     """
-    button = QPushButton(text)
+    if variant == "primary":
+        button = QPushButton(text)
+        button.setAutoDefault(True)
+    else:
+        button = _FocusEnterButton(text)
+        button.setAutoDefault(False)
     apply_button_style(button, variant, size)
     return button
 

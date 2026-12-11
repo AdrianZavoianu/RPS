@@ -6,17 +6,54 @@ for constructing tree sections.
 
 import logging
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal, QTimer, QSignalBlocker
-from PyQt6.QtWidgets import QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget, QHBoxLayout, QLabel
-from PyQt6.QtGui import QPainter, QLinearGradient, QColor
+from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal, QTimer, QSignalBlocker
+from PyQt6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+from PyQt6.QtGui import QAction, QColor, QKeySequence, QLinearGradient, QPainter, QShortcut
 
 from . import click_handlers
 from . import comparison_builders
 from . import nltha_builders
 from . import pushover_builders
+from .tree_filter import TreeFilter
+from gui.design_tokens import FormStyles
+from gui.icons.qt_adapter import IconColors, get_icon
 from gui.icons.tree_binding import apply_tree_icons
+from gui.styles import COLORS
 
 logger = logging.getLogger(__name__)
+
+_RESULT_SET_TYPES = ("result_set", "pushover_result_set")
+
+# Arrow-key moves load the landed item after this pause, so holding a key does not load
+# every view on the way.
+KEYBOARD_LOAD_DELAY_MS = 200
+
+
+class _KeyboardAwareTree(QTreeWidget):
+    """Tree that tells keyboard-driven current-item changes from clicks and code.
+
+    `currentItemChanged` and `itemActivated` are emitted synchronously from `keyPressEvent`,
+    so `handling_key_press` is True exactly while a key causes them.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.handling_key_press = False
+
+    def keyPressEvent(self, event):
+        self.handling_key_press = True
+        try:
+            super().keyPressEvent(event)
+        finally:
+            self.handling_key_press = False
 
 
 class ResultsTreeBrowser(QWidget):
@@ -46,6 +83,7 @@ class ResultsTreeBrowser(QWidget):
         self.comparison_sets = []
         self.pushover_cases = {}
         self.time_series_load_cases = {}  # Dict[result_set_id, List[str]] of load case names
+        self._populating = False
         self.setup_ui()
 
     def _has_data_for(self, result_set_id: int, result_type: str) -> bool:
@@ -91,6 +129,29 @@ class ResultsTreeBrowser(QWidget):
 
         layout.addWidget(browser_header, stretch=0)
 
+        # Filter row: Ctrl+F focuses it; Esc clears it and returns to the tree; Enter or
+        # Down moves to the tree.
+        self.filter_edit = QLineEdit()
+        self.filter_edit.setPlaceholderText("Filter results (Ctrl+F)")
+        self.filter_edit.setAccessibleName("Filter results")
+        self.filter_edit.setToolTip("Show only items whose name contains this text (Esc clears)")
+        self.filter_edit.setClearButtonEnabled(True)
+        clear_action = self.filter_edit.findChild(QAction)
+        clear_action.setIcon(get_icon("core.close", colors=IconColors.secondary()))
+        self.filter_edit.setStyleSheet(FormStyles.line_edit())
+        self.filter_edit.textChanged.connect(self._on_filter_text_changed)
+        self.filter_edit.returnPressed.connect(self.focus_tree)
+        self.filter_edit.installEventFilter(self)
+        filter_row = QHBoxLayout()
+        filter_row.setContentsMargins(4, 4, 4, 0)
+        filter_row.addWidget(self.filter_edit)
+        layout.addLayout(filter_row)
+
+        self._find_shortcut = QShortcut(QKeySequence(QKeySequence.StandardKey.Find), self)
+        # Window scope: active only while the project window is; dialogs keep Ctrl+F.
+        self._find_shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
+        self._find_shortcut.activated.connect(self.focus_filter)
+
         # Add spacing after header
         layout.addSpacing(4)
 
@@ -101,14 +162,20 @@ class ResultsTreeBrowser(QWidget):
         tree_container_layout.setSpacing(0)
 
         # Tree widget
-        self.tree = QTreeWidget()
+        self.tree = _KeyboardAwareTree()
         self.tree.setHeaderHidden(True)
         self.tree.setIndentation(16)  # Separate disclosure and quantity icon slots
         self.tree.setIconSize(QSize(16, 16))
         self.tree.setAnimated(True)
         self.tree.setUniformRowHeights(False)
         self.tree.itemClicked.connect(self.on_item_clicked)
+        self.tree.itemActivated.connect(self._on_item_activated)
+        self.tree.currentItemChanged.connect(self._on_current_item_changed)
         self.tree.itemExpanded.connect(self._on_item_expanded)
+        self._keyboard_load_timer = QTimer(self)
+        self._keyboard_load_timer.setSingleShot(True)
+        self._keyboard_load_timer.setInterval(KEYBOARD_LOAD_DELAY_MS)
+        self._keyboard_load_timer.timeout.connect(self._load_keyboard_current_item)
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._show_context_menu)
 
@@ -172,6 +239,18 @@ class ResultsTreeBrowser(QWidget):
         """)
 
         tree_container_layout.addWidget(self.tree)
+        self._tree_filter = TreeFilter(self.tree)
+
+        # Replaces the tree while the filter matches nothing (same style as the content
+        # area's inline messages).
+        self.no_matches_label = QLabel()
+        self.no_matches_label.setStyleSheet(
+            f"color: {COLORS['muted']}; font-size: 14px; padding: 12px 4px;"
+        )
+        self.no_matches_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self.no_matches_label.setWordWrap(True)
+        self.no_matches_label.hide()
+        tree_container_layout.addWidget(self.no_matches_label, stretch=1)
 
         layout.addWidget(tree_container)
 
@@ -208,6 +287,7 @@ class ResultsTreeBrowser(QWidget):
             pushover_cases: Dict mapping result_set_id to list of PushoverCaseInfo DTOs (optional)
             time_series_load_cases: Dict mapping result_set_id to list of load case names (optional)
         """
+        self._keyboard_load_timer.stop()
         self.tree.clear()
         self._explicit_selection = False
 
@@ -225,84 +305,94 @@ class ResultsTreeBrowser(QWidget):
             placeholder.setText(0, "No result sets")
             placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
         else:
-            # Separate result sets by analysis type
-            nltha_sets = [
-                rs for rs in result_sets if getattr(rs, "analysis_type", "NLTHA") == "NLTHA"
-            ]
-            pushover_sets = [
-                rs for rs in result_sets if getattr(rs, "analysis_type", "NLTHA") == "Pushover"
-            ]
+            # Builders expand the first result set of each section; expansion handlers must
+            # not select a view meanwhile, _auto_select_first_item makes the one initial load.
+            self._populating = True
+            try:
+                # Separate result sets by analysis type
+                nltha_sets = [
+                    rs for rs in result_sets if getattr(rs, "analysis_type", "NLTHA") == "NLTHA"
+                ]
+                pushover_sets = [
+                    rs for rs in result_sets if getattr(rs, "analysis_type", "NLTHA") == "Pushover"
+                ]
 
-            # NLTHA section (top-level, if any NLTHA result sets exist)
-            if nltha_sets:
-                nltha_root = QTreeWidgetItem(self.tree)
-                nltha_root.setText(0, "NLTHA")
-                nltha_root.setData(
-                    0,
-                    Qt.ItemDataRole.UserRole,
-                    {"type": "analysis_section", "analysis_type": "NLTHA"},
-                )
-                nltha_root.setExpanded(True)
-
-                # Only expand first result set, rest collapsed
-                for idx, result_set in enumerate(nltha_sets):
-                    is_first = idx == 0
-                    # Get the child count before adding to track which item we're adding
-                    child_count_before = nltha_root.childCount()
-                    nltha_builders.add_result_set(
-                        self, nltha_root, result_set, expand_first_path=is_first
+                # NLTHA section (top-level, if any NLTHA result sets exist)
+                if nltha_sets:
+                    nltha_root = QTreeWidgetItem(self.tree)
+                    nltha_root.setText(0, "NLTHA")
+                    nltha_root.setData(
+                        0,
+                        Qt.ItemDataRole.UserRole,
+                        {"type": "analysis_section", "analysis_type": "NLTHA"},
                     )
-                    # Explicitly collapse non-first result sets
-                    if not is_first:
-                        result_set_item = nltha_root.child(child_count_before)
-                        if result_set_item:
-                            result_set_item.setExpanded(False)
-                            # Also collapse all children of non-first result sets
-                            for i in range(result_set_item.childCount()):
-                                result_set_item.child(i).setExpanded(False)
+                    nltha_root.setExpanded(True)
 
-                # Add comparison sets under NLTHA (collapsed by default)
-                for comparison_set in self.comparison_sets:
-                    comparison_builders.add_comparison_set(
-                        nltha_root,
-                        comparison_set,
-                        self.elements,
-                        self.available_result_types,
+                    # Only expand first result set, rest collapsed
+                    for idx, result_set in enumerate(nltha_sets):
+                        is_first = idx == 0
+                        # Get the child count before adding to track which item we're adding
+                        child_count_before = nltha_root.childCount()
+                        nltha_builders.add_result_set(
+                            self, nltha_root, result_set, expand_first_path=is_first
+                        )
+                        # Explicitly collapse non-first result sets
+                        if not is_first:
+                            result_set_item = nltha_root.child(child_count_before)
+                            if result_set_item:
+                                result_set_item.setExpanded(False)
+                                # Also collapse all children of non-first result sets
+                                for i in range(result_set_item.childCount()):
+                                    result_set_item.child(i).setExpanded(False)
+
+                    # Add comparison sets under NLTHA (collapsed by default)
+                    for comparison_set in self.comparison_sets:
+                        comparison_builders.add_comparison_set(
+                            nltha_root,
+                            comparison_set,
+                            self.elements,
+                            self.available_result_types,
+                        )
+
+                # Pushover section (top-level, if any pushover result sets exist)
+                if pushover_sets:
+                    pushover_root = QTreeWidgetItem(self.tree)
+                    pushover_root.setText(0, "Pushover")
+                    pushover_root.setData(
+                        0,
+                        Qt.ItemDataRole.UserRole,
+                        {"type": "analysis_section", "analysis_type": "Pushover"},
                     )
+                    # Only expand Pushover if there are no NLTHA sets (Pushover is first/only)
+                    pushover_root.setExpanded(not bool(nltha_sets))
 
-            # Pushover section (top-level, if any pushover result sets exist)
-            if pushover_sets:
-                pushover_root = QTreeWidgetItem(self.tree)
-                pushover_root.setText(0, "Pushover")
-                pushover_root.setData(
-                    0,
-                    Qt.ItemDataRole.UserRole,
-                    {"type": "analysis_section", "analysis_type": "Pushover"},
-                )
-                # Only expand Pushover if there are no NLTHA sets (Pushover is first/only)
-                pushover_root.setExpanded(not bool(nltha_sets))
-
-                # Only expand first result set, rest collapsed
-                for idx, result_set in enumerate(pushover_sets):
-                    is_first = idx == 0
-                    # Get the child count before adding to track which item we're adding
-                    child_count_before = pushover_root.childCount()
-                    pushover_builders.add_pushover_result_set(
-                        self, pushover_root, result_set, expand_first_path=is_first
-                    )
-                    # Explicitly collapse non-first result sets
-                    if not is_first:
-                        result_set_item = pushover_root.child(child_count_before)
-                        if result_set_item:
-                            result_set_item.setExpanded(False)
-                            # Also collapse all children of non-first result sets
-                            for i in range(result_set_item.childCount()):
-                                result_set_item.child(i).setExpanded(False)
+                    # Only expand first result set, rest collapsed
+                    for idx, result_set in enumerate(pushover_sets):
+                        is_first = idx == 0
+                        # Get the child count before adding to track which item we're adding
+                        child_count_before = pushover_root.childCount()
+                        pushover_builders.add_pushover_result_set(
+                            self, pushover_root, result_set, expand_first_path=is_first
+                        )
+                        # Explicitly collapse non-first result sets
+                        if not is_first:
+                            result_set_item = pushover_root.child(child_count_before)
+                            if result_set_item:
+                                result_set_item.setExpanded(False)
+                                # Also collapse all children of non-first result sets
+                                for i in range(result_set_item.childCount()):
+                                    result_set_item.child(i).setExpanded(False)
+            finally:
+                self._populating = False
 
             apply_tree_icons(self.tree)
 
             # Auto-select first selectable item after tree is populated
             QTimer.singleShot(100, self._auto_select_first_item)
+
+        # A re-import repopulates the tree; an active filter carries over to the new items.
+        self._tree_filter.reapply()
+        self._show_filter_state()
 
     def _auto_select_first_item(self):
         """Automatically expand to first category and select first selectable item."""
@@ -324,9 +414,14 @@ class ResultsTreeBrowser(QWidget):
             self.on_item_clicked(first_item, 0)
 
     def _find_first_selectable_item(self, parent_item: QTreeWidgetItem) -> QTreeWidgetItem:
-        """Recursively find first selectable item (result_type with direction or pushover items)."""
+        """Recursively find first selectable item (result_type with direction or pushover items).
+
+        Items the filter hides are skipped, with their subtrees.
+        """
         for i in range(parent_item.childCount()):
             item = parent_item.child(i)
+            if item.isHidden():
+                continue
             data = item.data(0, Qt.ItemDataRole.UserRole)
 
             if data and isinstance(data, dict):
@@ -351,6 +446,8 @@ class ResultsTreeBrowser(QWidget):
 
     def on_item_clicked(self, item: QTreeWidgetItem, column: int):
         """Handle tree item click - delegates to click_handlers module."""
+        # Every load route ends here; a pending arrow-key load would repeat this one.
+        self._keyboard_load_timer.stop()
         data = item.data(0, Qt.ItemDataRole.UserRole)
         if data and isinstance(data, dict):
             item_type = data.get("type")
@@ -366,6 +463,31 @@ class ResultsTreeBrowser(QWidget):
             self._collapse_other_result_sets(result_set_item)
         click_handlers.on_item_clicked(self, item, column)
 
+    def _on_item_activated(self, item: QTreeWidgetItem, column: int) -> None:
+        """Enter/Return loads the current item as a click does.
+
+        Mouse activation (double-click, or single-click activation styles) follows a click
+        that already loaded the item, so only key-driven activation loads.
+        """
+        if self.tree.handling_key_press:
+            self.on_item_clicked(item, column)
+
+    def _on_current_item_changed(self, current, _previous) -> None:
+        """Queue a load of the item a key moved to; clicks and code load it themselves."""
+        if self.tree.handling_key_press and current is not None:
+            self._keyboard_load_timer.start()
+
+    def _load_keyboard_current_item(self) -> None:
+        item = self.tree.currentItem()
+        if item is None:
+            return
+        data = item.data(0, Qt.ItemDataRole.UserRole)
+        if isinstance(data, dict) and data.get("type") in _RESULT_SET_TYPES and item.isExpanded():
+            # A click on an open set jumps to its first view; doing that when the user only
+            # moves across the set's row would pull the cursor back into it on every pass.
+            return
+        self.on_item_clicked(item, 0)
+
     def _on_item_expanded(self, item: QTreeWidgetItem):
         """Handle item expansion - collapse sibling result sets and auto-select first item."""
         data = item.data(0, Qt.ItemDataRole.UserRole)
@@ -380,6 +502,8 @@ class ResultsTreeBrowser(QWidget):
 
         self._collapse_other_result_sets(item)
 
+        if self._populating:
+            return
         # Auto-select first selectable item within this result set
         QTimer.singleShot(50, lambda: self._auto_select_first_in_subtree(item))
 
@@ -390,10 +514,15 @@ class ResultsTreeBrowser(QWidget):
         try:
             if not root_item.isExpanded():
                 return
+            current_item = self.tree.currentItem()
             if getattr(self, "_explicit_selection", False):
-                current = self._find_result_set_ancestor(self.tree.currentItem())
+                current = self._find_result_set_ancestor(current_item)
                 if current is not root_item:
                     return
+            # A view inside the set is already selected and loaded (e.g. the click that
+            # expanded the set queued a selection of its own): selecting again reloads it.
+            if current_item is not None and _is_descendant(current_item, root_item):
+                return
         except RuntimeError:
             return  # The tree was rebuilt before this queued callback ran.
         first_item = self._find_first_selectable_item(root_item)
@@ -461,6 +590,8 @@ class ResultsTreeBrowser(QWidget):
 
     def _collapse_other_result_sets(self, active_item: QTreeWidgetItem) -> None:
         """Collapse all other result set roots (NLTHA and Pushover)."""
+        if self._tree_filter.active:
+            return  # The filter keeps every set with a match open, so all matches stay in view.
         for item in self._iter_tree_items(self.tree.invisibleRootItem()):
             data = item.data(0, Qt.ItemDataRole.UserRole)
             if not data or not isinstance(data, dict):
@@ -470,6 +601,54 @@ class ResultsTreeBrowser(QWidget):
                 and item is not active_item
             ):
                 item.setExpanded(False)
+
+    # ------------------------------------------------------------------
+    # Filter
+    # ------------------------------------------------------------------
+
+    def focus_filter(self) -> None:
+        self.filter_edit.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        self.filter_edit.selectAll()
+
+    def focus_tree(self) -> None:
+        """Move focus from the filter to the tree.
+
+        When the filter hides the current item, the first visible view becomes current and
+        loads as after an arrow-key move. With no matches there is no tree to move to.
+        """
+        if self.tree.isHidden():
+            return
+        current = self.tree.currentItem()
+        if current is None or _is_hidden(current):
+            first = self._find_first_selectable_item(self.tree.invisibleRootItem())
+            if first is not None:
+                self.tree.setCurrentItem(first)
+                self.tree.scrollToItem(first)
+                self._keyboard_load_timer.start()
+        self.tree.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def eventFilter(self, watched, event):
+        if watched is self.filter_edit and event.type() == QEvent.Type.KeyPress:
+            if event.key() == Qt.Key.Key_Escape:
+                self.filter_edit.clear()
+                self.focus_tree()
+                return True
+            if event.key() == Qt.Key.Key_Down:
+                self.focus_tree()
+                return True
+        return super().eventFilter(watched, event)
+
+    def _on_filter_text_changed(self, text: str) -> None:
+        self._tree_filter.set_text(text)
+        self._show_filter_state()
+
+    def _show_filter_state(self) -> None:
+        no_matches = self._tree_filter.active and self._tree_filter.match_count == 0
+        if no_matches:
+            self.no_matches_label.setText(f'No matches for "{self.filter_edit.text().strip()}"')
+        self.no_matches_label.setVisible(no_matches)
+        self.tree.setVisible(not no_matches)
+        self._update_fade_indicators()
 
     def _iter_tree_items(self, parent_item: QTreeWidgetItem):
         """Yield all descendant items of a tree node."""
@@ -559,6 +738,24 @@ class ResultsTreeBrowser(QWidget):
             manage_action = menu.addAction("Manage Results & Comparisons...")
             manage_action.triggered.connect(lambda: self.manage_results_requested.emit(0))
             menu.exec(self.tree.viewport().mapToGlobal(position))
+
+
+def _is_hidden(item: QTreeWidgetItem) -> bool:
+    """Whether the item or one of its ancestors is hidden (by the filter)."""
+    while item is not None:
+        if item.isHidden():
+            return True
+        item = item.parent()
+    return False
+
+
+def _is_descendant(item: QTreeWidgetItem, ancestor: QTreeWidgetItem) -> bool:
+    parent = item.parent()
+    while parent is not None:
+        if parent is ancestor:
+            return True
+        parent = parent.parent()
+    return False
 
 
 class _FadeIndicatorOverlay(QWidget):

@@ -39,6 +39,7 @@ from .providers import (
     StandardDatasetProvider,
 )
 from .story_loader import StoryProvider
+from .summary_builder import ResultSetSummary, build_result_set_summary
 
 
 class ResultDataService:
@@ -144,6 +145,31 @@ class ResultDataService:
     ) -> Optional[ResultDataset]:
         provider = self._dataset_providers[ResultCategory.JOINT]
         return provider.get(result_type, result_set_id, is_pushover=is_pushover)
+
+    # ------------------------------------------------------------------
+    # Result set summary
+    # ------------------------------------------------------------------
+
+    @timed
+    def get_result_set_summary(self, result_set_id: int, is_pushover: bool) -> ResultSetSummary:
+        """Governing value, location and load case of every result type the set caches."""
+        if not (self.element_cache_repo and self.joint_cache_repo and self.element_repo):
+            raise ValueError("The result set summary needs the element and joint repositories")
+        project_id = self.project_id
+        return build_result_set_summary(
+            result_set_id=result_set_id,
+            is_pushover=is_pushover,
+            global_types=self.cache_repo.get_result_types(project_id, result_set_id),
+            element_types=self.element_cache_repo.get_result_types(project_id, result_set_id),
+            joint_types=self.joint_cache_repo.get_result_types(project_id, result_set_id),
+            get_standard_dataset=self.get_standard_dataset,
+            get_joint_dataset=self.get_joint_dataset,
+            get_element_entries=lambda cache_type: self.element_cache_repo.get_all_for_type(
+                project_id, result_set_id, cache_type
+            ),
+            element_names={e.id: e.name for e in self.element_repo.get_by_project(project_id)},
+            story_names={story.id: story.name for story in self._stories.stories},
+        )
 
     # ------------------------------------------------------------------
     # Max/min datasets
@@ -252,12 +278,16 @@ class ResultDataService:
             row = data_by_story.setdefault(story.id, {"Story": story_obj.name})
             load_case_name = load_case.name
 
+            # Several records can share a story and load case (the quads of a pier): the
+            # cells are envelopes, so keep the max of Max and the min of Min.
             if max_val is not None:
                 key = f"Max_{load_case_name}_{direction}" if direction else f"Max_{load_case_name}"
-                row[key] = max_val * model_info.multiplier
+                value = max_val * model_info.multiplier
+                row[key] = max(row.get(key, value), value)
             if min_val is not None:
                 key = f"Min_{load_case_name}_{direction}" if direction else f"Min_{load_case_name}"
-                row[key] = min_val * model_info.multiplier
+                value = min_val * model_info.multiplier
+                row[key] = min(row.get(key, value), value)
 
         if not data_by_story:
             return None
@@ -531,15 +561,23 @@ class ResultDataService:
                 if col in df.columns:
                     load_case_cols.append(col)
 
-        if load_case_cols:
-            df["Avg"] = df[load_case_cols].mean(axis=1)
-            df["Max"] = df[load_case_cols].max(axis=1)
-            df["Min"] = df[load_case_cols].min(axis=1)
+        # Tension (_Max) and compression (_Min) are separate envelopes: summarising them
+        # together would average a tension peak with a compression peak. Each envelope gets
+        # its average ("Avg Max"/"Avg Min", as the Max/Min plots label them) and its extreme.
+        max_cols = [col for col in load_case_cols if col.endswith("_Max")]
+        min_cols = [col for col in load_case_cols if col.endswith("_Min")]
+        summary_cols = []
+        for name, cols, stat in (
+            ("Avg Max", max_cols, "mean"),
+            ("Avg Min", min_cols, "mean"),
+            ("Max", max_cols, "max"),
+            ("Min", min_cols, "min"),
+        ):
+            if cols:
+                df[name] = df[cols].agg(stat, axis=1)
+                summary_cols.append(name)
 
-        ordered_cols = ["Story", "Brace"] + load_case_cols
-        if "Avg" in df.columns:
-            ordered_cols += ["Avg", "Max", "Min"]
-        return df[ordered_cols]
+        return df[["Story", "Brace"] + load_case_cols + summary_cols]
 
     # ------------------------------------------------------------------
     # Comparison datasets

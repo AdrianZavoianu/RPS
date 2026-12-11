@@ -9,6 +9,9 @@ import pandas as pd
 
 from config.result_config import RESULT_CONFIGS
 
+MAX_PREFIX = "Max_"
+MIN_PREFIX = "Min_"
+
 
 class MaxMinDataProcessor:
     """Pure data helpers for max/min datasets."""
@@ -49,20 +52,16 @@ class MaxMinDataProcessor:
 
     @staticmethod
     def split_direction_columns(df: pd.DataFrame, direction: str) -> tuple[list[str], list[str]]:
-        """Return max/min column lists for a direction."""
-        if direction == "":
-            all_cols = [col for col in df.columns if col != "Story"]
-            direction_cols = [
-                col
-                for col in all_cols
-                if not any(col.endswith(f"_{d}") for d in ["X", "Y", "V2", "V3"])
-            ]
-        else:
-            suffix = f"_{direction}"
-            direction_cols = [col for col in df.columns if col.endswith(suffix)]
+        """Return the sorted Max and Min columns of one data direction.
 
-        max_cols = sorted([col for col in direction_cols if "Max" in col])
-        min_cols = sorted([col for col in direction_cols if "Min" in col])
+        Columns are ``Max_<load case>_<direction>`` / ``Min_<load case>_<direction>``, or
+        ``Max_<load case>`` / ``Min_<load case>`` when ``direction`` is empty. Callers pass
+        an empty direction only for a dataset that declares itself directionless, so every
+        Max/Min column belongs to it; load-case names are never searched for direction
+        tokens (``DES_X`` is a valid load case).
+        """
+        max_cols = sorted(col for col in df.columns if _is_column_of(col, MAX_PREFIX, direction))
+        min_cols = sorted(col for col in df.columns if _is_column_of(col, MIN_PREFIX, direction))
         return max_cols, min_cols
 
     @staticmethod
@@ -75,13 +74,31 @@ class MaxMinDataProcessor:
 
     @staticmethod
     def extract_load_case_name(col: str, direction: str) -> str:
-        """Extract a load case name from a Max/Min column."""
-        if direction:
-            col_clean = col.replace(f"_{direction}", "").replace("Max_", "").replace("Min_", "")
-        else:
-            col_clean = col.replace("Max_", "").replace("Min_", "")
-        parts = col_clean.split("_")
-        return parts[-1] if len(parts) > 1 else col_clean
+        """Return the full load-case name of a Max/Min column of ``direction``."""
+        for prefix in (MAX_PREFIX, MIN_PREFIX):
+            if _is_column_of(col, prefix, direction):
+                name = col[len(prefix) :]
+                return name.removesuffix(f"_{direction}") if direction else name
+        raise ValueError(f"'{col}' is not a Max/Min column of direction '{direction}'")
+
+    @staticmethod
+    def pair_load_cases(
+        max_cols: list[str], min_cols: list[str], direction: str
+    ) -> list[tuple[str, Optional[str], Optional[str]]]:
+        """Return ``(load case, Max column, Min column)`` per load case.
+
+        Load cases come in Max-column order, then the Min-only ones. The result models
+        allow a null Max or Min, and the dataset builders then write only the other
+        column, so a missing side is ``None`` rather than a reason to drop the load case.
+        """
+        max_by_case = {
+            MaxMinDataProcessor.extract_load_case_name(c, direction): c for c in max_cols
+        }
+        min_by_case = {
+            MaxMinDataProcessor.extract_load_case_name(c, direction): c for c in min_cols
+        }
+        cases = list(max_by_case) + [case for case in min_by_case if case not in max_by_case]
+        return [(case, max_by_case.get(case), min_by_case.get(case)) for case in cases]
 
     @staticmethod
     def calculate_row_average(values: list[float]) -> Optional[float]:
@@ -99,7 +116,10 @@ class MaxMinDataProcessor:
     def compute_average_series(
         df: pd.DataFrame, columns: list[str], absolute: bool = False
     ) -> Optional[pd.Series]:
-        """Return a per-story average series for the provided columns."""
+        """Return a per-story average series for the provided columns.
+
+        A story with no value in any column has no average (NaN), not 0.
+        """
         if not columns:
             return None
 
@@ -118,4 +138,10 @@ class MaxMinDataProcessor:
         if avg_series.isna().all():
             return None
 
-        return avg_series.fillna(0.0)
+        return avg_series
+
+
+def _is_column_of(col: str, prefix: str, direction: str) -> bool:
+    """True when ``col`` is ``<prefix><load case>[_<direction>]`` with a non-empty load case."""
+    suffix = f"_{direction}" if direction else ""
+    return col.startswith(prefix) and col.endswith(suffix) and len(col) > len(prefix) + len(suffix)

@@ -7,6 +7,8 @@ import types
 from processing.base_importer import BaseImporter
 from processing.folder_importer import EnhancedFolderImporter
 from processing.data_importer import DataImporter
+from processing.import_preparation import FilePrescanSummary, PrescanResult
+from processing.import_stats import ImportIssue
 from processing.import_tasks import DEFAULT_IMPORT_TASKS
 
 
@@ -77,6 +79,8 @@ def test_enhanced_folder_importer_shares_aggregator(tmp_path, monkeypatch):
         def import_all(self, session):
             return {
                 "project": "Tower",
+                "project_id": 1,
+                "result_set_id": 1,
                 "displacements": 4,
                 "errors": ["resolved"],
                 "phase_timings": [{"phase": "dummy", "duration": 0.1}],
@@ -89,13 +93,20 @@ def test_enhanced_folder_importer_shares_aggregator(tmp_path, monkeypatch):
     _patch_repositories(monkeypatch, "processing.folder_importer")
 
     def fake_prescan(self):
-        return ({file1.name: {"Story Drifts": ["LC1"]}}, [])
+        return PrescanResult(
+            file_load_cases={file1.name: {"Story Drifts": ["LC1"]}},
+            file_summaries={
+                file1.name: FilePrescanSummary(
+                    load_cases_by_sheet={"Story Drifts": ["LC1"]},
+                    available_sheets={"Story Drifts"},
+                    foundation_joints=[],
+                    unrecognised_sheets=[],
+                )
+            },
+            files_scanned=1,
+        )
 
-    monkeypatch.setattr(
-        EnhancedFolderImporter,
-        "_prescan_load_cases",
-        fake_prescan,
-    )
+    monkeypatch.setattr(EnhancedFolderImporter, "_prescan", fake_prescan)
 
     importer = EnhancedFolderImporter(
         folder_path=str(folder),
@@ -107,9 +118,9 @@ def test_enhanced_folder_importer_shares_aggregator(tmp_path, monkeypatch):
 
     stats = importer.import_all()
 
-    assert stats["files_processed"] == 1
-    assert stats["displacements"] == 4
-    assert "resolved" in stats["errors"]
+    assert stats.files_processed == 1
+    assert stats.record_counts == {"displacements": 4}
+    assert stats.errors == [ImportIssue("file1.xlsx", None, "resolved")]
 
 
 def test_enhanced_folder_importer_allows_load_cases_by_result_type_task(tmp_path):

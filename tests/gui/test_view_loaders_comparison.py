@@ -1,6 +1,10 @@
 import pandas as pd
+import pytest
 
+from config.analysis_types import AnalysisType
+from config.result_config import RESULT_CONFIGS
 from gui.project_detail import view_loaders
+from services.result_service.models import ResultDataset, ResultDatasetMeta
 
 
 class DummyWidget:
@@ -37,6 +41,10 @@ class DummyArea:
         self.comparison_all_rotations_widget = DummyWidget()
         self.content_title = DummyTitle()
         self.show_called = False
+        self.messages = []
+
+    def show_message(self, text, error=False):
+        self.messages.append((text, error))
 
     def show_comparison_scatter(self):
         self.show_called = True
@@ -176,3 +184,81 @@ def test_load_comparison_all_brace_axial_hinges_keeps_both_signs():
         10,
         -11,
     ]
+
+
+# What each result set's joint cache holds: pushover joint displacements are cached per
+# component, NLTHA ones per direction (59-boulcott holds both kinds)
+JOINT_CACHES = {
+    1: ("PUSH A", "Pushover", {"JointDisplacements_Ux": {"Push X+": 112.9}}),
+    2: ("PUSH B", "Pushover", {"JointDisplacements_Ux": {"Push X+": 138.2}}),
+    3: ("DES", "NLTHA", {"JointDisplacements_X": {"TH01": 13.2}, "JointDrifts_X": {"TH01": 0.8}}),
+    4: ("MCE", "NLTHA", {"JointDisplacements_X": {"TH01": 21.5}, "JointDrifts_X": {"TH01": 1.3}}),
+}
+
+
+class JointCacheWindow(DummyWindow):
+    """A window whose services read JOINT_CACHES; records what each set was asked for."""
+
+    def __init__(self):
+        super().__init__()
+        self.requests = []
+        window = self
+
+        class DataService:
+            def get_result_set_by_id(self, result_set_id):
+                name, analysis_type, _ = JOINT_CACHES[result_set_id]
+                return type(
+                    "ResultSetInfo",
+                    (),
+                    {"id": result_set_id, "name": name, "analysis_type": analysis_type},
+                )()
+
+        class ResultService:
+            def get_joint_dataset(self, result_type, result_set_id, is_pushover=False):
+                window.requests.append((result_set_id, result_type, is_pushover))
+                values = JOINT_CACHES[result_set_id][2].get(result_type)
+                if values is None:
+                    return None
+                data = pd.DataFrame([{"Story": "L09", "Label": "3", **values}])
+                return ResultDataset(
+                    meta=ResultDatasetMeta(result_type, "", result_set_id, result_type),
+                    data=data,
+                    config=RESULT_CONFIGS[result_type],
+                    load_case_columns=list(values),
+                )
+
+        self.data_service = DataService()
+        self.result_service = ResultService()
+        # Comparison sets sit under the tree's NLTHA section
+        self.controller = type(
+            "Controller", (), {"get_active_context": staticmethod(lambda: AnalysisType.NLTHA)}
+        )()
+
+
+@pytest.mark.parametrize(
+    "result_type, result_set_ids, expected",
+    [
+        (
+            "JointDisplacements",
+            [1, 2],
+            [("PUSH A", {"Push X+": 112.9}), ("PUSH B", {"Push X+": 138.2})],
+        ),
+        ("JointDisplacements", [3, 1], [("DES", {"TH01": 13.2}), ("PUSH A", {"Push X+": 112.9})]),
+        ("JointDisplacements", [3, 4], [("DES", {"TH01": 13.2}), ("MCE", {"TH01": 21.5})]),
+        ("JointDrifts", [3, 4], [("DES", {"TH01": 0.8}), ("MCE", {"TH01": 1.3})]),
+    ],
+)
+def test_story_joint_comparison_reads_each_sets_own_cache(result_type, result_set_ids, expected):
+    """A story-scoped joint type compares X (NLTHA) or Ux (pushover displacements)."""
+    area = DummyArea()
+    window = JointCacheWindow()
+
+    view_loaders.load_comparison_joint_scatter(
+        window, DummyComparisonSet(result_set_ids), result_type, area
+    )
+
+    assert area.messages == []
+    datasets = area.comparison_joint_scatter_widget.datasets
+    assert [(name, data.iloc[0][cases].to_dict()) for name, data, cases in datasets] == expected
+    for result_set_id, _, is_pushover in window.requests:
+        assert is_pushover == (JOINT_CACHES[result_set_id][1] == "Pushover")

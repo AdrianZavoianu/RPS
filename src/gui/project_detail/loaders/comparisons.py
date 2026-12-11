@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import pandas as pd
 
 from utils.error_handling import log_exception
-from .common import _is_pushover_context, is_empty
+from .common import is_empty
 from .rotations import POINT_VIEWS
 
 if TYPE_CHECKING:
@@ -64,6 +64,24 @@ def load_comparison_point_view(
         log_exception(exc, "Error loading data")
 
 
+# Joint comparison type -> the cache type each result set is read from. The story-scoped
+# types are compared in X; pushover joint displacements are cached per component, so a
+# pushover set gives its Ux.
+JOINT_COMPARISON_CACHE_TYPES = {
+    "SoilPressures": "SoilPressures_Min",
+    "VerticalDisplacements": "VerticalDisplacements_Min",
+    "JointReactions_Max": "JointReactions_Max",
+    "JointReactions_Min": "JointReactions_Min",
+    "JointDrifts": "JointDrifts_X",
+    "JointAccelerations": "JointAccelerations_X",
+    "JointDisplacements": "JointDisplacements_X",
+}
+PUSHOVER_JOINT_COMPARISON_CACHE_TYPES = {
+    **JOINT_COMPARISON_CACHE_TYPES,
+    "JointDisplacements": "JointDisplacements_Ux",
+}
+
+
 def load_comparison_joint_scatter(
     window: "ProjectDetailWindow",
     comparison_set,
@@ -74,47 +92,39 @@ def load_comparison_joint_scatter(
     from services.result_service.comparison_builder import build_all_joints_comparison
     from config.result_config import RESULT_CONFIGS
 
-    # Cache suffix differs per joint result type (drifts are per-direction)
-    cache_suffix = {
-        "SoilPressures": "SoilPressures_Min",
-        "VerticalDisplacements": "VerticalDisplacements_Min",
-        "JointDrifts": "JointDrifts_X",
-        "JointAccelerations": "JointAccelerations_X",
-        "JointDisplacements": "JointDisplacements_X",
-    }
+    if result_type not in JOINT_COMPARISON_CACHE_TYPES:
+        area.show_message(f"Unknown result type: {result_type}", error=True)
+        return
 
     try:
-        result_type_cache = (
-            result_type
-            if result_type in RESULT_CONFIGS
-            else cache_suffix.get(result_type, f"{result_type}_Min")
-        )
-        config = RESULT_CONFIGS.get(result_type_cache)
-
-        if not config:
-            area.show_message(f"Unknown result type: {result_type}", error=True)
-            return
-
         area.show_comparison_scatter()
 
-        data_service = window.data_service
+        result_sets = {
+            result_set_id: window.data_service.get_result_set_by_id(result_set_id)
+            for result_set_id in comparison_set.result_set_ids
+        }
 
         class _ResultSetLookup:
-            def __init__(self, service):
-                self._service = service
-
             def get_by_id(self, result_set_id):
-                return self._service.get_result_set_by_id(result_set_id)
+                return result_sets[result_set_id]
 
-        result_set_repo = _ResultSetLookup(data_service)
+        def get_dataset(_result_type, result_set_id):
+            is_pushover = result_sets[result_set_id].analysis_type == "Pushover"
+            cache_types = (
+                PUSHOVER_JOINT_COMPARISON_CACHE_TYPES
+                if is_pushover
+                else JOINT_COMPARISON_CACHE_TYPES
+            )
+            return window.result_service.get_joint_dataset(
+                cache_types[result_type], result_set_id, is_pushover=is_pushover
+            )
+
         datasets = build_all_joints_comparison(
-            result_type=result_type_cache,
+            result_type=result_type,
             result_set_ids=comparison_set.result_set_ids,
-            config=config,
-            get_dataset_func=lambda rt, rs_id: window.result_service.get_joint_dataset(
-                rt, rs_id, is_pushover=_is_pushover_context(window)
-            ),
-            result_set_repo=result_set_repo,
+            config=RESULT_CONFIGS[JOINT_COMPARISON_CACHE_TYPES[result_type]],
+            get_dataset_func=get_dataset,
+            result_set_repo=_ResultSetLookup(),
         )
 
         if not datasets:

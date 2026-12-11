@@ -46,11 +46,15 @@ cd C:\SoftDev\RPS
 build.bat
 ```
 
-The script will:
-1. Clean previous builds
-2. Install dependencies via pipenv
-3. Verify database migrations
-4. Build the executable with PyInstaller
+The script will (stopping at the first failure):
+1. Clean previous builds (`build\`, `dist\`)
+2. Install exactly the locked dependencies (`pipenv sync --dev`)
+3. Build the executable with PyInstaller (`pyinstaller --clean RPS.spec`) and check that
+   `dist\RPS\RPS.exe` exists
+4. Smoke-test the frozen build: `dist\RPS\pyproject.toml` must exist, and
+   `RPS.exe --verify-icons build\icon-verification` must exit 0 and write
+   `build\icon-verification\verification.json` (it renders every bundled icon without opening a
+   database)
 5. Create a timestamped ZIP package
 
 **Output**:
@@ -59,8 +63,8 @@ The script will:
 
 #### Option 2: Manual Build
 ```batch
-# Install dependencies
-pipenv install --dev
+# Install exactly the locked dependencies
+pipenv sync --dev
 
 # Clean previous builds (optional)
 rmdir /s /q build dist
@@ -68,7 +72,8 @@ rmdir /s /q build dist
 # Build with PyInstaller
 pipenv run python -m PyInstaller --clean RPS.spec
 
-# The executable will be in dist\RPS\RPS.exe
+# The executable will be in dist\RPS\RPS.exe; smoke-test it as build.bat step 4 does
+start "" /wait dist\RPS\RPS.exe --verify-icons build\icon-verification
 ```
 
 ### Build Configuration
@@ -112,7 +117,7 @@ build.bat
 **Manual**:
 ```batch
 # Compress the entire RPS folder
-powershell -command "Compress-Archive -Path 'dist\RPS\*' -DestinationPath 'RPS_v2.22.0.zip'"
+powershell -command "Compress-Archive -Path 'dist\RPS\*' -DestinationPath 'RPS_v<version>.zip'"
 ```
 
 ### Package Contents
@@ -133,9 +138,9 @@ RPS/
 
 #### 1. GitHub Releases (Recommended)
 ```bash
-# Tag the release
-git tag v2.22.0
-git push origin v2.22.0
+# Tag the release (version from pyproject.toml)
+git tag v<version>
+git push origin v<version>
 
 # Upload ZIP file to GitHub Releases
 # Add release notes from internal tracker or PR description
@@ -144,8 +149,8 @@ git push origin v2.22.0
 #### 2. Network Share (Enterprise)
 ```
 \\fileserver\software\RPS\
-├── v2.22.0\
-│   └── RPS_v2.22.0.zip
+├── v<version>\
+│   └── RPS_v<version>.zip
 ├── latest\              # Symlink to current version
 └── README.txt
 ```
@@ -163,12 +168,10 @@ git push origin v2.22.0
 - [ ] Update version number in `pyproject.toml`
 - [ ] Capture release notes in internal tracker or PR description
 - [ ] Run full test suite: `pipenv run pytest tests/`
-- [ ] Verify database migrations: `pipenv run alembic upgrade head`
 - [ ] Test application on clean dev machine
 
 ### Build
-- [ ] Clean previous builds: `rmdir /s /q build dist`
-- [ ] Run build script: `build.bat`
+- [ ] Run build script: `build.bat` (cleans, installs, builds and smoke-tests the frozen build)
 - [ ] Verify executable launches: `dist\RPS\RPS.exe`
 - [ ] Test core functionality:
   - [ ] Create new project
@@ -191,9 +194,13 @@ git push origin v2.22.0
 
 **Error: "pyinstaller not found"**
 ```batch
-pipenv install --dev
-# Ensures PyInstaller is installed
+pipenv sync --dev
+# Installs the locked dev packages, PyInstaller included
 ```
+
+**Error: "Icon verification failed"** (build.bat step 4)
+- Read `build\icon-verification\verification.json` for the failing icons
+- Check that `resources/` is bundled (`datas` in `RPS.spec`)
 
 **Error: "ModuleNotFoundError" during build**
 - Check `hiddenimports` in `RPS.spec`
@@ -256,23 +263,21 @@ dist/
 ### Customizing the Build
 
 **Change executable name**:
-Edit `RPS.spec` line 69:
+Edit the `name=` argument of `EXE(...)` in `RPS.spec` (and of `COLLECT(...)`, which names
+the `dist\` folder; build.bat expects `dist\RPS\RPS.exe`):
 ```python
 name='RPS',  # Change to desired name
 ```
 
 **Enable console window** (for debugging):
-Edit `RPS.spec` line 76:
+Edit the `console=` argument of `EXE(...)` in `RPS.spec`:
 ```python
 console=True,  # Shows console output
 ```
 
-**Add application icon**:
-1. Convert PNG to ICO format (256x256 recommended)
-2. Edit `RPS.spec` line 83:
-```python
-icon='resources/icons/RPS_Logo.ico',
-```
+**Change the application icon**:
+The `icon=` argument of `EXE(...)` points at `resources/icons/RPS.ico`; see
+`resources/icons/README.md` for how the multi-size icon is built.
 
 **Reduce file size**:
 - Remove unused dependencies from `Pipfile`
@@ -281,11 +286,15 @@ icon='resources/icons/RPS_Logo.ico',
 
 ### Code Signing (Optional)
 
-For enterprise deployment, sign the executable:
+For enterprise deployment, sign the executable with the Windows SDK `signtool`. Keep the
+certificate in the Windows certificate store (import the `.pfx` once, interactively) and select
+it by thumbprint, so no password appears on a command line or in a script:
 ```batch
-# Using Windows SDK signtool
-signtool sign /f certificate.pfx /p password /t http://timestamp.digicert.com dist\RPS\RPS.exe
+signtool sign /sha1 <certificate thumbprint> /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 dist\RPS\RPS.exe
+signtool verify /pa dist\RPS\RPS.exe
 ```
+`/sha1` selects the certificate from the current user's `My` store (`/sm` for the machine
+store); current SDKs require `/fd`, and `/td` with an RFC 3161 `/tr` timestamp server.
 
 ### Auto-Update Framework (Future)
 
@@ -301,9 +310,8 @@ To implement auto-updates:
 
 ## Version History
 
-### v2.22.0 (Current)
-- Production-ready release with expanded export/reporting features
-- Standalone executable with PyInstaller
+The release version is `version` in `pyproject.toml` (copied beside `RPS.exe`); release
+notes live in the internal tracker or PR description.
 
 ### Build Details
 - **PyInstaller**: See `Pipfile.lock` for pinned version
@@ -320,12 +328,12 @@ To implement auto-updates:
 
 **Deployment Questions**: See project documentation:
 - [ARCHITECTURE.md](../ARCHITECTURE.md) - Technical details
-- [CLAUDE.md](../CLAUDE.md) - Development guide
+- [AGENTS.md](../AGENTS.md) - Development commands and conventions
 - [README.md](../README.md) - Project overview
 
 **Bug Reports**: File issues in project tracker
 
 ---
 
-**Last Updated**: November 2025
+**Last Updated**: 2026-12-11
 **Status**: Production-ready for internal deployment

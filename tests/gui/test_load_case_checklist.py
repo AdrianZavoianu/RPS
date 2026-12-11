@@ -48,7 +48,7 @@ def test_time_history_labels_load_cases_found_in_several_files(qt_app, monkeypat
     dialog.folder_path = Path("C:/tmp")
 
     dialog._on_scan_finished(
-        {"C:/tmp/a.xlsx": "TH01", "C:/tmp/b.xlsx": "TH01", "C:/tmp/c.xlsx": "TH02"}
+        {"C:/tmp/a.xlsx": "TH01", "C:/tmp/b.xlsx": "TH01", "C:/tmp/c.xlsx": "TH02"}, {}
     )
 
     labels = [cb.text() for cb in dialog.load_case_list.checkboxes.values()]
@@ -92,6 +92,7 @@ def _scan(load_cases_x, load_cases_y, tmp_path):
         "wall_files": [],
         "load_cases_x": load_cases_x,
         "load_cases_y": load_cases_y,
+        "scan_errors": [],
     }
 
 

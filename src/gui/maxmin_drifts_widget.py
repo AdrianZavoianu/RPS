@@ -131,6 +131,7 @@ class MaxMinDriftsWidget(QWidget):
 
         # Container with horizontal layout (plot + legend)
         container = QWidget()
+        container.setProperty("plotExportRoot", True)  # image export includes the legend
         layout = QHBoxLayout(container)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
@@ -342,7 +343,8 @@ class MaxMinDriftsWidget(QWidget):
             QAbstractItemView.SelectionMode.NoSelection
         )  # Disable Qt selection - use manual tracking
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        table.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Prevent focus styling
+        # Click focus so Ctrl+C copies the table; the delegate draws no focus rectangle
+        table.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
 
         # Override palette to prevent Qt from changing text colors on selection
         from PyQt6.QtGui import QPalette, QColor

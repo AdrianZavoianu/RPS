@@ -211,7 +211,7 @@ indicator: width: 18px; height: 18px;
 /* Checked */
 indicator-checked: background: #4a7d89;
                    border-color: #4a7d89;
-                   image: url(rps_checkbox_check.png);
+                   image: state.checkmark icon, tinted #ffffff (qss_icon_url);
 
 /* Hover */
 hover: border-color: #4a7d89;
@@ -389,6 +389,11 @@ system menu. Buttons and tabs inside it keep their own clicks.
   `QMessageBox`/`QDialogButtonBox` the default button is primary and the rest
   secondary. A destructive confirmation names the action ("Delete", `danger`) and
   makes Cancel the default.
+- **Enter runs the primary action**: Enter pressed in a field runs the dialog's default
+  button, which is its primary button. `create_styled_button` makes only the `primary`
+  variant auto-default, so Enter never runs Cancel or Browse; another button still takes
+  Enter while it has focus. A dialog with two primary buttons names its default with
+  `setDefault`.
 - **Sections** (`QGroupBox`): a heading above the content (`text_secondary`, 600,
   flush with the content edge) and no frame of its own. The list, table or log
   inside is the only framed surface; section layouts use `(0, 4, 0, 0)` margins.
@@ -446,6 +451,46 @@ system menu. Buttons and tabs inside it keep their own clicks.
   - Clicking a load case column header sorts by that case and ensures that load case is highlighted in the accompanying plot and table.
 - **Row Highlighting Persistence**:
   - Row highlighting by Story column click tracks story names across sorts, ensuring user-selected stories remain highlighted regardless of row repositioning.
+
+### Summary Table
+- The result set's Summary view ("Summary - Governing Values") is one table, one row per
+  result type and direction: Result (label with unit), Governing Value, Location, Load Case,
+  Mean at Location, Load Cases. Its empty state reads "No results stored for this result
+  set"; a type that cannot be read shows the view's error message naming it.
+
+### Copying Tables
+- Right-click a result table for **Copy table** and **Copy column** (the column under the
+  pointer); Ctrl+C copies the whole table once the table has been clicked. Tables take click
+  focus for this only and draw no focus rectangle.
+- The clipboard holds tab-separated text with the header row, in the displayed sort order,
+  without hidden rows or columns; an absent value ("-" or an em dash) becomes an empty cell,
+  so the text pastes into Excel cells.
+
+---
+
+## Keyboard and Context Menus
+
+### Results Tree
+- **Enter** loads the current item. Arrow keys move as usual; the item reached loads after a
+  200ms pause, so holding a key loads only where it stops.
+- **Filter**: a box under the Results title, placeholder "Filter results (Ctrl+F)". Ctrl+F
+  focuses it, Esc clears it and returns to the tree, Enter or Down moves to the tree. Matching
+  items stay with their ancestors (expanded) and subtrees; clearing restores the earlier
+  expansion and keeps the selection. No match replaces the tree with the muted message
+  `No matches for "<text>"`.
+
+### Projects Page
+- A filter box, "Filter projects (Ctrl+F)", matches name or description; Esc clears it,
+  Enter or Down moves to the first card. A **Sort** combo offers "Newest first" (default) and
+  "Name".
+- Empty states: "No projects imported yet. Use the Home page to import results." and, while
+  filtering, `No projects match "<text>".`
+
+### Plots
+- Every result plot has a context menu (right-click, Menu key or Shift+F10) with **Copy
+  image** and **Save image as...** (PNG). The image includes the view's external legend and is
+  rendered at twice the screen resolution or more, so it stays sharp in documents. A failed
+  save or an empty plot is reported in a message box.
 
 ---
 
@@ -507,5 +552,5 @@ system menu. Buttons and tabs inside it keep their own clicks.
 
 ---
 
-**Last Updated**: 2026-01-24
+**Last Updated**: 2026-12-11
 **Status**: Active - Apply to all new components

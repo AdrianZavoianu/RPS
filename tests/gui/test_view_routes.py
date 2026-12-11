@@ -435,6 +435,29 @@ def test_joint_table(qt_app, tree_type, result_type, title, empty, error):
     area.show_message.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    "tree_type,result_type,expected",
+    [
+        ("SoilPressuresTable", "SoilPressures_Min", ["-630.5", "-630.5"]),
+        ("VerticalDisplacementsTable", "VerticalDisplacements_Min", ["-630.46", "-630.46"]),
+        ("JointReactionsMaxTable", "JointReactions_Max", ["-630", "-630"]),
+        ("JointReactionsMinTable", "JointReactions_Min", ["-630", "-630"]),
+    ],
+)
+def test_joint_table_uses_the_configured_decimals(qt_app, tree_type, result_type, expected):
+    from config.result_config import get_config
+
+    dataset = _joint_dataset()
+    dataset.data = dataset.data.assign(TH01=[-630.456], Max=[-630.456])
+    dataset.config = get_config(result_type)
+    window = _window(qt_app, lambda name, args: dataset)
+
+    _select(window, tree_type)
+
+    _, cells = _table(window.content_area.beam_rotations_table)
+    assert cells[0][2:] == expected
+
+
 @pytest.mark.parametrize("tree_type,result_type,title,empty,error", JOINT_TABLES)
 def test_joint_table_without_data(qt_app, tree_type, result_type, title, empty, error):
     window = _window(qt_app, lambda name, args: None)
@@ -491,10 +514,41 @@ ELEMENT_TABLES = [
         "No brace axial data available",
         "Error loading brace axial table",
         pd.DataFrame(
-            {"Story": ["L1"], "Brace": ["D1"], "TH01": [10.0], "Avg": [10.0], "Max": [10.0]}
+            {
+                "Story": ["L1"],
+                "Brace": ["D1"],
+                "TH01_Min": [-12.0],
+                "TH01_Max": [10.0],
+                "Avg Max": [10.0],
+                "Avg Min": [-12.0],
+                "Max": [10.0],
+                "Min": [-12.0],
+            }
         ),
     ),
 ]
+
+
+def test_brace_axial_table_uses_the_result_type_decimals(qt_app):
+    """Brace axials are configured with 0 decimals; the table follows the config."""
+    frame = pd.DataFrame(
+        {
+            "Story": ["L1"],
+            "Brace": ["D1"],
+            "TH01_Min": [-512.4],
+            "TH01_Max": [301.6],
+            "Avg Max": [301.6],
+            "Avg Min": [-512.4],
+            "Max": [301.6],
+            "Min": [-512.4],
+        }
+    )
+    window = _window(qt_app, lambda name, args: frame)
+
+    _select(window, "BraceAxialsTable")
+
+    _, cells = _table(window.content_area.beam_rotations_table)
+    assert cells[0][2:] == ["-512", "302", "302", "-512", "302", "-512"]
 
 
 @pytest.mark.parametrize("tree_type,getter,title,empty_title,empty,error,frame", ELEMENT_TABLES)
@@ -565,3 +619,150 @@ def test_story_joint_route(qt_app, tree_type, result_type, kind):
         "result_set_id": 1,
     }
     area.hide_story_selector.assert_called_once_with()
+
+
+# --- Pushover joint displacements (story-scoped, one route pair per component) ----------------
+
+PUSHOVER_JOINT_DISPLACEMENT_ROUTES = [
+    (f"{prefix}JointDisplacements{component}{suffix}", f"JointDisplacements_{component}", kind)
+    for component in ("Ux", "Uy", "Uz")
+    for prefix, suffix, kind in (("All", "", "plot"), ("", "Table", "table"))
+]
+
+
+def _pushover_joint_dataset(result_type):
+    from config.result_config import get_config
+
+    data = pd.DataFrame(
+        {
+            "Story": ["PLR", "PLR", "L07"],
+            "Label": ["1", "2", "1"],
+            "Unique Name": ["171", "172", "288"],
+            "Push Modal X": [260.777, 12.04, 200.0],
+        }
+    )
+    return SimpleNamespace(
+        data=data,
+        load_case_columns=["Push Modal X"],
+        summary_columns=[],
+        meta=SimpleNamespace(display_name=f"{result_type} display"),
+        config=get_config(result_type),
+    )
+
+
+@pytest.mark.parametrize("tree_type,result_type,kind", PUSHOVER_JOINT_DISPLACEMENT_ROUTES)
+def test_pushover_joint_displacement_route(qt_app, tree_type, result_type, kind):
+    window = _window(qt_app, lambda name, args: _pushover_joint_dataset(args[0]), "Pushover")
+    window.current_joint_story = None
+    area = window.content_area
+
+    event_handlers.on_browser_selection_changed(window, 1, "Pushover", tree_type, "", -7)
+
+    shown = area.show_soil_pressure if kind == "plot" else area.show_beam_table
+    shown.assert_called_once_with()
+    assert window.result_service.calls == [
+        ("get_joint_dataset", (result_type, 1), {"is_pushover": True})
+    ]
+    area.set_story_options.assert_called_once_with(["PLR", "L07"], "PLR")
+    component = result_type.rsplit("_", 1)[1]
+    if kind == "plot":
+        frame, load_cases = area.soil_pressure_plot_widget.load_dataset.call_args.args
+        assert frame["Label"].tolist() == ["1", "2"]
+        assert load_cases == ["Push Modal X"]
+        assert area.soil_pressure_plot_widget.load_dataset.call_args.kwargs == {
+            "result_type": result_type,
+            "value_label": f"Joint Displacement {component} (mm)",
+        }
+        area.content_title.setText.assert_called_with(f"Joint Displacements - {component} - PLR")
+    else:
+        headers, cells = _table(area.beam_rotations_table)
+        assert headers == ["Joint", "Unique Name", "Push Modal X"]
+        # The configured one decimal for joint displacements
+        assert cells == [["1", "171", "260.8"], ["2", "172", "12.0"]]
+        area.content_title.setText.assert_called_with(f"{result_type} display - PLR")
+    area.show_message.assert_not_called()
+
+
+# --- Result set summary ---------------------------------------------------------------------
+
+SUMMARY_HEADERS = [
+    "Result",
+    "Governing Value",
+    "Location",
+    "Load Case",
+    "Mean at Location",
+    "Load Cases",
+]
+
+
+def _summary_row(label, value, load_case, mean, decimals, **location):
+    from services.result_service.summary_builder import SummaryRow
+
+    keys = {"story": None, "element": None, "joint": None, "unique_name": None, **location}
+    return SummaryRow(
+        cache_type="T",
+        direction=None,
+        label=label,
+        value=value,
+        load_case=load_case,
+        mean=mean,
+        load_case_count=2,
+        decimal_places=decimals,
+        **keys,
+    )
+
+
+@pytest.mark.parametrize("analysis_type", ["NLTHA", "Pushover"])
+def test_result_set_summary(qt_app, analysis_type):
+    from services.result_service.summary_builder import ResultSetSummary
+
+    pushover = analysis_type == "Pushover"
+    rows = (
+        _summary_row("Story Drifts [%] - X Direction", 2.584, "TH03", None if pushover else 1.5, 2, story="GFL"),
+        _summary_row("Min Axial Force [kN]", -7567.4, "TH01", None if pushover else -6937.0, 0, element="C33", story="GFL"),
+        _summary_row("Joint Reactions - Tension (Min FZ) [kN]", -1842.0, "TH02", None if pushover else -1270.0, 0, joint="Base-117", unique_name="641"),
+    )  # fmt: skip
+    summary = ResultSetSummary(result_set_id=1, is_pushover=pushover, rows=rows)
+    window = _window(qt_app, lambda name, args: summary, analysis_type)
+    # Pushover sets show their load cases under the set's shorthand names
+    window.view_controller.apply_mapping_to_headers.side_effect = lambda cols, rs: [
+        f"<{col}>" for col in cols
+    ]
+    area = window.content_area
+
+    event_handlers.on_browser_selection_changed(window, 1, analysis_type, "ResultSetSummary", "", 0)
+
+    area.show_beam_table.assert_called_once_with()
+    assert window.result_service.calls == [("get_result_set_summary", (1, pushover), {})]
+    headers, cells = _table(area.beam_rotations_table)
+    assert headers == SUMMARY_HEADERS
+    # Each row keeps its own decimals; a pushover mean is blank, not zero
+    assert cells == [
+        ["Story Drifts [%] - X Direction", "2.58", "GFL", "<TH03>", "" if pushover else "1.50", "2"],
+        ["Min Axial Force [kN]", "-7567", "C33, GFL", "<TH01>", "" if pushover else "-6937", "2"],
+        ["Joint Reactions - Tension (Min FZ) [kN]", "-1842", "Base-117 (Unique Name 641)", "<TH02>", "" if pushover else "-1270", "2"],
+    ]  # fmt: skip
+    area.content_title.setText.assert_called_with("Summary - Governing Values")
+    area.show_message.assert_not_called()
+
+
+def test_result_set_summary_without_results(qt_app):
+    from services.result_service.summary_builder import ResultSetSummary
+
+    empty = ResultSetSummary(result_set_id=1, is_pushover=False, rows=())
+    window = _window(qt_app, lambda name, args: empty)
+    area = window.content_area
+
+    _select(window, "ResultSetSummary")
+
+    area.show_message.assert_called_once_with("No results stored for this result set")
+    area.content_title.setText.assert_called_with("Summary - Governing Values")
+
+
+def test_result_set_summary_error(qt_app):
+    window = _window(qt_app, _boom)
+    area = window.content_area
+
+    _select(window, "ResultSetSummary")
+
+    area.show_message.assert_called_once_with("Error loading summary: boom", error=True)

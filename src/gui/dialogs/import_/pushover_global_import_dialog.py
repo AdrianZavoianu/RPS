@@ -6,6 +6,7 @@ Follows the same design pattern as NLTHA folder import.
 
 from __future__ import annotations
 
+import html
 from pathlib import Path
 from typing import Callable
 
@@ -359,6 +360,7 @@ class PushoverGlobalImportDialog(CloseGuard, QDialog):
         columns = results.get("columns", [])
         beams = results.get("beams", [])
         braces = results.get("braces", [])
+        scan_errors = results["scan_errors"]
 
         # Populate files list
         for file_path in self.global_files:
@@ -431,6 +433,17 @@ class PushoverGlobalImportDialog(CloseGuard, QDialog):
             self.log(
                 f"  - {len(braces)} braces: {', '.join(braces[:5])}{', ...' if len(braces) > 5 else ''}"
             )
+        if scan_errors:
+            # Shown before the import starts: a workbook a parser failed on is not listed for
+            # that kind, so those results will not be imported
+            self.progress_label.setText(f"Scan found {len(scan_errors)} problem(s), see the log")
+            self.log(
+                f"Scan could not read {len(scan_errors)} sheet(s); "
+                "their results will not be imported:",
+                error=True,
+            )
+            for error in scan_errors:
+                self.log(f"  ! {error}", error=True)
 
         # Enable import if we have data
         has_files = (
@@ -466,7 +479,7 @@ class PushoverGlobalImportDialog(CloseGuard, QDialog):
         else:
             color = COLORS["muted"]
 
-        self.log_output.append(f'<span style="color: {color};">{message}</span>')
+        self.log_output.append(f'<span style="color: {color};">{html.escape(message)}</span>')
 
     # ------------------------------------------------------------------ #
     # Import

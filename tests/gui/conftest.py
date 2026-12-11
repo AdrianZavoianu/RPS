@@ -6,6 +6,7 @@ import os
 
 import pandas as pd
 import pytest
+from PyQt6.QtCore import QCoreApplication, QEvent
 from PyQt6.QtWidgets import QApplication
 
 from config.result_config import get_config
@@ -22,6 +23,21 @@ def qt_app():
     app.processEvents()
     yield app
     app.processEvents()
+
+
+@pytest.fixture
+def dispose_after(qt_app):
+    """Register shown top-level widgets to delete at teardown, while the QApplication exists.
+
+    A shown widget left to interpreter shutdown can be destroyed after the QApplication,
+    which intermittently crashes the test process at exit.
+    """
+    widgets = []
+    yield widgets.append
+    for widget in widgets:
+        widget.close()
+        widget.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
 
 
 @pytest.fixture

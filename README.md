@@ -5,8 +5,8 @@ A modern desktop application for processing and visualizing structural engineeri
 ## Quick Start
 
 ```bash
-# Install dependencies
-pipenv install --dev
+# Install dependencies exactly as locked
+pipenv sync --dev
 
 # Run the application (databases are auto-created on first run)
 pipenv run python src/main.py
@@ -24,23 +24,30 @@ pipenv run python src/main.py
 ✅ **Folder-Based Import** – Batch process Excel files with prescan, conflict resolution, and consolidated stats
 ✅ **Structured Logging & Diagnostics** – JSON logs under `data/logs/` plus an in-app Diagnostics dialog for quick tailing
 ✅ **Interactive Visualization** – PyQtGraph building profile plots with comparison sets, scatter plots, and max/min views
-✅ **Modern UI** – GMP-inspired design system with dark theme, responsive layout, and hot reload tooling
+✅ **Modern UI** – GMP-inspired design system with dark theme and responsive layout
 ✅ **Configuration-Driven Extensibility** – Result types, transformers, and import tasks are declared in config/processing modules
 ✅ **Versioned Result Packages** – Full-project workbook and JSON exports share a checked v0 document, with legacy workbook imports retained
+
+Working with results:
+- **Import outcome** – a folder import ends as completed, completed with errors, or nothing imported, and lists skipped workbooks (with the reason), sheets no importer reads, and every error. Its sheets are read by column header; text in a number column stops that workbook's import with the file, sheet, column and row. The time-history import lists files whose scan failed and stories it dropped.
+- **Result-set Summary** – the governing (largest-magnitude) value of every stored result type, with its location and load case.
+- **Keyboard navigation** – arrow keys and Enter load views in the results tree; Ctrl+F filters the tree, and the project grid (which also sorts by newest or name).
+- **Copy and save** – right-click a plot to copy it or save it as PNG; right-click a table (or Ctrl+C) to copy it as tab-separated text that pastes into Excel.
+- **PDF reports** – global, element (including wall shear and brace axial hinges) and joint sections (including joint reactions and story-scoped joint results).
 
 ## Logs & Diagnostics
 
 - All runtime logs are written to `data/logs/rps.log` (JSON lines). Customize the location by calling `setup_logging(log_file=...)` before launching the UI.
-- Use the status bar “Diagnostics” button to open the log viewer dialog (tail, copy path, open folder) without leaving the app.
+- Open the log viewer (refresh the tail, copy path, open folder) from the Doc page: Troubleshooting > Diagnostics & Logs.
 - Importers emit `import.start`, `import.phase`, and `import.complete` events, making it easy to correlate folder imports with the UI progress log.
 
 ## Documentation
 
-This project has comprehensive documentation organized into three main files:
-
-- **[PRD.md](PRD.md)** - Product requirements, features, workflows, and roadmap
-- **[ARCHITECTURE.md](ARCHITECTURE.md)** - Technical architecture, data model, and design patterns
-- **[CLAUDE.md](CLAUDE.md)** - Development guide for working with Claude Code
+- **[PRODUCT.md](PRODUCT.md)** - What RPS is, who it serves, requirements, known limitations and roadmap
+- **[ARCHITECTURE.md](ARCHITECTURE.md)** - Technical architecture, data model, code map and design patterns
+- **[DESIGN.md](DESIGN.md)** - Visual and interaction design
+- **[AGENTS.md](AGENTS.md)** - Commands and conventions for developers and coding agents (`CLAUDE.md` imports it)
+- **[docs/README.md](docs/README.md)** - Index of the other docs (deployment, testing guide, plans)
 - **[Result package v0](docs/RESULT_PACKAGE.md)** - Producer contract, storage units, digest rules and the Typical DES fixture pair
 
 ## Technology Stack
@@ -55,13 +62,13 @@ This project has comprehensive documentation organized into three main files:
 
 **Production-ready** with core visualization features fully implemented:
 - ✅ Project management with card-based UI
-- ✅ Single file and folder batch import
+- ✅ Folder batch import (a folder may hold a single workbook)
 - ✅ Story drifts, accelerations, and forces visualization
 - ✅ Building profile plots with interactive selection
 - ✅ Configuration-driven architecture for easy extension
 - ✅ Hybrid normalized + cache data model for performance
 
-**Next Steps**: polish regression tests/UI docs, add analytics/alerting views, and explore time-series visualization + external integrations.
+**Next Steps**: see the roadmap in [PRODUCT.md](PRODUCT.md).
 
 ## Testing
 
@@ -83,7 +90,7 @@ New tests cover the import task registry, folder import aggregators, project run
 RPS is designed to protect user privacy and ensure absolute data ownership, which is highly aligned with the Next Generation Internet (NGI) core principles:
 - **100% Offline & Local-First**: No data is ever transmitted to external servers. All processing and calculations run locally on your machine.
 - **Zero Telemetry**: We do not collect or track usage analytics, crash reports, or user behavior.
-- **Complete Data Ownership**: Your projects are stored entirely in open standard SQLite databases (`.sqlite` files) under your local profile. You have absolute control and can inspect, modify, or export your raw databases at any time.
+- **Complete Data Ownership**: Your projects are stored entirely in open standard SQLite databases (`.db` files) in the `data/` folder next to the application. You have absolute control and can inspect, modify, or export your raw databases at any time.
 
 ## Platform Support
 

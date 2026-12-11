@@ -159,7 +159,7 @@ def test_time_history_import_dialog_load_cases(qt_app, monkeypatch):
         "C:/tmp/th02.xlsx": "TH02",
     }
 
-    dialog._on_scan_finished(file_load_cases)
+    dialog._on_scan_finished(file_load_cases, {})
 
     assert dialog.load_case_list.selected() == ["TH01", "TH02"]
     assert dialog.import_btn.isEnabled() is True

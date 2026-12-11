@@ -35,6 +35,9 @@ logger = logging.getLogger(__name__)
 
 ProgressCallback = Callable[[str, int, int], None]
 
+# Stats keys that name where an importer wrote; read once and required to agree, never summed
+_IDENTIFIER_KEYS = ("result_set_id",)
+
 
 @dataclass(frozen=True)
 class _ScanProbe:
@@ -42,7 +45,7 @@ class _ScanProbe:
 
     files: str  # scan result key listing the workbooks of this kind
     parser: type
-    kind: str  # for the log when the workbook cannot be read as this kind
+    kind: str  # names the kind in a scan error
     elements: Optional[str] = None  # scan result key for the element names, if any
     get_elements: Optional[str] = None  # parser method returning them
 
@@ -61,9 +64,15 @@ SCAN_PROBES = (
 def scan_pushover_folder(folder_path: Path, progress: Optional[ProgressCallback] = None) -> Dict:
     """List the folder's pushover workbooks by kind, with their load cases and elements.
 
-    Each workbook is opened once and every kind's parser reads it. Returns the workbook lists
-    under the `SCAN_PROBES` keys, `load_cases_x`/`load_cases_y` and the element names, all
-    sorted. Raises ValueError when the folder holds no Excel file or no pushover workbook.
+    Each workbook is opened once and every kind's parser reads it. A workbook is of a kind when
+    the parser finds pushover directions on its primary sheet; no sheet, no 'Output Case'
+    column or no X/Y case means it is not, and is not reported. Anything a parser raises while
+    reading a workbook is reported in `scan_errors` ("<file>, sheet '<sheet>' (<kind>):
+    <error>") and that workbook is not listed for that kind.
+
+    Returns the workbook lists under the `SCAN_PROBES` keys, `load_cases_x`/`load_cases_y`, the
+    element names (all sorted) and `scan_errors`. Raises ValueError when the folder holds no
+    Excel file or no pushover workbook (naming the scan errors, if any).
     """
     report = progress or _no_progress
     report("Scanning folder...", 0, 100)
@@ -75,6 +84,7 @@ def scan_pushover_folder(folder_path: Path, progress: Optional[ProgressCallback]
     found: Dict[str, List[Path]] = {probe.files: [] for probe in SCAN_PROBES}
     cases = {"X": set(), "Y": set()}
     elements = {probe.elements: set() for probe in SCAN_PROBES if probe.elements}
+    scan_errors: List[str] = []
 
     for idx, file_path in enumerate(excel_files, start=1):
         report(f"Scanning {file_path.name}...", idx, len(excel_files))
@@ -89,24 +99,38 @@ def scan_pushover_folder(folder_path: Path, progress: Optional[ProgressCallback]
                     parser = probe.parser(file_path, excel_data=workbook)
                     directions = parser.get_available_directions()
                     if not directions:
-                        continue
-                    found[probe.files].append(file_path)
-                    for direction in ("X", "Y"):
-                        if direction in directions:
-                            cases[direction].update(parser.get_output_cases(direction))
-                    if probe.elements:
-                        elements[probe.elements].update(getattr(parser, probe.get_elements)())
-                except Exception:
-                    logger.debug("Not a %s file: %s", probe.kind, file_path.name)
+                        continue  # not a workbook of this kind
+                    file_cases = {
+                        direction: parser.get_output_cases(direction)
+                        for direction in ("X", "Y")
+                        if direction in directions
+                    }
+                    names = getattr(parser, probe.get_elements)() if probe.elements else []
+                except Exception as exc:
+                    error = (
+                        f"{file_path.name}, sheet '{probe.parser.PRIMARY_SHEET}' ({probe.kind}): "
+                        f"{type(exc).__name__}: {exc}"
+                    )
+                    logger.warning("Pushover scan: %s", error, exc_info=True)
+                    scan_errors.append(error)
+                    continue
+                found[probe.files].append(file_path)
+                for direction, direction_cases in file_cases.items():
+                    cases[direction].update(direction_cases)
+                if probe.elements:
+                    elements[probe.elements].update(names)
 
     if not any(found.values()):
-        raise ValueError("No valid pushover results files found in folder")
+        raise ValueError(
+            "\n".join(["No valid pushover results files found in folder"] + scan_errors)
+        )
 
     return {
         **found,
         "load_cases_x": sorted(cases["X"]),
         "load_cases_y": sorted(cases["Y"]),
         **{key: sorted(names) for key, names in elements.items()},
+        "scan_errors": scan_errors,
     }
 
 
@@ -235,6 +259,7 @@ def import_pushover_results(
             _run_importer(stats, "Global results", None, importer)
 
         result_set = ensure_pushover_result_set(session, project_id, result_set_name)
+        _merge_stats(stats, "Global results", None, {"result_set_id": result_set.id})
 
         for step in IMPORT_STEPS:
             if not files[step.files]:
@@ -273,17 +298,35 @@ def _run_importer(stats: Dict, label: str, source: Optional[Path], importer) -> 
     try:
         importer_stats = importer.import_all()
     except Exception as exc:
-        where = f" ({Path(source).name})" if source is not None else ""
-        logger.exception("Pushover import of %s%s failed", label, where)
-        stats.setdefault("errors", []).append(f"{label}{where}: {exc}")
+        logger.exception("Pushover import of %s%s failed", label, _where(source))
+        stats.setdefault("errors", []).append(f"{label}{_where(source)}: {exc}")
         return
+    _merge_stats(stats, label, source, importer_stats)
+
+
+def _merge_stats(stats: Dict, label: str, source: Optional[Path], importer_stats: Dict) -> None:
+    """Sum the record counts, extend the lists, and take identifiers once.
+
+    Every importer of one run writes into the same result set, so one naming another set is a
+    defect, not something to sum or overwrite.
+    """
     for key, value in importer_stats.items():
-        if key not in stats:
-            stats[key] = value
-        elif isinstance(value, int):
-            stats[key] += value
+        if key in _IDENTIFIER_KEYS:
+            current = stats.setdefault(key, value)
+            if current != value:
+                raise ValueError(
+                    f"{label}{_where(source)} imported into result set {value!r}, not {current!r}"
+                )
         elif isinstance(value, list):
-            stats[key].extend(value)
+            stats.setdefault(key, []).extend(value)
+        elif isinstance(value, int) and not isinstance(value, bool):
+            stats[key] = stats.get(key, 0) + value
+        else:
+            raise TypeError(f"{label}{_where(source)}: stat {key!r} is not a count: {value!r}")
+
+
+def _where(source: Optional[Path]) -> str:
+    return f" ({Path(source).name})" if source is not None else ""
 
 
 def _no_progress(message: str, current: int, total: int) -> None:

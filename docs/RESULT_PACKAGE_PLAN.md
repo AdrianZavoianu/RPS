@@ -195,7 +195,7 @@ the RPS re-export against the schema ([OPS pilot fixture](RESULT_PACKAGE.md#ops-
 ### R6 — Documentation
 
 - **Do:** `ARCHITECTURE.md` section "Result package v0" (document shape, rules, legacy behaviour);
-  `PRD.md` requirement with success metric "a producer's document validates against the schema
+  `PRODUCT.md` (then `PRD.md`) requirement with success metric "a producer's document validates against the schema
   file"; `docs/RESULT_PACKAGE.md` for producers (fields, units, conventions, digest rule, sidecar);
   version bump following the repository's convention (`docs/README.md` or the changelog).
 

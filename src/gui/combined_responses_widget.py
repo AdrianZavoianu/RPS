@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from types import MethodType
 from typing import TYPE_CHECKING
 
@@ -249,7 +250,8 @@ class CombinedResponsesWidget(QWidget):
                     pen=pg.mkPen(color=color, width=width, style=style),
                     antialias=True,
                 )
-                all_values.extend(plot_values)
+                # A story without values is a gap in the line, not a bound of the axis
+                all_values.extend(v for v in plot_values if math.isfinite(v))
 
             # Configure axes using PlotBuilder
             builder = PlotBuilder(plot_widget, config)

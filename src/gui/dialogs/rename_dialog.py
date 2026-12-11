@@ -56,7 +56,6 @@ class RenameDialog(QDialog):
             }}
         """)
         self.name_input.selectAll()
-        self.name_input.returnPressed.connect(self._validate_and_accept)
         layout.addWidget(self.name_input)
 
         # Buttons

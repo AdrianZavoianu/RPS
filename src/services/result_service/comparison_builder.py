@@ -258,33 +258,29 @@ def build_all_joints_comparison(
         result_set_repo: Repository for result set names
 
     Returns:
-        List of tuples (result_set_name, df_data, load_cases) where df_data contains all joints
+        List of tuples (result_set_name, df_data, load_cases) where df_data contains all joints.
+        A result set without data for the type is left out.
+
+    Raises:
+        RuntimeError: naming the result set, when reading one fails. The plot has no place for
+            a per-set warning, so a failed set fails the comparison instead of vanishing from it.
     """
     datasets = []
 
-    # Load data for each result set
     for result_set_id in result_set_ids:
         result_set = result_set_repo.get_by_id(result_set_id)
         if not result_set:
             continue
 
-        result_set_name = result_set.name
-
         try:
-            # Get joint dataset for this result set
             dataset = get_dataset_func(result_type, result_set_id)
+        except Exception as exc:
+            raise RuntimeError(f"{result_set.name}: error loading {result_type} - {exc}") from exc
 
-            if not dataset or dataset.data.empty:
-                continue
-
-            # Get the full dataframe (all joints) and load case columns
-            df_data = dataset.data
-            load_cases = dataset.load_case_columns
-
-            datasets.append((result_set_name, df_data, load_cases))
-
-        except Exception:
+        if not dataset or dataset.data.empty:
             continue
+
+        datasets.append((result_set.name, dataset.data, dataset.load_case_columns))
 
     return datasets
 

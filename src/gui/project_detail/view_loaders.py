@@ -20,6 +20,7 @@ from .loaders.comparisons import (
     load_comparison_joint_scatter,
 )
 from .loaders.foundation import (
+    STORY_JOINT_VIEWS,
     load_joint_plot,
     load_joint_table,
     load_story_joint_plot,
@@ -32,6 +33,7 @@ from .loaders.pushover import (
 )
 from .loaders.time_series import load_time_series_global
 from .loaders.combined import load_combined_responses
+from .loaders.summary import load_result_set_summary
 
 __all__ = [
     "load_standard_dataset",
@@ -53,6 +55,7 @@ __all__ = [
     "load_all_pushover_curves",
     "load_time_series_global",
     "load_combined_responses",
+    "load_result_set_summary",
     "SELECTION_VIEWS",
 ]
 
@@ -67,6 +70,7 @@ def _selection_views() -> dict:
         "BeamRotationsTable": ("show_beam_table", load_beam_rotations_table),
         "BraceAxialsTable": ("show_beam_table", load_brace_axials_table),
         "CombinedResponses": ("show_combined_responses", load_combined_responses),
+        "ResultSetSummary": ("show_beam_table", load_result_set_summary),
     }
     joint_views = {
         "SoilPressures": "SoilPressures_Min",
@@ -83,17 +87,16 @@ def _selection_views() -> dict:
             "show_beam_table",
             partial(load_joint_table, result_type=result_type),
         )
-    for name in ("JointDrifts", "JointAccelerations", "JointDisplacements"):
-        for axis in ("X", "Y"):
-            result_type = f"{name}_{axis}"
-            views[f"All{name}{axis}"] = (
-                "show_soil_pressure",
-                partial(load_story_joint_plot, result_type=result_type),
-            )
-            views[f"{name}{axis}Table"] = (
-                "show_beam_table",
-                partial(load_story_joint_table, result_type=result_type),
-            )
+    for result_type in STORY_JOINT_VIEWS:
+        name, axis = result_type.split("_")
+        views[f"All{name}{axis}"] = (
+            "show_soil_pressure",
+            partial(load_story_joint_plot, result_type=result_type),
+        )
+        views[f"{name}{axis}Table"] = (
+            "show_beam_table",
+            partial(load_story_joint_table, result_type=result_type),
+        )
     return views
 
 
