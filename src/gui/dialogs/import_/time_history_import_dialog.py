@@ -16,9 +16,11 @@ from PyQt6.QtWidgets import (
     QComboBox,
     QGroupBox,
     QListWidget,
+    QListWidgetItem,
     QApplication,
 )
 from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtGui import QColor
 
 from gui.dialogs.import_.close_guard import CloseGuard
 from gui.design_tokens import FormStyles
@@ -53,6 +55,7 @@ class TimeHistoryImportDialog(CloseGuard, QDialog):
         self.worker = None
         self.prescan_worker = None
         self._file_load_cases: Dict[str, str] = {}  # file_path -> load_case_name
+        self._file_items: Dict[str, QListWidgetItem] = {}  # file_path -> its row in file_list
         self._load_case_files: Dict[str, List[str]] = {}  # load_case -> [file_paths]
         self._conflict_resolution: Dict[str, str] = {}  # load_case -> chosen_file
 
@@ -253,6 +256,7 @@ class TimeHistoryImportDialog(CloseGuard, QDialog):
     def _preview_files(self):
         """Populate preview list with Excel files and scan for load cases."""
         self.file_list.clear()
+        self._file_items = {}
         self._file_load_cases = {}
         self._load_case_files = {}
         self._clear_load_case_list()
@@ -271,7 +275,9 @@ class TimeHistoryImportDialog(CloseGuard, QDialog):
             return
 
         for file in files:
-            self.file_list.addItem(file.name)
+            item = QListWidgetItem(file.name)
+            self.file_list.addItem(item)
+            self._file_items[str(file)] = item
         self.status_text.append(f"- Found {len(files)} Excel file(s).")
 
         # Start background scan
@@ -304,13 +310,14 @@ class TimeHistoryImportDialog(CloseGuard, QDialog):
             percent = int((current / total) * 100)
             self.progress_bar.setValue(percent)
 
-    def _on_scan_finished(self, file_load_cases: Dict[str, str]):
-        """Handle scan completion."""
+    def _on_scan_finished(self, file_load_cases: Dict[str, str], failed_files: Dict[str, str]):
+        """Handle scan completion; failed files stay listed with their reason."""
         self.prescan_worker = None
         self.progress_label.setText("Ready to import")
         self.progress_bar.setValue(0)
 
         self._file_load_cases = file_load_cases
+        self._show_failed_files(failed_files)
 
         if not file_load_cases:
             self.status_text.append("- No time history load cases found in files.")
@@ -348,6 +355,19 @@ class TimeHistoryImportDialog(CloseGuard, QDialog):
 
         self._set_scan_controls_enabled(True)
         self._update_import_button()
+
+    def _show_failed_files(self, failed_files: Dict[str, str]):
+        """Mark each file whose scan failed in the file list and the log; it is not imported."""
+        if not failed_files:
+            return
+        self.status_text.append(f"- {len(failed_files)} file(s) could not be scanned:")
+        for file_path, reason in sorted(failed_files.items()):
+            name = Path(file_path).name
+            self.status_text.append(f"  {name}: {reason}")
+            item = self._file_items[file_path]
+            item.setText(f"{name} - scan failed: {reason}")
+            item.setToolTip(f"Not imported: {reason}")
+            item.setForeground(QColor(COLORS["danger"]))
 
     def _on_scan_error(self, error_msg: str):
         """Handle scan error."""
@@ -418,6 +438,7 @@ class TimeHistoryImportDialog(CloseGuard, QDialog):
         self.worker = TimeHistoryImportWorker(
             self.session_factory,
             file_paths,
+            self._file_load_cases,
             self.project_id,
             result_set_id,
             selected_load_cases,
@@ -493,10 +514,20 @@ class TimeHistoryImportDialog(CloseGuard, QDialog):
             self.progress_bar.setValue(percent)
         self.status_text.append(message)
 
-    def _on_finished(self, count: int, result_set_id: int):
-        """Handle import completion."""
+    def _on_finished(self, results: list, result_set_id: int):
+        """Handle import completion: the records written and the series that were dropped."""
+        count = sum(result.records for result in results)
         self.progress_bar.setValue(100)
         self.status_text.append(f"\n✅ Import complete! {count} time series records imported.")
+        for result in results:
+            if result.dropped_stories:
+                stories = ", ".join(
+                    f"{story} ({n} series)" for story, n in result.dropped_stories.items()
+                )
+                self.status_text.append(
+                    f"⚠️ {result.load_case_name}: not imported, stories not in the "
+                    f"Story Drifts sheet: {stories}"
+                )
 
         self.import_completed.emit(count)
 

@@ -42,7 +42,7 @@ class _ScanProbe:
 
     files: str  # scan result key listing the workbooks of this kind
     parser: type
-    kind: str  # for the log when the workbook cannot be read as this kind
+    kind: str  # names the kind in a scan error
     elements: Optional[str] = None  # scan result key for the element names, if any
     get_elements: Optional[str] = None  # parser method returning them
 
@@ -61,9 +61,15 @@ SCAN_PROBES = (
 def scan_pushover_folder(folder_path: Path, progress: Optional[ProgressCallback] = None) -> Dict:
     """List the folder's pushover workbooks by kind, with their load cases and elements.
 
-    Each workbook is opened once and every kind's parser reads it. Returns the workbook lists
-    under the `SCAN_PROBES` keys, `load_cases_x`/`load_cases_y` and the element names, all
-    sorted. Raises ValueError when the folder holds no Excel file or no pushover workbook.
+    Each workbook is opened once and every kind's parser reads it. A workbook is of a kind when
+    the parser finds pushover directions on its primary sheet; no sheet, no 'Output Case'
+    column or no X/Y case means it is not, and is not reported. Anything a parser raises while
+    reading a workbook is reported in `scan_errors` ("<file>, sheet '<sheet>' (<kind>):
+    <error>") and that workbook is not listed for that kind.
+
+    Returns the workbook lists under the `SCAN_PROBES` keys, `load_cases_x`/`load_cases_y`, the
+    element names (all sorted) and `scan_errors`. Raises ValueError when the folder holds no
+    Excel file or no pushover workbook (naming the scan errors, if any).
     """
     report = progress or _no_progress
     report("Scanning folder...", 0, 100)
@@ -75,6 +81,7 @@ def scan_pushover_folder(folder_path: Path, progress: Optional[ProgressCallback]
     found: Dict[str, List[Path]] = {probe.files: [] for probe in SCAN_PROBES}
     cases = {"X": set(), "Y": set()}
     elements = {probe.elements: set() for probe in SCAN_PROBES if probe.elements}
+    scan_errors: List[str] = []
 
     for idx, file_path in enumerate(excel_files, start=1):
         report(f"Scanning {file_path.name}...", idx, len(excel_files))
@@ -89,24 +96,38 @@ def scan_pushover_folder(folder_path: Path, progress: Optional[ProgressCallback]
                     parser = probe.parser(file_path, excel_data=workbook)
                     directions = parser.get_available_directions()
                     if not directions:
-                        continue
-                    found[probe.files].append(file_path)
-                    for direction in ("X", "Y"):
-                        if direction in directions:
-                            cases[direction].update(parser.get_output_cases(direction))
-                    if probe.elements:
-                        elements[probe.elements].update(getattr(parser, probe.get_elements)())
-                except Exception:
-                    logger.debug("Not a %s file: %s", probe.kind, file_path.name)
+                        continue  # not a workbook of this kind
+                    file_cases = {
+                        direction: parser.get_output_cases(direction)
+                        for direction in ("X", "Y")
+                        if direction in directions
+                    }
+                    names = getattr(parser, probe.get_elements)() if probe.elements else []
+                except Exception as exc:
+                    error = (
+                        f"{file_path.name}, sheet '{probe.parser.PRIMARY_SHEET}' ({probe.kind}): "
+                        f"{type(exc).__name__}: {exc}"
+                    )
+                    logger.warning("Pushover scan: %s", error, exc_info=True)
+                    scan_errors.append(error)
+                    continue
+                found[probe.files].append(file_path)
+                for direction, direction_cases in file_cases.items():
+                    cases[direction].update(direction_cases)
+                if probe.elements:
+                    elements[probe.elements].update(names)
 
     if not any(found.values()):
-        raise ValueError("No valid pushover results files found in folder")
+        raise ValueError(
+            "\n".join(["No valid pushover results files found in folder"] + scan_errors)
+        )
 
     return {
         **found,
         "load_cases_x": sorted(cases["X"]),
         "load_cases_y": sorted(cases["Y"]),
         **{key: sorted(names) for key, names in elements.items()},
+        "scan_errors": scan_errors,
     }
 
 

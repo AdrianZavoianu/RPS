@@ -99,3 +99,33 @@ def test_load_case_comparison_logs_a_failed_set(caplog):
     assert dataset.warnings == ["MCE: Error loading data - cache unreadable"]
     [record] = caplog.records
     assert record.exc_info and "MCE" in record.getMessage()
+
+
+def _all_joints(fetch):
+    from services.result_service.comparison_builder import build_all_joints_comparison
+
+    return build_all_joints_comparison(
+        "SoilPressures_Min",
+        [1, 2],
+        get_config("SoilPressures_Min"),
+        lambda result_type, rs: fetch(rs),
+        _Repo(),
+    )
+
+
+def test_all_joints_comparison_raises_when_a_set_fails_to_load():
+    with pytest.raises(
+        RuntimeError, match="^MCE: error loading SoilPressures_Min - cache unreadable$"
+    ):
+        _all_joints(_fetch)
+
+
+@pytest.mark.parametrize(
+    "empty",
+    [None, SimpleNamespace(data=pd.DataFrame(), load_case_columns=[])],
+    ids=["none", "empty"],
+)
+def test_all_joints_comparison_leaves_out_a_set_without_data(empty):
+    datasets = _all_joints(lambda rs: empty if rs == 2 else _dataset(rs))
+
+    assert [(name, cases) for name, _, cases in datasets] == [("DES", ["TH01"])]

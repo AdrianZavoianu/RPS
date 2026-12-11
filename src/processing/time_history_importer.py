@@ -6,8 +6,10 @@ Handles importing parsed time series data into the TimeSeriesGlobalCache table.
 from __future__ import annotations
 
 import logging
+from collections import Counter
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, List, Optional, Set
+from typing import Callable, Dict, List, Optional, Set
 
 from sqlalchemy.orm import Session
 
@@ -17,6 +19,16 @@ from database.repositories import StoryRepository
 from .time_history_parser import TimeHistoryParser, TimeSeriesData
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class TimeHistoryImportResult:
+    """What one file's import wrote, and the series it could not place."""
+
+    load_case_name: str
+    records: int
+    # Series per story the Story Drifts sheet does not list; such series are not imported
+    dropped_stories: Dict[str, int] = field(default_factory=dict)
 
 
 class TimeHistoryImporter:
@@ -35,14 +47,15 @@ class TimeHistoryImporter:
         self.progress_callback = progress_callback
 
         self._story_lookup: dict[str, int] = {}
+        self._dropped: Counter[str] = Counter()  # series per unplaced story, per import_file
         self._story_repo = StoryRepository(session)
 
     def import_file(
         self,
         file_path: str | Path,
         selected_load_cases: Optional[Set[str]] = None,
-    ) -> int:
-        """Import a single time history file.
+    ) -> TimeHistoryImportResult:
+        """Import a single time history file and commit it.
 
         Args:
             file_path: Path to the Excel file
@@ -50,7 +63,8 @@ class TimeHistoryImporter:
                                  If None, imports all load cases found.
 
         Returns:
-            Number of time series records imported
+            The records written and the series dropped per story; stories come from the
+            Story Drifts sheet, so a series of any other story (e.g. 'Base') is dropped.
         """
         self._report_progress(0, "Parsing time history file...")
 
@@ -62,8 +76,9 @@ class TimeHistoryImporter:
             self._report_progress(
                 100, f"Skipping load case '{result.load_case_name}' (not selected)"
             )
-            return 0
+            return TimeHistoryImportResult(result.load_case_name, records=0)
 
+        self._dropped.clear()
         self._report_progress(20, f"Creating stories for {result.load_case_name}...")
         self._ensure_stories(result.stories)
 
@@ -98,7 +113,13 @@ class TimeHistoryImporter:
         self._report_progress(
             100, f"Imported {count} time series records for {result.load_case_name}"
         )
-        return count
+        if self._dropped:
+            logger.warning(
+                "%s: series of stories absent from the Story Drifts sheet not imported: %s",
+                result.load_case_name,
+                dict(self._dropped),
+            )
+        return TimeHistoryImportResult(result.load_case_name, count, dict(self._dropped))
 
     def _ensure_stories(self, story_names: List[str]) -> None:
         """Ensure all stories exist in the database and build lookup."""
@@ -142,7 +163,7 @@ class TimeHistoryImporter:
         for series in series_list:
             story_id = self._story_lookup.get(series.story)
             if not story_id:
-                logger.warning(f"Story '{series.story}' not found in lookup, skipping")
+                self._dropped[series.story] += 1
                 continue
 
             # Check if entry already exists
