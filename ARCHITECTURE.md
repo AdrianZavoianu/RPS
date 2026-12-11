@@ -208,8 +208,9 @@ carry the set's ("Pushover", "Global") category, element rows (walls, quads,
 columns, column shears, braces, beams) its ("Pushover", "Elements") category, and
 caches are built from those rows only, so two pushover sets that share case names
 stay apart. Rows imported before this (no category) remain visible until their set
-is re-imported (`result_set_scope` in `services/result_service/rotation_builder.py`; views,
-exports and the report's rotation sections all apply it).
+is re-imported (`result_set_scope` in `database/repositories/element_results.py`; views,
+exports, the element Max/Min datasets (`fetch_records`) and the report's element sections
+all apply it).
 
 New databases include the nullable source identifier through model creation;
 existing project databases receive this additive column when first opened.
@@ -752,6 +753,9 @@ maps each result type to its title, axis label and status noun.
   (`comparison_builders.shared_result_types()`, fed by the browser's
   `available_result_types`). The creation dialog greys the same types out live as the
   result-set selection changes.
+- Story-scoped joint results are compared on one cache type per result set: the X
+  direction for NLTHA sets, `Ux` for pushover joint displacements
+  (`loaders/comparisons.py`); an unknown type is an error.
 - The ratio column is last / first result set with data (e.g. MCE/DES)
   (`services/result_service/comparison_builder.py`).
 - **Two modes** in one window: *Average* (table + one line per result set) and
@@ -805,7 +809,16 @@ children is removed. A set with no availability entry has no data. Pushover sets
   results: soil pressures, vertical displacements, joint reactions (compression and tension,
   signed) and joint drifts, accelerations and displacements per direction
   (`REPORTABLE_JOINT_TYPES`). Joint tables carry Avg/Max/Min in the sign of the load cases,
-  except soil pressures, which the report keeps in magnitudes (marked `TODO` in the loader)
+  except soil pressures, which the report keeps in magnitudes (marked `TODO` in the loader);
+  pushover result sets also get a Pushover Curves section (base shear against displacement)
+- Pushover sections use the app's load-case shorthands (Px1, Py1, ...) with a key under the
+  section title; the loader renames copies of the data once for the preview and the PDF, and
+  a case without a shorthand is an error
+- Tables print the result type's `decimal_places`. Past 20 stories, 11 table load cases or 12
+  plotted lines the page says what it shows ("20 of 34 stories shown (largest values)");
+  the stories kept are those with the largest absolute values, in building order
+- Selected sections without data are named in the preview and confirmed before export or
+  print; a print painter that fails to start is reported as a failure
 
 ---
 

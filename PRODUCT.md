@@ -66,7 +66,7 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 - Import brace axial hinges from brace (`D...`) rows in `Hinge States` as U1
   plastic axial displacements in millimetres, independently of brace axial
   forces, wall shear hinges, and beam rotation hinges.
-- Import pushover curves (first) and pushover results (second) into existing result sets, including foundation joint reactions (FZ compression/tension envelopes).
+- Import pushover curves (first) and pushover results (second) into existing result sets, including foundation joint reactions (FZ compression/tension envelopes). Sheets the scan cannot read are listed in the import dialog before the import.
 - Import time-series NLTHA data and associate with existing result sets.
 - Provide progress updates and structured log events for each import phase.
 - End a folder import with its outcome: completed, completed with N errors, or nothing
@@ -163,7 +163,10 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 - Generate PDF reports with preview and print for NLTHA and pushover result sets: global
   results, element results (including wall shear hinges and brace axial hinges) and joint
   results (soil pressures, vertical displacements, joint reactions in compression and
-  tension, and joint drifts, accelerations and displacements per direction).
+  tension, and joint drifts, accelerations and displacements per direction), plus pushover
+  curves for pushover sets. Pushover load cases print as shorthands with a key; tables use
+  each result type's configured decimals; truncation and sections left out for lack of data
+  are stated, never silent.
 - Context-aware export dialog (NLTHA vs Pushover) with filtered result sets and types.
 - Export every discovered global, element, joint, and curve result type to Excel or
   CSV, combined or per-result-set; CSV curve exports use one file per case.
