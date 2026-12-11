@@ -50,7 +50,9 @@ def _hinge_rows() -> pd.DataFrame:
 
 def test_brace_wall_and_beam_hinge_parsers_are_isolated():
     parser = ExcelParser.__new__(ExcelParser)
-    parser.read_sheet = MagicMock(return_value=_hinge_rows())
+    parser.read_fields = MagicMock(
+        side_effect=lambda sheet, fields, numeric=(): _hinge_rows()[fields]
+    )
 
     brace_df, _, _, braces = parser.get_brace_axial_hinge_states()
     wall_df, _, _, walls = parser.get_wall_shear_hinge_states()
