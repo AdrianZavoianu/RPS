@@ -75,6 +75,7 @@ class ResultsPlotWidget(QWidget):
 
         # Container widget with vertical layout (plot on top, legend below)
         container = QWidget()
+        container.setProperty("plotExportRoot", True)  # image export includes the legend
         layout = QVBoxLayout(container)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)  # Minimal spacing between plot and legend

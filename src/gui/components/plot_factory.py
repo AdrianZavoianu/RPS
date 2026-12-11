@@ -22,6 +22,7 @@ from typing import Literal, Optional
 
 import pyqtgraph as pg
 
+from gui.components.plot_image_export import install_plot_image_menu
 from gui.design_tokens import PALETTE
 
 # Plot color constants derived from design tokens
@@ -90,6 +91,9 @@ def create_plot_widget(
 
     # No title by default - maximizes plot area
     plot_widget.setTitle(None)
+
+    # Right-click "Copy image" / "Save image as..." on every plot
+    install_plot_image_menu(plot_widget)
 
     return plot_widget
 
