@@ -82,6 +82,7 @@ class _Session:
 def stubs(monkeypatch):
     calls = []
     failing = set()
+    extra_stats = {}  # importer name -> keys it adds to its stats
 
     def stub(name):
         class Stub:
@@ -104,7 +105,7 @@ def stubs(monkeypatch):
                     calls.append((name, Path(path).name))
                 if (name, Path(files[0]).name) in failing:
                     raise ValueError("unreadable sheet")
-                return {"rows": 1, "errors": []}
+                return {"rows": 1, "errors": [], **extra_stats.get(name, {})}
 
         return Stub
 
@@ -119,7 +120,7 @@ def stubs(monkeypatch):
         for step in pushover_folder.IMPORT_STEPS
     )
     monkeypatch.setattr(pushover_folder, "IMPORT_STEPS", steps)
-    return calls, failing
+    return calls, failing, extra_stats
 
 
 def _run(files):
@@ -142,18 +143,18 @@ def _run(files):
 
 
 def test_importers_run_in_order(stubs):
-    calls, _ = stubs
+    calls, _, _ = stubs
 
     outcome, progress, log = _run(FILES)
 
     assert calls == EXPECTED_CALLS
     assert progress == EXPECTED_PROGRESS
-    assert outcome == {"stats": {"rows": 12, "errors": []}}
+    assert outcome == {"stats": {"rows": 12, "errors": [], "result_set_id": RESULT_SET_ID}}
     assert log[-2:] == ["commit", "close"]
 
 
 def test_a_failed_importer_is_reported_and_the_rest_still_run(stubs):
-    calls, failing = stubs
+    calls, failing, _ = stubs
     failing.add(("PushoverColumnImporter", "cols_a.xlsx"))
 
     outcome, _, _ = _run(FILES)
@@ -164,7 +165,7 @@ def test_a_failed_importer_is_reported_and_the_rest_still_run(stubs):
 
 
 def test_families_without_files_are_skipped(stubs):
-    calls, _ = stubs
+    calls, _, _ = stubs
     files = {key: [] for key in FILES}
     files["soil_pressure_files"] = [Path("soil.xlsx")]
 
@@ -172,4 +173,28 @@ def test_families_without_files_are_skipped(stubs):
 
     assert calls == [("PushoverSoilPressureImporter", "soil.xlsx")]
     assert progress == ["Importing soil pressures...", "Soil Pressures: step"]
-    assert outcome == {"stats": {"rows": 1, "errors": []}}
+    assert outcome == {"stats": {"rows": 1, "errors": [], "result_set_id": RESULT_SET_ID}}
+
+
+def test_the_result_set_id_is_reported_once_not_summed(stubs):
+    """Column and beam importers both report the set's id; the outcome names that set."""
+    _, _, extra_stats = stubs
+    for name in ("PushoverColumnImporter", "PushoverBeamImporter"):
+        extra_stats[name] = {"result_set_id": RESULT_SET_ID}
+
+    outcome, _, _ = _run(FILES)
+
+    assert outcome["stats"]["result_set_id"] == RESULT_SET_ID
+    assert outcome["stats"]["rows"] == 12
+
+
+def test_an_importer_naming_another_result_set_fails_the_import(stubs):
+    _, _, extra_stats = stubs
+    extra_stats["PushoverBeamImporter"] = {"result_set_id": RESULT_SET_ID + 1}
+
+    outcome, _, log = _run(FILES)
+
+    assert outcome["error"] == (
+        f"Beams (beams.xlsx) imported into result set {RESULT_SET_ID + 1}, not {RESULT_SET_ID}"
+    )
+    assert "commit" not in log

@@ -92,6 +92,7 @@ def _scan(load_cases_x, load_cases_y, tmp_path):
         "wall_files": [],
         "load_cases_x": load_cases_x,
         "load_cases_y": load_cases_y,
+        "scan_errors": [],
     }
 
 

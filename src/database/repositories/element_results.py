@@ -3,8 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, Optional, Tuple, Type
 
-from sqlalchemy import or_
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from database.models import (
     BeamRotation,
@@ -20,6 +21,26 @@ from database.models import (
     WallShear,
     WallShearHinge,
 )
+
+
+def result_set_scope(model, result_set_id: int, legacy=None) -> ColumnElement[bool]:
+    """Rows of `model` in this result set; unscoped rows only while the set has none.
+
+    Pushover rows imported before they carried a category have none; they stay visible until
+    their result set is re-imported (owner decision, plan R9). `legacy` further narrows which
+    unscoped rows qualify. The query must outer-join ResultCategory on the row's category.
+    """
+    scoped_records = (
+        select(model.id)
+        .join(ResultCategory, model.result_category_id == ResultCategory.id)
+        .where(ResultCategory.result_set_id == result_set_id)
+        .correlate(None)
+        .exists()
+    )
+    unscoped = and_(model.result_category_id.is_(None), ~scoped_records)
+    if legacy is not None:
+        unscoped = and_(unscoped, legacy)
+    return or_(ResultCategory.result_set_id == result_set_id, unscoped)
 
 
 @dataclass(frozen=True)
@@ -128,11 +149,6 @@ class ElementResultQueryRepository:
         )
 
         if result_set_id is not None:
-            query = query.filter(
-                or_(
-                    ResultCategory.result_set_id == result_set_id,
-                    ResultCategory.result_set_id.is_(None),
-                )
-            )
+            query = query.filter(result_set_scope(model_info.model, result_set_id))
         records = query.all()
         return records, model_info

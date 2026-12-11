@@ -35,6 +35,9 @@ logger = logging.getLogger(__name__)
 
 ProgressCallback = Callable[[str, int, int], None]
 
+# Stats keys that name where an importer wrote; read once and required to agree, never summed
+_IDENTIFIER_KEYS = ("result_set_id",)
+
 
 @dataclass(frozen=True)
 class _ScanProbe:
@@ -256,6 +259,7 @@ def import_pushover_results(
             _run_importer(stats, "Global results", None, importer)
 
         result_set = ensure_pushover_result_set(session, project_id, result_set_name)
+        _merge_stats(stats, "Global results", None, {"result_set_id": result_set.id})
 
         for step in IMPORT_STEPS:
             if not files[step.files]:
@@ -294,17 +298,35 @@ def _run_importer(stats: Dict, label: str, source: Optional[Path], importer) -> 
     try:
         importer_stats = importer.import_all()
     except Exception as exc:
-        where = f" ({Path(source).name})" if source is not None else ""
-        logger.exception("Pushover import of %s%s failed", label, where)
-        stats.setdefault("errors", []).append(f"{label}{where}: {exc}")
+        logger.exception("Pushover import of %s%s failed", label, _where(source))
+        stats.setdefault("errors", []).append(f"{label}{_where(source)}: {exc}")
         return
+    _merge_stats(stats, label, source, importer_stats)
+
+
+def _merge_stats(stats: Dict, label: str, source: Optional[Path], importer_stats: Dict) -> None:
+    """Sum the record counts, extend the lists, and take identifiers once.
+
+    Every importer of one run writes into the same result set, so one naming another set is a
+    defect, not something to sum or overwrite.
+    """
     for key, value in importer_stats.items():
-        if key not in stats:
-            stats[key] = value
-        elif isinstance(value, int):
-            stats[key] += value
+        if key in _IDENTIFIER_KEYS:
+            current = stats.setdefault(key, value)
+            if current != value:
+                raise ValueError(
+                    f"{label}{_where(source)} imported into result set {value!r}, not {current!r}"
+                )
         elif isinstance(value, list):
-            stats[key].extend(value)
+            stats.setdefault(key, []).extend(value)
+        elif isinstance(value, int) and not isinstance(value, bool):
+            stats[key] = stats.get(key, 0) + value
+        else:
+            raise TypeError(f"{label}{_where(source)}: stat {key!r} is not a count: {value!r}")
+
+
+def _where(source: Optional[Path]) -> str:
+    return f" ({Path(source).name})" if source is not None else ""
 
 
 def _no_progress(message: str, current: int, total: int) -> None:
