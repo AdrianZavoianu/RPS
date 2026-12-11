@@ -12,9 +12,12 @@ from PyQt6.QtWidgets import (
     QHeaderView,
     QTableWidget,
     QTableWidgetItem,
+    QStyle,
     QStyledItemDelegate,
     QStyleOptionViewItem,
 )
+
+from gui.components.table_clipboard import TableClipboard
 
 
 class NumericTableWidgetItem(QTableWidgetItem):
@@ -96,6 +99,12 @@ class PerimeterBorderDelegate(QStyledItemDelegate):
         super().__init__(parent)
         self._border_color = QColor("#1e2329")
 
+    def initStyleOption(self, option: QStyleOptionViewItem, index: QModelIndex) -> None:
+        super().initStyleOption(option, index)
+        # The tables take click focus only for Ctrl+C: no focus rectangle and no
+        # ::item:focus styling on the current cell.
+        option.state &= ~QStyle.StateFlag.State_HasFocus
+
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: QModelIndex):
         # Get the item's background color if set
         table = self.parent()
@@ -158,6 +167,8 @@ class ClickableTableWidget(QTableWidget):
         header = self.horizontalHeader()
         header.setSectionsClickable(True)
         header.sectionClicked.connect(self._on_header_section_clicked)
+
+        self.clipboard = TableClipboard(self)
 
     def _on_header_section_clicked(self, logical_index: int) -> None:
         """Handle header click to sort table columns."""

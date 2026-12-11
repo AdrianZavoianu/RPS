@@ -107,7 +107,8 @@ class ResultsTableWidget(QWidget):
         )  # Disable Qt selection - use manual tracking
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSortingEnabled(False)  # Disable automatic sorting - we'll handle manually
-        self.table.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Prevent focus styling
+        # Click focus so Ctrl+C copies the table; the delegate draws no focus rectangle
+        self.table.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
 
         # Override palette to prevent Qt from changing text colors on selection
         from PyQt6.QtGui import QPalette, QColor

@@ -343,7 +343,8 @@ class MaxMinDriftsWidget(QWidget):
             QAbstractItemView.SelectionMode.NoSelection
         )  # Disable Qt selection - use manual tracking
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        table.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Prevent focus styling
+        # Click focus so Ctrl+C copies the table; the delegate draws no focus rectangle
+        table.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
 
         # Override palette to prevent Qt from changing text colors on selection
         from PyQt6.QtGui import QPalette, QColor
