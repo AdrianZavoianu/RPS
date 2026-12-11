@@ -8,6 +8,9 @@ and rendered as empty sections.
 from __future__ import annotations
 
 import pytest
+from PyQt6.QtCore import Qt
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QDialog
 
 from gui.dialogs.comparison.comparison_set_dialog import ComparisonSetDialog
 
@@ -41,6 +44,10 @@ class _StubDataService:
             element_types=self._collect(self._element, result_set_ids),
             joint_types=self._collect(self._joint, result_set_ids),
         )
+
+    @staticmethod
+    def check_comparison_set_duplicate(project_id, name):
+        return False
 
 
 @pytest.fixture
@@ -117,6 +124,21 @@ def test_reselecting_the_second_set_drops_them_again(dialog):
 
     assert _disabled(dialog) == ["BraceAxials", "SoilPressures"]
     assert sorted(dialog.selected_result_types) == ["Drifts", "Forces", "WallShears"]
+
+
+def test_enter_in_the_name_field_creates_instead_of_cancelling(dialog, qt_app, dispose_after):
+    """Enter after typing the name runs the primary action, not Cancel."""
+    dispose_after(dialog)
+    dialog.show()
+    qt_app.processEvents()
+    dialog.name_input.setFocus()
+    QTest.keyClicks(dialog.name_input, "COM1")
+
+    QTest.keyClick(dialog.name_input, Qt.Key.Key_Return)
+    qt_app.processEvents()
+
+    assert dialog.result() == QDialog.DialogCode.Accepted
+    assert dialog.get_comparison_data()["name"] == "COM1"
 
 
 def test_reactions_wall_and_brace_hinges_are_selectable(qt_app, monkeypatch):

@@ -77,8 +77,11 @@ def main():
     # Launch maximized by default for a full-screen project view
     window.showMaximized()
 
-    # Start event loop
-    sys.exit(app.exec())
+    # Start event loop. The window is released before the interpreter exits: a shown
+    # top-level widget left to interpreter teardown can crash on exit.
+    exit_code = app.exec()
+    del window
+    sys.exit(exit_code)
 
 
 if __name__ == "__main__":
