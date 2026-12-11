@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
     QLabel,
     QComboBox,
     QApplication,
+    QMessageBox,
     QProgressBar,
 )
 from PyQt6.QtCore import Qt, QTimer
@@ -64,6 +65,7 @@ class ReportView(QWidget):
         self.section_loader = ReportSectionLoader(
             self.result_service,
             self.reporting_service,
+            runtime.data_service,
             self.project_id,
             self.analysis_context,
         )
@@ -288,6 +290,13 @@ class ReportView(QWidget):
         self._loading_container.hide()
         layout.addWidget(self._loading_container)
 
+        # Selected sections the report leaves out for lack of data
+        self._skipped_label = QLabel()
+        self._skipped_label.setWordWrap(True)
+        self._skipped_label.setStyleSheet(f"color: {COLORS['warning']}; font-size: 12px;")
+        self._skipped_label.hide()
+        layout.addWidget(self._skipped_label)
+
         # Preview widget
         from .report_preview_widget import ReportPreviewWidget
 
@@ -365,6 +374,7 @@ class ReportView(QWidget):
 
         if not sections:
             self.preview_widget.set_sections([])
+            self._show_skipped([])
             return
 
         # Check if any sections need fetching (not cached)
@@ -378,13 +388,36 @@ class ReportView(QWidget):
 
         try:
             # Fetch datasets for each section (with caching)
-            self.section_loader.load_sections(sections)
-            self.preview_widget.set_sections(sections)
+            with_data, skipped = self._load(sections)
+        except Exception as exc:
+            # Raised in a timer slot, it would abort the application
+            logger.exception("Report preview failed")
+            self.preview_widget.set_sections([])
+            self._show_skipped([])
+            QMessageBox.critical(self, "Report Preview Failed", str(exc))
+            return
         finally:
             # Hide loading indicator
             if needs_fetch:
                 self._loading_container.hide()
                 QApplication.restoreOverrideCursor()
+
+        # The preview shows what the PDF prints
+        self.preview_widget.set_sections(with_data, empty_text="The selected sections have no data")
+        self._show_skipped(skipped)
+
+    def _load(self, sections: list[ReportSection]) -> tuple[list, list]:
+        """Load the sections and split them into those with data and those without."""
+        loaded = self.section_loader.load_sections(sections)
+        with_data = [section for section in loaded if self.section_loader.has_data(section)]
+        skipped = [section for section in loaded if not self.section_loader.has_data(section)]
+        return with_data, skipped
+
+    def _show_skipped(self, skipped: list[ReportSection]) -> None:
+        if skipped:
+            titles = "; ".join(section.title for section in skipped)
+            self._skipped_label.setText(f"Left out of the report, no data: {titles}")
+        self._skipped_label.setVisible(bool(skipped))
 
     def _on_select_all(self) -> None:
         """Select all items in the checkbox tree."""
@@ -398,28 +431,23 @@ class ReportView(QWidget):
         """Open print dialog."""
         from .pdf_generator import PDFGenerator
 
-        sections = self._get_sections_with_data()
-        if not sections:
-            from PyQt6.QtWidgets import QMessageBox
-
-            QMessageBox.warning(
-                self, "No Sections Selected", "Please select at least one section to print."
-            )
+        sections = self._sections_for_output("print")
+        if sections is None:
             return
 
-        generator = PDFGenerator(self.project_name)
-        generator.show_print_dialog(sections, self)
+        try:
+            PDFGenerator(self.project_name).show_print_dialog(sections, self)
+        except Exception as e:
+            logger.exception("Report printing failed")
+            QMessageBox.critical(self, "Print Failed", f"Failed to print the report:\n{e}")
 
     def _on_export_clicked(self) -> None:
         """Export to PDF file."""
-        from PyQt6.QtWidgets import QFileDialog, QMessageBox
+        from PyQt6.QtWidgets import QFileDialog
         from datetime import datetime
 
-        sections = self._get_sections_with_data()
-        if not sections:
-            QMessageBox.warning(
-                self, "No Sections Selected", "Please select at least one section to export."
-            )
+        sections = self._sections_for_output("export")
+        if sections is None:
             return
 
         # Generate default filename
@@ -443,17 +471,47 @@ class ReportView(QWidget):
                 self, "Export Complete", f"Report exported successfully to:\n{file_path}"
             )
         except Exception as e:
+            logger.exception("Report export failed")
             QMessageBox.critical(self, "Export Failed", f"Failed to export report:\n{str(e)}")
 
-    def _get_sections_with_data(self) -> list[ReportSection]:
-        """Get selected sections with their datasets loaded."""
-        if self._selected_result_set_id is None:
-            return []
+    def _sections_for_output(self, action: str) -> Optional[list[ReportSection]]:
+        """The selected sections with data, once the user knows which ones are left out.
 
-        sections = self.checkbox_tree.get_selected_sections(
-            self._selected_result_set_id, self.analysis_context
-        )
-        return self.section_loader.get_sections_with_data(sections)
+        None when there is nothing to print or export, or the user stops.
+        """
+        sections = []
+        if self._selected_result_set_id is not None:
+            sections = self.checkbox_tree.get_selected_sections(
+                self._selected_result_set_id, self.analysis_context
+            )
+        if not sections:
+            QMessageBox.warning(
+                self, "No Sections Selected", f"Please select at least one section to {action}."
+            )
+            return None
+
+        try:
+            with_data, skipped = self._load(sections)
+        except Exception as exc:
+            logger.exception("Report sections failed to load")
+            QMessageBox.critical(self, "Report Failed", f"Failed to {action} the report:\n{exc}")
+            return None
+        titles = "\n".join(f"- {section.title}" for section in skipped)
+        if not with_data:
+            QMessageBox.warning(
+                self, "No Data", f"The selected sections have no data to {action}:\n{titles}"
+            )
+            return None
+        if skipped:
+            answer = QMessageBox.question(
+                self,
+                "Sections Without Data",
+                f"These sections have no data and are left out of the report:\n{titles}\n\n"
+                f"{action.capitalize()} the other {len(with_data)} section(s)?",
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return None
+        return with_data
 
     def set_result_set(self, result_set_id: int) -> None:
         """Set the active result set programmatically."""

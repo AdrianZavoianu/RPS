@@ -101,6 +101,7 @@ def test_report_mixed_states_and_export_metadata(qt_app, widgets, monkeypatch):
     widgets.append(tree)
     monkeypatch.setattr(tree, "_get_available_types", lambda *args: {"Drifts": {"X", "Y"}})
     monkeypatch.setattr(tree, "_get_available_element_types", lambda *args: ["BeamRotations"])
+    monkeypatch.setattr(tree, "_get_available_curve_directions", lambda *args: [])
     monkeypatch.setattr(
         tree,
         "_get_available_joint_types",

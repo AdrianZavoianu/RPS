@@ -34,7 +34,10 @@ def pdf_text(qt_app, tmp_path):
         PDFGenerator("Tower").generate(sections, str(path))
         document = QPdfDocument(None)
         document.load(str(path))
-        return [document.getAllText(page).text() for page in range(document.pageCount())]
+        try:
+            return [document.getAllText(page).text() for page in range(document.pageCount())]
+        finally:
+            document.close()
 
     return render
 
@@ -82,7 +85,9 @@ def _loaded_joint_section(result_type: str, title: str, entries: list):
     repo = SimpleNamespace(get_all_for_type=lambda **kwargs: entries)
     stories = SimpleNamespace(stories=[SimpleNamespace(name="L02"), SimpleNamespace(name="L01")])
     provider = JointDatasetProvider(1, repo, story_provider=stories)
-    loader = ReportSectionLoader(SimpleNamespace(get_joint_dataset=provider.get), None, 1, "NLTHA")
+    loader = ReportSectionLoader(
+        SimpleNamespace(get_joint_dataset=provider.get), None, None, 1, "NLTHA"
+    )
     section = ReportSection(
         title=title, result_type=result_type, direction="", result_set_id=1, category="Joint"
     )
@@ -114,7 +119,8 @@ def test_generic_element_section_prints_its_table_and_plot(pdf_text):
 
     body = _body(page, "Column Shears")
     assert "Column Shear [kN]" in body
-    assert "1234.56" in body
+    # Column shears are configured with 0 decimals
+    assert "L2 C7 V2 1235 1100 1167 1235 1100" in body
 
 
 def test_hinge_section_prints_one_row_per_hinge(pdf_text):
@@ -183,7 +189,8 @@ def test_joint_reaction_section_prints_signed_reactions(pdf_text):
 
     body = _body(page, "Joint Reactions - Tension (Min FZ) [kN]")
     assert "Shell Unique TH01 TH02 Avg Max Min" in body
-    assert "Base-1 629 116.00 -128.00 -6.00 116.00 -128.00" in body
+    # Joint reactions are configured with 0 decimals; before, every table printed 2
+    assert "Base-1 629 116 -128 -6 116 -128" in body
     assert "Load Case" in body
 
 
@@ -198,9 +205,65 @@ def test_story_joint_section_prints_a_story_table_and_scatter(pdf_text):
 
     body = _body(page, "Joint Drifts [%] - X Direction")
     assert "Story Joint Unique TH01 TH02 Avg Max Min" in body
-    assert "L02 1 1 1.25 -0.60 0.33 1.25 -0.60" in body
+    assert "L02 1 1 1.250 -0.600 0.325 1.250 -0.600" in body  # joint drifts: 3 decimals
     assert "Joint Drift X [%]" in body  # the plot's value axis
     assert "Load Case" not in body  # a story scatter, not the load-case scatter
+
+
+def test_pushover_sections_print_shorthand_headers_and_their_key(pdf_text):
+    """Before, every pushover header printed as "Push"; now Px1.. with a key under the title."""
+    from config.result_config import get_config
+    from gui.reporting.report_models import ReportSection
+    from gui.reporting.report_section_loader import ReportSectionLoader
+    from services.result_service.models import ResultDataset, ResultDatasetMeta
+
+    names = ["Push Modal X", "Push Uniform X"]
+    dataset = ResultDataset(
+        meta=ResultDatasetMeta("Drifts", "X", 3, "Story Drifts"),
+        data=pd.DataFrame(
+            {
+                "Story": ["GFL", "L01"],
+                names[0]: [0.08, 0.73],
+                names[1]: [0.08, 0.93],
+                "Max": [0.08, 0.93],
+            }
+        ),
+        config=get_config("Drifts_X"),
+        load_case_columns=names,
+        summary_columns=["Max"],
+    )
+    loader = ReportSectionLoader(
+        SimpleNamespace(get_standard_dataset=lambda *args, **kwargs: dataset),
+        None,
+        SimpleNamespace(
+            get_global_load_cases=lambda *args: ["Push Modal X_UX", "Push Uniform X_UX"]
+        ),
+        1,
+        "Pushover",
+    )
+    title = "Story Drifts [%] - X Direction"
+    section = ReportSection(title, "Drifts", "X", 3, "Global", analysis_context="Pushover")
+
+    (page,) = pdf_text(loader.get_sections_with_data([section]))
+
+    body = _body(page, title)
+    assert "Px1 = Push Modal X" in body and "Px2 = Push Uniform X" in body
+    assert "Story Px1 Px2 Max" in body
+    assert "L01 0.73 0.93 0.93" in body
+    assert "Push M" not in body.replace("Push Modal", "")
+
+
+def test_soil_pressure_section_prints_its_configured_decimals(pdf_text):
+    entries = [
+        _joint_entry("F104", "33", {"TH01": -187.25, "TH02": -232.5}),
+        _joint_entry("F105", "812", {"TH01": -89.0, "TH02": -97.0}),
+    ]
+    section = _loaded_joint_section("SoilPressures_Min", "Soil Pressures", entries)
+
+    (page,) = pdf_text([section])
+
+    # Soil pressures are configured with 1 decimal; before, the PDF printed none
+    assert "F104 33 187.2 232.5 209.9 232.5 187.2" in _body(page, "Soil Pressures")
 
 
 def _rotation_section(result_type: str, name_column: str, tag_column: str):
@@ -294,6 +357,7 @@ def test_report_tree_groups_story_joint_types_by_direction(qt_app, monkeypatch):
     tree = ReportCheckboxTree()
     monkeypatch.setattr(tree, "_get_available_types", lambda *args: {})
     monkeypatch.setattr(tree, "_get_available_element_types", lambda *args: [])
+    monkeypatch.setattr(tree, "_get_available_curve_directions", lambda *args: [])
     monkeypatch.setattr(
         tree,
         "_get_available_joint_types",

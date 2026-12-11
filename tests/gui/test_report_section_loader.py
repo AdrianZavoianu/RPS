@@ -50,6 +50,18 @@ JOINT_DRIFTS_X = [
     _CacheEntry("L02 - 3", "3", {"TH01": 1.10, "TH02": 0.90}),
 ]
 
+# A pushover result set's global load-case keys, as 59-boulcott stores them; its joint and
+# element results name the same cases with underscores (Push_Mod_X-_Ec+ for Push-Mod-X--Ec+)
+PUSHOVER_GLOBAL_KEYS = ["Push-Mod-X+-Ec+_UX", "Push-Mod-X--Ec+_UX", "Push-Mod-Y+-Ec+_UY"]
+PUSHOVER_VERTICAL_DISPLACEMENTS = [
+    _CacheEntry("810", "1000", {"Push_Mod_X+_Ec+": -35.0, "Push_Mod_X-_Ec+": -38.0}),
+    _CacheEntry("811", "1001", {"Push_Mod_X+_Ec+": -12.0, "Push_Mod_X-_Ec+": -10.0}),
+]
+
+
+def _global_load_cases(keys):
+    return SimpleNamespace(get_global_load_cases=lambda project_id, result_set_id: list(keys))
+
 
 def _loader(analysis_context: str = "NLTHA", **entries_by_type):
     from gui.reporting.report_section_loader import ReportSectionLoader
@@ -57,7 +69,9 @@ def _loader(analysis_context: str = "NLTHA", **entries_by_type):
     stories = SimpleNamespace(stories=[SimpleNamespace(name="L02"), SimpleNamespace(name="L01")])
     provider = JointDatasetProvider(1, _JointCacheRepo(entries_by_type), story_provider=stories)
     service = SimpleNamespace(get_joint_dataset=provider.get)
-    return ReportSectionLoader(service, None, 1, analysis_context)
+    return ReportSectionLoader(
+        service, None, _global_load_cases(PUSHOVER_GLOBAL_KEYS), 1, analysis_context
+    )
 
 
 def _joint_data(loader, result_type: str):
@@ -111,15 +125,15 @@ def test_joint_table_ranks_joints_by_magnitude(qt_app):
 
 def test_pushover_joint_table_has_no_average(qt_app):
     data = _joint_data(
-        _loader("Pushover", VerticalDisplacements_Min=VERTICAL_DISPLACEMENTS),
+        _loader("Pushover", VerticalDisplacements_Min=PUSHOVER_VERTICAL_DISPLACEMENTS),
         "VerticalDisplacements_Min",
     )
 
     assert list(data["top_10"].columns) == [
         "Shell Object",
         "Unique Name",
-        "TH01",
-        "TH02",
+        "Px1",
+        "Px2",
         "Max",
         "Min",
     ]
@@ -173,7 +187,7 @@ def test_global_section_fetches_the_dataset_of_its_analysis(qt_app, context, is_
         return dataset
 
     service = SimpleNamespace(get_standard_dataset=get_standard_dataset)
-    loader = ReportSectionLoader(service, None, 1, context)
+    loader = ReportSectionLoader(service, None, _global_load_cases([]), 1, context)
     section = ReportSection(
         title="Story Drifts", result_type="Drifts", direction="X", result_set_id=7
     )
@@ -238,3 +252,132 @@ def test_story_joint_data_are_shaped_as_a_story_scatter(qt_app):
         ("L02", 0, 1.25),
     ]
     assert data["plot_data_min"] == []
+
+
+def _pushover_global_dataset():
+    import pandas as pd
+
+    from config.result_config import get_config
+    from services.result_service.models import ResultDataset, ResultDatasetMeta
+
+    data = pd.DataFrame(
+        {
+            "Story": ["GFL", "L01"],
+            "Push-Mod-X+-Ec+": [0.08, 0.73],
+            "Push-Mod-X--Ec+": [0.07, 0.93],
+            "Max": [0.08, 0.93],
+        }
+    )
+    return ResultDataset(
+        meta=ResultDatasetMeta("Drifts", "X", 7, "Story Drifts"),
+        data=data,
+        config=get_config("Drifts_X"),
+        load_case_columns=["Push-Mod-X+-Ec+", "Push-Mod-X--Ec+"],
+        summary_columns=["Max"],
+    )
+
+
+def _pushover_element_data():
+    import pandas as pd
+
+    top_10 = pd.DataFrame(
+        {
+            "Story": ["L01"],
+            "Column": ["C1"],
+            "Dir": ["R3"],
+            "Push_Mod_X+_Ec+": [0.4],
+            "Push_Mod_X-_Ec+": [-0.6],
+            "Max": [0.4],
+            "Min": [-0.6],
+        }
+    )
+    return {
+        "all_data": top_10.copy(),
+        "top_10": top_10,
+        "load_cases": ["Push_Mod_X+_Ec+", "Push_Mod_X-_Ec+"],
+        "stories": ["L01"],
+        "plot_data_max": [("L01", 1, 0.4)],
+        "plot_data_min": [("L01", 1, -0.6)],
+    }
+
+
+def test_pushover_sections_print_the_views_shorthands_with_a_key(qt_app):
+    """Every pushover section names its load cases Px1, Py1, ... as the app's views do.
+
+    The full names differ in separators between the global results and the element and
+    joint results of one result set; each section's key keeps its own full names.
+    """
+    from gui.reporting.report_models import ReportSection
+    from gui.reporting.report_section_loader import ReportSectionLoader
+
+    original = _pushover_global_dataset()
+    element_data = _pushover_element_data()
+    stories = SimpleNamespace(stories=[SimpleNamespace(name="L01")])
+    joints = JointDatasetProvider(
+        1,
+        _JointCacheRepo({"VerticalDisplacements_Min": PUSHOVER_VERTICAL_DISPLACEMENTS}),
+        story_provider=stories,
+    )
+    result_service = SimpleNamespace(
+        get_standard_dataset=lambda *args, **kwargs: original, get_joint_dataset=joints.get
+    )
+    reporting_service = SimpleNamespace(
+        get_column_rotation_data=lambda *args: element_data,
+    )
+    loader = ReportSectionLoader(
+        result_service, reporting_service, _global_load_cases(PUSHOVER_GLOBAL_KEYS), 1, "Pushover"
+    )
+    sections = [
+        ReportSection("Drifts", "Drifts", "X", 7, "Global", analysis_context="Pushover"),
+        ReportSection("Columns", "ColumnRotations", "", 7, "Element", analysis_context="Pushover"),
+        ReportSection(
+            "Vertical", "VerticalDisplacements_Min", "", 7, "Joint", analysis_context="Pushover"
+        ),
+    ]
+
+    drifts, columns, vertical = loader.get_sections_with_data(sections)
+
+    assert list(drifts.dataset.data.columns) == ["Story", "Px1", "Px2", "Max"]
+    assert drifts.dataset.load_case_columns == ["Px1", "Px2"]
+    assert drifts.dataset.data["Px2"].tolist() == [0.07, 0.93]
+    assert drifts.load_case_key == {"Px1": "Push-Mod-X+-Ec+", "Px2": "Push-Mod-X--Ec+"}
+    # The result service's cached dataset, which the app's views share, keeps its names
+    assert list(original.data.columns) == ["Story", "Push-Mod-X+-Ec+", "Push-Mod-X--Ec+", "Max"]
+
+    assert columns.element_data["load_cases"] == ["Px1", "Px2"]
+    assert list(columns.element_data["top_10"].columns)[3:5] == ["Px1", "Px2"]
+    assert list(columns.element_data["all_data"].columns)[3:5] == ["Px1", "Px2"]
+    assert columns.load_case_key == {"Px1": "Push_Mod_X+_Ec+", "Px2": "Push_Mod_X-_Ec+"}
+    assert "Push_Mod_X+_Ec+" in element_data["top_10"].columns
+
+    assert vertical.joint_data["load_cases"] == ["Px1", "Px2"]
+    assert vertical.load_case_key == columns.load_case_key
+
+    # Cached sections come back with the same names and key
+    (again,) = loader.load_sections([ReportSection("Drifts", "Drifts", "X", 7, "Global")])
+    assert again.dataset.load_case_columns == ["Px1", "Px2"]
+    assert again.load_case_key == drifts.load_case_key
+
+
+def test_nltha_sections_keep_their_load_case_names(qt_app):
+    from gui.reporting.report_models import ReportSection
+
+    loader = _loader(VerticalDisplacements_Min=VERTICAL_DISPLACEMENTS)
+    section = ReportSection("Vertical", "VerticalDisplacements_Min", "", 7, "Joint")
+
+    (loaded,) = loader.get_sections_with_data([section])
+
+    assert loaded.joint_data["load_cases"] == ["TH01", "TH02"]
+    assert loaded.load_case_key == {}
+
+
+def test_pushover_load_case_without_a_shorthand_is_an_error(qt_app):
+    """A header the reader cannot decode is not printed: the report stops and names the case."""
+    from gui.reporting.report_models import ReportSection
+
+    entries = [_CacheEntry("810", "1000", {"Push_Other_Z": -35.0, "Push_Mod_X+_Ec+": -3.0})]
+    loader = _loader("Pushover", VerticalDisplacements_Min=entries)
+    section = ReportSection("Vertical", "VerticalDisplacements_Min", "", 7, "Joint")
+
+    with pytest.raises(ValueError, match="Push_Other_Z"):
+        loader.load_sections([section])

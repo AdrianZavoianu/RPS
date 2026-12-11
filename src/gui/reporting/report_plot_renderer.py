@@ -7,7 +7,7 @@ import pandas as pd
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPainter, QColor, QFont, QPen
 
-from .constants import PRINT_COLORS, PLOT_COLORS, AVERAGE_COLOR, ROTATION_KINDS
+from .constants import PRINT_COLORS, PLOT_COLORS, AVERAGE_COLOR, MAX_PLOT_LINES, ROTATION_KINDS
 from .paint_primitives import nice_ticks, nice_ticks_range
 
 
@@ -110,7 +110,7 @@ class ReportPlotRenderer:
                 painter.drawLine(px, plot_y, px, plot_y + plot_h)
 
         # Lines
-        drawn_cols = load_cols[:12]
+        drawn_cols = load_cols[:MAX_PLOT_LINES]
         for idx, col in enumerate(drawn_cols):
             vals = numeric_df[col].fillna(0).tolist()
             color = QColor(PLOT_COLORS[idx % len(PLOT_COLORS)])
@@ -207,6 +207,18 @@ class ReportPlotRenderer:
         painter.drawText(
             plot_x, plot_y + plot_h + 11, plot_w, 14, Qt.AlignmentFlag.AlignCenter, x_label
         )
+
+        if len(load_cols) > len(drawn_cols):
+            painter.setPen(QColor(PRINT_COLORS["text_muted"]))
+            painter.setFont(QFont("Segoe UI", 5))
+            painter.drawText(  # in the top margin, clear of the lines
+                plot_x,
+                y,
+                plot_w,
+                top_m,
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                f"{len(drawn_cols)} of {len(load_cols)} load cases plotted",
+            )
 
         # Legend - below axis name
         legend_y_final = plot_y + plot_h + 24
@@ -594,3 +606,135 @@ class ReportPlotRenderer:
     ) -> None:
         """Draw scatter plot showing generic joint values."""
         self.draw_soil_pressures_plot(painter, x, y, width, height, plot_data, load_cases, y_label)
+
+    def draw_pushover_curves(
+        self,
+        painter: QPainter,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        load_cases: list,
+        curves: list,
+    ) -> None:
+        """Base shear against displacement, one line per pushover case (the curve view's plot).
+
+        `curves` holds (displacements, base shears) per case, in the order of `load_cases`.
+        Like the view, the axes start at zero unless a value is negative.
+        """
+        displacements = [value for disps, _ in curves for value in disps]
+        shears = [value for _, case_shears in curves for value in case_shears]
+        x_lo, x_hi = min(0.0, min(displacements)), max(displacements) * 1.05
+        y_lo, y_hi = min(0.0, min(shears)), max(shears) * 1.05
+        if x_hi <= x_lo or y_hi <= y_lo:
+            self.draw_placeholder(painter, x, y, width, height, "No curve values")
+            return
+
+        left_m = 50
+        right_m = 10
+        top_m = 10
+        bottom_m = 38  # tick labels, axis label and legend
+
+        plot_x = x + left_m
+        plot_y = y + top_m
+        plot_w = width - left_m - right_m
+        plot_h = height - top_m - bottom_m
+        if plot_w < 50 or plot_h < 50:
+            return
+
+        painter.fillRect(plot_x, plot_y, plot_w, plot_h, QColor(PRINT_COLORS["plot_bg"]))
+        painter.setPen(QPen(QColor(PRINT_COLORS["border"]), 1))
+        painter.drawRect(plot_x, plot_y, plot_w, plot_h)
+
+        x_ticks, x_min, x_max = nice_ticks_range(x_lo, x_hi)
+        y_ticks, y_min, y_max = nice_ticks_range(y_lo, y_hi)
+
+        def to_px_x(v):
+            return plot_x + (v - x_min) / (x_max - x_min) * plot_w
+
+        def to_px_y(v):
+            return plot_y + plot_h - (v - y_min) / (y_max - y_min) * plot_h
+
+        # Grid at the inner ticks; the frame carries the outer ones
+        painter.setPen(QPen(QColor(PRINT_COLORS["grid"]), 1, Qt.PenStyle.DotLine))
+        for v in x_ticks[1:-1]:
+            px = int(to_px_x(v))
+            painter.drawLine(px, plot_y, px, plot_y + plot_h)
+        for v in y_ticks[1:-1]:
+            py = int(to_px_y(v))
+            painter.drawLine(plot_x, py, plot_x + plot_w, py)
+
+        point_radius = 2
+        for index, (disps, case_shears) in enumerate(curves):
+            color = QColor(PLOT_COLORS[index % len(PLOT_COLORS)])
+            points = [(int(to_px_x(d)), int(to_px_y(v))) for d, v in zip(disps, case_shears)]
+            painter.setPen(QPen(color, 1.5))
+            for (x0, y0), (x1, y1) in zip(points, points[1:]):
+                painter.drawLine(x0, y0, x1, y1)
+            painter.setBrush(color)
+            for px, py in points:
+                painter.drawEllipse(
+                    px - point_radius, py - point_radius, point_radius * 2, point_radius * 2
+                )
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+
+        painter.setPen(QColor(PRINT_COLORS["text"]))
+        painter.setFont(QFont("Segoe UI", 6))
+        for v in x_ticks:
+            px = int(to_px_x(v))
+            painter.drawText(
+                px - 25,
+                plot_y + plot_h + 1,
+                50,
+                12,
+                Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
+                f"{v:g}",
+            )
+        for v in y_ticks:
+            py = int(to_px_y(v))
+            painter.drawText(
+                x + 8,
+                py - 6,
+                left_m - 12,
+                12,
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                f"{v:g}",
+            )
+
+        # Axis labels as the curve view shows them
+        painter.setFont(QFont("Segoe UI", 7, QFont.Weight.DemiBold))
+        painter.drawText(
+            plot_x,
+            plot_y + plot_h + 11,
+            plot_w,
+            14,
+            Qt.AlignmentFlag.AlignCenter,
+            "Displacement (mm)",
+        )
+        painter.save()
+        painter.translate(x + 2, plot_y + plot_h // 2)
+        painter.rotate(-90)
+        painter.drawText(-50, 0, 100, 10, Qt.AlignmentFlag.AlignCenter, "Base Shear (kN)")
+        painter.restore()
+
+        # Legend below the axis label
+        item_w = 42
+        item_h = 9
+        columns = max(1, min(len(load_cases), plot_w // item_w))
+        legend_x = plot_x + (plot_w - columns * item_w) // 2
+        painter.setFont(QFont("Segoe UI", 5))
+        for index, name in enumerate(load_cases):
+            row, column = divmod(index, columns)
+            lx = legend_x + column * item_w
+            ly = plot_y + plot_h + 24 + row * item_h
+            painter.setPen(QPen(QColor(PLOT_COLORS[index % len(PLOT_COLORS)]), 2))
+            painter.drawLine(lx, ly + 4, lx + 10, ly + 4)
+            painter.setPen(QColor(PRINT_COLORS["text"]))
+            painter.drawText(
+                lx + 12,
+                ly,
+                item_w - 14,
+                item_h,
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                str(name),
+            )
