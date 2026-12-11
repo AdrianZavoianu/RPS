@@ -12,30 +12,9 @@ from __future__ import annotations
 from typing import Callable, Dict, List, Optional
 
 import pandas as pd
-from sqlalchemy import and_, or_, select
-from sqlalchemy.sql.elements import ColumnElement
+from sqlalchemy import or_
 
-
-def result_set_scope(model, result_set_id: int, legacy=None) -> ColumnElement[bool]:
-    """Rows of `model` in this result set; unscoped rows only while the set has none.
-
-    Pushover rows imported before they carried a category have none; they stay visible until
-    their result set is re-imported (owner decision, plan R9). `legacy` further narrows which
-    unscoped rows qualify. The query must outer-join ResultCategory on the row's category.
-    """
-    from database.models import ResultCategory
-
-    scoped_records = (
-        select(model.id)
-        .join(ResultCategory, model.result_category_id == ResultCategory.id)
-        .where(ResultCategory.result_set_id == result_set_id)
-        .correlate(None)
-        .exists()
-    )
-    unscoped = and_(model.result_category_id.is_(None), ~scoped_records)
-    if legacy is not None:
-        unscoped = and_(unscoped, legacy)
-    return or_(ResultCategory.result_set_id == result_set_id, unscoped)
+from database.repositories.element_results import result_set_scope
 
 
 def _query_rotation_records(
