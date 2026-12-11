@@ -494,7 +494,7 @@ R19 items. R21 travels with whichever stage changes the fact.
 - **Styling literals** (253 `setStyleSheet` calls, 214 lines with literal hex outside the token
   files): real, low leverage; only inside files a stage already edits.
 - **Instruction-file restructure** (`PRD.md` → `PRODUCT.md`, `CLAUDE.md` reduced to
-  `@AGENTS.md`): a separate documentation task.
+  `@AGENTS.md`): a separate documentation task. Done 2026-12-11 on `improve/docs`.
 
 ## 7. Sources
 

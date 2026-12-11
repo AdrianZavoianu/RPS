@@ -328,7 +328,7 @@ notes live in the internal tracker or PR description.
 
 **Deployment Questions**: See project documentation:
 - [ARCHITECTURE.md](../ARCHITECTURE.md) - Technical details
-- [CLAUDE.md](../CLAUDE.md) - Development guide
+- [AGENTS.md](../AGENTS.md) - Development commands and conventions
 - [README.md](../README.md) - Project overview
 
 **Bug Reports**: File issues in project tracker

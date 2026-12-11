@@ -24,7 +24,7 @@ pipenv run python src/main.py
 ✅ **Folder-Based Import** – Batch process Excel files with prescan, conflict resolution, and consolidated stats
 ✅ **Structured Logging & Diagnostics** – JSON logs under `data/logs/` plus an in-app Diagnostics dialog for quick tailing
 ✅ **Interactive Visualization** – PyQtGraph building profile plots with comparison sets, scatter plots, and max/min views
-✅ **Modern UI** – GMP-inspired design system with dark theme, and responsive layout
+✅ **Modern UI** – GMP-inspired design system with dark theme and responsive layout
 ✅ **Configuration-Driven Extensibility** – Result types, transformers, and import tasks are declared in config/processing modules
 ✅ **Versioned Result Packages** – Full-project workbook and JSON exports share a checked v0 document, with legacy workbook imports retained
 
@@ -43,11 +43,11 @@ Working with results:
 
 ## Documentation
 
-This project has comprehensive documentation organized into three main files:
-
-- **[PRD.md](PRD.md)** - Product requirements, features, workflows, and roadmap
-- **[ARCHITECTURE.md](ARCHITECTURE.md)** - Technical architecture, data model, and design patterns
-- **[CLAUDE.md](CLAUDE.md)** - Development guide for working with Claude Code
+- **[PRODUCT.md](PRODUCT.md)** - What RPS is, who it serves, requirements, known limitations and roadmap
+- **[ARCHITECTURE.md](ARCHITECTURE.md)** - Technical architecture, data model, code map and design patterns
+- **[DESIGN.md](DESIGN.md)** - Visual and interaction design
+- **[AGENTS.md](AGENTS.md)** - Commands and conventions for developers and coding agents (`CLAUDE.md` imports it)
+- **[docs/README.md](docs/README.md)** - Index of the other docs (deployment, testing guide, plans)
 - **[Result package v0](docs/RESULT_PACKAGE.md)** - Producer contract, storage units, digest rules and the Typical DES fixture pair
 
 ## Technology Stack
@@ -68,7 +68,7 @@ This project has comprehensive documentation organized into three main files:
 - ✅ Configuration-driven architecture for easy extension
 - ✅ Hybrid normalized + cache data model for performance
 
-**Next Steps**: see the roadmap in [PRD.md](PRD.md).
+**Next Steps**: see the roadmap in [PRODUCT.md](PRODUCT.md).
 
 ## Testing
 

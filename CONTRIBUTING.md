@@ -104,7 +104,7 @@ When you are ready to submit your contribution, please follow these steps:
 1. Provide a clear description of the motivation behind the change, what was modified, and how it was tested.
 2. Call out database schema migrations explicitly, detailing any potential migration risks.
 3. Attach before/after screenshots or GIFs if you updated or introduced new UI components.
-4. Reference any relevant requirements/roadmap items from `PRD.md` or issues.
+4. Reference any relevant requirements/roadmap items from `PRODUCT.md` or issues.
 
 ---
 

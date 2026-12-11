@@ -1,4 +1,8 @@
-# PRD - Results Processing System (RPS)
+# Product - Results Processing System (RPS)
+
+What RPS is, who it serves, its scope and requirements. How it is built is in
+[ARCHITECTURE.md](ARCHITECTURE.md); its visual and interaction design is in
+[DESIGN.md](DESIGN.md).
 
 ## Document info
 - Status: production-ready

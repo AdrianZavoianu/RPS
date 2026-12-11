@@ -56,7 +56,7 @@ Vendor its app, launch-context and readiness schemas byte-for-byte in
    reason for every non-running status; foreign evidence yields `unknown`.
 6. Preserve pending edits and active worker operations on close, including
    editable dialogs receiving WM_CLOSE independently. Clean windows close.
-7. Update ARCHITECTURE.md, PRD.md and DESIGN.md in their existing subject areas.
+7. Update ARCHITECTURE.md, PRODUCT.md (then PRD.md) and DESIGN.md in their existing subject areas.
    Review the final diff and run focused tests, Black and Flake8.
 
 ## Owned paths

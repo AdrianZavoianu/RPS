@@ -124,6 +124,40 @@ rows; no series are produced.
 - **Long-lived sessions**: `ProjectDetailWindow` uses one for UI responsiveness; call `session.expire_all()` after imports
 - **Worker outcomes**: an import or export worker that carries on past a failed item reports it in an `errors` list (`FolderImportResult.errors` for the folder import, `stats["errors"]` for the pushover imports, the export worker's fourth `finished` argument). A non-empty list gives a warning (`utils.error_handling.format_failures`, or the folder import's outcome message, see §6), and the dialog stays open.
 
+### Code Map
+
+Paths under `src/`.
+
+- **Configuration**: `config/result_config.py` (result types), `config/visual_config.py`
+  (plot colours and paddings), `config/runtime_paths.py` (data and state roots)
+- **Data access**: `database/models/` (ORM models), `database/catalog_models.py`,
+  `database/repositories/` (`base.py` holds `BaseRepository`), `services/data_access.py`
+  (`DataAccessService` for the GUI)
+- **Result service**: `services/result_service/` - `service.py` (`ResultDataService`),
+  `providers.py`, `dataset_builder.py`, `transformers.py`, `comparison_builder.py`,
+  `summary_builder.py`
+- **Import**: `processing/import_preparation.py` (prescan), `processing/folder_importer.py`,
+  `processing/import_tasks.py`, `processing/excel_parser.py`, `processing/result_processor.py`,
+  `processing/import_stats.py` (folder import outcome), `processing/pushover/`,
+  `processing/time_history_parser.py` / `time_history_importer.py`, `utils/pushover_utils.py`
+  (pushover shorthand mapping, direction detection); dialogs in `gui/dialogs/import_/`
+- **Project window**: `gui/project_detail/` (`window.py`, `window_view.py`, `content.py`,
+  `view_loaders.py`, `event_handlers.py`); per-family loaders in `gui/project_detail/loaders/`
+  (`foundation.py`, `rotations.py`, `comparisons.py`, `summary.py`, ...)
+- **Results tree**: `gui/tree_browser/` - `browser.py`, `tree_filter.py`, `nltha_builders.py`,
+  `pushover_builders.py`, `comparison_builders.py`; `element_builders.py` holds the subtrees
+  NLTHA and pushover share
+- **Views and components**: `gui/result_views/` (`standard_view.py`, `comparison_view.py`,
+  `comparison_load_case_grid.py`, ...), `gui/components/` (`plot_factory.py`, `plot_builder.py`,
+  `plot_image_export.py`, `point_inspector.py`, `results_table_header.py`,
+  `table_clipboard.py`, `scatter_parts.py`)
+- **Comparisons**: `gui/dialogs/comparison/comparison_set_dialog.py`,
+  `gui/tree_browser/comparison_builders.py`, `services/result_service/comparison_builder.py`
+- **Export and reports**: `gui/export/` (`comprehensive_dialog.py`, `project_excel_dialog.py`),
+  `services/export/`, `gui/reporting/` (`report_window.py`, `pdf_generator.py`)
+- **Styling**: `gui/design_tokens.py`, `gui/styles.py`, `gui/ui_helpers.py`,
+  `gui/window_chrome.py`, `gui/icons/`; colour gradients in `utils/color_utils.py`
+
 ---
 
 ## 2. Data Model (32 per-project tables + 1 catalog table)
@@ -358,7 +392,8 @@ still maps columns by position.
 
 ### Time-History Import
 
-The import worker (`gui/dialogs/import_/time_history_import_workers.py`) takes the dialog's
+Time series attach to an existing NLTHA result set: "Load NLTHA Data" first, then "Load Time
+Series" in the NLTHA tab (project header). The import worker (`gui/dialogs/import_/time_history_import_workers.py`) takes the dialog's
 scan (the load case of each file) instead of scanning every workbook again, and fails for a
 selected file the scan does not cover. Files whose scan failed stay in the dialog's list with
 the reason and are not imported. Series of stories that the Story Drifts sheet does not list
@@ -433,6 +468,11 @@ requires no model, migration or dependency change.
 3. **Joints**: Auto-imported with global results (no separate dialog)
 
 **Critical**: `session.flush()` before cache building
+
+**Direction** comes from the Output Case name: a case is X or Y when that letter appears in it
+(case-insensitive) and XY when both do (`utils/pushover_utils.detect_direction`; the parsers
+filter with `BasePushoverParser._filter_by_direction` or, for the joint and foundation
+parsers, `_filter_by_direction_regex`, pattern `{X|Y}[+-]?`).
 
 A pushover parser gives `None` for a result only when the workbook lacks its sheet
 (`BasePushoverParser._extract_if_present`); a sheet that is present but unreadable raises
@@ -623,7 +663,8 @@ engineering-project acceptance is claimed.
 - `SoilPressurePlotWidget` - Joint scatter/histogram (soil pressures, vertical
   displacements, joint reactions, joint drifts, joint accelerations, joint displacements)
 - `PushoverCurveView` - Capacity curve visualization
-- `TimeSeriesAnimatedView` - 4 building profiles + playback controls
+- `TimeSeriesAnimatedView` - 4 building profiles, a base acceleration plot with a time marker,
+  playback controls
 
 ### Point Inspection (`gui/components/point_inspector.py`)
 
@@ -711,6 +752,8 @@ maps each result type to its title, axis label and status noun.
   (`comparison_builders.shared_result_types()`, fed by the browser's
   `available_result_types`). The creation dialog greys the same types out live as the
   result-set selection changes.
+- The ratio column is last / first result set with data (e.g. MCE/DES)
+  (`services/result_service/comparison_builder.py`).
 - **Two modes** in one window: *Average* (table + one line per result set) and
   *By load case* (a scrollable grid of panels, one per load case). Panels share one
   x-range so they read against each other, keep the averaged plot's proportions, and
@@ -873,5 +916,5 @@ Tests needing real workbooks skip when `test_input/` is absent, so the suite run
 
 ---
 
-**For quick tasks, see CLAUDE.md**
+**For commands and conventions, see AGENTS.md**
 **For design patterns, see DESIGN.md**
