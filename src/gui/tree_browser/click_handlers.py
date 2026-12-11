@@ -39,6 +39,8 @@ def on_item_clicked(
     # Standard NLTHA result type clicks
     if item_type == "result_type":
         _handle_result_type(browser, data)
+    elif item_type == "result_set_summary_table":
+        _handle_result_set_summary(browser, data)
     elif item_type == "maxmin_results":
         _handle_maxmin_results(browser, data)
     elif item_type == "all_rotations":
@@ -168,6 +170,13 @@ def _handle_result_type(browser: "ResultsTreeBrowser", data: dict) -> None:
     direction = data.get("direction", "X")
     element_id = data.get("element_id", 0)
     browser.selection_changed.emit(result_set_id, category, result_type, direction, element_id)
+
+
+def _handle_result_set_summary(browser: "ResultsTreeBrowser", data: dict) -> None:
+    """Handle a result set's Summary leaf (NLTHA and pushover)."""
+    browser.selection_changed.emit(
+        data.get("result_set_id"), data.get("category"), "ResultSetSummary", "", 0
+    )
 
 
 def _handle_maxmin_results(browser: "ResultsTreeBrowser", data: dict) -> None:
