@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import pandas as pd
 import pyqtgraph as pg
 from PyQt6.QtCore import Qt
@@ -74,61 +76,41 @@ class MaxMinPlotBuilder:
         # Detect whether Min columns already include sign (element-level forces/axials)
         signed_min_values = self._data.has_signed_min_values(df, min_cols)
 
-        # Plot each load case - Max and Min with same color
-        for idx, max_col in enumerate(max_cols):
-            if max_col not in df.columns:
-                continue
+        y_positions = list(story_indices)
+        if include_base_anchor:
+            # Anchor all series at the base so plotted lines originate at (0, 0)
+            y_positions = [base_index] + y_positions
 
-            load_case = self._data.extract_load_case_name(max_col, direction)
+        def plot_series(values: list, color, style: Qt.PenStyle):
+            if include_base_anchor:
+                values = [0.0] + values
+            all_values.extend(values)
+            return plot_widget.plot(
+                values,
+                y_positions,
+                pen=pg.mkPen(color=color, width=2, style=style),
+                antialias=True,
+            )
 
-            # Find corresponding Min column
-            if direction:
-                load_case_full = max_col.replace(f"_{direction}", "").replace("Max_", "")
-                min_col = f"Min_{load_case_full}_{direction}"
-            else:
-                load_case_full = max_col.replace("Max_", "")
-                min_col = f"Min_{load_case_full}"
-
-            if min_col not in min_cols:
-                continue
-
+        # One colour per load case: Max solid, Min dashed. A side the dataset lacks
+        # is simply not drawn.
+        pairs = self._data.pair_load_cases(max_cols, min_cols, direction)
+        for idx, (load_case, max_col, min_col) in enumerate(pairs):
             color = series_color(idx)
 
-            # Get values
-            max_values = df[max_col].values.tolist()
-            if signed_min_values:
-                min_values = df[min_col].values.tolist()
-            else:
-                # Magnitude-only datasets need to be mirrored to the negative side
-                min_values = (-df[min_col].values).tolist()
+            max_item = None
+            if max_col is not None:
+                max_values = df[max_col].values.tolist()
+                max_item = plot_series(max_values, color, Qt.PenStyle.SolidLine)
 
-            y_positions = list(story_indices)
-
-            if include_base_anchor:
-                # Anchor all series at the base so plotted lines originate at (0, 0)
-                y_positions = [base_index] + y_positions
-                max_values = [0.0] + max_values
-                min_values = [0.0] + min_values
-
-            # Collect values for range calculation
-            all_values.extend(max_values)
-            all_values.extend(min_values)
-
-            # Plot Max values (positive drifts) - SOLID line
-            max_item = plot_widget.plot(
-                max_values,
-                y_positions,
-                pen=pg.mkPen(color=color, width=2),
-                antialias=True,
-            )
-
-            # Plot Min values (negative drifts) - DASHED line, SAME COLOR
-            min_item = plot_widget.plot(
-                min_values,
-                y_positions,
-                pen=pg.mkPen(color=color, width=2, style=Qt.PenStyle.DashLine),
-                antialias=True,
-            )
+            min_item = None
+            if min_col is not None:
+                if signed_min_values:
+                    min_values = df[min_col].values.tolist()
+                else:
+                    # Magnitude-only datasets need to be mirrored to the negative side
+                    min_values = (-df[min_col].values).tolist()
+                min_item = plot_series(min_values, color, Qt.PenStyle.DashLine)
 
             # Store plot items for highlighting
             plot_items[load_case] = {
@@ -145,10 +127,8 @@ class MaxMinPlotBuilder:
         max_avg_series = self._data.compute_average_series(df, max_cols)
         if max_avg_series is not None:
             avg_values = max_avg_series.tolist()
-            y_positions = list(story_indices)
             if include_base_anchor:
                 avg_values = [0.0] + avg_values
-                y_positions = [base_index] + y_positions
 
             plot_widget.plot(
                 avg_values,
@@ -167,10 +147,8 @@ class MaxMinPlotBuilder:
         if min_avg_series is not None:
             raw_avg_values = min_avg_series.tolist()
             avg_values = raw_avg_values if signed_min_values else [-val for val in raw_avg_values]
-            y_positions = list(story_indices)
             if include_base_anchor:
                 avg_values = [0.0] + avg_values
-                y_positions = [base_index] + y_positions
 
             plot_widget.plot(
                 avg_values,
@@ -195,8 +173,8 @@ class MaxMinPlotBuilder:
         # Set y-axis range with tight padding
         builder.set_story_range(len(story_labels), padding=STORY_PADDING_MAXMIN)
 
-        # Calculate x-axis range from all values
-        all_values = [v for v in all_values if v != 0.0]
+        # Calculate x-axis range from all values; missing values (NaN) are gaps, not data
+        all_values = [v for v in all_values if math.isfinite(v) and v != 0.0]
         if all_values:
             min_val = min(all_values)
             max_val = max(all_values)
@@ -244,34 +222,29 @@ class MaxMinPlotBuilder:
                 widget.deleteLater()
 
     @staticmethod
-    def highlight_load_cases(plot_items: dict, selected_cases: list[str]) -> None:
+    def _set_case_pens(case_data: dict, color) -> None:
+        """Apply ``color`` to a load case's Max (solid) and Min (dashed) lines, where drawn."""
+        width = case_data["width"]
+        if case_data["max_item"] is not None:
+            case_data["max_item"].setPen(pg.mkPen(color, width=width))
+        if case_data["min_item"] is not None:
+            case_data["min_item"].setPen(pg.mkPen(color, width=width, style=Qt.PenStyle.DashLine))
+
+    @staticmethod
+    def _faded(color, alpha: int) -> QColor:
+        qcolor = QColor(color)
+        qcolor.setAlpha(alpha)
+        return qcolor
+
+    @classmethod
+    def highlight_load_cases(cls, plot_items: dict, selected_cases: list[str]) -> None:
         """Highlight selected load cases, dim others."""
-        if not selected_cases:
-            for case_data in plot_items.values():
-                max_item = case_data["max_item"]
-                min_item = case_data["min_item"]
-                color = case_data["color"]
-                width = case_data["width"]
-
-                max_item.setPen(pg.mkPen(color, width=width))
-                min_item.setPen(pg.mkPen(color, width=width, style=Qt.PenStyle.DashLine))
-            return
-
         selected_set = set(selected_cases)
         for case_name, case_data in plot_items.items():
-            max_item = case_data["max_item"]
-            min_item = case_data["min_item"]
             color = case_data["color"]
-            width = case_data["width"]
-
-            if case_name in selected_set:
-                max_item.setPen(pg.mkPen(color, width=width))
-                min_item.setPen(pg.mkPen(color, width=width, style=Qt.PenStyle.DashLine))
-            else:
-                qcolor = QColor(color)
-                qcolor.setAlpha(40)
-                max_item.setPen(pg.mkPen(qcolor, width=width))
-                min_item.setPen(pg.mkPen(qcolor, width=width, style=Qt.PenStyle.DashLine))
+            if selected_set and case_name not in selected_set:
+                color = cls._faded(color, 40)
+            cls._set_case_pens(case_data, color)
 
     def hover_load_case(self, plot_items: dict, current_selection: set, load_case: str) -> None:
         """Temporarily highlight a load case on hover."""
@@ -279,24 +252,10 @@ class MaxMinPlotBuilder:
             return
 
         for case_name, case_data in plot_items.items():
-            max_item = case_data["max_item"]
-            min_item = case_data["min_item"]
             color = case_data["color"]
-            width = case_data["width"]
-
-            if case_name == load_case:
-                max_item.setPen(pg.mkPen(color, width=width))
-                min_item.setPen(pg.mkPen(color, width=width, style=Qt.PenStyle.DashLine))
-            elif case_name in current_selection:
-                qcolor = QColor(color)
-                qcolor.setAlpha(60)
-                max_item.setPen(pg.mkPen(qcolor, width=width))
-                min_item.setPen(pg.mkPen(qcolor, width=width, style=Qt.PenStyle.DashLine))
-            else:
-                qcolor = QColor(color)
-                qcolor.setAlpha(25)
-                max_item.setPen(pg.mkPen(qcolor, width=width))
-                min_item.setPen(pg.mkPen(qcolor, width=width, style=Qt.PenStyle.DashLine))
+            if case_name != load_case:
+                color = self._faded(color, 60 if case_name in current_selection else 25)
+            self._set_case_pens(case_data, color)
 
     def clear_hover(self, plot_items: dict, current_selection: set) -> None:
         """Clear hover effect and restore to selected state."""

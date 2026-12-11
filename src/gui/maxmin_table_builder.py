@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QHeaderView
 
+from config.result_config import get_config
 from gui.components.results_table_header import NumericTableWidgetItem
 from utils.color_utils import get_gradient_color
 from utils.data_utils import parse_percentage_value
@@ -91,8 +92,8 @@ class MaxMinTableBuilder:
         table.setRowCount(len(story_names))
         table.setColumnCount(len(cols) + 2)
 
-        # Extract load case names
         load_case_names = [self._data.extract_load_case_name(col, direction) for col in cols]
+        decimals = get_config(self._data.get_config_key(base_result_type, direction)).decimal_places
 
         # Set headers (Story + load case names)
         headers = ["Story"] + load_case_names + ["Avg"]
@@ -110,7 +111,7 @@ class MaxMinTableBuilder:
                         numeric_value = float(value)
                     all_values.append(abs(numeric_value))
 
-        all_values = [v for v in all_values if v != 0.0]
+        all_values = [v for v in all_values if math.isfinite(v) and v != 0.0]
         if all_values:
             min_val = min(all_values)
             max_val = max(all_values)
@@ -136,7 +137,11 @@ class MaxMinTableBuilder:
                     else:
                         numeric_value = float(value)
 
-                    display_text = self.format_maxmin_number(numeric_value, base_result_type)
+                    if math.isnan(numeric_value):
+                        # No value for this story and load case: shown as absent, like Avg
+                        display_text = "-"
+                    else:
+                        display_text = self.format_maxmin_number(numeric_value, decimals)
                     item = NumericTableWidgetItem(display_text, sort_value=numeric_value)
                     item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                     item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -144,7 +149,12 @@ class MaxMinTableBuilder:
                     item.setData(Qt.ItemDataRole.BackgroundRole, None)
 
                     abs_value = abs(numeric_value)
-                    if abs_value != 0.0 and min_val != max_val and min_val != 0:
+                    if (
+                        math.isfinite(abs_value)
+                        and abs_value != 0.0
+                        and min_val != max_val
+                        and min_val != 0
+                    ):
                         color_hex = get_gradient_color(abs_value, min_val, max_val, color_scheme)
                         gradient_color = QColor(color_hex)
                         item.setForeground(gradient_color)
@@ -158,7 +168,7 @@ class MaxMinTableBuilder:
                     row_values.append(numeric_value)
 
             avg_value = self._data.calculate_row_average(row_values)
-            avg_item = self.create_average_item(avg_value, base_result_type)
+            avg_item = self.create_average_item(avg_value, decimals)
             table.setItem(row_idx, len(cols) + 1, avg_item)
 
         table.horizontalHeader().setSectionsClickable(True)
@@ -168,7 +178,7 @@ class MaxMinTableBuilder:
 
         self.resize_table_to_content(table)
 
-    def create_average_item(self, value, base_result_type: str) -> NumericTableWidgetItem:
+    def create_average_item(self, value, decimals: int) -> NumericTableWidgetItem:
         """Create a styled table item for the Average column."""
         sort_val = (
             float(value)
@@ -182,7 +192,7 @@ class MaxMinTableBuilder:
         if value is None or (isinstance(value, float) and math.isnan(value)):
             item.setText("-")
         else:
-            item.setText(self.format_maxmin_number(value, base_result_type))
+            item.setText(self.format_maxmin_number(value, decimals))
 
         accent = QColor("#ffa500")
         item.setForeground(accent)
@@ -190,27 +200,10 @@ class MaxMinTableBuilder:
         return item
 
     @staticmethod
-    def base_type_decimals(base_type: str) -> int:
-        mapping = {
-            "Drifts": 2,
-            "Accelerations": 2,
-            "Forces": 0,
-            "Displacements": 0,
-            "WallShears": 0,
-            "ColumnShears": 0,
-            "ColumnAxials": 4,
-            "ColumnRotations": 2,
-            "QuadRotations": 2,
-        }
-        return mapping.get(base_type, 2)
-
-    def format_maxmin_number(self, value: float, base_type: str) -> str:
-        decimals = self.base_type_decimals(base_type)
+    def format_maxmin_number(value: float, decimals: int) -> str:
         if decimals <= 0:
-            text = f"{round(value):.0f}"
-        else:
-            text = f"{value:.{decimals}f}"
-        return text
+            return f"{round(value):.0f}"
+        return f"{value:.{decimals}f}"
 
     @staticmethod
     def resize_table_to_content(table) -> None:

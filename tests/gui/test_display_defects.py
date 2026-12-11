@@ -69,6 +69,29 @@ def test_combined_responses_list_each_load_case(qt_app):
     assert combo == ["Average", "MCE_TH01", "MCE_TH02"]
 
 
+def test_combined_responses_keep_a_finite_axis_when_a_story_has_no_values(qt_app):
+    """A story without values has no average (NaN); the value axis must ignore it."""
+    import math
+
+    from gui.combined_responses_widget import CombinedResponsesWidget
+
+    widget = CombinedResponsesWidget()
+    drifts = _maxmin(
+        {
+            "Max_TH01_X": [float("nan"), 0.2],
+            "Min_TH01_X": [float("nan"), -0.2],
+            "Max_TH01_Y": [0.1, 0.1],
+            "Min_TH01_Y": [-0.1, -0.1],
+        }
+    )
+
+    widget.load_datasets({"Drifts": drifts})
+
+    (x_min, x_max), _ = widget.plots["Drifts"].getPlotItem().getViewBox().viewRange()
+    assert math.isfinite(x_min) and math.isfinite(x_max)
+    assert x_min <= 0.0 and x_max >= 0.2
+
+
 def test_combined_responses_set_their_own_title(qt_app):
     from types import SimpleNamespace
 
