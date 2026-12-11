@@ -1,6 +1,6 @@
 # RPS Architecture
 
-**Version**: 2.25 | **Date**: 2026-10-19
+**Version**: 2.25 | **Date**: 2026-12-11
 
 > Full implementation details in code comments and docstrings. This doc covers key patterns only.
 
@@ -122,14 +122,48 @@ rows; no series are produced.
 - **Import dialogs**: Pass `session_factory` (callable), not session instance; close a session
   before opening a modal dialog
 - **Long-lived sessions**: `ProjectDetailWindow` uses one for UI responsiveness; call `session.expire_all()` after imports
-- **Worker outcomes**: an import or export worker that carries on past a failed item reports it in an `errors` list (`stats["errors"]`, the export worker's fourth `finished` argument). A non-empty list gives a warning (`utils.error_handling.format_failures`), and the dialog stays open.
+- **Worker outcomes**: an import or export worker that carries on past a failed item reports it in an `errors` list (`FolderImportResult.errors` for the folder import, `stats["errors"]` for the pushover imports, the export worker's fourth `finished` argument). A non-empty list gives a warning (`utils.error_handling.format_failures`, or the folder import's outcome message, see §6), and the dialog stays open.
+
+### Code Map
+
+Paths under `src/`.
+
+- **Configuration**: `config/result_config.py` (result types), `config/visual_config.py`
+  (plot colours and paddings), `config/runtime_paths.py` (data and state roots)
+- **Data access**: `database/models/` (ORM models), `database/catalog_models.py`,
+  `database/repositories/` (`base.py` holds `BaseRepository`), `services/data_access.py`
+  (`DataAccessService` for the GUI)
+- **Result service**: `services/result_service/` - `service.py` (`ResultDataService`),
+  `providers.py`, `dataset_builder.py`, `transformers.py`, `comparison_builder.py`,
+  `summary_builder.py`
+- **Import**: `processing/import_preparation.py` (prescan), `processing/folder_importer.py`,
+  `processing/import_tasks.py`, `processing/excel_parser.py`, `processing/result_processor.py`,
+  `processing/import_stats.py` (folder import outcome), `processing/pushover/`,
+  `processing/time_history_parser.py` / `time_history_importer.py`, `utils/pushover_utils.py`
+  (pushover shorthand mapping, direction detection); dialogs in `gui/dialogs/import_/`
+- **Project window**: `gui/project_detail/` (`window.py`, `window_view.py`, `content.py`,
+  `view_loaders.py`, `event_handlers.py`); per-family loaders in `gui/project_detail/loaders/`
+  (`foundation.py`, `rotations.py`, `comparisons.py`, `summary.py`, ...)
+- **Results tree**: `gui/tree_browser/` - `browser.py`, `tree_filter.py`, `nltha_builders.py`,
+  `pushover_builders.py`, `comparison_builders.py`; `element_builders.py` holds the subtrees
+  NLTHA and pushover share
+- **Views and components**: `gui/result_views/` (`standard_view.py`, `comparison_view.py`,
+  `comparison_load_case_grid.py`, ...), `gui/components/` (`plot_factory.py`, `plot_builder.py`,
+  `plot_image_export.py`, `point_inspector.py`, `results_table_header.py`,
+  `table_clipboard.py`, `scatter_parts.py`)
+- **Comparisons**: `gui/dialogs/comparison/comparison_set_dialog.py`,
+  `gui/tree_browser/comparison_builders.py`, `services/result_service/comparison_builder.py`
+- **Export and reports**: `gui/export/` (`comprehensive_dialog.py`, `project_excel_dialog.py`),
+  `services/export/`, `gui/reporting/` (`report_window.py`, `pdf_generator.py`)
+- **Styling**: `gui/design_tokens.py`, `gui/styles.py`, `gui/ui_helpers.py`,
+  `gui/window_chrome.py`, `gui/icons/`; colour gradients in `utils/color_utils.py`
 
 ---
 
 ## 2. Data Model (32 per-project tables + 1 catalog table)
 
 ### Catalog Database (`data/catalog.db`)
-- `catalog_projects` - Project metadata + DB paths
+- `projects` (`CatalogProject`, `database/catalog_models.py`) - Project metadata + DB paths
 
 ### Per-Project Database (`data/projects/{slug}/{slug}.db`)
 
@@ -145,6 +179,13 @@ rows; no series are produced.
 | **Cache** | global_results_cache, element_results_cache, joint_results_cache, absolute_maxmin_drifts, time_series_global_cache |
 
 Joint reactions (foundation FZ envelopes) have no dedicated table - they are cached in `joint_results_cache` with `result_type='JointReactions_Max'` / `'JointReactions_Min'`.
+
+**Element caches keep the envelope.** Several records can share one element, story and load
+case (the quads of a pier, the hinges and Max/Min step rows of a beam). The element cache
+keeps the largest of them (every cached profile quantity is a Max or absolute envelope), the
+axial caches the min of Min and the max of Max (`processing/cache_builder.py`), and the
+element Max/Min dataset the max of Max and the min of Min. Caches built before 2026-12-11 kept
+whichever record came last; re-importing the result set corrects them.
 
 **Wall Shear Hinges** are stored in `wall_shear_hinges`, independently of
 `beam_rotations`. They retain the wall, source frame unique name, hinge metadata,
@@ -241,7 +282,7 @@ def dispose_project_engine(db_path: Path) -> None:
 ### Schema Creation vs Migrations
 - Runtime DBs (catalog + per-project) are created from the models via `Base.metadata.create_all` when opened - the models are the source of truth. A project database runs it once per engine (`init_project_db`), not on every session; disposing the engine resets that, and a failed run is retried on the next session.
 - Alembic maintains only the dev template `data/migration_schema.db` (gitignored) as schema history; run `alembic upgrade head` + `alembic check` after model changes.
-- Existing per-project DBs pick up new *tables* automatically via `create_all`, but column changes do not propagate (one-off scripts under `scripts/` have been used for that).
+- Existing per-project DBs pick up new *tables* automatically via `create_all`, but column changes do not propagate. The one exception is `beam_rotations.frame_unique_name`, which `_get_or_create_engine` (`database/base.py`) adds when a database without it is opened.
 
 ---
 
@@ -291,6 +332,8 @@ class BaseRepository(Generic[ModelT]):
 - `get_maxmin_dataset()` - Max/Min envelopes
 - `get_comparison_dataset()` - Comparison results, load cases averaged into one series per result set
 - `get_load_case_comparison()` - Same comparison split per load case (one panel each)
+- `get_result_set_summary()` - Governing value of every cached result type of a result set
+  (pure functions in `summary_builder.py` over the datasets above; see §8 Summary view)
 
 **Providers** with per-dataset caching:
 - `StandardDatasetProvider` (global/story-based)
@@ -321,11 +364,42 @@ type. The only consumer is `dataset_builder.py`.
 Each workbook is one transaction: the deletes of the results it replaces ("replace" in the
 existing-data dialog), its inserts and the rebuilt caches of its result set commit together.
 A failed workbook, cache step included, rolls back alone, keeps the previous results and is
-reported in the stats; the remaining workbooks continue. Import helpers flush and never commit;
+reported in the import result; the remaining workbooks continue. Import helpers flush and never commit;
 `DataImporter.import_all(session)` runs in the caller's transaction. A folder-wide transaction
 and a 2 MiB page cache both blocked reads from an open project window once a transaction
 spilled (`database is locked`); the workbook connection therefore raises its page cache
 ceiling (`WORKBOOK_CACHE_KIB`), measured in plan R8 / experiment E1.
+
+`EnhancedFolderImporter.import_all()` returns a `FolderImportResult`
+(`processing/import_stats.py`): the project and result-set ids, taken once (a workbook naming
+another raises), record counts summed over workbooks, project load-case and story totals read
+from the database, each skipped workbook with its `SkipReason`, the sheets of imported
+workbooks that no importer reads, and every prescan or import error as an `ImportIssue`
+(workbook, sheet when known, message). Its `outcome` is completed, completed with errors, or
+nothing imported. The folder import dialog shows prescan errors before the import starts and
+the outcome after it; the main and project windows show the same outcome
+(`show_import_outcome` in `gui/dialogs/import_/folder_import_dialog.py`).
+
+**Sheets are read by header.** Every `ExcelParser` sheet reader uses `read_fields()`: each
+named field is located in the header row (ignoring case and spaces), so an extra column such
+as `Step Number` cannot shift values. A missing or ambiguous column raises naming the
+workbook, sheet and field. Numeric fields go through one conversion: a blank cell stays
+missing; text or an Excel error cell raises with the workbook, sheet, column and Excel row.
+The processors in `result_processor.py` raise on a missing column instead of returning an
+empty result. The pushover parsers read sheets by header name through pandas
+(`BasePushoverParser._read_sheet`), and the time-history parser (`time_history_parser.py`)
+still maps columns by position.
+
+### Time-History Import
+
+Time series attach to an existing NLTHA result set: "Load NLTHA Data" first, then "Load Time
+Series" in the NLTHA tab (project header). The import worker (`gui/dialogs/import_/time_history_import_workers.py`) takes the dialog's
+scan (the load case of each file) instead of scanning every workbook again, and fails for a
+selected file the scan does not cover. Files whose scan failed stay in the dialog's list with
+the reason and are not imported. Series of stories that the Story Drifts sheet does not list
+are dropped and returned in `TimeHistoryImportResult.dropped_stories`; the completion message
+names them per load case. `TimeHistoryImporter.import_file()` commits per workbook, so a later
+failure keeps the files imported before it.
 
 The ETABS `Joint Displacements` sheet intentionally drives two independent tasks:
 `Floors Displacements` creates global story results, while `Joint Displacements`
@@ -394,6 +468,11 @@ requires no model, migration or dependency change.
 3. **Joints**: Auto-imported with global results (no separate dialog)
 
 **Critical**: `session.flush()` before cache building
+
+**Direction** comes from the Output Case name: a case is X or Y when that letter appears in it
+(case-insensitive) and XY when both do (`utils/pushover_utils.detect_direction`; the parsers
+filter with `BasePushoverParser._filter_by_direction` or, for the joint and foundation
+parsers, `_filter_by_direction_regex`, pattern `{X|Y}[+-]?`).
 
 A pushover parser gives `None` for a result only when the workbook lacks its sheet
 (`BasePushoverParser._extract_if_present`); a sheet that is present but unreadable raises
@@ -584,7 +663,8 @@ engineering-project acceptance is claimed.
 - `SoilPressurePlotWidget` - Joint scatter/histogram (soil pressures, vertical
   displacements, joint reactions, joint drifts, joint accelerations, joint displacements)
 - `PushoverCurveView` - Capacity curve visualization
-- `TimeSeriesAnimatedView` - 4 building profiles + playback controls
+- `TimeSeriesAnimatedView` - 4 building profiles, a base acceleration plot with a time marker,
+  playback controls
 
 ### Point Inspection (`gui/components/point_inspector.py`)
 
@@ -612,6 +692,49 @@ the scatter result-set palette and `joint_value_label()`. Import dialogs share
 `gui/components/load_case_checklist.py` and `CloseGuard` (`gui/dialogs/import_/close_guard.py`),
 which keeps a dialog open while its worker runs.
 
+### Plot Images and Table Copy
+
+- `create_plot_widget()` (`gui/components/plot_factory.py`) installs `PlotImageMenu`
+  (`gui/components/plot_image_export.py`) on every plot: a context menu (right-click, Menu key,
+  Shift+F10) with "Copy image" and "Save image as..." (PNG). The image renders the plot's
+  export root: the nearest ancestor with the `plotExportRoot` property set (the standard,
+  comparison and Max/Min views set it on the container holding the plot and its external
+  legend), otherwise the plot itself, at max(2x, device pixel ratio) with a matching DPI. A
+  failed write or an empty plot is reported in a message box.
+- `ClickableTableWidget` (`gui/components/results_table_header.py`) owns a `TableClipboard`
+  (`gui/components/table_clipboard.py`): "Copy table" / "Copy column" in the context menu and
+  Ctrl+C once the table has focus (click focus). The text is tab-separated with the header
+  row and CRLF row ends, in the displayed (sorted) order, without hidden rows or columns; an
+  absent value ("-" or an em dash) is copied as an empty cell.
+
+### Results Tree Keyboard and Filter
+
+- A click, a programmatic selection and a keyboard move each load a view exactly once. Enter
+  loads the current item; an arrow-key move loads the item reached after
+  `KEYBOARD_LOAD_DELAY_MS` (200 ms) without another move (`gui/tree_browser/browser.py`).
+- The filter box under the Results title (Ctrl+F, window-scoped; Esc clears and returns to
+  the tree; Enter or Down moves to the tree) is a `TreeFilter`
+  (`gui/tree_browser/tree_filter.py`): case-insensitive substring match on the item text,
+  keeping matches with their ancestors and subtrees. It changes expansion with the tree's
+  signals blocked, restores the earlier expansion when cleared, and is reapplied after a
+  tree rebuild. No match replaces the tree with a "No matches" label.
+- The project grid (`gui/project_grid_widget.py`) filters by a substring of the name or
+  description and sorts newest first or by name, over the list it already holds. Ctrl+F in
+  the main window opens the Projects page and focuses its filter box; Esc clears it, Enter or
+  Down moves to the first card.
+
+### Summary View
+
+Each result set (NLTHA and pushover) has a Summary leaf first in its tree. The loader
+(`gui/project_detail/loaders/summary.py`) asks `ResultDataService.get_result_set_summary()`;
+`services/result_service/summary_builder.py` computes, for every result type and direction
+the set caches, the signed value of largest magnitude across locations and load cases, its
+location and load case, the mean over load cases at that location (NLTHA only) and the number
+of contributing load cases, from the same datasets the views use. Labels, units and decimals
+come from `RESULT_CONFIGS`. A type whose data cannot be read fails the view with a
+`SummaryError` naming it; a cached type without a summary definition is an error, not a
+missing row. No engineering limits are involved.
+
 ### Story-Scoped Joint Views
 
 Joint drifts, joint accelerations and joint displacements are plotted and tabulated
@@ -629,6 +752,8 @@ maps each result type to its title, axis label and status noun.
   (`comparison_builders.shared_result_types()`, fed by the browser's
   `available_result_types`). The creation dialog greys the same types out live as the
   result-set selection changes.
+- The ratio column is last / first result set with data (e.g. MCE/DES)
+  (`services/result_service/comparison_builder.py`).
 - **Two modes** in one window: *Average* (table + one line per result set) and
   *By load case* (a scrollable grid of panels, one per load case). Panels share one
   x-range so they read against each other, keep the averaged plot's proportions, and
@@ -641,6 +766,7 @@ maps each result type to its title, axis label and status noun.
 ```
 Results
   └─ DES (result set)
+      ├─ Summary (governing value of every stored result type)
       ├─ Envelopes
       │   ├─ Global Results (Drifts, Forces, etc.)
       │   ├─ Elements
@@ -673,6 +799,13 @@ children is removed. A set with no availability entry has no data. Pushover sets
   other element and joint sections are drawn by the preview's `ReportPageBuilder`, recorded
   into a `QPicture` and replayed scaled, so the PDF matches the preview
 - One section per page, debounced rendering
+- Sections offered (`report_checkbox_tree.py`, data from `report_section_loader.py`): global
+  results per direction; element results, including wall shear hinges and brace axial hinges
+  (keyed by generated hinge and relative distance, so an element's hinges stay apart); joint
+  results: soil pressures, vertical displacements, joint reactions (compression and tension,
+  signed) and joint drifts, accelerations and displacements per direction
+  (`REPORTABLE_JOINT_TYPES`). Joint tables carry Avg/Max/Min in the sign of the load cases,
+  except soil pressures, which the report keeps in magnitudes (marked `TODO` in the loader)
 
 ---
 
@@ -763,19 +896,25 @@ Tests needing real workbooks skip when `test_input/` is absent, so the suite run
 - `Element.unique_name` generally holds the label, not the ETABS numeric id;
   beam, wall-shear, and brace-axial hinge results retain their source frame id separately.
 - Soil pressures drop Story and Global X/Y/Z at import (parsed, then discarded - no columns for them)
-- Joint report sections exist only for `SoilPressures_Min` / `VerticalDisplacements_Min`
-  (`REPORTABLE_JOINT_TYPES` in `report_section_loader.py`); the report tree offers no other
-  joint type
 - Joint accelerations and joint displacements import UX/UY only; UZ and the rotational
   components are ignored
 - Custom window chrome: no Windows 11 snap-layout flyout on the maximize button, and a
   maximized window leaves no edge to reveal an auto-hide taskbar
 - Project databases imported before 2026-12-09 from workbooks whose Joint Displacements,
   Joint Reactions, Joint Accelerations, Joint Drifts or Soil Pressures sheet carries a
-  'Step Number' column hold values shifted by one column; re-import them. These sheets are now
-  read by header name (`ExcelParser.read_fields`); the other sheets are still read by position.
+  'Step Number' column hold values shifted by one column; re-import them. Before 2026-12-11 the
+  other folder-import sheets were still read by position, so such a workbook could import
+  nothing from them without an error (e.g. no story drifts). Every `ExcelParser` sheet is now
+  read by header name (`read_fields`, §6); the time-history parser still reads by position.
+- Pushover joint displacements imported before 2026-12-11 were cached under
+  `"<story>-<label>"` instead of `"<story> - <label>"` and do not display; re-import them.
+- Element profile caches built before 2026-12-11 kept the last record per element, story and
+  load case rather than the envelope (§2); re-import the result set.
+- A `Diaphragm Accelerations` sheet with Step By Step rows only (no Max/Min step types) imports
+  no story accelerations (`result_processor.py` needs both Max and Min rows), without an error.
+- Rows with a blank Story or Output Case are dropped without a message.
 
 ---
 
-**For quick tasks, see CLAUDE.md**
+**For commands and conventions, see AGENTS.md**
 **For design patterns, see DESIGN.md**
