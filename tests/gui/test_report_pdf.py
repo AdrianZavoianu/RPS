@@ -73,24 +73,34 @@ def _column_shear_section():
     )
 
 
-def _vertical_displacement_section():
+def _loaded_joint_section(result_type: str, title: str, entries: list):
+    """A joint section loaded from the real joint provider's output for `entries`."""
     from gui.reporting.report_models import ReportSection
     from gui.reporting.report_section_loader import ReportSectionLoader
+    from services.result_service.providers import JointDatasetProvider
 
-    data = pd.DataFrame(
-        {"Shell Object": ["F1", "F2"], "Unique Name": ["11", "12"], "TH01": [-61.37, -40.0]}
-    )
-    dataset = SimpleNamespace(data=data, load_case_columns=["TH01"])
-    service = SimpleNamespace(get_joint_dataset=lambda *args, **kwargs: dataset)
-    loader = ReportSectionLoader(service, None, 1, "NLTHA")
+    repo = SimpleNamespace(get_all_for_type=lambda **kwargs: entries)
+    stories = SimpleNamespace(stories=[SimpleNamespace(name="L02"), SimpleNamespace(name="L01")])
+    provider = JointDatasetProvider(1, repo, story_provider=stories)
+    loader = ReportSectionLoader(SimpleNamespace(get_joint_dataset=provider.get), None, 1, "NLTHA")
     section = ReportSection(
-        title="Vertical Displacements",
-        result_type="VerticalDisplacements_Min",
-        direction="",
-        result_set_id=1,
-        category="Joint",
+        title=title, result_type=result_type, direction="", result_set_id=1, category="Joint"
     )
     return loader.get_sections_with_data([section])[0]
+
+
+def _joint_entry(shell_object: str, unique_name: str, values: dict):
+    return SimpleNamespace(
+        shell_object=shell_object, unique_name=unique_name, results_matrix=values
+    )
+
+
+def _vertical_displacement_section():
+    entries = [
+        _joint_entry("F1", "11", {"TH01": -61.37, "TH02": -58.25}),
+        _joint_entry("F2", "12", {"TH01": -40.0, "TH02": -44.5}),
+    ]
+    return _loaded_joint_section("VerticalDisplacements_Min", "Vertical Displacements", entries)
 
 
 def _body(page_text: str, title: str) -> str:
@@ -107,12 +117,90 @@ def test_generic_element_section_prints_its_table_and_plot(pdf_text):
     assert "1234.56" in body
 
 
+def test_hinge_section_prints_one_row_per_hinge(pdf_text):
+    from gui.reporting.report_models import ReportSection
+
+    top_10 = pd.DataFrame(
+        {
+            "Story": ["GFL", "GFL"],
+            "StoryOrder": [8, 8],
+            "Wall": ["W12", "W12"],
+            "Hinge": ["W12H3", "W12H4"],
+            "TH01": [11.11, -4.85],
+            "TH02": [16.03, 7.53],
+            "Avg": [13.57, 1.34],
+            "Max": [16.03, 7.53],
+            "Min": [11.11, -4.85],
+        }
+    )
+    element_data = {
+        "all_data": top_10,
+        "top_10": top_10,
+        "load_cases": ["TH01", "TH02"],
+        "stories": ["GFL"],
+        "plot_data_max": [("GFL", 8, 11.11), ("GFL", 8, 16.03)],
+        "plot_data_min": [("GFL", 8, -4.85), ("GFL", 8, 7.53)],
+    }
+    section = ReportSection(
+        title="Wall Shear Hinges [mm]",
+        result_type="WallShearHinges",
+        direction="",
+        result_set_id=1,
+        category="Element",
+        element_data=element_data,
+    )
+
+    (page,) = pdf_text([section])
+
+    body = _body(page, "Wall Shear Hinges [mm]")
+    assert "Story Wall Hinge TH01 TH02 Avg Max Min" in body
+    assert "GFL W12 W12H4 -4.85 7.53 1.34 7.53 -4.85" in body
+    assert "Wall Shear Hinge Displacement (mm)" in body
+
+
 def test_generic_joint_section_prints_its_table_and_plot(pdf_text):
     (page,) = pdf_text([_vertical_displacement_section()])
 
     body = _body(page, "Vertical Displacements")
     assert "Load Case" in body  # the plot's x axis; the rotated y label extracts split
     assert "-61.37" in body
+    # The provider's summary columns are not printed as identity columns
+    assert "Averag" not in body and "Maximu" not in body
+    # F1's Avg is printed once, signed like its load cases
+    assert body.count("59.81") == body.count("-59.81") == 1
+
+
+def test_joint_reaction_section_prints_signed_reactions(pdf_text):
+    entries = [
+        _joint_entry("Base-11", "629", {"TH01": 116.0, "TH02": -128.0}),
+        _joint_entry("BML-1271", "1846", {"TH01": 676.0, "TH02": 682.0}),
+    ]
+    section = _loaded_joint_section(
+        "JointReactions_Min", "Joint Reactions - Tension (Min FZ) [kN]", entries
+    )
+
+    (page,) = pdf_text([section])
+
+    body = _body(page, "Joint Reactions - Tension (Min FZ) [kN]")
+    assert "Shell Unique TH01 TH02 Avg Max Min" in body
+    assert "Base-1 629 116.00 -128.00 -6.00 116.00 -128.00" in body
+    assert "Load Case" in body
+
+
+def test_story_joint_section_prints_a_story_table_and_scatter(pdf_text):
+    entries = [
+        _joint_entry("L02 - 1", "1", {"TH01": 1.25, "TH02": -0.6}),
+        _joint_entry("L01 - 7", "70", {"TH01": 0.4, "TH02": 0.3}),
+    ]
+    section = _loaded_joint_section("JointDrifts_X", "Joint Drifts [%] - X Direction", entries)
+
+    (page,) = pdf_text([section])
+
+    body = _body(page, "Joint Drifts [%] - X Direction")
+    assert "Story Joint Unique TH01 TH02 Avg Max Min" in body
+    assert "L02 1 1 1.25 -0.60 0.33 1.25 -0.60" in body
+    assert "Joint Drift X [%]" in body  # the plot's value axis
+    assert "Load Case" not in body  # a story scatter, not the load-case scatter
 
 
 def _rotation_section(result_type: str, name_column: str, tag_column: str):
@@ -167,12 +255,18 @@ def test_rotation_sections_print_their_table_and_plot(
 def test_report_tree_offers_only_joint_types_it_can_load(qt_app):
     from gui.reporting.report_checkbox_tree import ReportCheckboxTree
 
+    # As a result set's joint cache lists them; the pushover Ux/Uy/Uz types are not reportable
     stored = [
-        "SoilPressures_Min",
-        "VerticalDisplacements_Min",
+        "JointDisplacements_Y",
         "JointDrifts_X",
+        "SoilPressures_Min",
+        "JointReactions_Min",
+        "JointDisplacements_Ux",
         "JointAccelerations_Y",
+        "VerticalDisplacements_Min",
         "JointDisplacements_X",
+        "JointReactions_Max",
+        "JointDisplacements_Uz",
     ]
     data_service = SimpleNamespace(
         get_available_types=lambda ids: SimpleNamespace(joint_types=stored)
@@ -180,4 +274,87 @@ def test_report_tree_offers_only_joint_types_it_can_load(qt_app):
 
     offered = ReportCheckboxTree._get_available_joint_types(None, 1, data_service)
 
-    assert offered == ["SoilPressures_Min", "VerticalDisplacements_Min"]
+    assert offered == [
+        "SoilPressures_Min",
+        "VerticalDisplacements_Min",
+        "JointReactions_Max",
+        "JointReactions_Min",
+        "JointDrifts_X",
+        "JointAccelerations_Y",
+        "JointDisplacements_X",
+        "JointDisplacements_Y",
+    ]
+
+
+def test_report_tree_groups_story_joint_types_by_direction(qt_app, monkeypatch):
+    from PyQt6.QtCore import Qt
+
+    from gui.reporting.report_checkbox_tree import ReportCheckboxTree
+
+    tree = ReportCheckboxTree()
+    monkeypatch.setattr(tree, "_get_available_types", lambda *args: {})
+    monkeypatch.setattr(tree, "_get_available_element_types", lambda *args: [])
+    monkeypatch.setattr(
+        tree,
+        "_get_available_joint_types",
+        lambda *args: [
+            "SoilPressures_Min",
+            "JointReactions_Max",
+            "JointDrifts_X",
+            "JointDrifts_Y",
+            "JointAccelerations_X",
+        ],
+    )
+    tree.populate_from_result_set(3, lambda: None)
+
+    joints = tree.topLevelItem(0)
+    children = [joints.child(i) for i in range(joints.childCount())]
+    assert [child.text(0) for child in children] == [
+        "Soil Pressures (Min)",
+        "Joint Reactions - Compression (Max FZ) [kN]",
+        "Joint Drifts [%]",
+        "Joint Accelerations [g]",
+    ]
+    drifts = children[2]
+    assert [drifts.child(i).text(0) for i in range(drifts.childCount())] == [
+        "X Direction",
+        "Y Direction",
+    ]
+
+    tree.select_all()
+    sections = tree.get_selected_sections(3)
+    assert [(s.category, s.result_type, s.direction, s.title) for s in sections] == [
+        ("Joint", "SoilPressures_Min", "", "Soil Pressures (Min) [kN/m\u00b2]"),
+        ("Joint", "JointReactions_Max", "", "Joint Reactions - Compression (Max FZ) [kN]"),
+        ("Joint", "JointDrifts_X", "X", "Joint Drifts [%] - X Direction"),
+        ("Joint", "JointDrifts_Y", "Y", "Joint Drifts [%] - Y Direction"),
+        ("Joint", "JointAccelerations_X", "X", "Joint Accelerations [g] - X Direction"),
+    ]
+
+    drifts.child(1).setCheckState(0, Qt.CheckState.Unchecked)
+    assert drifts.checkState(0) == Qt.CheckState.PartiallyChecked
+    tree.deleteLater()
+
+
+def test_report_tree_offers_hinge_sections(qt_app):
+    from gui.reporting.report_checkbox_tree import ReportCheckboxTree
+
+    stored = [
+        "WallShears_V2",
+        "WallShearHinges_Displacement",
+        "BraceAxials_Max",
+        "BraceAxialHinges_Displacement",
+    ]
+    data_service = SimpleNamespace(
+        get_available_types=lambda ids: SimpleNamespace(element_types=stored)
+    )
+
+    offered = ReportCheckboxTree._get_available_element_types(None, 1, data_service)
+
+    assert offered == ["WallShears", "WallShearHinges", "BraceAxials", "BraceAxialHinges"]
+    assert [ReportCheckboxTree._element_title(t) for t in offered] == [
+        "Wall Shears [kN]",
+        "Wall Shear Hinges [mm]",
+        "Brace Axials [kN]",
+        "Brace Axial Hinges [mm]",
+    ]

@@ -5,6 +5,8 @@ from __future__ import annotations
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPainter, QColor, QFont
 
+from config.result_config import get_config
+
 from .constants import PRINT_COLORS
 from .report_header_footer import ReportHeaderFooter
 from .report_layout import (
@@ -16,6 +18,7 @@ from .report_layout import (
     SECTION_GAP,
 )
 from .report_plot_renderer import ReportPlotRenderer
+from .report_section_loader import STORY_JOINT_TYPES
 from .report_table_renderer import ReportTableRenderer
 
 
@@ -263,18 +266,6 @@ class ReportPageBuilder:
         section,
     ) -> None:
         """Draw generic element section with top 10 table and scatter plot."""
-        element_data = section.element_data
-        top_10_df = element_data["top_10"]
-        load_cases = element_data["load_cases"]
-        stories = element_data.get("stories", [])
-        plot_data_max = element_data.get("plot_data_max", [])
-        plot_data_min = element_data.get("plot_data_min", [])
-
-        table_h = self._table_renderer.draw_generic_element_table(
-            painter, x, y, width, top_10_df, load_cases
-        )
-        current_y = y + table_h + 8
-
         # Try to infer label and unit from result type
         rt = section.result_type
         if rt == "WallShears":
@@ -288,7 +279,33 @@ class ReportPageBuilder:
         elif rt == "BraceAxials":
             x_label = "Brace Axial [kN]"
         else:
-            x_label = rt
+            x_label = get_config(rt).y_label
+
+        self._draw_story_scatter_section(
+            painter, x, y, width, available_height, section.element_data, x_label
+        )
+
+    def _draw_story_scatter_section(
+        self,
+        painter: QPainter,
+        x: int,
+        y: int,
+        width: int,
+        available_height: int,
+        data: dict,
+        x_label: str,
+    ) -> None:
+        """Top 10 table and a scatter of every value by story (element and story-scoped joints)."""
+        top_10_df = data["top_10"]
+        load_cases = data["load_cases"]
+        stories = data.get("stories", [])
+        plot_data_max = data.get("plot_data_max", [])
+        plot_data_min = data.get("plot_data_min", [])
+
+        table_h = self._table_renderer.draw_generic_element_table(
+            painter, x, y, width, top_10_df, load_cases
+        )
+        current_y = y + table_h + 8
 
         remaining = available_height - table_h - 12
         if remaining > 60:
@@ -313,8 +330,19 @@ class ReportPageBuilder:
         available_height: int,
         section,
     ) -> None:
-        """Draw generic joint section with top 10 table and scatter plot."""
+        """Draw generic joint section with top 10 table and scatter plot.
+
+        Story-scoped joint results are drawn like the generic element sections; the PDF replays
+        this drawer for every joint section but soil pressures, so it dispatches both kinds.
+        """
         joint_data = section.joint_data
+        value_label = get_config(section.result_type).y_label
+        if section.result_type in STORY_JOINT_TYPES:
+            self._draw_story_scatter_section(
+                painter, x, y, width, available_height, joint_data, value_label
+            )
+            return
+
         top_10_df = joint_data["top_10"]
         load_cases = joint_data["load_cases"]
         plot_data = joint_data.get("plot_data", [])
@@ -324,14 +352,8 @@ class ReportPageBuilder:
         )
         current_y = y + table_h + 8
 
-        rt = section.result_type
-        if rt == "VerticalDisplacements_Min":
-            y_label = "Displacement (mm)"
-        else:
-            y_label = rt
-
         remaining = available_height - table_h - 12
         if remaining > 60:
             self._plot_renderer.draw_generic_joint_plot(
-                painter, x, current_y, width, remaining, plot_data, load_cases, y_label
+                painter, x, current_y, width, remaining, plot_data, load_cases, value_label
             )
