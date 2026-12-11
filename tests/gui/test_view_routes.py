@@ -491,10 +491,41 @@ ELEMENT_TABLES = [
         "No brace axial data available",
         "Error loading brace axial table",
         pd.DataFrame(
-            {"Story": ["L1"], "Brace": ["D1"], "TH01": [10.0], "Avg": [10.0], "Max": [10.0]}
+            {
+                "Story": ["L1"],
+                "Brace": ["D1"],
+                "TH01_Min": [-12.0],
+                "TH01_Max": [10.0],
+                "Avg Max": [10.0],
+                "Avg Min": [-12.0],
+                "Max": [10.0],
+                "Min": [-12.0],
+            }
         ),
     ),
 ]
+
+
+def test_brace_axial_table_uses_the_result_type_decimals(qt_app):
+    """Brace axials are configured with 0 decimals; the table follows the config."""
+    frame = pd.DataFrame(
+        {
+            "Story": ["L1"],
+            "Brace": ["D1"],
+            "TH01_Min": [-512.4],
+            "TH01_Max": [301.6],
+            "Avg Max": [301.6],
+            "Avg Min": [-512.4],
+            "Max": [301.6],
+            "Min": [-512.4],
+        }
+    )
+    window = _window(qt_app, lambda name, args: frame)
+
+    _select(window, "BraceAxialsTable")
+
+    _, cells = _table(window.content_area.beam_rotations_table)
+    assert cells[0][2:] == ["-512", "302", "302", "-512", "302", "-512"]
 
 
 @pytest.mark.parametrize("tree_type,getter,title,empty_title,empty,error,frame", ELEMENT_TABLES)
