@@ -12,6 +12,7 @@ from processing.import_preparation import (
     detect_existing_result_set_conflicts,
     get_existing_load_cases_by_task_for_result_set,
 )
+from processing.import_stats import ImportIssue
 
 
 class StubParser:
@@ -123,6 +124,71 @@ def test_prescan_records_summary_even_without_target_sheets() -> None:
     summary = result.file_summaries["file.xlsx"]
     assert summary.available_sheets == {"Fou", "Random Sheet"}
     assert summary.foundation_joints == ["J1"]
+
+
+class BrokenSheetParser(StubParser):
+    """Reads "Story Drifts" and fails on "Story Forces" with a long, specific message."""
+
+    MESSAGE = (
+        "Sheet 'Story Forces' in forces.xlsx: column 'Output Case' not found; header row is "
+        "['Story', 'Case', 'Location', 'VX', 'VY']"
+    )
+
+    def get_load_cases_only(self, sheet_name: str):
+        if sheet_name == "Story Forces":
+            raise ValueError(self.MESSAGE)
+        return super().get_load_cases_only(sheet_name)
+
+
+def test_prescan_keeps_every_sheet_error_in_full() -> None:
+    files = [Path("forces.xlsx"), Path("other.xlsx")]
+    sheets = {"Story Drifts": ["DES_X"], "Story Forces": ["DES_X"], "Program Control": []}
+    service = ImportPreparationService(
+        target_sheets={"Story Drifts": ["Story Drifts"], "Story Forces": ["Story Forces"]},
+        parser_factory=lambda path: BrokenSheetParser(sheets),
+    )
+    progress = []
+
+    result = service.prescan_files(
+        files, result_types=None, progress_callback=lambda message, *_: progress.append(message)
+    )
+
+    assert result.errors == [
+        ImportIssue("forces.xlsx", "Story Forces", BrokenSheetParser.MESSAGE),
+        ImportIssue("other.xlsx", "Story Forces", BrokenSheetParser.MESSAGE),
+    ]
+    assert progress.count(f"  ✗ Story Forces: {BrokenSheetParser.MESSAGE}") == 2
+    # The readable sheet still counts; the broken one contributes no load cases
+    assert result.file_load_cases["forces.xlsx"] == {"Story Drifts": ["DES_X"]}
+
+
+def test_prescan_records_a_workbook_it_cannot_open_in_full() -> None:
+    def factory(path):
+        if path.name == "locked.xlsx":
+            raise PermissionError("[Errno 13] Permission denied: 'locked.xlsx'")
+        return StubParser({"Story Drifts": ["DES_X"]})
+
+    service = ImportPreparationService({"Story Drifts": ["Story Drifts"]}, parser_factory=factory)
+
+    result = service.prescan_files([Path("good.xlsx"), Path("locked.xlsx")])
+
+    assert result.errors == [
+        ImportIssue("locked.xlsx", None, "[Errno 13] Permission denied: 'locked.xlsx'")
+    ]
+    assert "locked.xlsx" not in result.file_summaries
+
+
+def test_prescan_lists_the_sheets_no_importer_reads() -> None:
+    sheets = {"Story Drifts": ["DES_X"], "Story Accelerations": ["DES_X"], "FOU": ["J1"]}
+    service = ImportPreparationService(
+        {"Story Drifts": ["Story Drifts"]}, parser_factory=lambda path: StubParser(sheets)
+    )
+
+    result = service.prescan_files([Path("global.xlsx")])
+
+    summary = result.file_summaries["global.xlsx"]
+    assert summary.unrecognised_sheets == ["Story Accelerations"]
+    assert summary.recognised_sheets == ["FOU", "Story Drifts"]
 
 
 def test_detect_conflicts_flags_duplicate_load_cases() -> None:

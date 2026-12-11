@@ -23,7 +23,7 @@ def _import(context, folder, result_set_name, resolution=None):
         session_factory=context.session_factory(),
         existing_data_resolution=resolution,
     ).import_all()
-    assert stats["errors"] == []
+    assert stats.errors == []
     return stats
 
 

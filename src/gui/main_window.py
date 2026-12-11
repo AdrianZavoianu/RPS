@@ -470,32 +470,16 @@ class MainWindow(QMainWindow):
 
     def _on_folder_import(self):
         """Handle folder import action."""
-        from .dialogs.import_.folder_import_dialog import FolderImportDialog
+        from .dialogs.import_.folder_import_dialog import FolderImportDialog, show_import_outcome
         from .ui_helpers import show_dialog_with_blur
 
         dialog = FolderImportDialog(self)
         if show_dialog_with_blur(dialog, self) == QDialog.DialogCode.Accepted:
             project_name = dialog.get_project_name() or "Project"
-            result_set = dialog.get_result_set_name()
-            stats = dialog.get_import_stats() or {}
-
-            summary_lines = [
-                f"Files processed: {stats.get('files_processed', 0)}/{stats.get('files_total', 0)}",
-                f"Drifts: {stats.get('drifts', 0)}",
-                f"Accelerations: {stats.get('accelerations', 0)}",
-                f"Forces: {stats.get('forces', 0)}",
-                f"Displacements: {stats.get('displacements', 0)}",
-            ]
-
-            detail_message = "\n".join(summary_lines)
-            title_line = f"Successfully imported project: {project_name}"
-            if result_set:
-                title_line += f"\nResult set: {result_set}"
-
-            QMessageBox.information(
+            show_import_outcome(
                 self,
-                "Folder Import Complete",
-                f"{title_line}\n\n{detail_message}\n\n"
+                dialog.get_import_result(),
+                dialog.get_result_set_name(),
                 "Review the Projects page to explore the new results.",
             )
 
