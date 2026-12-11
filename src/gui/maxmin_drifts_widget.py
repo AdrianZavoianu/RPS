@@ -131,6 +131,7 @@ class MaxMinDriftsWidget(QWidget):
 
         # Container with horizontal layout (plot + legend)
         container = QWidget()
+        container.setProperty("plotExportRoot", True)  # image export includes the legend
         layout = QHBoxLayout(container)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
