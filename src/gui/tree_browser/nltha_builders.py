@@ -32,6 +32,7 @@ def add_result_set(
 
     Structure:
     └── Result Set Name (DES, MCE, etc.)
+        ├── Summary (governing value of every stored result type)
         ├── Envelopes
         │   └── Global Results
         │       ├── Story Drifts
@@ -47,6 +48,19 @@ def add_result_set(
         0, Qt.ItemDataRole.UserRole, {"type": "result_set", "id": result_set.id}
     )
     result_set_item.setExpanded(expand_first_path)
+
+    # Its own node type keeps it out of the first-view auto-selection (a "result_type" leaf)
+    summary_item = QTreeWidgetItem(result_set_item)
+    summary_item.setText(0, "Summary")
+    summary_item.setData(
+        0,
+        Qt.ItemDataRole.UserRole,
+        {
+            "type": "result_set_summary_table",
+            "result_set_id": result_set.id,
+            "category": "Envelopes",
+        },
+    )
 
     add_envelopes_section(browser, result_set_item, result_set, expand_first_path)
 

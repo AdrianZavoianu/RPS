@@ -39,6 +39,7 @@ from .providers import (
     StandardDatasetProvider,
 )
 from .story_loader import StoryProvider
+from .summary_builder import ResultSetSummary, build_result_set_summary
 
 
 class ResultDataService:
@@ -144,6 +145,31 @@ class ResultDataService:
     ) -> Optional[ResultDataset]:
         provider = self._dataset_providers[ResultCategory.JOINT]
         return provider.get(result_type, result_set_id, is_pushover=is_pushover)
+
+    # ------------------------------------------------------------------
+    # Result set summary
+    # ------------------------------------------------------------------
+
+    @timed
+    def get_result_set_summary(self, result_set_id: int, is_pushover: bool) -> ResultSetSummary:
+        """Governing value, location and load case of every result type the set caches."""
+        if not (self.element_cache_repo and self.joint_cache_repo and self.element_repo):
+            raise ValueError("The result set summary needs the element and joint repositories")
+        project_id = self.project_id
+        return build_result_set_summary(
+            result_set_id=result_set_id,
+            is_pushover=is_pushover,
+            global_types=self.cache_repo.get_result_types(project_id, result_set_id),
+            element_types=self.element_cache_repo.get_result_types(project_id, result_set_id),
+            joint_types=self.joint_cache_repo.get_result_types(project_id, result_set_id),
+            get_standard_dataset=self.get_standard_dataset,
+            get_joint_dataset=self.get_joint_dataset,
+            get_element_entries=lambda cache_type: self.element_cache_repo.get_all_for_type(
+                project_id, result_set_id, cache_type
+            ),
+            element_names={e.id: e.name for e in self.element_repo.get_by_project(project_id)},
+            story_names={story.id: story.name for story in self._stories.stories},
+        )
 
     # ------------------------------------------------------------------
     # Max/min datasets

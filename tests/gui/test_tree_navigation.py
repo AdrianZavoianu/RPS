@@ -248,7 +248,8 @@ def test_landing_on_a_collapsed_result_set_opens_it_like_a_click(browser, timers
 
 def test_landing_on_an_open_result_set_does_not_pull_the_cursor_back_in(browser, timers):
     _populate(browser, timers)
-    _select_quietly(browser, _find(browser, "NLTHA", "DES", "Envelopes"))
+    # The set's first child; Up moves onto the set's own row
+    _select_quietly(browser, _find(browser, "NLTHA", "DES", "Summary"))
 
     QTest.keyClick(browser.tree, Qt.Key.Key_Up)
     des = _find(browser, "NLTHA", "DES")

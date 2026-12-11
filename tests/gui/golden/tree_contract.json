@@ -10,6 +10,19 @@
     "path": "NLTHA / DES"
    },
    {
+    "emitted": [
+     [
+      "selection_changed",
+      1,
+      "Envelopes",
+      "ResultSetSummary",
+      "",
+      0
+     ]
+    ],
+    "path": "NLTHA / DES / Summary"
+   },
+   {
     "emitted": [],
     "path": "NLTHA / DES / Envelopes"
    },
@@ -1137,6 +1150,19 @@
     "path": "NLTHA / SLE"
    },
    {
+    "emitted": [
+     [
+      "selection_changed",
+      2,
+      "Envelopes",
+      "ResultSetSummary",
+      "",
+      0
+     ]
+    ],
+    "path": "NLTHA / SLE / Summary"
+   },
+   {
     "emitted": [],
     "path": "NLTHA / SLE / Envelopes"
    },
@@ -1261,6 +1287,18 @@
     "has_icon": true,
     "icon": "object.result-set",
     "path": "NLTHA / DES"
+   },
+   {
+    "data": {
+     "category": "Envelopes",
+     "result_set_id": 1,
+     "type": "result_set_summary_table"
+    },
+    "expanded": false,
+    "flags": 61,
+    "has_icon": true,
+    "icon": "core.table",
+    "path": "NLTHA / DES / Summary"
    },
    {
     "data": {
@@ -2919,6 +2957,18 @@
     "data": {
      "category": "Envelopes",
      "result_set_id": 2,
+     "type": "result_set_summary_table"
+    },
+    "expanded": false,
+    "flags": 61,
+    "has_icon": true,
+    "icon": "core.table",
+    "path": "NLTHA / SLE / Summary"
+   },
+   {
+    "data": {
+     "category": "Envelopes",
+     "result_set_id": 2,
      "type": "category"
     },
     "expanded": false,
@@ -3084,6 +3134,19 @@
    {
     "emitted": [],
     "path": "NLTHA / DES"
+   },
+   {
+    "emitted": [
+     [
+      "selection_changed",
+      1,
+      "Envelopes",
+      "ResultSetSummary",
+      "",
+      0
+     ]
+    ],
+    "path": "NLTHA / DES / Summary"
    },
    {
     "emitted": [],
@@ -3493,6 +3556,18 @@
     "has_icon": true,
     "icon": "object.result-set",
     "path": "NLTHA / DES"
+   },
+   {
+    "data": {
+     "category": "Envelopes",
+     "result_set_id": 1,
+     "type": "result_set_summary_table"
+    },
+    "expanded": false,
+    "flags": 61,
+    "has_icon": true,
+    "icon": "core.table",
+    "path": "NLTHA / DES / Summary"
    },
    {
     "data": {
@@ -4120,6 +4195,19 @@
     "path": "NLTHA / DES"
    },
    {
+    "emitted": [
+     [
+      "selection_changed",
+      1,
+      "Envelopes",
+      "ResultSetSummary",
+      "",
+      0
+     ]
+    ],
+    "path": "NLTHA / DES / Summary"
+   },
+   {
     "emitted": [],
     "path": "NLTHA / DES / Envelopes"
    },
@@ -4252,6 +4340,18 @@
     "has_icon": true,
     "icon": "object.result-set",
     "path": "NLTHA / DES"
+   },
+   {
+    "data": {
+     "category": "Envelopes",
+     "result_set_id": 1,
+     "type": "result_set_summary_table"
+    },
+    "expanded": false,
+    "flags": 61,
+    "has_icon": true,
+    "icon": "core.table",
+    "path": "NLTHA / DES / Summary"
    },
    {
     "data": {
@@ -4445,6 +4545,19 @@
    {
     "emitted": [],
     "path": "NLTHA / DES"
+   },
+   {
+    "emitted": [
+     [
+      "selection_changed",
+      1,
+      "Envelopes",
+      "ResultSetSummary",
+      "",
+      0
+     ]
+    ],
+    "path": "NLTHA / DES / Summary"
    },
    {
     "emitted": [],
@@ -5538,6 +5651,19 @@
    {
     "emitted": [],
     "path": "NLTHA / SLE"
+   },
+   {
+    "emitted": [
+     [
+      "selection_changed",
+      2,
+      "Envelopes",
+      "ResultSetSummary",
+      "",
+      0
+     ]
+    ],
+    "path": "NLTHA / SLE / Summary"
    },
    {
     "emitted": [],
@@ -7156,6 +7282,19 @@
     "path": "Pushover / PUSH"
    },
    {
+    "emitted": [
+     [
+      "selection_changed",
+      3,
+      "Pushover",
+      "ResultSetSummary",
+      "",
+      0
+     ]
+    ],
+    "path": "Pushover / PUSH / Summary"
+   },
+   {
     "emitted": [],
     "path": "Pushover / PUSH / Curves"
    },
@@ -7349,6 +7488,18 @@
     "has_icon": true,
     "icon": "object.result-set",
     "path": "NLTHA / DES"
+   },
+   {
+    "data": {
+     "category": "Envelopes",
+     "result_set_id": 1,
+     "type": "result_set_summary_table"
+    },
+    "expanded": false,
+    "flags": 61,
+    "has_icon": true,
+    "icon": "core.table",
+    "path": "NLTHA / DES / Summary"
    },
    {
     "data": {
@@ -8947,6 +9098,18 @@
     "has_icon": true,
     "icon": "object.result-set",
     "path": "NLTHA / SLE"
+   },
+   {
+    "data": {
+     "category": "Envelopes",
+     "result_set_id": 2,
+     "type": "result_set_summary_table"
+    },
+    "expanded": false,
+    "flags": 61,
+    "has_icon": true,
+    "icon": "core.table",
+    "path": "NLTHA / SLE / Summary"
    },
    {
     "data": {
@@ -11439,6 +11602,18 @@
    },
    {
     "data": {
+     "category": "Pushover",
+     "result_set_id": 3,
+     "type": "result_set_summary_table"
+    },
+    "expanded": false,
+    "flags": 61,
+    "has_icon": true,
+    "icon": "core.table",
+    "path": "Pushover / PUSH / Summary"
+   },
+   {
+    "data": {
      "result_set_id": 3,
      "type": "pushover_curves_category"
     },
@@ -11674,6 +11849,19 @@
    {
     "emitted": [],
     "path": "Pushover / PUSH"
+   },
+   {
+    "emitted": [
+     [
+      "selection_changed",
+      3,
+      "Pushover",
+      "ResultSetSummary",
+      "",
+      0
+     ]
+    ],
+    "path": "Pushover / PUSH / Summary"
    },
    {
     "emitted": [],
@@ -12371,6 +12559,19 @@
     "path": "Pushover / PUSH-X"
    },
    {
+    "emitted": [
+     [
+      "selection_changed",
+      4,
+      "Pushover",
+      "ResultSetSummary",
+      "",
+      0
+     ]
+    ],
+    "path": "Pushover / PUSH-X / Summary"
+   },
+   {
     "emitted": [],
     "path": "Pushover / PUSH-X / Curves"
    },
@@ -12469,6 +12670,18 @@
     "has_icon": true,
     "icon": "object.result-set",
     "path": "Pushover / PUSH"
+   },
+   {
+    "data": {
+     "category": "Pushover",
+     "result_set_id": 3,
+     "type": "result_set_summary_table"
+    },
+    "expanded": false,
+    "flags": 61,
+    "has_icon": true,
+    "icon": "core.table",
+    "path": "Pushover / PUSH / Summary"
    },
    {
     "data": {
@@ -13470,6 +13683,18 @@
     "has_icon": true,
     "icon": "object.result-set",
     "path": "Pushover / PUSH-X"
+   },
+   {
+    "data": {
+     "category": "Pushover",
+     "result_set_id": 4,
+     "type": "result_set_summary_table"
+    },
+    "expanded": false,
+    "flags": 61,
+    "has_icon": true,
+    "icon": "core.table",
+    "path": "Pushover / PUSH-X / Summary"
    },
    {
     "data": {

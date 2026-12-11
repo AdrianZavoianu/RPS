@@ -33,6 +33,7 @@ from .loaders.pushover import (
 )
 from .loaders.time_series import load_time_series_global
 from .loaders.combined import load_combined_responses
+from .loaders.summary import load_result_set_summary
 
 __all__ = [
     "load_standard_dataset",
@@ -54,6 +55,7 @@ __all__ = [
     "load_all_pushover_curves",
     "load_time_series_global",
     "load_combined_responses",
+    "load_result_set_summary",
     "SELECTION_VIEWS",
 ]
 
@@ -68,6 +70,7 @@ def _selection_views() -> dict:
         "BeamRotationsTable": ("show_beam_table", load_beam_rotations_table),
         "BraceAxialsTable": ("show_beam_table", load_brace_axials_table),
         "CombinedResponses": ("show_combined_responses", load_combined_responses),
+        "ResultSetSummary": ("show_beam_table", load_result_set_summary),
     }
     joint_views = {
         "SoilPressures": "SoilPressures_Min",

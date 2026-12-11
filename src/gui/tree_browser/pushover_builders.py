@@ -26,7 +26,7 @@ def add_pushover_result_set(
     result_set,
     expand_first_path: bool = True,
 ) -> None:
-    """Add a pushover result set with Curves, Global Results, Elements, and Joints sections."""
+    """Add a pushover result set with Summary, Curves, Global Results, Elements and Joints."""
     # Result set item
     result_set_item = QTreeWidgetItem(parent_item)
     result_set_item.setText(0, f"{result_set.name}")
@@ -34,6 +34,19 @@ def add_pushover_result_set(
         0, Qt.ItemDataRole.UserRole, {"type": "pushover_result_set", "id": result_set.id}
     )
     result_set_item.setExpanded(expand_first_path)
+
+    # Its own node type keeps it out of the first-view auto-selection (the first curve)
+    summary_item = QTreeWidgetItem(result_set_item)
+    summary_item.setText(0, "Summary")
+    summary_item.setData(
+        0,
+        Qt.ItemDataRole.UserRole,
+        {
+            "type": "result_set_summary_table",
+            "result_set_id": result_set.id,
+            "category": "Pushover",
+        },
+    )
 
     # Curves category
     curves_item = QTreeWidgetItem(result_set_item)

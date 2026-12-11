@@ -75,6 +75,20 @@ class BaseResultsCacheRepository(BaseRepository[ModelT]):
         records = query.order_by(self.model.story_sort_order.desc(), Story.name.desc()).all()
         return [cache for cache, _ in records]
 
+    def get_result_types(self, project_id: int, result_set_id: int) -> List[str]:
+        """Distinct result types cached for a result set."""
+        rows = (
+            self.session.query(self.model.result_type)
+            .filter(
+                and_(
+                    self.model.project_id == project_id,
+                    self.model.result_set_id == result_set_id,
+                )
+            )
+            .distinct()
+        )
+        return [result_type for (result_type,) in rows]
+
 
 class CacheRepository(BaseResultsCacheRepository[GlobalResultsCache]):
     """Repository for GlobalResultsCache operations - optimized for tabular display."""
@@ -140,6 +154,26 @@ class ElementCacheRepository(BaseResultsCacheRepository[ElementResultsCache]):
             result_type,
             result_set_id,
             extra_filters=(ElementResultsCache.element_id == element_id,),
+        )
+
+    def get_all_for_type(
+        self,
+        project_id: int,
+        result_set_id: int,
+        result_type: str,
+    ) -> List[ElementResultsCache]:
+        """Every element's cache entries for one result type, by element then story order."""
+        return (
+            self.session.query(ElementResultsCache)
+            .filter(
+                and_(
+                    ElementResultsCache.project_id == project_id,
+                    ElementResultsCache.result_set_id == result_set_id,
+                    ElementResultsCache.result_type == result_type,
+                )
+            )
+            .order_by(ElementResultsCache.element_id, ElementResultsCache.story_sort_order)
+            .all()
         )
 
 

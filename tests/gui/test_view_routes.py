@@ -681,3 +681,88 @@ def test_pushover_joint_displacement_route(qt_app, tree_type, result_type, kind)
         assert cells == [["1", "171", "260.8"], ["2", "172", "12.0"]]
         area.content_title.setText.assert_called_with(f"{result_type} display - PLR")
     area.show_message.assert_not_called()
+
+
+# --- Result set summary ---------------------------------------------------------------------
+
+SUMMARY_HEADERS = [
+    "Result",
+    "Governing Value",
+    "Location",
+    "Load Case",
+    "Mean at Location",
+    "Load Cases",
+]
+
+
+def _summary_row(label, value, load_case, mean, decimals, **location):
+    from services.result_service.summary_builder import SummaryRow
+
+    keys = {"story": None, "element": None, "joint": None, "unique_name": None, **location}
+    return SummaryRow(
+        cache_type="T",
+        direction=None,
+        label=label,
+        value=value,
+        load_case=load_case,
+        mean=mean,
+        load_case_count=2,
+        decimal_places=decimals,
+        **keys,
+    )
+
+
+@pytest.mark.parametrize("analysis_type", ["NLTHA", "Pushover"])
+def test_result_set_summary(qt_app, analysis_type):
+    from services.result_service.summary_builder import ResultSetSummary
+
+    pushover = analysis_type == "Pushover"
+    rows = (
+        _summary_row("Story Drifts [%] - X Direction", 2.584, "TH03", None if pushover else 1.5, 2, story="GFL"),
+        _summary_row("Min Axial Force [kN]", -7567.4, "TH01", None if pushover else -6937.0, 0, element="C33", story="GFL"),
+        _summary_row("Joint Reactions - Tension (Min FZ) [kN]", -1842.0, "TH02", None if pushover else -1270.0, 0, joint="Base-117", unique_name="641"),
+    )  # fmt: skip
+    summary = ResultSetSummary(result_set_id=1, is_pushover=pushover, rows=rows)
+    window = _window(qt_app, lambda name, args: summary, analysis_type)
+    # Pushover sets show their load cases under the set's shorthand names
+    window.view_controller.apply_mapping_to_headers.side_effect = lambda cols, rs: [
+        f"<{col}>" for col in cols
+    ]
+    area = window.content_area
+
+    event_handlers.on_browser_selection_changed(window, 1, analysis_type, "ResultSetSummary", "", 0)
+
+    area.show_beam_table.assert_called_once_with()
+    assert window.result_service.calls == [("get_result_set_summary", (1, pushover), {})]
+    headers, cells = _table(area.beam_rotations_table)
+    assert headers == SUMMARY_HEADERS
+    # Each row keeps its own decimals; a pushover mean is blank, not zero
+    assert cells == [
+        ["Story Drifts [%] - X Direction", "2.58", "GFL", "<TH03>", "" if pushover else "1.50", "2"],
+        ["Min Axial Force [kN]", "-7567", "C33, GFL", "<TH01>", "" if pushover else "-6937", "2"],
+        ["Joint Reactions - Tension (Min FZ) [kN]", "-1842", "Base-117 (Unique Name 641)", "<TH02>", "" if pushover else "-1270", "2"],
+    ]  # fmt: skip
+    area.content_title.setText.assert_called_with("Summary - Governing Values")
+    area.show_message.assert_not_called()
+
+
+def test_result_set_summary_without_results(qt_app):
+    from services.result_service.summary_builder import ResultSetSummary
+
+    empty = ResultSetSummary(result_set_id=1, is_pushover=False, rows=())
+    window = _window(qt_app, lambda name, args: empty)
+    area = window.content_area
+
+    _select(window, "ResultSetSummary")
+
+    area.show_message.assert_called_once_with("No results stored for this result set")
+    area.content_title.setText.assert_called_with("Summary - Governing Values")
+
+
+def test_result_set_summary_error(qt_app):
+    window = _window(qt_app, _boom)
+    area = window.content_area
+
+    _select(window, "ResultSetSummary")
+
+    area.show_message.assert_called_once_with("Error loading summary: boom", error=True)
