@@ -9,8 +9,8 @@ from typing import Callable, Dict, List, Optional, Set
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from processing.time_history_parser import prescan_time_history_file
-from processing.time_history_importer import TimeHistoryImporter
-from utils.error_handling import handle_worker_error
+from processing.time_history_importer import TimeHistoryImporter, TimeHistoryImportResult
+from utils.error_handling import format_error_message, handle_worker_error
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +21,8 @@ class TimeHistoryPrescanWorker(QThread):
     """Worker thread for scanning folder for time history load cases."""
 
     progress = pyqtSignal(str, int, int)  # message, current, total
-    finished = pyqtSignal(dict)  # {file_path: load_case_name, ...}
+    # {file_path: load_case_name}, {file_path: reason} for the files whose scan failed
+    finished = pyqtSignal(dict, dict)
     error = pyqtSignal(str)
 
     def __init__(self, folder_path: Path):
@@ -38,22 +39,23 @@ class TimeHistoryPrescanWorker(QThread):
             # Filter out temp files
             files = [f for f in files if not f.name.startswith("~$")]
 
-            if not files:
-                self.finished.emit({})
-                return
-
             result: Dict[str, str] = {}  # file_path -> load_case_name
+            failed: Dict[str, str] = {}  # file_path -> reason
             for idx, file_path in enumerate(files):
                 self.progress.emit(f"Scanning {file_path.name}", idx + 1, len(files))
                 try:
-                    info = prescan_time_history_file(file_path)
-                    load_case = info.get("load_case_name", "Unknown")
-                    if load_case and load_case != "Unknown":
-                        result[str(file_path)] = load_case
+                    load_case = prescan_time_history_file(file_path)["load_case_name"]
                 except Exception as e:
-                    logger.warning("Failed to prescan %s: %s", file_path.name, e)
+                    logger.warning("Failed to prescan %s", file_path.name, exc_info=True)
+                    failed[str(file_path)] = format_error_message(e)
+                    continue
+                # The prescan's marker for a workbook without a readable load case
+                if load_case == "Unknown":
+                    failed[str(file_path)] = "no load case: 'Story Drifts' sheet missing or empty"
+                else:
+                    result[str(file_path)] = load_case
 
-            self.finished.emit(result)
+            self.finished.emit(result, failed)
 
         except Exception as e:
             error_msg = handle_worker_error(e, "Prescan failed", str(self.folder_path))
@@ -68,13 +70,14 @@ class TimeHistoryImportWorker(QThread):
     """
 
     progress = pyqtSignal(str, int, int)  # message, current, total
-    finished = pyqtSignal(int, int)  # Number of records imported, result_set_id
+    finished = pyqtSignal(list, int)  # [TimeHistoryImportResult] per imported file, result_set_id
     error = pyqtSignal(str)  # Error message
 
     def __init__(
         self,
         session_factory: Callable[[], object],
         file_paths: List[Path],
+        file_load_cases: Dict[str, str],
         project_id: int,
         result_set_id: int,
         selected_load_cases: Set[str],
@@ -83,6 +86,7 @@ class TimeHistoryImportWorker(QThread):
         super().__init__()
         self.session_factory = session_factory
         self.file_paths = file_paths
+        self.file_load_cases = file_load_cases  # the dialog's scan: file_path -> load case
         self.project_id = project_id
         self.result_set_id = result_set_id
         self.selected_load_cases = selected_load_cases
@@ -91,6 +95,12 @@ class TimeHistoryImportWorker(QThread):
     def run(self):
         """Execute import in background thread with thread-safe session."""
         try:
+            unscanned = [p.name for p in self.file_paths if str(p) not in self.file_load_cases]
+            if unscanned:
+                raise ValueError(
+                    "No scanned load case for: " + ", ".join(unscanned) + ". Scan the folder again."
+                )
+
             self.progress.emit("Initializing import...", 5, 100)
 
             session = self.session_factory()
@@ -102,17 +112,14 @@ class TimeHistoryImportWorker(QThread):
                     progress_callback=self._on_progress,
                 )
 
-                total_count = 0
+                results: List[TimeHistoryImportResult] = []
                 num_files = len(self.file_paths)
 
                 for idx, file_path in enumerate(self.file_paths):
                     base_progress = int((idx / num_files) * 90) + 5
                     self.progress.emit(f"Processing {file_path.name}...", base_progress, 100)
 
-                    # Which load case this file holds; the dialog scanned it already, so a
-                    # failure here fails the import (one transaction) instead of dropping it
-                    info = prescan_time_history_file(file_path)
-                    load_case = info["load_case_name"]
+                    load_case = self.file_load_cases[str(file_path)]
 
                     # Skip if load case not selected
                     if load_case not in self.selected_load_cases:
@@ -129,16 +136,13 @@ class TimeHistoryImportWorker(QThread):
                             )
                             continue
 
-                    # Import this file
-                    count = importer.import_file(file_path, self.selected_load_cases)
-                    total_count += count
-
-                self.progress.emit("Committing to database...", 95, 100)
-                session.commit()
+                    # The importer commits each file (one transaction per workbook, as in the
+                    # folder import): a later failure keeps the files imported before it
+                    results.append(importer.import_file(file_path, self.selected_load_cases))
             finally:
                 session.close()
 
-            self.finished.emit(total_count, self.result_set_id)
+            self.finished.emit(results, self.result_set_id)
 
         except Exception as e:
             error_msg = handle_worker_error(e, "Import failed")

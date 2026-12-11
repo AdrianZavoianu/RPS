@@ -37,6 +37,7 @@ def _build_workers():
         TimeHistoryImportWorker(
             session_factory=lambda: None,
             file_paths=[],
+            file_load_cases={},
             project_id=1,
             result_set_id=1,
             selected_load_cases=set(),
