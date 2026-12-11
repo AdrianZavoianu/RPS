@@ -1,0 +1,180 @@
+{
+  "$defs": {
+    "ArtifactSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "artifact",
+          "title": "Kind",
+          "type": "string"
+        },
+        "media_type": {
+          "pattern": "\\S",
+          "title": "Media Type",
+          "type": "string"
+        },
+        "path": {
+          "pattern": "^(?:/|[A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/\\s]+\\\\[^\\\\/\\s]+)[^\\x00\\r\\n]*$",
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "path",
+        "sha256",
+        "media_type"
+      ],
+      "title": "ArtifactSource",
+      "type": "object"
+    },
+    "LaunchTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "id_or_digest": {
+          "pattern": "\\S",
+          "title": "Id Or Digest",
+          "type": "string"
+        },
+        "kind": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id_or_digest"
+      ],
+      "title": "LaunchTarget",
+      "type": "object"
+    },
+    "NativeSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "native",
+          "title": "Kind",
+          "type": "string"
+        },
+        "locator": {
+          "pattern": "\\S",
+          "title": "Locator",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/LaunchTarget"
+        }
+      },
+      "required": [
+        "kind",
+        "locator",
+        "target"
+      ],
+      "title": "NativeSource",
+      "type": "object"
+    },
+    "RecordSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "record",
+          "title": "Kind",
+          "type": "string"
+        },
+        "path": {
+          "pattern": "^(?:/|[A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/\\s]+\\\\[^\\\\/\\s]+)[^\\x00\\r\\n]*$",
+          "title": "Path",
+          "type": "string"
+        },
+        "schema_version": {
+          "pattern": "\\S",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "path",
+        "sha256",
+        "schema_version"
+      ],
+      "title": "RecordSource",
+      "type": "object"
+    },
+    "SummaryLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "points": {
+          "maximum": 5000,
+          "minimum": 1,
+          "title": "Points",
+          "type": "integer"
+        },
+        "rows": {
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Rows",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rows",
+        "points"
+      ],
+      "title": "SummaryLimits",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "limits": {
+      "$ref": "#/$defs/SummaryLimits"
+    },
+    "schema_version": {
+      "const": "sas.summary-request.v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source": {
+      "discriminator": {
+        "mapping": {
+          "artifact": "#/$defs/ArtifactSource",
+          "native": "#/$defs/NativeSource",
+          "record": "#/$defs/RecordSource"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/NativeSource"
+        },
+        {
+          "$ref": "#/$defs/RecordSource"
+        },
+        {
+          "$ref": "#/$defs/ArtifactSource"
+        }
+      ],
+      "title": "Source"
+    }
+  },
+  "required": [
+    "schema_version",
+    "source",
+    "limits"
+  ],
+  "title": "SummaryRequest",
+  "type": "object"
+}

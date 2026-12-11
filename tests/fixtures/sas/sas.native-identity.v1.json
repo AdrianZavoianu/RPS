@@ -1,0 +1,63 @@
+{
+  "$defs": {
+    "LaunchTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "id_or_digest": {
+          "pattern": "\\S",
+          "title": "Id Or Digest",
+          "type": "string"
+        },
+        "kind": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id_or_digest"
+      ],
+      "title": "LaunchTarget",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The identify probe's stdout: what the locator opens, never what was asked.",
+  "properties": {
+    "catalogue": {
+      "anyOf": [
+        {
+          "pattern": "\\S",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Catalogue"
+    },
+    "name": {
+      "pattern": "\\S",
+      "title": "Name",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "sas.native-identity.v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "target": {
+      "$ref": "#/$defs/LaunchTarget"
+    }
+  },
+  "required": [
+    "schema_version",
+    "target",
+    "catalogue",
+    "name"
+  ],
+  "title": "NativeIdentity",
+  "type": "object"
+}

@@ -1,0 +1,6 @@
+source: SAS repository (/home/az/SoftDev/SAS)
+branch: project-suite
+commit: 9aa58651b8a7d58a28543de47df39f830863619d
+path: schemas/sas.native-identity.v1.json
+raw_sha256: b6a2a35be8f02c8950980d863fddc44ef9ef30636127ac88d577dace348ea5d2
+role: vendored project-level contract; SAS is authoritative

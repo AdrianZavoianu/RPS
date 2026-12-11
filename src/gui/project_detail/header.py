@@ -170,6 +170,11 @@ class ProjectHeader(QWidget):
         self._update_context_buttons()
         self._update_tab_styling()
 
+    def show_suite_header(self, suite: QWidget) -> None:
+        """Place the SAS suite header after the project title (SAS project launches only)."""
+        self.suite_header = suite
+        self.layout().insertWidget(2, suite)
+
     def add_window_controls(self, controls: QWidget) -> None:
         """Place the window's minimize/maximize/close controls at the end of the row."""
         if not controls.chrome_active:

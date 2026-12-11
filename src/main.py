@@ -5,7 +5,7 @@ A desktop application for processing structural engineering results from ETABS/S
 """
 
 import sys
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QMessageBox
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
 
@@ -57,6 +57,16 @@ def main():
     init_db()
 
     app = create_application(sys.argv)
+
+    # Standalone windows share the data root; a SAS project session holds it alone.
+    from config.runtime_paths import paths
+    from utils.editor_lease import EditorBusy, EditorLease
+
+    try:
+        lease = EditorLease(paths().data, exclusive=False)  # noqa: F841 - held until exit
+    except EditorBusy as error:
+        QMessageBox.critical(None, "RPS data root in use", str(error))
+        sys.exit(1)
 
     # Dialogs and message boxes draw their own title row (gui/window_chrome.py)
     install_dialog_chrome_filter(app)

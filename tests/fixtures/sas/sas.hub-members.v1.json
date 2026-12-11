@@ -1,0 +1,115 @@
+{
+  "$defs": {
+    "AppState": {
+      "enum": [
+        "starting",
+        "running",
+        "stopped",
+        "needs-input",
+        "failed",
+        "unknown"
+      ],
+      "title": "AppState",
+      "type": "string"
+    },
+    "HubMember": {
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "App",
+          "type": "string"
+        },
+        "current": {
+          "title": "Current",
+          "type": "boolean"
+        },
+        "member_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+          "title": "Member Id",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "state": {
+          "$ref": "#/$defs/AppState"
+        },
+        "surface": {
+          "anyOf": [
+            {
+              "enum": [
+                "window",
+                "web"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Surface"
+        }
+      },
+      "required": [
+        "member_id",
+        "app",
+        "state",
+        "reason",
+        "surface",
+        "current"
+      ],
+      "title": "HubMember",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "members": {
+      "items": {
+        "$ref": "#/$defs/HubMember"
+      },
+      "title": "Members",
+      "type": "array"
+    },
+    "project_id": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "Project Id",
+      "type": "string"
+    },
+    "project_name": {
+      "pattern": "\\S",
+      "title": "Project Name",
+      "type": "string"
+    },
+    "roster_revision": {
+      "minimum": 0,
+      "title": "Roster Revision",
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "sas.hub-members.v1",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "project_id",
+    "project_name",
+    "roster_revision",
+    "members"
+  ],
+  "title": "HubMembers",
+  "type": "object"
+}

@@ -1,0 +1,19 @@
+{
+  "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "instance_id": "0f3a9c2e5b7d4e1f8a6b2c3d4e5f6a7b",
+  "generation": "g-1",
+  "nonce": "00112233445566778899aabbccddeeff",
+  "request": {
+    "method": "POST",
+    "path": "/hub/v1/activate",
+    "body": "{\"member_id\":\"m-ops\",\"roster_revision\":3,\"command_id\":\"c-1\"}",
+    "body_sha256": "c82f3911194e231a2f78bb48cc4814c26cccdb9949984bfd51948be9081960c2",
+    "mac": "b3f261884b34227671869f5895417d8bd1d653334f7bac95dd2f2978692c3fd6"
+  },
+  "reply": {
+    "status": 200,
+    "body": "{\"schema_version\":\"sas.hub-activation.v1\"}",
+    "body_sha256": "bb429c1f1cae709d901557a1c5f1d0438adda88477c4ed01b50d304eb8e656d3",
+    "mac": "155acb384d0439f89e8f2be87c90fbc168ea3424feba609aadbf3583a5f0b235"
+  }
+}

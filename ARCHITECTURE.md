@@ -24,6 +24,11 @@ with calendar-aware date-time validation; no schema dependency or network fetch
 is required. Imports still require an explicit CLI-owned data root, project name,
 sole workbook result-set name and receipt store.
 
+RPS also owns the root `sas.project.json` (`sas.project-app.v1`) for SAS's project
+level. Its schemas, the project launch context, native identity, summary and suite
+channel contracts and the shared MAC vector are vendored from SAS
+`9aa58651b8a7d58a28543de47df39f830863619d`, with provenance in `tests/fixtures/sas/`.
+
 ### SAS native launch
 
 `python -m rps_sas_launch open <context.json>` validates the immutable job
@@ -53,6 +58,50 @@ dialog, unsaved session change or worker needs attention; explicit dialog
 Save/Cancel remains available. Clean windows close normally. See
 [the launch plan](docs/PLAN-sas-launch.md) for U50 differences, offline evidence
 and coordinator-owned desktop qualification.
+
+### SAS project launch
+
+`python -m rps_sas_project identify|open|readiness|stop|summary` serves SAS's
+project level; the job path above is unchanged. The locator is the absolute path of
+an existing project folder, `<data root>\projects\<slug>`; the data root is the
+catalogue. `observe` is the one identity rule for identify, readiness and summary:
+the `catalog.db` row for the slug and its canonical in-root `<slug>.db` holding that
+project name, read through SQLite `mode=ro` without storage or Qt imports. The
+target is `{kind: "rps.project", id_or_digest: <slug>}` and the catalogue the
+canonical data root. A missing folder, row or database (missing or moved) is
+`needs-input` with its own reason.
+
+`open` validates the strict `sas.project-launch-context.v1` (no ports, a non-null
+catalogue equal to the locator's data root, the probed target), then takes the
+editor lease, binds the data root as both data and state (its settings and logs, as
+a standalone start of it) and opens the standalone `ProjectDetailWindow`, editable.
+Every RPS edit commits at once, so readiness stays Running across edits; it reports
+`needs-input` once the loaded slug no longer observes as the target. Readiness state
+lives beside SAS's context in `rps-ui/<instance_id>/`; on that
+`\\wsl.localhost` share a read refused during the window's rename is retried. Stop is SAS Down with the
+same close guards as a job window. The window is destroyed before the QApplication.
+
+Editor lease (`utils/editor_lease.py`): `<data root>\.rps-editor.lock`, an OS file
+lock (`LockFileEx` on Windows, `flock` elsewhere) that dies with its process. A
+standalone start holds it shared and refuses to start while a SAS project session
+holds it exclusively; a project session that cannot take it exclusively reports
+`needs-input` "Busy - owner unknown". The job path and headless CLI never take it.
+
+The suite header (`gui/project_detail/suite_header.py`, after the project title in
+`ProjectHeader`) exists only in a project launch. `rps_sas_hub.HubClient` reads the
+sidecar named by the context's `hub`, signs `GET /hub/v1/members` and
+`POST /hub/v1/activate`, verifies every reply MAC and validates the reply schema;
+a 401 rereads the sidecar once and is never trusted. Calls run on the Qt global
+thread pool every 4 s and on application activation; failures disable the entries
+with "SAS unavailable" while editing continues.
+
+`summary` accepts only a native source. It binds the data root read-only
+(`mode=ro`), builds the ordinary project runtime and emits facts, the result-set,
+load-case and story tables, and one table per result set, story result type and
+direction from `ResultDataService.get_standard_dataset`, so values and units are
+exactly RPS's display (for example drift ratios as %). Story elevations are omitted
+because RPS records no unit for them. Tables honour `limits.rows` and state omitted
+rows; no series are produced.
 
 ### Layering Rules
 - UI/widgets do not talk directly to repositories; services own data access. No module under

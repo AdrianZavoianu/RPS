@@ -24,6 +24,18 @@ unsaved session changes and active workers refuse external close with an
 actionable status message. Save/Cancel resolves dialogs explicitly; the app does
 not discard pending edits to satisfy SAS Down.
 
+### SAS suite header
+
+In a SAS project launch only, `ProjectHeader` shows the SAS suite header after the
+project title: a muted status word, then one flat tool button per loaded app in roster
+order with the SAS strip's state shape (16-unit grid, 1.4 stroke, `muted`) and
+`APP  State` text. The current app is checked with the accent underline used by the
+NLTHA/Pushover tabs and is not focusable or clickable; the others take keyboard focus
+(accent focus border) and activate on click or Space. Overflow scrolls horizontally
+and focus reveals the focused entry. An activation shows its outcome word for 3 s.
+When SAS is unreachable or unverified all entries are disabled and the status reads
+"SAS unavailable", with the reason as tooltip.
+
 ### Core Principles
 1. **Minimalist** - Remove unnecessary visual elements
 2. **Data-First** - Let the data and content speak

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "command_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+      "title": "Command Id",
+      "type": "string"
+    },
+    "outcome": {
+      "enum": [
+        "url",
+        "focused",
+        "attention-requested",
+        "starting"
+      ],
+      "title": "Outcome",
+      "type": "string"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "pattern": "\\S",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Reason"
+    },
+    "schema_version": {
+      "const": "sas.hub-activation.v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "url": {
+      "anyOf": [
+        {
+          "pattern": "^https?://(?:127(?:\\.(?:0|[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-5])){3}|\\[::1\\]|localhost)(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?(?:[/?#][^\\s\\\\\\x00-\\x1f\\x7f]*)?$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Url"
+    }
+  },
+  "required": [
+    "schema_version",
+    "command_id",
+    "outcome",
+    "url",
+    "reason"
+  ],
+  "title": "HubActivation",
+  "type": "object"
+}

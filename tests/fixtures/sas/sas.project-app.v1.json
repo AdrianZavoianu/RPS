@@ -1,0 +1,150 @@
+{
+  "$defs": {
+    "Argv": {
+      "additionalProperties": false,
+      "properties": {
+        "argv": {
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Argv",
+          "type": "array"
+        }
+      },
+      "required": [
+        "argv"
+      ],
+      "title": "Argv",
+      "type": "object"
+    },
+    "ProjectLaunch": {
+      "additionalProperties": false,
+      "properties": {
+        "argv": {
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Argv",
+          "type": "array"
+        },
+        "readiness": {
+          "$ref": "#/$defs/Argv"
+        },
+        "stop": {
+          "$ref": "#/$defs/Argv"
+        }
+      },
+      "required": [
+        "argv",
+        "readiness",
+        "stop"
+      ],
+      "title": "ProjectLaunch",
+      "type": "object"
+    },
+    "SourceKind": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "native",
+            "record",
+            "artifact"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "schema_version": {
+          "anyOf": [
+            {
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Schema Version"
+        }
+      },
+      "required": [
+        "kind",
+        "schema_version"
+      ],
+      "title": "SourceKind",
+      "type": "object"
+    },
+    "Summary": {
+      "additionalProperties": false,
+      "properties": {
+        "accepts": {
+          "items": {
+            "$ref": "#/$defs/SourceKind"
+          },
+          "minItems": 1,
+          "title": "Accepts",
+          "type": "array"
+        },
+        "argv": {
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Argv",
+          "type": "array"
+        }
+      },
+      "required": [
+        "argv",
+        "accepts"
+      ],
+      "title": "Summary",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`sas.project.json` beside an app's `sas.app.json`; reviewed by raw SHA-256.",
+  "properties": {
+    "app": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "App",
+      "type": "string"
+    },
+    "identify": {
+      "$ref": "#/$defs/Argv"
+    },
+    "launch": {
+      "$ref": "#/$defs/ProjectLaunch"
+    },
+    "schema_version": {
+      "const": "sas.project-app.v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "summary": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Summary"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "app",
+    "identify",
+    "launch",
+    "summary"
+  ],
+  "title": "ProjectDeclaration",
+  "type": "object"
+}
