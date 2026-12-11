@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import pandas as pd
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPainter, QColor, QFont, QPen
@@ -10,6 +12,49 @@ from .constants import PRINT_COLORS, ROTATION_KINDS
 
 # Width and character limit of the hinge (beam) or direction (column) column
 _PREVIEW_TAG_LAYOUT = {"beam": (28, 4), "column": (22, 3)}
+
+# A global table prints at most this many stories and load cases; its plot shows every story
+MAX_TABLE_STORIES = 20
+MAX_TABLE_LOAD_CASES = 11
+TABLE_NOTE_H = 12  # preview height of the line that says what a table leaves out
+_NOT_LOAD_CASES = {"Story", "Avg", "Max", "Min", "Average", "Maximum", "Minimum"}
+
+
+@dataclass(frozen=True)
+class GlobalTableLayout:
+    """What a global table prints, in the preview and the PDF alike."""
+
+    rows: list[int]  # row positions in the dataset, in its (building) order
+    load_cases: list[str]
+    summary: list[str]
+    note: str  # what the table leaves out; empty when it prints everything
+
+
+def global_table_layout(df: pd.DataFrame, is_pushover: bool) -> GlobalTableLayout:
+    """The rows and columns a global table prints, and a note on what it leaves out.
+
+    A table that cannot print every story keeps those with the largest absolute value in any
+    load case, so the governing stories stay in the table wherever they are in the building
+    (the base for story shears, the roof for displacements); the plot still shows every story.
+    Load cases past the limit are left out in column order; the summary columns are computed
+    from all of them.
+    """
+    summary_names = {"Max", "Min"} if is_pushover else {"Avg", "Max", "Min"}
+    summary = [c for c in df.columns if c in summary_names]
+    load_cases = [c for c in df.columns if c not in _NOT_LOAD_CASES]
+
+    rows = list(range(len(df)))
+    notes = []
+    if len(rows) > MAX_TABLE_STORIES:
+        peaks = df[load_cases].apply(pd.to_numeric, errors="coerce").abs().max(axis=1)
+        peaks = peaks.reset_index(drop=True).fillna(float("-inf"))
+        kept = set(peaks.sort_values(ascending=False, kind="stable").index[:MAX_TABLE_STORIES])
+        rows = [row for row in rows if row in kept]
+        notes.append(f"{MAX_TABLE_STORIES} of {len(df)} stories shown (largest values)")
+    if len(load_cases) > MAX_TABLE_LOAD_CASES:
+        cover = f" ({'/'.join(summary)} cover all)" if summary else ""
+        notes.append(f"{MAX_TABLE_LOAD_CASES} of {len(load_cases)} load cases shown{cover}")
+    return GlobalTableLayout(rows, load_cases[:MAX_TABLE_LOAD_CASES], summary, "; ".join(notes))
 
 
 def joint_row_label(df, row_i: int, max_chars: int = 8) -> str:
@@ -31,24 +76,13 @@ class ReportTableRenderer:
     ) -> int:
         """Draw table, return height used."""
         df = dataset.data
-        config = dataset.config
-        decimals = getattr(config, "decimal_places", 3)
+        decimals = dataset.config.decimal_places
 
         row_h = 14
         header_h = 16
-        max_rows = min(len(df), 20)
-
-        # Columns - exclude Avg for Pushover analysis
-        if is_pushover:
-            summary = [c for c in df.columns if c in {"Max", "Min"}]
-        else:
-            summary = [c for c in df.columns if c in {"Avg", "Max", "Min"}]
-        load_cases = [
-            c
-            for c in df.columns
-            if c not in {"Story", "Avg", "Max", "Min", "Average", "Maximum", "Minimum"}
-        ]
-        data_cols = load_cases[:11] + summary[:3]
+        layout = global_table_layout(df, is_pushover)
+        max_rows = len(layout.rows)
+        data_cols = layout.load_cases + layout.summary
 
         if not data_cols:
             return 0
@@ -70,7 +104,7 @@ class ReportTableRenderer:
 
         # Rows
         painter.setFont(QFont("Segoe UI", 6))
-        for row_i in range(max_rows):
+        for row_i, df_row in enumerate(layout.rows):
             ry = y + header_h + row_i * row_h
 
             if row_i % 2 == 1:
@@ -78,9 +112,9 @@ class ReportTableRenderer:
 
             # Story
             story = (
-                str(df["Story"].iloc[row_i])[:8]
+                str(df["Story"].iloc[df_row])[:8]
                 if "Story" in df.columns
-                else str(df.index[row_i])[:8]
+                else str(df.index[df_row])[:8]
             )
             painter.setPen(QColor(PRINT_COLORS["text"]))
             painter.drawText(x, ry, story_w, row_h, Qt.AlignmentFlag.AlignCenter, story)
@@ -88,7 +122,7 @@ class ReportTableRenderer:
             # Values
             for col_i, col in enumerate(data_cols):
                 cx = x + story_w + col_i * col_w
-                val = df[col].iloc[row_i]
+                val = df[col].iloc[df_row]
                 if pd.isna(val):
                     txt = "-"
                 elif isinstance(val, (int, float)):
@@ -109,10 +143,31 @@ class ReportTableRenderer:
             ly = y + header_h + i * row_h
             painter.drawLine(x, ly, x + width, ly)
 
+        if layout.note:
+            painter.setPen(QColor(PRINT_COLORS["text_muted"]))
+            painter.setFont(QFont("Segoe UI", 5))
+            painter.drawText(
+                x,
+                y + total_h + 2,
+                width,
+                TABLE_NOTE_H - 2,
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                layout.note,
+            )
+            total_h += TABLE_NOTE_H
+
         return total_h
 
     def draw_rotations_table(
-        self, kind: str, painter: QPainter, x: int, y: int, width: int, df, load_cases: list
+        self,
+        kind: str,
+        painter: QPainter,
+        x: int,
+        y: int,
+        width: int,
+        df,
+        load_cases: list,
+        decimals: int,
     ) -> int:
         """Draw a beam or column rotations table: the top 10 elements by absolute average.
 
@@ -208,7 +263,7 @@ class ReportTableRenderer:
                 if pd.isna(val):
                     txt = "-"
                 else:
-                    txt = f"{val:.2f}"
+                    txt = f"{val:.{decimals}f}"
                 painter.drawText(cx, ry, lc_w, row_h, Qt.AlignmentFlag.AlignCenter, txt)
                 cx += lc_w
 
@@ -218,7 +273,7 @@ class ReportTableRenderer:
                 if pd.isna(val):
                     txt = "-"
                 else:
-                    txt = f"{val:.2f}"
+                    txt = f"{val:.{decimals}f}"
                 painter.drawText(cx, ry, summary_w, row_h, Qt.AlignmentFlag.AlignCenter, txt)
                 cx += summary_w
 
@@ -250,7 +305,7 @@ class ReportTableRenderer:
         return total_h
 
     def draw_soil_pressures_table(
-        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list
+        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list, decimals: int
     ) -> int:
         """Draw soil pressures table showing top 10 elements by absolute average.
 
@@ -333,7 +388,7 @@ class ReportTableRenderer:
                 if pd.isna(val):
                     txt = "-"
                 else:
-                    txt = f"{abs(val):.0f}"  # Show absolute, no decimals for kN/m^2
+                    txt = f"{abs(val):.{decimals}f}"  # magnitudes
                 painter.drawText(cx, ry, lc_w, row_h, Qt.AlignmentFlag.AlignCenter, txt)
                 cx += lc_w
 
@@ -343,7 +398,7 @@ class ReportTableRenderer:
                 if pd.isna(val):
                     txt = "-"
                 else:
-                    txt = f"{abs(val):.0f}"  # Show absolute
+                    txt = f"{abs(val):.{decimals}f}"
                 painter.drawText(cx, ry, summary_w, row_h, Qt.AlignmentFlag.AlignCenter, txt)
                 cx += summary_w
 
@@ -374,7 +429,7 @@ class ReportTableRenderer:
         return total_h
 
     def draw_generic_element_table(
-        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list
+        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list, decimals: int
     ) -> int:
         """Draw generic element table showing top 10 elements."""
         row_h = 14
@@ -438,13 +493,13 @@ class ReportTableRenderer:
 
             for lc in displayed_load_cases:
                 val = df[lc].iloc[row_i] if lc in df.columns else 0
-                txt = "-" if pd.isna(val) else f"{val:.2f}"
+                txt = "-" if pd.isna(val) else f"{val:.{decimals}f}"
                 painter.drawText(cx, ry, lc_w, row_h, Qt.AlignmentFlag.AlignCenter, txt)
                 cx += lc_w
 
             for col in summary_cols:
                 val = df[col].iloc[row_i] if col in df.columns else 0
-                txt = "-" if pd.isna(val) else f"{val:.2f}"
+                txt = "-" if pd.isna(val) else f"{val:.{decimals}f}"
                 painter.drawText(cx, ry, summary_w, row_h, Qt.AlignmentFlag.AlignCenter, txt)
                 cx += summary_w
 
@@ -470,7 +525,7 @@ class ReportTableRenderer:
         return total_h
 
     def draw_generic_joint_table(
-        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list
+        self, painter: QPainter, x: int, y: int, width: int, df, load_cases: list, decimals: int
     ) -> int:
         """Draw generic joint table showing top 10 joints."""
-        return self.draw_generic_element_table(painter, x, y, width, df, load_cases)
+        return self.draw_generic_element_table(painter, x, y, width, df, load_cases, decimals)

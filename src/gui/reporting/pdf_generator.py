@@ -19,13 +19,14 @@ from PyQt6.QtGui import (
 )
 from PyQt6.QtPrintSupport import QPrinter, QPrintDialog
 
-from .constants import PRINT_COLORS, PLOT_COLORS, AVERAGE_COLOR
+from .constants import PRINT_COLORS, PLOT_COLORS, AVERAGE_COLOR, MAX_PLOT_LINES
+from .paint_primitives import draw_load_case_key
 from .pdf_section_drawers import PushoverSectionDrawer
 from .report_header_footer import ReportHeaderFooter
 from .report_layout import A4_WIDTH_PX, PAGE_MARGIN
 from .report_page_builder import ReportPageBuilder
 from .report_plot_renderer import ReportPlotRenderer
-from .report_table_renderer import ReportTableRenderer
+from .report_table_renderer import ReportTableRenderer, global_table_layout
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +71,7 @@ class PDFGenerator:
             painter.end()
 
     def show_print_dialog(self, sections: list, parent: QWidget) -> bool:
-        """Show print dialog and print sections."""
+        """Show print dialog and print sections; False when the user cancels."""
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
         printer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
         printer.setPageOrientation(QPageLayout.Orientation.Portrait)
@@ -83,7 +84,7 @@ class PDFGenerator:
 
         painter = QPainter()
         if not painter.begin(printer):
-            return False
+            raise RuntimeError(f"The printer '{printer.printerName()}' could not be started")
 
         try:
             self._render_pages(painter, printer, sections)
@@ -203,9 +204,33 @@ class PDFGenerator:
         )
 
         current_y = y + title_h + title_gap
+        key_h = draw_load_case_key(
+            painter,
+            x,
+            current_y,
+            width,
+            QFont("Segoe UI", 8),
+            int(3.5 * mm_to_px),
+            section.load_case_key,
+        )
+        if key_h:
+            current_y += key_h + int(2 * mm_to_px)
+        body_h = total_height - (current_y - y)
 
         # Check if this is Pushover analysis
         is_pushover = getattr(section, "analysis_context", "NLTHA") == "Pushover"
+
+        if section.category == "Curves":
+            self._draw_preview_section(
+                painter,
+                x,
+                current_y,
+                width,
+                body_h,
+                self._preview_builder._draw_pushover_curves_section,
+                section,
+            )
+            return
 
         # Check if this is an element section (BeamRotations or ColumnRotations)
         if (
@@ -220,7 +245,7 @@ class PDFGenerator:
                     x,
                     current_y,
                     width,
-                    total_height - title_h - title_gap,
+                    body_h,
                     section,
                     mm_to_px,
                 )
@@ -230,7 +255,7 @@ class PDFGenerator:
                     x,
                     current_y,
                     width,
-                    total_height - title_h - title_gap,
+                    body_h,
                     self._preview_builder._draw_generic_element_section,
                     section,
                 )
@@ -248,7 +273,7 @@ class PDFGenerator:
                     x,
                     current_y,
                     width,
-                    total_height - title_h - title_gap,
+                    body_h,
                     section,
                     mm_to_px,
                 )
@@ -258,7 +283,7 @@ class PDFGenerator:
                     x,
                     current_y,
                     width,
-                    total_height - title_h - title_gap,
+                    body_h,
                     self._preview_builder._draw_generic_joint_section,
                     section,
                 )
@@ -280,7 +305,7 @@ class PDFGenerator:
                 current_y += table_h + int(2 * mm_to_px)
 
         # Plot fills remaining space
-        remaining = total_height - title_h - title_gap - table_h - int(4 * mm_to_px)
+        remaining = body_h - table_h - int(4 * mm_to_px)
         if remaining > int(20 * mm_to_px):
             self._draw_plot(painter, x, current_y, width, remaining, section, mm_to_px, is_pushover)
 
@@ -323,24 +348,13 @@ class PDFGenerator:
     ) -> int:
         """Draw data table. Returns height used."""
         df = dataset.data
-        config = dataset.config
-        decimals = getattr(config, "decimal_places", 3)
+        decimals = dataset.config.decimal_places
 
         row_h = int(4 * mm_to_px)
         header_h = int(5 * mm_to_px)
-        max_rows = min(len(df), 20)
-
-        # Exclude Avg for Pushover analysis
-        if is_pushover:
-            summary = [c for c in df.columns if c in {"Max", "Min"}]
-        else:
-            summary = [c for c in df.columns if c in {"Avg", "Max", "Min"}]
-        load_cases = [
-            c
-            for c in df.columns
-            if c not in {"Story", "Avg", "Max", "Min", "Average", "Maximum", "Minimum"}
-        ]
-        data_cols = load_cases[:11] + summary[:3]
+        layout = global_table_layout(df, is_pushover)
+        max_rows = len(layout.rows)
+        data_cols = layout.load_cases + layout.summary
 
         if not data_cols:
             return 0
@@ -361,23 +375,23 @@ class PDFGenerator:
 
         # Rows
         painter.setFont(QFont("Segoe UI", 8))
-        for row_i in range(max_rows):
+        for row_i, df_row in enumerate(layout.rows):
             ry = y + header_h + row_i * row_h
 
             if row_i % 2 == 1:
                 painter.fillRect(x, ry, width, row_h, QColor(PRINT_COLORS["row_alt"]))
 
             story = (
-                str(df["Story"].iloc[row_i])[:8]
+                str(df["Story"].iloc[df_row])[:8]
                 if "Story" in df.columns
-                else str(df.index[row_i])[:8]
+                else str(df.index[df_row])[:8]
             )
             painter.setPen(QColor(PRINT_COLORS["text"]))
             painter.drawText(x, ry, story_w, row_h, Qt.AlignmentFlag.AlignCenter, story)
 
             for col_i, col in enumerate(data_cols):
                 cx = x + story_w + col_i * col_w
-                val = df[col].iloc[row_i]
+                val = df[col].iloc[df_row]
                 if pd.isna(val):
                     txt = "-"
                 elif isinstance(val, (int, float)):
@@ -397,6 +411,20 @@ class PDFGenerator:
         for i in range(max_rows + 1):
             ly = y + header_h + i * row_h
             painter.drawLine(x, ly, x + width, ly)
+
+        if layout.note:
+            note_h = int(4 * mm_to_px)
+            painter.setPen(QColor(PRINT_COLORS["text_muted"]))
+            painter.setFont(QFont("Segoe UI", 7))
+            painter.drawText(
+                x,
+                y + total_h + int(0.5 * mm_to_px),
+                width,
+                note_h - int(0.5 * mm_to_px),
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                layout.note,
+            )
+            total_h += note_h
 
         return total_h
 
@@ -485,7 +513,7 @@ class PDFGenerator:
                 painter.drawLine(px, plot_y, px, plot_y + plot_h)
 
         # Lines
-        drawn_cols = load_cols[:12]
+        drawn_cols = load_cols[:MAX_PLOT_LINES]
         line_width = max(1, int(0.4 * mm_to_px))
         for idx, col in enumerate(drawn_cols):
             vals = numeric_df[col].fillna(0).tolist()
@@ -594,6 +622,18 @@ class PDFGenerator:
             Qt.AlignmentFlag.AlignCenter,
             x_label,
         )
+
+        if len(load_cols) > len(drawn_cols):
+            painter.setPen(QColor(PRINT_COLORS["text_muted"]))
+            painter.setFont(QFont("Segoe UI", 7))
+            painter.drawText(  # in the top margin, clear of the lines
+                plot_x,
+                y,
+                plot_w,
+                top_m,
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                f"{len(drawn_cols)} of {len(load_cols)} load cases plotted",
+            )
 
         # Legend - below axis name
         legend_y_final = plot_y + plot_h + int(7 * mm_to_px)

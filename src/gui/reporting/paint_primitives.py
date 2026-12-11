@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import math
 from typing import List, Tuple
 
 import numpy as np
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPainter
+
+from .constants import PRINT_COLORS
 
 
 def nice_ticks(data_min: float, data_max: float, num_ticks: int = 5) -> List[float]:
@@ -57,3 +62,46 @@ def nice_ticks_range(
         ticks.append(round(v, 10))
         v += nice_step
     return ticks, nice_min, nice_max
+
+
+def _key_entries(key: dict) -> List[str]:
+    return [f"{shorthand} = {name}" for shorthand, name in key.items()]
+
+
+def _key_grid(metrics: QFontMetrics, width: int, entries: List[str]) -> Tuple[int, int]:
+    """(column width, rows) of the key's entries laid out in as many columns as fit."""
+    column_w = max(metrics.horizontalAdvance(entry) for entry in entries)
+    column_w += metrics.horizontalAdvance("    ")
+    columns = max(1, min(len(entries), width // column_w))
+    return column_w, math.ceil(len(entries) / columns)
+
+
+def load_case_key_height(font: QFont, width: int, line_h: int, key: dict) -> int:
+    """Height the load-case key takes at `font` and `width` (0 without a key)."""
+    if not key:
+        return 0
+    _, rows = _key_grid(QFontMetrics(font), width, _key_entries(key))
+    return rows * line_h
+
+
+def draw_load_case_key(
+    painter: QPainter, x: int, y: int, width: int, font: QFont, line_h: int, key: dict
+) -> int:
+    """Draw "Px1 = full name" entries in columns, filled top to bottom; return the height."""
+    if not key:
+        return 0
+    entries = _key_entries(key)
+    painter.setFont(font)
+    painter.setPen(QColor(PRINT_COLORS["text_muted"]))
+    column_w, rows = _key_grid(painter.fontMetrics(), width, entries)
+    for index, entry in enumerate(entries):
+        column, row = divmod(index, rows)
+        painter.drawText(
+            x + column * column_w,
+            y + row * line_h,
+            column_w,
+            line_h,
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            entry,
+        )
+    return rows * line_h

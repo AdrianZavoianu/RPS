@@ -32,6 +32,9 @@ PLOT_COLORS = (
     "#be185d",
 )
 
+# A global plot draws one line per load case up to one per color
+MAX_PLOT_LINES = len(PLOT_COLORS)
+
 # Average line color - strong orange-red for light backgrounds
 AVERAGE_COLOR = "#c2410c"
 
@@ -40,6 +43,7 @@ AVERAGE_COLOR = "#c2410c"
 class RotationKind:
     """What the beam and column rotation sections differ in, in both the preview and the PDF."""
 
+    result_type: str  # result configuration of the values (decimals)
     header: str  # table header of the element column
     name_column: str  # dataframe column holding the element name
     tag_column: str  # dataframe column (and header) of the hinge or the direction
@@ -48,6 +52,10 @@ class RotationKind:
 
 
 ROTATION_KINDS = {
-    "beam": RotationKind("Beam", "Frame/Wall", "Hinge", "Beam Rotation [%]", (42, 43)),
-    "column": RotationKind("Column", "Column", "Dir", "Column Rotation [%]", (44, 45)),
+    "beam": RotationKind(
+        "BeamRotations", "Beam", "Frame/Wall", "Hinge", "Beam Rotation [%]", (42, 43)
+    ),
+    "column": RotationKind(
+        "ColumnRotations", "Column", "Column", "Dir", "Column Rotation [%]", (44, 45)
+    ),
 }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Callable
 
 from PyQt6.QtWidgets import QTreeWidget, QTreeWidgetItem
@@ -15,6 +16,8 @@ from gui.icons.tree_binding import apply_tree_icons
 from services.data_access import DataAccessService
 from .report_models import ReportSection
 from .report_section_loader import REPORTABLE_JOINT_TYPES, STORY_JOINT_TYPES
+
+logger = logging.getLogger(__name__)
 
 
 class ReportCheckboxTree(QTreeWidget):
@@ -132,7 +135,7 @@ class ReportCheckboxTree(QTreeWidget):
         self._signal_timer = QTimer(self)
         self._signal_timer.setSingleShot(True)
         self._signal_timer.setInterval(100)  # 100ms debounce
-        self._signal_timer.timeout.connect(self.selection_changed.emit)
+        self._signal_timer.timeout.connect(self.selection_changed)
 
     def populate_from_result_set(
         self, result_set_id: int, session_factory: Callable[[], Session]
@@ -153,13 +156,47 @@ class ReportCheckboxTree(QTreeWidget):
         available_types = self._get_available_types(result_set_id, data_service)
         available_element_types = self._get_available_element_types(result_set_id, data_service)
         available_joint_types = self._get_available_joint_types(result_set_id, data_service)
+        curve_directions = self._get_available_curve_directions(result_set_id, data_service)
 
-        if not available_types and not available_element_types and not available_joint_types:
+        if not (
+            available_types or available_element_types or available_joint_types or curve_directions
+        ):
             # Show empty state
             empty_item = QTreeWidgetItem(self, ["No results available"])
             empty_item.setFlags(Qt.ItemFlag.NoItemFlags)
             self._updating = False
             return
+
+        # Pushover curves first: the main pushover output
+        if curve_directions:
+            curves_parent = QTreeWidgetItem(self, ["Pushover Curves"])
+            curves_parent.setFlags(
+                Qt.ItemFlag.ItemIsEnabled
+                | Qt.ItemFlag.ItemIsUserCheckable
+                | Qt.ItemFlag.ItemIsAutoTristate
+            )
+            curves_parent.setCheckState(0, Qt.CheckState.Unchecked)
+            # "type" picks the app's capacity-curve icon (gui.icons.tree_binding)
+            curves_parent.setData(
+                0,
+                Qt.ItemDataRole.UserRole,
+                {"category": "Curves", "type": "pushover_curves_category"},
+            )
+            for direction in curve_directions:
+                dir_item = QTreeWidgetItem(curves_parent, [f"{direction} Direction"])
+                dir_item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+                dir_item.setCheckState(0, Qt.CheckState.Unchecked)
+                dir_item.setData(
+                    0,
+                    Qt.ItemDataRole.UserRole,
+                    {
+                        "category": "Curves",
+                        "type": "pushover_direction",
+                        "result_type": "PushoverCurves",
+                        "direction": direction,
+                    },
+                )
+            curves_parent.setExpanded(True)
 
         # Create Global Results parent (if we have global results)
         if available_types:
@@ -293,42 +330,44 @@ class ReportCheckboxTree(QTreeWidget):
         """Query cache for available result types and directions via DataAccessService.
 
         The cache stores result_type as base type (e.g., "Drifts") and directions
-        are embedded in the load case names within results_matrix JSON:
+        are embedded in the load case names of the results_matrix (a JSON column, read as a
+        dict):
         - Drifts: "_X", "_Y" (e.g., "TH01_X", "TH01_Y")
         - Accelerations/Displacements: "_UX", "_UY" (e.g., "TH01_UX", "TH01_UY")
         - Forces: "_VX", "_VY" (e.g., "TH01_VX", "TH01_VY")
-        """
-        import json
 
+        A type without an X or Y load case has no section to offer: a global section is one
+        direction of one type.
+        """
         results = data_service.get_global_cache_with_matrix(result_set_id)
 
-        # Parse result types and extract directions from matrix keys
         available: dict[str, set[str]] = {}
         for result_type, results_matrix in results:
-            if result_type not in available:
-                available[result_type] = set()
+            for key in results_matrix:
+                if key.endswith(("_X", "_UX", "_VX")):
+                    available.setdefault(result_type, set()).add("X")
+                elif key.endswith(("_Y", "_UY", "_VY")):
+                    available.setdefault(result_type, set()).add("Y")
 
-            # Parse the results_matrix JSON to extract directions from load case names
-            if results_matrix:
-                try:
-                    matrix = (
-                        json.loads(results_matrix)
-                        if isinstance(results_matrix, str)
-                        else results_matrix
-                    )
-                    for key in matrix.keys():
-                        # Different result types use different direction suffixes:
-                        # Drifts: _X, _Y
-                        # Accelerations/Displacements: _UX, _UY
-                        # Forces: _VX, _VY
-                        if key.endswith("_X") or key.endswith("_UX") or key.endswith("_VX"):
-                            available[result_type].add("X")
-                        elif key.endswith("_Y") or key.endswith("_UY") or key.endswith("_VY"):
-                            available[result_type].add("Y")
-                except (json.JSONDecodeError, AttributeError):
-                    pass
-
+        for result_type in sorted({result_type for result_type, _ in results} - set(available)):
+            logger.warning(
+                "Global %s of result set %s has no X or Y load case; not offered",
+                result_type,
+                result_set_id,
+            )
         return available
+
+    def _get_available_curve_directions(
+        self, result_set_id: int, data_service: DataAccessService
+    ) -> list[str]:
+        """Directions of the result set's pushover cases (none for an NLTHA result set)."""
+        cases = data_service.get_pushover_cases(result_set_id)
+        undirected = [case.name for case in cases if not case.direction]
+        if undirected:
+            logger.warning(
+                "Pushover cases without a direction are not offered as curves: %s", undirected
+            )
+        return sorted({case.direction for case in cases if case.direction})
 
     def _get_available_element_types(
         self, result_set_id: int, data_service: DataAccessService
@@ -484,6 +523,16 @@ class ReportCheckboxTree(QTreeWidget):
                         if category == "Element":
                             section = ReportSection(
                                 title=self._element_title(result_type),
+                                result_type=result_type,
+                                direction=direction,
+                                result_set_id=result_set_id,
+                                category=category,
+                                analysis_context=analysis_context,
+                            )
+                            sections.append(section)
+                        elif category == "Curves":
+                            section = ReportSection(
+                                title=f"Pushover Curves - {direction} Direction",
                                 result_type=result_type,
                                 direction=direction,
                                 result_set_id=result_set_id,
