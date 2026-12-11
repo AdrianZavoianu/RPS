@@ -5,6 +5,31 @@ from typing import List
 import pandas as pd
 
 
+def _require_columns(df: pd.DataFrame, sheet: str, columns: List[str]) -> None:
+    """Raise naming the sheet and every column of `columns` that `df` lacks.
+
+    The parser binds each field by header and raises when one is missing, so a gap here is a
+    caller error; an empty result would import nothing without a word.
+    """
+    missing = [column for column in columns if column not in df.columns]
+    if missing:
+        names = ", ".join(f"'{column}'" for column in missing)
+        raise ValueError(f"'{sheet}' data has no {names} column")
+
+
+# Hinge States columns that identify one hinge row
+_HINGE_IDENTITY = [
+    "Story",
+    "Frame/Wall",
+    "Unique Name",
+    "Output Case",
+    "Step Type",
+    "Hinge",
+    "Generated Hinge",
+    "Rel Dist",
+]
+
+
 class ResultProcessor:
     """Process structural analysis results for database storage."""
 
@@ -23,7 +48,8 @@ class ResultProcessor:
         Returns:
             Processed DataFrame with columns: [Story, LoadCase, Direction, Drift, MaxDrift, MinDrift]
         """
-        if df.empty or "Drift" not in df.columns:
+        _require_columns(df, "Story Drifts", ["Story", "Output Case", "Direction", "Drift"])
+        if df.empty:
             return pd.DataFrame(
                 columns=["Story", "LoadCase", "Direction", "Drift", "MaxDrift", "MinDrift"]
             )
@@ -35,8 +61,6 @@ class ResultProcessor:
                 columns=["Story", "LoadCase", "Direction", "Drift", "MaxDrift", "MinDrift"]
             )
 
-        # Convert Drift to numeric
-        df_dir["Drift"] = pd.to_numeric(df_dir["Drift"], errors="coerce")
         df_dir = df_dir.dropna(subset=["Drift"])
         if df_dir.empty:
             return pd.DataFrame(
@@ -79,7 +103,12 @@ class ResultProcessor:
         max_col = f"Max {direction}"
         min_col = f"Min {direction}"
 
-        if df.empty or max_col not in df.columns or min_col not in df.columns:
+        _require_columns(
+            df,
+            "Diaphragm Accelerations",
+            ["Story", "Output Case", "Step Type", max_col, min_col],
+        )
+        if df.empty:
             return pd.DataFrame(
                 columns=[
                     "Story",
@@ -90,12 +119,6 @@ class ResultProcessor:
                     "MinAcceleration",
                 ]
             )
-
-        df = df.copy()
-
-        # Convert to numeric
-        df[max_col] = pd.to_numeric(df[max_col], errors="coerce")
-        df[min_col] = pd.to_numeric(df[min_col], errors="coerce")
 
         # Split into Max and Min step types
         df_max = df[df["Step Type"] == "Max"].copy()
@@ -157,21 +180,10 @@ class ResultProcessor:
         df: pd.DataFrame, load_cases: List[str], stories: List[str], direction_column: str
     ) -> pd.DataFrame:
         """Process joint displacement data for a specific translational direction."""
-        if direction_column not in df.columns:
-            return pd.DataFrame(
-                columns=[
-                    "Story",
-                    "LoadCase",
-                    "Direction",
-                    "Displacement",
-                    "MaxDisplacement",
-                    "MinDisplacement",
-                ]
-            )
+        _require_columns(df, "Joint Displacements", ["Story", "Output Case", direction_column])
 
         working = df[["Story", "Output Case", direction_column]].copy()
         working.rename(columns={"Output Case": "LoadCase", direction_column: "Value"}, inplace=True)
-        working["Value"] = pd.to_numeric(working["Value"], errors="coerce")
         working = working.dropna(subset=["Value"])
 
         if working.empty:
@@ -213,7 +225,8 @@ class ResultProcessor:
         Returns:
             Processed DataFrame with force values
         """
-        if df.empty or direction not in df.columns:
+        _require_columns(df, "Story Forces", ["Story", "Output Case", "Location", direction])
+        if df.empty:
             return pd.DataFrame(
                 columns=[
                     "Story",
@@ -241,8 +254,6 @@ class ResultProcessor:
                 ]
             )
 
-        # Convert direction column to numeric
-        df_bottom[direction] = pd.to_numeric(df_bottom[direction], errors="coerce")
         df_bottom = df_bottom.dropna(subset=[direction])
         if df_bottom.empty:
             return pd.DataFrame(
@@ -296,7 +307,8 @@ class ResultProcessor:
         Returns:
             Processed DataFrame with columns: [Story, Pier, LoadCase, Direction, Location, Force, MaxForce, MinForce]
         """
-        if df.empty or direction not in df.columns:
+        _require_columns(df, "Pier Forces", ["Story", "Pier", "Output Case", "Location", direction])
+        if df.empty:
             return pd.DataFrame(
                 columns=[
                     "Story",
@@ -326,10 +338,6 @@ class ResultProcessor:
                 ]
             )
 
-        # Convert direction column to numeric once
-        df_bottom[direction] = pd.to_numeric(df_bottom[direction], errors="coerce")
-
-        # Filter to valid values
         df_bottom = df_bottom.dropna(subset=[direction])
         if df_bottom.empty:
             return pd.DataFrame(
@@ -384,7 +392,12 @@ class ResultProcessor:
         Returns:
             Processed DataFrame with columns: [Story, Column, UniqueName, LoadCase, Direction, Location, Force, MaxForce, MinForce]
         """
-        if df.empty or direction not in df.columns:
+        _require_columns(
+            df,
+            "Element Forces - Columns",
+            ["Story", "Column", "Unique Name", "Output Case", direction],
+        )
+        if df.empty:
             return pd.DataFrame(
                 columns=[
                     "Story",
@@ -399,11 +412,6 @@ class ResultProcessor:
                 ]
             )
 
-        # Convert direction column to numeric once
-        df = df.copy()
-        df[direction] = pd.to_numeric(df[direction], errors="coerce")
-
-        # Filter to valid values
         df = df.dropna(subset=[direction])
         if df.empty:
             return pd.DataFrame(
@@ -495,7 +503,12 @@ class ResultProcessor:
             MinAxial = minimum P (most compression, most negative value)
             MaxAxial = maximum P (most tension, most positive value)
         """
-        if df.empty or "P" not in df.columns:
+        _require_columns(
+            df,
+            "Element Forces - Columns",
+            ["Story", "Column", "Unique Name", "Output Case", "P"],
+        )
+        if df.empty:
             return pd.DataFrame(
                 columns=[
                     "Story",
@@ -508,11 +521,6 @@ class ResultProcessor:
                 ]
             )
 
-        # Convert P column to numeric once
-        df = df.copy()
-        df["P"] = pd.to_numeric(df["P"], errors="coerce")
-
-        # Filter to valid values
         df = df.dropna(subset=["P"])
         if df.empty:
             return pd.DataFrame(
@@ -578,13 +586,16 @@ class ResultProcessor:
             Processed DataFrame with columns:
             [Story, Brace, UniqueName, LoadCase, MinAxial, MaxAxial]
         """
-        if df.empty or "P" not in df.columns:
+        _require_columns(
+            df,
+            "Element Forces - Braces",
+            ["Story", "Brace", "Unique Name", "Output Case", "P"],
+        )
+        if df.empty:
             return pd.DataFrame(
                 columns=["Story", "Brace", "UniqueName", "LoadCase", "MinAxial", "MaxAxial"]
             )
 
-        df = df.copy()
-        df["P"] = pd.to_numeric(df["P"], errors="coerce")
         df = df.dropna(subset=["P"])
         if df.empty:
             return pd.DataFrame(
@@ -627,7 +638,12 @@ class ResultProcessor:
         Note:
             Rotations are stored in radians. They will be converted to percentage (× 100) in the cache.
         """
-        if df.empty or direction not in df.columns:
+        _require_columns(
+            df,
+            "Fiber Hinge States",
+            ["Story", "Frame/Wall", "Unique Name", "Output Case", direction],
+        )
+        if df.empty:
             return pd.DataFrame(
                 columns=[
                     "Story",
@@ -641,11 +657,6 @@ class ResultProcessor:
                 ]
             )
 
-        # Convert direction column to numeric once
-        df = df.copy()
-        df[direction] = pd.to_numeric(df[direction], errors="coerce")
-
-        # Filter to valid values
         df = df.dropna(subset=[direction])
         if df.empty:
             return pd.DataFrame(
@@ -717,15 +728,10 @@ class ResultProcessor:
         Note:
             R3 Plastic rotations are stored in radians.
         """
-        if df.empty or "R3 Plastic" not in df.columns:
+        _require_columns(df, "Hinge States", _HINGE_IDENTITY + ["R3 Plastic"])
+        if df.empty:
             return pd.DataFrame()
 
-        df = df.copy()
-
-        # Convert R3 Plastic to numeric
-        df["R3 Plastic"] = pd.to_numeric(df["R3 Plastic"], errors="coerce")
-
-        # Filter out invalid values
         df = df.dropna(subset=["R3 Plastic"])
         if df.empty:
             return pd.DataFrame()
@@ -736,12 +742,10 @@ class ResultProcessor:
                 "Story": df["Story"].values,
                 "Beam": df["Frame/Wall"].values,
                 "Element": df["Unique Name"].values,
-                "StepType": df["Step Type"].values if "Step Type" in df.columns else "",
-                "Hinge": df["Hinge"].values if "Hinge" in df.columns else "",
-                "GeneratedHinge": (
-                    df["Generated Hinge"].values if "Generated Hinge" in df.columns else ""
-                ),
-                "RelDist": df["Rel Dist"].values if "Rel Dist" in df.columns else 0.0,
+                "StepType": df["Step Type"].values,
+                "Hinge": df["Hinge"].values,
+                "GeneratedHinge": df["Generated Hinge"].values,
+                "RelDist": df["Rel Dist"].values,
                 "LoadCase": df["Output Case"].values,
                 "R3Plastic": df["R3 Plastic"].values,
             }
@@ -769,30 +773,20 @@ class ResultProcessor:
             "MaxDisplacement",
             "MinDisplacement",
         ]
-        required = {
-            "Story",
-            "Frame/Wall",
-            "Unique Name",
-            "Output Case",
-            "Step Type",
-            "U2 Plastic",
-        }
-        if df.empty or not required.issubset(df.columns):
+        _require_columns(df, "Hinge States", _HINGE_IDENTITY + ["U2 Plastic"])
+        if df.empty:
             return pd.DataFrame(columns=output_columns)
 
-        working = df.copy()
-        working["U2 Plastic"] = pd.to_numeric(working["U2 Plastic"], errors="coerce")
-        working = working[working["Step Type"].isin(["Max", "Min"])].dropna(subset=["U2 Plastic"])
+        # Rel Dist stays missing where ETABS leaves it blank (wall hinges), so the grouping
+        # below keeps missing keys; a row without a story or load case still cannot be placed
+        working = df[df["Step Type"].isin(["Max", "Min"])].dropna(
+            subset=["Story", "Output Case", "U2 Plastic"]
+        )
         if working.empty:
             return pd.DataFrame(columns=output_columns)
 
         for column in ("Hinge", "Generated Hinge"):
-            if column not in working.columns:
-                working[column] = ""
             working[column] = working[column].fillna("").astype(str)
-        if "Rel Dist" not in working.columns:
-            working["Rel Dist"] = 0.0
-        working["Rel Dist"] = pd.to_numeric(working["Rel Dist"], errors="coerce").fillna(0.0)
         working["Unique Name"] = (
             working["Unique Name"].astype(str).str.replace(r"\.0$", "", regex=True)
         )
@@ -808,13 +802,13 @@ class ResultProcessor:
         ]
         max_rows = (
             working[working["Step Type"] == "Max"]
-            .groupby(keys, sort=False, as_index=False)["U2 Plastic"]
+            .groupby(keys, sort=False, as_index=False, dropna=False)["U2 Plastic"]
             .max()
             .rename(columns={"U2 Plastic": "MaxDisplacement"})
         )
         min_rows = (
             working[working["Step Type"] == "Min"]
-            .groupby(keys, sort=False, as_index=False)["U2 Plastic"]
+            .groupby(keys, sort=False, as_index=False, dropna=False)["U2 Plastic"]
             .min()
             .rename(columns={"U2 Plastic": "MinDisplacement"})
         )
@@ -851,30 +845,20 @@ class ResultProcessor:
             "MaxDisplacement",
             "MinDisplacement",
         ]
-        required = {
-            "Story",
-            "Frame/Wall",
-            "Unique Name",
-            "Output Case",
-            "Step Type",
-            "U1 Plastic",
-        }
-        if df.empty or not required.issubset(df.columns):
+        _require_columns(df, "Hinge States", _HINGE_IDENTITY + ["U1 Plastic"])
+        if df.empty:
             return pd.DataFrame(columns=output_columns)
 
-        working = df.copy()
-        working["U1 Plastic"] = pd.to_numeric(working["U1 Plastic"], errors="coerce")
-        working = working[working["Step Type"].isin(["Max", "Min"])].dropna(subset=["U1 Plastic"])
+        # Rel Dist stays missing where ETABS leaves it blank (wall hinges), so the grouping
+        # below keeps missing keys; a row without a story or load case still cannot be placed
+        working = df[df["Step Type"].isin(["Max", "Min"])].dropna(
+            subset=["Story", "Output Case", "U1 Plastic"]
+        )
         if working.empty:
             return pd.DataFrame(columns=output_columns)
 
         for column in ("Hinge", "Generated Hinge"):
-            if column not in working.columns:
-                working[column] = ""
             working[column] = working[column].fillna("").astype(str)
-        if "Rel Dist" not in working.columns:
-            working["Rel Dist"] = 0.0
-        working["Rel Dist"] = pd.to_numeric(working["Rel Dist"], errors="coerce").fillna(0.0)
         working["Unique Name"] = (
             working["Unique Name"].astype(str).str.replace(r"\.0$", "", regex=True)
         )
@@ -890,13 +874,13 @@ class ResultProcessor:
         ]
         max_rows = (
             working[working["Step Type"] == "Max"]
-            .groupby(keys, sort=False, as_index=False)["U1 Plastic"]
+            .groupby(keys, sort=False, as_index=False, dropna=False)["U1 Plastic"]
             .max()
             .rename(columns={"U1 Plastic": "MaxDisplacement"})
         )
         min_rows = (
             working[working["Step Type"] == "Min"]
-            .groupby(keys, sort=False, as_index=False)["U1 Plastic"]
+            .groupby(keys, sort=False, as_index=False, dropna=False)["U1 Plastic"]
             .min()
             .rename(columns={"U1 Plastic": "MinDisplacement"})
         )
@@ -932,6 +916,11 @@ class ResultProcessor:
             Data has Max and Min step types for each load case.
             Rotations are in radians and will be converted to percentage (multiply by 100) later.
         """
+        _require_columns(
+            df,
+            "Quad Strain Gauge - Rotation",
+            ["Story", "Name", "PropertyName", "Output Case", "StepType", "Rotation"],
+        )
         if df.empty:
             return pd.DataFrame(
                 columns=[
