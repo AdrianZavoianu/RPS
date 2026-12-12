@@ -26,8 +26,10 @@ Historical notes that may be out of date:
 - [Result package plan](RESULT_PACKAGE_PLAN.md) - R1-R6 complete
 - [Refactor plan](REFACTOR_PLAN.md) - whole-codebase pass planned 2026-12-09 at `49cb2dc`;
   implemented through R21 and merged to `main` (`76f3b69`)
-- [Portable data plan](PLAN-portable-data.md) - project data separate from the code,
-  copyable project folders and code provenance; planned 2026-12-12 at `3e1cfe7`, not started
+- [ADR-0001](adr/0001-portable-project-data.md) - project data outside the checkout,
+  portable project folders, import provenance (accepted 2026-12-12)
+- [Portable data plan](PLAN-portable-data.md) - the stages and their evidence; planned
+  2026-12-12 at `3e1cfe7`, P1–P8 done on `feat/portable-data`, not pushed
 - [Producer schema](contracts/result_package_v0.schema.json) - JSON Schema 2020-12
 - [Typical DES workbook](../tests/resources/result_package/typical-des-v0.xlsx),
   [JSON](../tests/resources/result_package/typical-des-v0.json) and

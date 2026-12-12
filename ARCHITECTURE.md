@@ -171,6 +171,8 @@ Paths under `src/`.
 
 ### Data and state roots
 
+Why the data lives outside the checkout and travels by project folder:
+[ADR-0001](docs/adr/0001-portable-project-data.md).
 `config/runtime_paths.py` resolves two folders on first use, never at import:
 
 - **Data root** (`catalog.db`, `projects/<slug>/<slug>.db`, the editor lease): a SAS or CLI

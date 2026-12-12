@@ -2,7 +2,8 @@
 
 Planned 2026-12-12 by `/partner-plan` (Claude + Codex) against RPS `3e1cfe7`, with OPS
 `54ccfcc` as the reference (OPS ADR-0050 project data folder, ADR-0051 portable projects
-and code provenance). Plan only: nothing here is implemented yet.
+and code provenance). Implemented on `feat/portable-data` (P1–P8); each stage records its
+evidence below it. Decisions: [ADR-0001](adr/0001-portable-project-data.md).
 
 **Goal.** The code travels through GitHub. Project data travels separately to other
 Windows machines (SSH / rsync). A result can be traced to the code and locked
@@ -352,6 +353,33 @@ part after P4; full acceptance after P6.
 - Before any push: review outgoing Git objects (`git rev-list --objects origin/main..HEAD`
   includes changed Typical DES fixtures) and the build archive for private data. History
   rewrite is a separate owner decision.
+- **Done 2026-12-12** (no push). Docs: ADR-0001 (`docs/adr/0001-portable-project-data.md`,
+  the P0 record, written here), DEPLOYMENT.md "Moving a project to another machine" and
+  "Reproducing a result", TESTING_GUIDE.md (a missing database is reported, not
+  recreated), ARCHITECTURE.md link, docs index; README, AGENTS.md, PRODUCT.md and DESIGN.md
+  were updated in P2–P6. Gate: the full suite after P6 (715 + 1,178 passed), flake8, black,
+  layering, hygiene, `alembic check`; P7 and P8 changed docs only. Frozen build
+  (`pipenv sync --dev`, `pyinstaller --clean RPS.spec`): `build-identity.json` names
+  `b373b3b`, clean, environment verified; `--verify-icons` exit 0, 0 failures, no data
+  folder created. Offscreen launches of `RPS.exe`: with `RPS_DATA_DIR` on a disposable root
+  holding one copied project, the app ran, created its catalog there, registered nothing,
+  and left the project database byte-identical; without it, the app created
+  `Documents\RPS` (catalog and lease only, removed afterwards). Transfer: P7's
+  single-folder rehearsal on Windows, and under WSL (Python 3.11.13, the lock's non-Qt
+  packages installed with `--require-hashes` into a disposable venv) the same copied folder
+  was discovered as registrable, registered and opened with Qt blocked; its 3 result set
+  Summaries (46 governing values) equal the Windows ones. Numerical references: OPS pilot
+  maximum drift `0.008059114624121216` asserted exactly
+  (`tests/integration/test_result_package_ops_pilot.py`); Typical DES round trip compares
+  the masked document with the committed fixture, whose maximum |drift| is `0.0161`;
+  export golden values at `rel=1e-9`. Publication review: the 156 unpushed commits add no
+  real-project workbook or database; their data files are the trimmed fixtures
+  (`tests/resources/nltha/*_trimmed.xlsx`, `pushover/push_trimmed.xlsx`, approved in P2),
+  the changed Typical DES result-package fixtures (real 711 Victoria results, as before)
+  and contract fixtures. `origin/main` already publishes the 13 workbooks,
+  `data/rps.db.backup` and `data/settings.json`; untracking stops new versions, and
+  removing them from the published history needs the owner's history-rewrite decision.
+  `dist\RPS` holds code, libraries and icons only.
 
 ```
 P0 ─┬─ P1 ──────────────────────────────┐

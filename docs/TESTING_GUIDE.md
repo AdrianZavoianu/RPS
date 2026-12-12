@@ -149,7 +149,8 @@ Quick guide for testing the RPS application on a clean computer without developm
 2. Import folder with no Excel files → Should show error
 3. Import corrupted Excel file → Should skip with warning
 4. Try to open non-existent project → Should handle gracefully
-5. Delete database file while app is closed → Should recreate
+5. Delete a project's `<slug>.db` while the app is closed → its card says
+   "`<slug>.db` is missing" and nothing is recreated
 
 **Expected**: Graceful error messages, no crashes
 

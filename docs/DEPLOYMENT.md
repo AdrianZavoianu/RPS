@@ -28,6 +28,29 @@ lives in the data folder below, so replacing the program folder keeps every proj
   databases can corrupt them: set `RPS_DATA_DIR` to a local folder instead.
 - Settings and logs are machine-local, in `%LOCALAPPDATA%\RPS`.
 
+### Moving a project to another machine
+A project is its folder, `projects\<slug>\`, holding `<slug>.db`; the catalog stays
+behind ([ADR-0001](adr/0001-portable-project-data.md)).
+1. On the sending machine, close RPS (or any window that has the project open), so the
+   folder holds no `<slug>.db-journal` or `-wal` file.
+2. Copy the folder (SSH/`rsync`, `scp` or a share) into a staging folder on the receiving
+   machine, not into its `projects\`; never with `--delete`, never over an existing folder.
+3. Check the copy (file hash, or open it read-only), then move it to
+   `<data root>\projects\<slug>\`. The folder name must stay the slug.
+4. Start RPS: the project shows as "Not registered". Click Register. A card that names a
+   reason (name clash, missing or damaged database) is not registered until it is fixed.
+
+### Reproducing a result
+Manage Results → History lists every recorded import of a result set: source file names
+and SHA-256, load cases, outcome, RPS version and commit, uncommitted changes, lock hash
+and environment check. Results imported before RPS recorded this say "Not recorded".
+1. Use an import whose code is a commit without uncommitted changes and whose environment
+   matches the lock; otherwise the code that produced it cannot be checked out.
+2. Check out that commit; with Python 3.11.3 run `pipenv sync --dev` and `pipenv verify`.
+3. Find the source workbooks by their SHA-256.
+4. Import them into a disposable project with the same choices (load cases, families,
+   foundation joints: these are not recorded), and compare.
+
 ### First Launch
 On first launch, RPS will:
 - Create the data folder and initialize the project catalog database
