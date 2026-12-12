@@ -327,8 +327,10 @@ reproduction within the tested scope. Neither is physical validation.
 - **U5 Fixture eligibility.** All 13 workbooks contain a `Program Control` sheet, which the
   fixture builder treats as licence information (`tests/resources/build_joint_results_fixture.py:3-6`);
   any retained extract needs the owner's clearance.
-- **U6 Old curve data.** Projects re-imported with the P1 defect may hold stale curve points;
-  re-import is the remedy (2026-12-11 decision); no cleanup script.
+- **U6 Old curve data.** Checked 2026-12-12, read-only: none of the 8 projects in
+  `data/projects` has curve points without a case or a step stored twice, so no re-import
+  is needed. Other installs are unchecked; re-import is the remedy there (2026-12-11
+  decision), no cleanup script.
 
 ## 6. Rejected alternatives worth revisiting
 
