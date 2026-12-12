@@ -12,7 +12,6 @@ from PyQt6.QtGui import QFont
 from gui.styles import get_stylesheet
 from gui.window_utils import set_windows_app_id
 from gui.icon_utils import set_app_icons
-from utils.logging_utils import setup_logging
 
 
 def create_application(argv: list[str]) -> QApplication:
@@ -46,27 +45,37 @@ def main():
         verify_runtime(args.verify_icons)
         return
 
+    from config.runtime_paths import DataRootNotConfigured, paths
+
+    app = create_application(sys.argv)
+
+    # Resolve the data and state roots before anything opens storage (config/runtime_paths.py).
+    try:
+        roots = paths()
+        roots.data.mkdir(parents=True, exist_ok=True)
+    except (DataRootNotConfigured, OSError) as error:
+        QMessageBox.critical(None, "RPS data folder", str(error))
+        sys.exit(1)
+
     from gui.main_window import MainWindow
     from gui.window_chrome import install_dialog_chrome_filter
     from database.session import init_catalog_db as init_db
+    from utils.editor_lease import EditorBusy, EditorLease
+    from utils.logging_utils import setup_logging
 
     # Configure structured logging early so background threads use it
     log_file = setup_logging()
 
-    # Initialize database (create tables if they don't exist)
-    init_db()
-
-    app = create_application(sys.argv)
-
     # Standalone windows share the data root; a SAS project session holds it alone.
-    from config.runtime_paths import paths
-    from utils.editor_lease import EditorBusy, EditorLease
-
+    # The lease comes before the catalog is touched.
     try:
-        lease = EditorLease(paths().data, exclusive=False)  # noqa: F841 - held until exit
+        lease = EditorLease(roots.data, exclusive=False)  # noqa: F841 - held until exit
     except EditorBusy as error:
         QMessageBox.critical(None, "RPS data root in use", str(error))
         sys.exit(1)
+
+    # Initialize database (create tables if they don't exist)
+    init_db()
 
     # Dialogs and message boxes draw their own title row (gui/window_chrome.py)
     install_dialog_chrome_filter(app)

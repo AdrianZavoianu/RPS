@@ -12,15 +12,16 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 # Import database base and models (all models must be imported so
 # Base.metadata is fully populated for autogenerate support)
-from database.base import Base, DATA_DIR
+from database.base import Base
 import database.models  # noqa: F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
 
-# Use a migration-specific database path (per-project schema)
-MIGRATION_DB_PATH = DATA_DIR / "migration_schema.db"
+# The dev schema template, independent of any data root (runtime databases come from
+# create_all; this file only tracks schema history). Ignored by git.
+MIGRATION_DB_PATH = Path(__file__).parent / "migration_schema.db"
 config.set_main_option("sqlalchemy.url", f"sqlite:///{MIGRATION_DB_PATH}")
 
 # Interpret the config file for Python logging.
@@ -76,9 +77,7 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-        context.configure(
-            connection=connection, target_metadata=target_metadata
-        )
+        context.configure(connection=connection, target_metadata=target_metadata)
 
         with context.begin_transaction():
             context.run_migrations()

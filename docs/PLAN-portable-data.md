@@ -150,6 +150,22 @@ no ADR folder yet). Implementation runs on a branch off `main`.
 - `.gitignore`: add `.env` (today only `.env/`, `.gitignore:11`) and `data/`; untrack
   `data/settings.json` (tracked and not ignored today).
 - Diagnostics reads the resolved log path (`gui/dialogs/settings/diagnostics_dialog.py:21-34`).
+- **Done 2026-12-12** (branch `feat/portable-data`):
+  - Resolution. `runtime_paths.paths()` resolves on first use. A frozen build checks
+    whether OneDrive syncs Documents using the `OneDrive*` environment variables.
+  - Storage. The catalog engine and `projects_dir()` are built for the bound root.
+    `database/storage.use_data_root` replaces the CLI and test monkeypatching.
+  - Tests. `tests/conftest.py` binds a temporary data and state root in
+    `pytest_configure`. The Alembic template is `alembic/migration_schema.db`; the old
+    `data/migration_schema.db` is left in place for P7.
+  - A corrected test. `test_get_log_file_path_matches_setup` had asserted the bug this
+    stage removes, that Diagnostics showed the default path.
+  - Evidence. `tests/config/test_runtime_paths.py` covers unset, empty, blank, relative
+    and file roots, the Documents and OneDrive rule, the bind order, and two child
+    processes: no root opens nothing, and a configured root writes only the catalog,
+    `settings.json` and the log in their folders. The full suite gives 1,810 passed.
+    Afterwards nothing new was in `data/` or `%LOCALAPPDATA%\RPS`. `alembic upgrade
+    head` and `alembic check` show no new operations.
 
 **P4 Discovery and registration** (new workflow). Depends on P3.
 - Three separate operations: create (new folder only), open (existing, writable) and

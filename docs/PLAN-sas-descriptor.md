@@ -55,6 +55,8 @@ sets `database.base.PROJECTS_DIR`, `database.catalog_base._catalog_engine`, and
 its engines. This is a dedicated-process, single-writer CLI, not a concurrent GUI
 API. A marked shortcut in the code must be replaced by an explicit data-root API
 after the owner's database work lands. No existing service modules are edited.
+(Done 2026-12-12: the CLI and tests use `database.storage.use_data_root`; see
+docs/PLAN-portable-data.md P3.)
 
 The root must be empty/new or contain the `.rps-cli-import.json` marker for that
 resolved path. The repository's default `data/` is always refused. Import-time

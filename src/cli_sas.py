@@ -68,11 +68,8 @@ def _check_data_root(root: Path) -> None:
 
 @contextmanager
 def _storage(root: Path) -> Iterator[None]:
-    """Bind only this CLI invocation; restore globals and close its engines."""
-    from sqlalchemy import create_engine
-    from sqlalchemy.orm import sessionmaker
-
-    from database import base, catalog_base
+    """Bind only this CLI invocation; restore the previous binding and close its engines."""
+    from database.storage import use_data_root
 
     _check_data_root(root)
     root.mkdir(parents=True, exist_ok=True)
@@ -82,20 +79,8 @@ def _storage(root: Path) -> Iterator[None]:
             json.dumps({"schema_version": "rps.cli-storage.v1", "data_root": str(root)}),
             encoding="utf-8",
         )
-    engine = create_engine(f"sqlite:///{root / 'catalog.db'}")
-    previous = (base.PROJECTS_DIR, catalog_base._catalog_engine, catalog_base.CatalogSessionLocal)
-    existing_engines = set(base._project_engines)
-    # shortcut: rebinds RPS storage module state as tests/conftest.py does; replace with an explicit data-root API in database/base.py once the owner's database work lands
-    base.PROJECTS_DIR = root / "projects"
-    catalog_base._catalog_engine = engine
-    catalog_base.CatalogSessionLocal = sessionmaker(bind=engine)
-    try:
+    with use_data_root(root):
         yield
-    finally:
-        for path in set(base._project_engines) - existing_engines:
-            base.dispose_project_engine(path)
-        base.PROJECTS_DIR, catalog_base._catalog_engine, catalog_base.CatalogSessionLocal = previous
-        engine.dispose()
 
 
 def _receipt(store: Path, workbook: bytes, project: str, refusal: str | None) -> tuple[Path, dict]:

@@ -2,7 +2,9 @@
 
 import hashlib
 import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 from typing import Generator
 from unittest.mock import MagicMock
@@ -29,6 +31,34 @@ from database.models import (
 # ---------------------------------------------------------------------------
 
 
+def pytest_configure(config):
+    """Bind disposable data and state roots before any test resolves storage.
+
+    Nothing in the suite may read or write the owner's data root (RPS_DATA_DIR, which
+    `pipenv run` loads from .env) or %LOCALAPPDATA%\\RPS. Child processes inherit the
+    disposable RPS_DATA_DIR; SAS and CLI children bind their own roots.
+    """
+    from config.runtime_paths import RuntimePaths, swap_paths
+
+    root = Path(tempfile.mkdtemp(prefix="rps-test-roots-"))
+    config.rps_test_roots = root
+    os.environ["RPS_DATA_DIR"] = str(root / "data")
+    swap_paths(RuntimePaths(root / "data", root / "state"))
+
+
+def pytest_unconfigure(config):
+    root = getattr(config, "rps_test_roots", None)
+    if root is None:
+        return
+    from database import base
+    from database.catalog_base import dispose_catalog_engine
+
+    for path in list(base._project_engines):
+        base.dispose_project_engine(path)
+    dispose_catalog_engine()
+    shutil.rmtree(root)
+
+
 def pytest_addoption(parser):
     parser.addoption(
         "--write-result-package-fixture",
@@ -39,30 +69,23 @@ def pytest_addoption(parser):
 
 
 @pytest.fixture
-def isolated_application_storage(tmp_path, monkeypatch):
-    """Switch between disposable catalogs without replacing application services."""
-    from database import base, catalog_base
+def isolated_application_storage(tmp_path):
+    """Switch between disposable data roots without replacing application services.
 
-    engines = []
+    Each call binds a new root inside the previous one's scope; all are restored at teardown.
+    """
+    from contextlib import ExitStack
 
-    def activate(label: str) -> Path:
-        root = tmp_path / label
-        root.mkdir()
-        engine = create_engine(f"sqlite:///{root / 'catalog.db'}")
-        engines.append(engine)
-        monkeypatch.setattr(base, "PROJECTS_DIR", root / "projects")
-        monkeypatch.setattr(catalog_base, "_catalog_engine", engine)
-        monkeypatch.setattr(catalog_base, "CatalogSessionLocal", sessionmaker(bind=engine))
-        return root
+    from database.storage import use_data_root
 
-    try:
+    with ExitStack() as scopes:
+
+        def activate(label: str) -> Path:
+            root = tmp_path / label
+            root.mkdir()
+            return scopes.enter_context(use_data_root(root))
+
         yield activate
-    finally:
-        for path in list(base._project_engines):
-            if Path(path).is_relative_to(tmp_path):
-                base.dispose_project_engine(path)
-        for engine in engines:
-            engine.dispose()
 
 
 @pytest.fixture(scope="session")

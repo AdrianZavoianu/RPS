@@ -235,9 +235,10 @@ def test_invalid_store_does_not_create_database(tmp_path, capsys):
 def test_storage_state_restored_and_staging_failure_not_success(
     tmp_path, store, monkeypatch, capsys
 ):
-    from database import base, catalog_base
+    from config.runtime_paths import paths
+    from database import base
 
-    previous = (base.PROJECTS_DIR, catalog_base._catalog_engine, catalog_base.CatalogSessionLocal)
+    previous = paths()
 
     def fail(*args, **kwargs):
         raise OSError("Synthetic receipt failure")
@@ -247,8 +248,5 @@ def test_storage_state_restored_and_staging_failure_not_success(
     captured = capsys.readouterr()
     assert not captured.out
     assert "Import succeeded, but the receipt was not staged" in json.loads(captured.err)["error"]
-    assert (
-        base.PROJECTS_DIR,
-        catalog_base._catalog_engine,
-        catalog_base.CatalogSessionLocal,
-    ) == previous
+    assert paths() == previous
+    assert not [path for path in base._project_engines if Path(path).is_relative_to(tmp_path)]

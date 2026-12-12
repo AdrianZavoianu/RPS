@@ -18,12 +18,19 @@ This guide explains how to build and deploy the Results Processing System (RPS) 
 3. Navigate to the extracted folder
 4. Double-click `RPS.exe` to launch the application
 
-**Note**: No installation required! The application is fully portable.
+**Note**: No installation required. The program folder holds code only; project data
+lives in the data folder below, so replacing the program folder keeps every project.
+
+### Data folder
+- Projects are stored in `Documents\RPS` (`catalog.db` and `projects\<slug>\`), or in the
+  folder named by the `RPS_DATA_DIR` environment variable (an absolute path), which wins.
+- RPS refuses to start in `Documents` when OneDrive syncs it, because syncing open project
+  databases can corrupt them: set `RPS_DATA_DIR` to a local folder instead.
+- Settings and logs are machine-local, in `%LOCALAPPDATA%\RPS`.
 
 ### First Launch
 On first launch, RPS will:
-- Create a `data/` folder alongside the application for project storage
-- Initialize the project catalog database
+- Create the data folder and initialize the project catalog database
 - Show the main project management window
 
 ---
@@ -227,7 +234,8 @@ pipenv sync --dev
 
 **Database errors on launch**
 - RPS will auto-create databases
-- Verify the user can write to the `data` folder next to `RPS.exe`
+- Verify the user can write to the data folder (`Documents\RPS` or `RPS_DATA_DIR`); the
+  error dialog names the folder and the reason
 
 **Missing DLLs**
 - Ensure `_internal/` folder is present next to RPS.exe

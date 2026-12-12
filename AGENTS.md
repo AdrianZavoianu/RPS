@@ -18,14 +18,14 @@ Other docs are indexed in [docs/README.md](docs/README.md) (deployment, testing 
 - `src/processing/` contains import and parsing.
 - `src/database/` contains SQLAlchemy models (`database/models/`), repositories, and session utilities.
 - `src/config/` holds runtime settings and result type configuration; `src/utils/` holds shared helpers.
-- `alembic/` and `alembic.ini` track schema history against the dev template `data/migration_schema.db`; runtime DBs are created from the models via `create_all`, so migrations are only needed when changing models.
+- `alembic/` and `alembic.ini` track schema history against the dev template `alembic/migration_schema.db`; runtime DBs are created from the models via `create_all`, so migrations are only needed when changing models.
 - `tests/` mirrors core modules with pytest suites and shared fixtures in `tests/conftest.py`.
-- `data/` holds local databases (catalog.db, per-project DBs under `data/projects/`, the migration template) and logs; `resources/` stores bundled assets. Private real-project workbooks for tests live outside the checkout under `RPS_LOCAL_DATA` (default `C:\SoftDev\RPS_Data\test_input`); committed trimmed fixtures live in `tests/resources/` ([tests/resources/README.md](tests/resources/README.md)).
+- Project data (catalog.db and `projects/<slug>/<slug>.db`) lives outside the checkout in the data root `RPS_DATA_DIR`, set in `.env` for a source checkout; settings and logs live in `%LOCALAPPDATA%\RPS` ([ARCHITECTURE.md, Data and state roots](ARCHITECTURE.md#data-and-state-roots)). `resources/` stores bundled assets. Private real-project workbooks for tests live outside the checkout under `RPS_LOCAL_DATA` (default `C:\SoftDev\RPS_Data\test_input`); committed trimmed fixtures live in `tests/resources/` ([tests/resources/README.md](tests/resources/README.md)).
 - File-level map: [ARCHITECTURE.md, Code Map](ARCHITECTURE.md#code-map).
 
 ## Build, Test, and Development Commands
 - `pipenv sync --dev` — install application and development dependencies exactly as locked in `Pipfile.lock` (CI and `build.bat` do the same); use `pipenv install <package>` only to add or change a dependency, which re-locks.
-- `pipenv run alembic upgrade head` — sync the dev migration template (`data/migration_schema.db`) after model changes (then `pipenv run alembic check`).
+- `pipenv run alembic upgrade head` — sync the dev migration template (`alembic/migration_schema.db`) after model changes (then `pipenv run alembic check`).
 - `pipenv run python src/main.py` — launch the desktop client.
 - `pipenv run pytest` — execute all automated tests (CI sets `QT_QPA_PLATFORM=offscreen`).
 - `pipenv run black src tests` and `pipenv run flake8` — format and lint before pushing.

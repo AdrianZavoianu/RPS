@@ -8,6 +8,8 @@ A modern desktop application for processing and visualizing structural engineeri
 # Install dependencies exactly as locked
 pipenv sync --dev
 
+# Once: add RPS_DATA_DIR=<absolute data folder outside the checkout> to .env
+
 # Run the application (databases are auto-created on first run)
 pipenv run python src/main.py
 ```
@@ -22,7 +24,7 @@ pipenv run python src/main.py
 
 ✅ **Complete Data Pipeline** – Import, process, and store envelopes, element, and foundation results
 ✅ **Folder-Based Import** – Batch process Excel files with prescan, conflict resolution, and consolidated stats
-✅ **Structured Logging & Diagnostics** – JSON logs under `data/logs/` plus an in-app Diagnostics dialog for quick tailing
+✅ **Structured Logging & Diagnostics** – JSON logs under `%LOCALAPPDATA%\RPS\logs` plus an in-app Diagnostics dialog for quick tailing
 ✅ **Interactive Visualization** – PyQtGraph building profile plots with comparison sets, scatter plots, and max/min views
 ✅ **Modern UI** – GMP-inspired design system with dark theme and responsive layout
 ✅ **Configuration-Driven Extensibility** – Result types, transformers, and import tasks are declared in config/processing modules
@@ -37,7 +39,7 @@ Working with results:
 
 ## Logs & Diagnostics
 
-- All runtime logs are written to `data/logs/rps.log` (JSON lines). Customize the location by calling `setup_logging(log_file=...)` before launching the UI.
+- All runtime logs are written to `%LOCALAPPDATA%\RPS\logs\rps.log` (JSON lines). Customize the location by calling `setup_logging(log_file=...)` before launching the UI.
 - Open the log viewer (refresh the tail, copy path, open folder) from the Doc page: Troubleshooting > Diagnostics & Logs.
 - Importers emit `import.start`, `import.phase`, and `import.complete` events, making it easy to correlate folder imports with the UI progress log.
 
@@ -90,7 +92,7 @@ New tests cover the import task registry, folder import aggregators, project run
 RPS is designed to protect user privacy and ensure absolute data ownership, which is highly aligned with the Next Generation Internet (NGI) core principles:
 - **100% Offline & Local-First**: No data is ever transmitted to external servers. All processing and calculations run locally on your machine.
 - **Zero Telemetry**: We do not collect or track usage analytics, crash reports, or user behavior.
-- **Complete Data Ownership**: Your projects are stored entirely in open standard SQLite databases (`.db` files) in the `data/` folder next to the application. You have absolute control and can inspect, modify, or export your raw databases at any time.
+- **Complete Data Ownership**: Your projects are stored entirely in open standard SQLite databases (`.db` files) in your data folder (`Documents\RPS` by default, or `RPS_DATA_DIR`). You have absolute control and can inspect, modify, or export your raw databases at any time.
 
 ## Platform Support
 

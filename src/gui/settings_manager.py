@@ -18,8 +18,10 @@ DEFAULT_SETTINGS = {
     "layout_borders_enabled": False,  # Show borders between layout zones
 }
 
-# Settings file location
-SETTINGS_FILE = paths().state / "settings.json"
+
+def settings_file():
+    """Machine-local settings in the bound state root (resolved on first use, not at import)."""
+    return paths().state / "settings.json"
 
 
 class SettingsManager(QObject):
@@ -41,30 +43,38 @@ class SettingsManager(QObject):
             return
         super().__init__()
         self._initialized = True
-        self._settings = DEFAULT_SETTINGS.copy()
-        self._load_settings()
+        self._loaded = None  # read from settings_file() on first access
 
-    def _load_settings(self):
+    @property
+    def _settings(self) -> dict:
+        if self._loaded is None:
+            self._loaded = DEFAULT_SETTINGS.copy()
+            self._load_settings(self._loaded)
+        return self._loaded
+
+    def _load_settings(self, target: dict):
         """Load settings from file."""
+        path = settings_file()
         try:
-            if SETTINGS_FILE.exists():
-                with open(SETTINGS_FILE, "r") as f:
+            if path.exists():
+                with open(path, "r") as f:
                     saved = json.load(f)
                     # Merge with defaults (in case new settings were added)
                     for key, value in saved.items():
                         if key in DEFAULT_SETTINGS:
-                            self._settings[key] = value
-                logger.debug("Settings loaded from %s", SETTINGS_FILE)
+                            target[key] = value
+                logger.debug("Settings loaded from %s", path)
         except Exception as e:
             logger.warning("Failed to load settings: %s", e)
 
     def _save_settings(self):
         """Save settings to file."""
+        path = settings_file()
         try:
-            SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
-            with open(SETTINGS_FILE, "w") as f:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with open(path, "w") as f:
                 json.dump(self._settings, f, indent=2)
-            logger.debug("Settings saved to %s", SETTINGS_FILE)
+            logger.debug("Settings saved to %s", path)
         except Exception as e:
             logger.warning("Failed to save settings: %s", e)
 

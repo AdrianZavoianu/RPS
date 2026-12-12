@@ -9,7 +9,7 @@ def test_doc_page_opens_diagnostics_on_the_log_file(
     from gui.main_window import MainWindow
 
     isolated_application_storage("diagnostics")
-    catalog_base.CatalogBase.metadata.create_all(bind=catalog_base._catalog_engine)
+    catalog_base.CatalogBase.metadata.create_all(bind=catalog_base.catalog_engine())
     log_file = tmp_path / "rps.log"
     log_file.write_text("2026-12-09 | ERROR | import | Sheet 'Story Drifts' missing\n")
     monkeypatch.setattr(diagnostics_dialog, "get_log_file_path", lambda: log_file)

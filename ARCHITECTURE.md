@@ -158,18 +158,37 @@ Paths under `src/`.
 - **Styling**: `gui/design_tokens.py`, `gui/styles.py`, `gui/ui_helpers.py`,
   `gui/window_chrome.py`, `gui/icons/`; colour gradients in `utils/color_utils.py`
 
+### Data and state roots
+
+`config/runtime_paths.py` resolves two folders on first use, never at import:
+
+- **Data root** (`catalog.db`, `projects/<slug>/<slug>.db`, the editor lease): a SAS or CLI
+  binding, else `RPS_DATA_DIR` (an absolute directory), else, in the frozen build only,
+  `Documents\RPS` (refused when OneDrive syncs Documents). A source checkout with no
+  `RPS_DATA_DIR` refuses to start; `pipenv run` loads it from `.env`. An empty, relative or
+  non-directory value is refused, never replaced. The data root lives outside the checkout
+  and is what moves between machines (docs/PLAN-portable-data.md).
+- **State root** (settings and logs, machine-local): `%LOCALAPPDATA%\RPS` for the standalone
+  app; SAS launches bind their own (above).
+
+Engines are built on first use for the bound root. `database/storage.py`
+`use_data_root` binds another writable root for one operation and closes its engines on
+exit (the headless CLI import, tests). The test suite binds a temporary root in
+`tests/conftest.py` and never reads the owner's. `main.py` resolves the roots, then takes
+the editor lease, then initialises the catalog.
+
 ---
 
 ## 2. Data Model (32 per-project tables + 1 catalog table)
 
-### Catalog Database (`data/catalog.db`)
+### Catalog Database (`<data root>/catalog.db`)
 - `projects` (`CatalogProject`, `database/catalog_models.py`) - Project metadata + DB paths
 - The stored `db_path` is a record only. Opening and deleting a project derive its folder from
   the slug under the active data root (`get_project_db_path`, `get_project_folder` in
   `database/base.py`), so a catalog copied from another data root cannot reach that root's
   files; delete refuses a slug that is not a folder directly inside `projects/`.
 
-### Per-Project Database (`data/projects/{slug}/{slug}.db`)
+### Per-Project Database (`<data root>/projects/{slug}/{slug}.db`)
 
 | Category | Tables |
 |----------|--------|
@@ -286,7 +305,7 @@ def dispose_project_engine(db_path: Path) -> None:
 
 ### Schema Creation vs Migrations
 - Runtime DBs (catalog + per-project) are created from the models via `Base.metadata.create_all` when opened - the models are the source of truth. A project database runs it once per engine (`init_project_db`), not on every session; disposing the engine resets that, and a failed run is retried on the next session.
-- Alembic maintains only the dev template `data/migration_schema.db` (gitignored) as schema history; run `alembic upgrade head` + `alembic check` after model changes.
+- Alembic maintains only the dev template `alembic/migration_schema.db` (gitignored, independent of any data root) as schema history; run `alembic upgrade head` + `alembic check` after model changes.
 - Existing per-project DBs pick up new *tables* automatically via `create_all`, but column changes do not propagate. The one exception is `beam_rotations.frame_unique_name`, which `_get_or_create_engine` (`database/base.py`) adds when a database without it is opened.
 
 ---

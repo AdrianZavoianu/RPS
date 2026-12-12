@@ -120,7 +120,7 @@ def child(path: Path, mode: str) -> int:
     launch.write(launch.report("starting", "Offscreen test is loading the native window"))
     from main import create_application
     from utils.logging_utils import setup_logging
-    from gui.settings_manager import settings, SETTINGS_FILE
+    from gui.settings_manager import settings, settings_file
     from PyQt6 import sip
     from PyQt6.QtCore import QThread, QTimer
     from PyQt6.QtTest import QTest
@@ -147,7 +147,7 @@ def child(path: Path, mode: str) -> int:
     assert launch.readiness()["state"] == "running", launch.readiness()
     observed = {
         "target": launch.readiness()["target"],
-        "settings": str(SETTINGS_FILE),
+        "settings": str(settings_file()),
         "log": str(log),
         "ports": launch.document["ports"],
     }

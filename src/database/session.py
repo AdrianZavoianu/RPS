@@ -40,13 +40,12 @@ from .base import (
     get_project_db_path,
     get_project_folder,
     dispose_project_engine,
-    PROJECTS_DIR,
-    DATA_DIR,
+    projects_dir,
 )
 from .catalog_base import (
     get_catalog_session,
     init_catalog_db,
-    CATALOG_DB_PATH,
+    catalog_db_path,
 )
 
 logger = logging.getLogger(__name__)
@@ -67,12 +66,11 @@ __all__ = [
     "get_project_db_path",
     "get_project_folder",
     "dispose_project_engine",
-    "PROJECTS_DIR",
-    "DATA_DIR",
+    "projects_dir",
     # Catalog database
     "get_catalog_session",
     "init_catalog_db",
-    "CATALOG_DB_PATH",
+    "catalog_db_path",
 ]
 
 

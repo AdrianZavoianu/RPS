@@ -13,9 +13,6 @@ from config.runtime_paths import database_url, existing_database, paths
 
 logger = logging.getLogger(__name__)
 
-DATA_DIR = paths().data
-PROJECTS_DIR = DATA_DIR / "projects"
-
 Base = declarative_base()
 
 # -----------------------------------------------------------------------------
@@ -108,21 +105,26 @@ def dispose_project_engine(db_path: Path | str) -> None:
         logger.warning("This might indicate the engine was already disposed or never created")
 
 
+def projects_dir() -> Path:
+    """The folder of the bound data root that holds one folder per project."""
+    return paths().data / "projects"
+
+
 def get_project_db_path(slug: str) -> Path:
     """Get the database path for a project.
 
     Database is named after the project slug: {slug}.db
-    Example: data/projects/160wil/160wil.db
+    Example: <data root>/projects/160wil/160wil.db
     """
-    return PROJECTS_DIR / slug / f"{slug}.db"
+    return projects_dir() / slug / f"{slug}.db"
 
 
 def get_project_folder(slug: str) -> Path:
-    """The folder a project owns, refused unless it sits directly inside PROJECTS_DIR."""
-    projects_dir = PROJECTS_DIR.resolve()
+    """The folder a project owns, refused unless it sits directly inside projects_dir()."""
+    projects = projects_dir().resolve()
     folder = get_project_db_path(slug).parent.resolve()
-    if folder.parent != projects_dir:
-        raise ValueError(f"Project slug {slug!r} is not a folder directly inside {projects_dir}")
+    if folder.parent != projects:
+        raise ValueError(f"Project slug {slug!r} is not a folder directly inside {projects}")
     return folder
 
 

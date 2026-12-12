@@ -10,7 +10,7 @@ from utils import logging_utils
 
 def test_setup_logging_writes_json(tmp_path, monkeypatch):
     log_file = tmp_path / "structured.log"
-    monkeypatch.setattr(logging_utils, "_CONFIGURED", False)
+    monkeypatch.setattr(logging_utils, "_CONFIGURED", None)
 
     configured = logging_utils.setup_logging(log_file=log_file)
     assert configured == log_file
@@ -26,7 +26,9 @@ def test_setup_logging_writes_json(tmp_path, monkeypatch):
 
 def test_get_log_file_path_matches_setup(tmp_path, monkeypatch):
     log_file = tmp_path / "structured.log"
-    monkeypatch.setattr(logging_utils, "_CONFIGURED", False)
+    monkeypatch.setattr(logging_utils, "_CONFIGURED", None)
     logging_utils.setup_logging(log_file=log_file)
 
-    assert logging_utils.get_log_file_path() != log_file  # default path
+    # Diagnostics shows the file this process writes, not the default location.
+    assert logging_utils.get_log_file_path() == log_file
+    assert logging_utils.setup_logging() == log_file  # configured once

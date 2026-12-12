@@ -11,10 +11,13 @@ from typing import Optional
 from config.runtime_paths import paths
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-LOG_DIR = paths().state / "logs"
-DEFAULT_LOG_FILE = LOG_DIR / "rps.log"
 
-_CONFIGURED = False
+_CONFIGURED: Optional[Path] = None  # the log file setup_logging configured
+
+
+def default_log_file() -> Path:
+    """The log in the bound state root (resolved on first use, not at import)."""
+    return paths().state / "logs" / "rps.log"
 
 
 class StructuredFormatter(logging.Formatter):
@@ -87,9 +90,9 @@ def setup_logging(level: int = logging.INFO, log_file: Optional[Path] = None) ->
     global _CONFIGURED
 
     if _CONFIGURED:
-        return DEFAULT_LOG_FILE if log_file is None else log_file
+        return _CONFIGURED
 
-    target_log_file = log_file or DEFAULT_LOG_FILE
+    target_log_file = log_file or default_log_file()
     target_log_file.parent.mkdir(parents=True, exist_ok=True)
 
     handlers = _build_handlers(target_log_file)
@@ -103,11 +106,11 @@ def setup_logging(level: int = logging.INFO, log_file: Optional[Path] = None) ->
     for handler in handlers:
         root_logger.addHandler(handler)
 
-    _CONFIGURED = True
+    _CONFIGURED = target_log_file
     return target_log_file
 
 
 def get_log_file_path() -> Path:
-    """Return the path to the primary log file."""
+    """The log file this process writes: the configured one, else the default location."""
 
-    return DEFAULT_LOG_FILE
+    return _CONFIGURED or default_log_file()
