@@ -130,6 +130,11 @@ Paths under `src/`.
 
 - **Configuration**: `config/result_config.py` (result types), `config/visual_config.py`
   (plot colours and paddings), `config/runtime_paths.py` (data and state roots)
+- **Code identity**: `utils/provenance.py` (version, commit, dirty, lock hash, Python and
+  environment check; a frozen build reads `build-identity.json`, written by `RPS.spec`
+  after verifying the environment); receipts reuse it for their producer
+- **Input files**: `utils/excel_files.py` (`.xlsx` only: `find_excel_files` for folder
+  scans, `require_xlsx` where a workbook is opened)
 - **Data access**: `database/models/` (ORM models), `database/catalog_models.py`,
   `database/repositories/` (`base.py` holds `BaseRepository`), `services/data_access.py`
   (`DataAccessService` for the GUI), `database/storage.py` (scoped data roots),

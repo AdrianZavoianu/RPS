@@ -164,7 +164,7 @@ class PushoverImportDialog(CloseGuard, QDialog):
     def _browse_file(self):
         """Open file browser to select Excel file."""
         file_path, _ = QFileDialog.getOpenFileName(
-            self, "Select Pushover Excel File", "", "Excel Files (*.xlsx *.xls)"
+            self, "Select Pushover Excel File", "", "Excel Workbooks (*.xlsx)"
         )
 
         if file_path:

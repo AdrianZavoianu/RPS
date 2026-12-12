@@ -234,6 +234,24 @@ P0; parallel to P4.
   in the lock. A clean install fails on `.xls`; a machine with a stray `xlrd` succeeds while
   reporting a verified environment. Owner decision 2026-12-12: refuse `.xls` (folder scans
   skip it; a direct `.xls` import fails with a message to re-export as `.xlsx`); no `xlrd`.
+- **Done 2026-12-12** (branch `feat/portable-data`):
+  - Identity. `utils/provenance.py` provides `code_identity()`, computed once per process.
+    The environment check evaluates lock markers with `packaging`, a dev dependency, and
+    reports None without it; an unversioned lock entry also gives None. `RPS.spec` writes
+    `build-identity.json` beside `RPS.exe` with `build_environment_verified`, and refuses
+    to finish otherwise; `build.bat` checks the file exists.
+    `exchange_receipt._producer()` keeps its three fields and now gets the commit only from
+    a checkout that owns the source, or from the build identity.
+  - `.xls`. `utils/excel_files.py` replaces six scan sites. `require_xlsx` guards
+    ExcelParser, the pushover result and curve parsers, and the time history parser and
+    prescan. The pushover file dialog lists only `*.xlsx`.
+  - Evidence. `tests/utils/test_provenance.py` uses Git fixtures (clean, staged, unstaged
+    lock, untracked source, unrelated changes, no checkout, an unrelated parent repository,
+    no Git), checks that LF and CRLF locks hash alike, covers drift and the Python version,
+    checks that this checkout is verified, and that a frozen identity matches its build
+    checkout or is unknown without it, with a drifted build refused.
+    `tests/utils/test_excel_files.py` covers scans and the five open sites. The full suite
+    gives 1,861 passed. The frozen build itself is exercised in P8.
 
 **P6 Provenance persistence** (settled persistence boundary; needs owner approval of the
 table). Depends on P1, P4, P5.

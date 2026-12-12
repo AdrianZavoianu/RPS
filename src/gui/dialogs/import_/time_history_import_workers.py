@@ -11,10 +11,9 @@ from PyQt6.QtCore import QThread, pyqtSignal
 from processing.time_history_parser import prescan_time_history_file
 from processing.time_history_importer import TimeHistoryImporter, TimeHistoryImportResult
 from utils.error_handling import format_error_message, handle_worker_error
+from utils.excel_files import find_excel_files
 
 logger = logging.getLogger(__name__)
-
-EXCEL_PATTERNS = ("*.xlsx", "*.xls")
 
 
 class TimeHistoryPrescanWorker(QThread):
@@ -32,12 +31,7 @@ class TimeHistoryPrescanWorker(QThread):
     def run(self):
         """Scan folder for time history files and extract load case names."""
         try:
-            files = []
-            for pattern in EXCEL_PATTERNS:
-                files.extend(sorted(self.folder_path.glob(pattern)))
-
-            # Filter out temp files
-            files = [f for f in files if not f.name.startswith("~$")]
+            files = find_excel_files(self.folder_path)
 
             result: Dict[str, str] = {}  # file_path -> load_case_name
             failed: Dict[str, str] = {}  # file_path -> reason

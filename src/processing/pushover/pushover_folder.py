@@ -13,6 +13,8 @@ from typing import Callable, Dict, List, Mapping, Optional, Sequence
 
 import pandas as pd
 
+from utils.excel_files import find_excel_files
+
 from .pushover_beam_importer import PushoverBeamImporter
 from .pushover_beam_parser import PushoverBeamParser
 from .pushover_brace_importer import PushoverBraceImporter
@@ -77,7 +79,7 @@ def scan_pushover_folder(folder_path: Path, progress: Optional[ProgressCallback]
     report = progress or _no_progress
     report("Scanning folder...", 0, 100)
 
-    excel_files = list(folder_path.glob("*.xlsx")) + list(folder_path.glob("*.xls"))
+    excel_files = find_excel_files(folder_path)
     if not excel_files:
         raise ValueError("No Excel files found in folder")
 

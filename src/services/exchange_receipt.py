@@ -10,18 +10,16 @@ import logging
 import os
 from pathlib import Path
 import re
-import subprocess
 import tempfile
-import tomllib
 from typing import Any, TypedDict
 
 from database.models import Project, ResultSet
 from services.import_models import ImportMappings
 from services.project_service import ProjectContext
 from services.result_package import _integral_floats, is_legacy
+from utils.provenance import code_identity
 
 logger = logging.getLogger(__name__)
-ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_VERSION = "rps.import-receipt.v1"
 WORKBOOK_MEDIA = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
@@ -111,25 +109,9 @@ def configured_store(store_dir: Path | None) -> Path | None:
 
 
 def _producer() -> dict:
-    with (ROOT / "pyproject.toml").open("rb") as source:
-        version = tomllib.load(source)["project"]["version"]
-    commit = None
-    try:
-        # A command-local trust entry for this checkout; no Git config/history writes.
-        result = subprocess.run(
-            ["git", "-c", f"safe.directory={ROOT.as_posix()}", "rev-parse", "HEAD"],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=5,
-        )
-        candidate = result.stdout.strip()
-        if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", candidate):
-            commit = candidate
-    except (OSError, subprocess.SubprocessError):
-        logger.debug("Checkout commit unavailable for import receipt")
-    return {"app": "rps", "version": version, "commit": commit}
+    """The receipt's producer: exactly app, version and commit (utils/provenance.py)."""
+    identity = code_identity()
+    return {"app": "rps", "version": identity.rps_version, "commit": identity.code_commit}
 
 
 def build_receipt(

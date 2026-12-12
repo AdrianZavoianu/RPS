@@ -221,7 +221,9 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 - Reuse standardized dialog layouts for import, export, and reporting flows.
 
 ## Constraints and assumptions
-- ETABS/SAP2000 Excel exports are the primary and supported input format.
+- ETABS/SAP2000 Excel exports are the primary and supported input format, as `.xlsx` only:
+  folder scans skip `.xls` files, and opening one directly is refused with an instruction to
+  re-export as `.xlsx` (`.xls` needs `xlrd`, which is not a locked dependency).
 - Single-user concurrency model (no shared DB writes).
 
 ## Known limitations (current)

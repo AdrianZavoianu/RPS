@@ -16,6 +16,8 @@ from typing import Dict, List, Optional, Tuple
 
 import pandas as pd
 
+from utils.excel_files import require_xlsx
+
 logger = logging.getLogger(__name__)
 
 
@@ -56,7 +58,7 @@ class TimeHistoryParser:
     DIAPHRAGM_ACCELERATIONS_SHEET = "Diaphragm Accelerations"
 
     def __init__(self, file_path: str | Path):
-        self.file_path = Path(file_path)
+        self.file_path = require_xlsx(file_path)
         self._xl: Optional[pd.ExcelFile] = None
 
     def parse(self) -> TimeHistoryParseResult:
@@ -333,7 +335,7 @@ def prescan_time_history_file(file_path: str | Path) -> Dict:
     Returns:
         Dict with keys: load_case_name, num_stories, num_time_steps, available_sheets
     """
-    xl = pd.ExcelFile(file_path)
+    xl = pd.ExcelFile(require_xlsx(file_path))
 
     result = {
         "load_case_name": "Unknown",

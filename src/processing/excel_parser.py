@@ -4,12 +4,12 @@ Refactored from ETDB_Functions.py to be more modular and database-oriented.
 """
 
 import logging
-from pathlib import Path
 from typing import List, Tuple, Optional, Dict, Any, Sequence
 
 import pandas as pd
 
 from utils.timing import timed
+from utils.excel_files import require_xlsx
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +107,7 @@ class ExcelParser:
         Args:
             file_path: Path to Excel file
         """
-        self.file_path = Path(file_path)
+        self.file_path = require_xlsx(file_path)
         if not self.file_path.exists():
             raise FileNotFoundError(f"Excel file not found: {file_path}")
         self._excel_file: Optional[pd.ExcelFile] = None

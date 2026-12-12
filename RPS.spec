@@ -92,3 +92,10 @@ coll = COLLECT(
 import shutil
 
 shutil.copy2(project_root / 'pyproject.toml', Path(DISTPATH) / 'RPS' / 'pyproject.toml')
+
+# The code and dependency identity of this build (utils/provenance.py), read by the frozen
+# app instead of Git. Refuses (fails the build) unless the environment matches Pipfile.lock.
+sys.path.insert(0, str(src_path))
+from utils.provenance import BUILD_IDENTITY, write_build_identity
+
+write_build_identity(project_root, Path(DISTPATH) / 'RPS' / BUILD_IDENTITY)

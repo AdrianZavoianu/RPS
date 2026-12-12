@@ -8,6 +8,8 @@ from typing import Callable, Iterable, List, Optional, Set
 
 from sqlalchemy.orm import Session
 
+from utils.excel_files import find_excel_files
+
 
 class BaseImporter:
     """Provides normalized result type filtering and session management."""
@@ -75,10 +77,7 @@ class BaseFolderImporter(BaseImporter):
         self.excel_files = self._find_excel_files()
 
     def _find_excel_files(self) -> List[Path]:
-        files: List[Path] = []
-        for pattern in ("*.xlsx", "*.xls"):
-            files.extend(self.folder_path.glob(pattern))
-        return sorted(f for f in files if not f.name.startswith("~$"))
+        return find_excel_files(self.folder_path)
 
     def _report_progress(self, message: str, current: int, total: int) -> None:
         if self.progress_callback:

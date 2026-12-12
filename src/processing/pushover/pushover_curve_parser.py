@@ -5,6 +5,7 @@ import pandas as pd
 from pathlib import Path
 
 from utils.pushover_utils import detect_direction
+from utils.excel_files import require_xlsx
 
 
 class PushoverCurveData:
@@ -31,7 +32,7 @@ class PushoverParser:
     """Parses pushover analysis Excel files to extract capacity curves."""
 
     def __init__(self, file_path: str | Path):
-        self.file_path = Path(file_path)
+        self.file_path = require_xlsx(file_path)
         self.excel_file = pd.ExcelFile(file_path)
         self._sheet_cache = {}
 

@@ -27,8 +27,8 @@ from gui.design_tokens import FormStyles
 from gui.ui_helpers import create_styled_button
 from gui.components.load_case_checklist import LoadCaseChecklist
 from gui.styles import COLORS
+from utils.excel_files import find_excel_files
 from gui.dialogs.import_.time_history_import_workers import (
-    EXCEL_PATTERNS,
     TimeHistoryImportWorker,
     TimeHistoryPrescanWorker,
 )
@@ -264,11 +264,7 @@ class TimeHistoryImportDialog(CloseGuard, QDialog):
         if not self.folder_path:
             return
 
-        files: List[Path] = []
-        for pattern in EXCEL_PATTERNS:
-            files.extend(sorted(self.folder_path.glob(pattern)))
-
-        files = [f for f in files if not f.name.startswith("~$")]
+        files = find_excel_files(self.folder_path)
 
         if not files:
             self.status_text.append("- No Excel files found in folder.")

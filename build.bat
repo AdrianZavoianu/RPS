@@ -55,6 +55,12 @@ if not exist "dist\RPS\pyproject.toml" (
     pause
     exit /b 1
 )
+REM Code and dependency identity recorded by RPS.spec (utils/provenance.py)
+if not exist "dist\RPS\build-identity.json" (
+    echo ERROR: dist\RPS\build-identity.json is missing
+    pause
+    exit /b 1
+)
 REM Renders every bundled icon without opening a database; writes verification.json and
 REM exits non-zero on any failure. RPS.exe is windowed, so wait for it explicitly.
 start "" /wait "dist\RPS\RPS.exe" --verify-icons "build\icon-verification"

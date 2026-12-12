@@ -11,6 +11,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tupl
 from .excel_parser import ExcelParser
 from .import_stats import ImportIssue
 from .import_tasks import TASK_CACHE_RESULT_TYPES
+from utils.excel_files import find_excel_files
 
 
 def is_foundation_joint_sheet(sheet_name: str) -> bool:
@@ -64,11 +65,7 @@ class ImportPreparationService:
         progress_callback: Optional[Callable[[str, int, int], None]] = None,
     ) -> PrescanResult:
         """Prescan every Excel file under a folder."""
-        files: List[Path] = []
-        for pattern in ("*.xlsx", "*.xls"):
-            files.extend(folder_path.glob(pattern))
-        excel_files = sorted(f for f in files if not f.name.startswith("~$"))
-        return self.prescan_files(excel_files, result_types, progress_callback)
+        return self.prescan_files(find_excel_files(folder_path), result_types, progress_callback)
 
     def prescan_files(
         self,

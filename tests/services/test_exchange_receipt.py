@@ -156,13 +156,19 @@ def test_missing_identity_is_refused(store):
 
 
 def test_producer_version_and_commit_fallback(monkeypatch):
+    from utils import provenance
+
     def no_git(*args, **kwargs):
         raise subprocess.TimeoutExpired("git", 5)
 
-    monkeypatch.setattr(exchange.subprocess, "run", no_git)
-    with (ROOT / "pyproject.toml").open("rb") as file:
-        version = tomllib.load(file)["project"]["version"]
-    assert exchange._producer() == {"app": "rps", "version": version, "commit": None}
+    monkeypatch.setattr(provenance.subprocess, "run", no_git)
+    provenance.code_identity.cache_clear()
+    try:
+        with (ROOT / "pyproject.toml").open("rb") as file:
+            version = tomllib.load(file)["project"]["version"]
+        assert exchange._producer() == {"app": "rps", "version": version, "commit": None}
+    finally:
+        provenance.code_identity.cache_clear()
 
 
 @pytest.mark.parametrize("legacy", [False, True])

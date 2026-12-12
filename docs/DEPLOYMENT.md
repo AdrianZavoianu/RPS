@@ -58,7 +58,8 @@ The script will (stopping at the first failure):
 2. Install exactly the locked dependencies (`pipenv sync --dev`)
 3. Build the executable with PyInstaller (`pyinstaller --clean RPS.spec`) and check that
    `dist\RPS\RPS.exe` exists
-4. Smoke-test the frozen build: `dist\RPS\pyproject.toml` must exist, and
+4. Smoke-test the frozen build: `dist\RPS\pyproject.toml` and `dist\RPS\build-identity.json`
+   must exist, and
    `RPS.exe --verify-icons build\icon-verification` must exit 0 and write
    `build\icon-verification\verification.json` (it renders every bundled icon without opening a
    database)
@@ -79,7 +80,9 @@ rmdir /s /q build dist
 # Build with PyInstaller
 pipenv run python -m PyInstaller --clean RPS.spec
 
-# The executable will be in dist\RPS\RPS.exe; smoke-test it as build.bat step 4 does
+# The executable will be in dist\RPS\RPS.exe; smoke-test it as build.bat step 4 does.
+# RPS.spec refuses to finish unless the environment matches Pipfile.lock, and writes
+# dist\RPS\build-identity.json (the commit, dirty state and lock hash results record).
 start "" /wait dist\RPS\RPS.exe --verify-icons build\icon-verification
 ```
 

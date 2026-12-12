@@ -40,9 +40,7 @@ from services.project_service import (
     get_result_sets_for_project,
 )
 from .folder_import_workers import LoadCaseScanWorker, FolderImportWorker
-
-EXCEL_PATTERNS: Sequence[str] = ("*.xlsx", "*.xls")
-
+from utils.excel_files import find_excel_files
 
 logger = logging.getLogger(__name__)
 
@@ -479,11 +477,7 @@ class FolderImportDialog(CloseGuard, QDialog):
         if not self.folder_path:
             return
 
-        files: List[Path] = []
-        for pattern in EXCEL_PATTERNS:
-            files.extend(sorted(self.folder_path.glob(pattern)))
-
-        self._excel_files = [f for f in files if not f.name.startswith("~$")]
+        self._excel_files = find_excel_files(self.folder_path)
 
         if not self._excel_files:
             self.log_output.append("- No Excel files found in folder.")
