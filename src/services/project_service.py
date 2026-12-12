@@ -20,6 +20,7 @@ from database.session import (
     dispose_project_engine,
 )
 from database.catalog_repository import CatalogProjectRepository
+from database.inspection import UnreadableProject, read_project_counts
 from database.repositories import ProjectRepository, ResultSetRepository
 from utils.slug import slugify
 from config.runtime_paths import paths
@@ -100,7 +101,9 @@ def ensure_project_context(name: str, description: Optional[str] = None) -> Proj
         base_slug = slugify(name)
         slug = base_slug
         counter = 1
-        while repo.get_by_slug(slug):
+        # A folder on disk without a catalog row (a copied project awaiting registration)
+        # keeps its slug: the new project takes the next free one.
+        while repo.get_by_slug(slug) or get_project_db_path(slug).parent.exists():
             slug = f"{base_slug}-{counter}"
             counter += 1
         db_path = get_project_db_path(slug)
@@ -155,56 +158,48 @@ def get_project_context(name: str) -> Optional[ProjectContext]:
 
 
 def list_project_contexts() -> List[ProjectContext]:
+    """Registered projects; listing writes nothing (legacy renames happen on open)."""
     init_catalog_db()
     session = get_catalog_session()
     try:
-        records = CatalogProjectRepository(session).get_all()
-        contexts = []
-        for record in records:
-            canonical_db_path = get_project_db_path(record.slug)
-            # Auto-migrate old database naming if needed
-            _migrate_old_database_if_needed(canonical_db_path)
-
-            contexts.append(
-                ProjectContext(
-                    name=record.name,
-                    slug=record.slug,
-                    db_path=canonical_db_path,
-                    description=record.description,
-                    created_at=record.created_at,
-                )
+        return [
+            ProjectContext(
+                name=record.name,
+                slug=record.slug,
+                db_path=get_project_db_path(record.slug),
+                description=record.description,
+                created_at=record.created_at,
             )
-        return contexts
+            for record in CatalogProjectRepository(session).get_all()
+        ]
     finally:
         session.close()
 
 
 def get_project_summary(context: ProjectContext) -> ProjectSummary:
-    """Counts of load cases, stories and result sets for a project context.
+    """Counts of load cases, stories and result sets for a project context, read-only.
 
-    A database that cannot be opened or holds no record of the project gives a summary with
-    `error` set, so it is not shown as an empty project.
+    A database that is missing, cannot be read or holds no record of the project gives a
+    summary with `error` set, so it is not shown as an empty project. Nothing is created or
+    migrated: a legacy ``project.db`` is read where it is and renamed when the project opens.
     """
+    db_path = context.db_path
+    legacy = db_path.parent / "project.db"
+    if not db_path.is_file() and legacy.is_file():
+        db_path = legacy
+    if not db_path.is_file():
+        return ProjectSummary(context=context, error=f"{context.db_path.name} is missing")
     try:
-        init_project_db(context.db_path)
-        session = context.session()
-        try:
-            project = ProjectRepository(session).get_by_name(context.name)
-            if not project:
-                return ProjectSummary(
-                    context=context, error=f"{context.db_path.name} holds no project record"
-                )
-            return ProjectSummary(
-                context=context,
-                load_cases=len(project.load_cases),
-                stories=len(project.stories),
-                result_sets=len(project.result_sets),
-            )
-        finally:
-            session.close()
-    except Exception as exc:
-        logger.exception("Could not read project database %s", context.db_path)
-        return ProjectSummary(context=context, error=f"Cannot read {context.db_path.name}: {exc}")
+        counts = read_project_counts(db_path, context.name)
+    except UnreadableProject as exc:
+        logger.warning("Could not read project database %s: %s", db_path, exc)
+        return ProjectSummary(context=context, error=str(exc))
+    return ProjectSummary(
+        context=context,
+        load_cases=counts.load_cases,
+        stories=counts.stories,
+        result_sets=counts.result_sets,
+    )
 
 
 def list_project_summaries() -> List[ProjectSummary]:

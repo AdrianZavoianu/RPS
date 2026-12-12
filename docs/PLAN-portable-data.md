@@ -192,6 +192,27 @@ no ADR folder yet). Implementation runs on a branch off `main`.
   entry states. Business logic stays in services; the GUI calls `ProjectController`.
 - `_migrate_old_database_if_needed` stays on its writable open path (other installs may
   hold `project.db`).
+- **Done 2026-12-12** (branch `feat/portable-data`):
+  - Inspection. `database/inspection.py` reads with SQLite `mode=ro`. Summaries read
+    counts this way, and a legacy `project.db` is read where it is.
+    `services/project_discovery.py` implements discover, register (idempotent; it re-checks
+    the folder and survives a race), register all and remove registration.
+  - Engines and create. `_touch_up_schema` is skipped under read-only binds. Create skips
+    any slug whose folder already exists.
+  - Grid. The grid has project, unreadable and candidate cards, and Register all (N). The
+    card height went from 220 to 244 px, because the offscreen render showed the Open and
+    Register buttons clipped.
+  - Case-variant file names. A `Tower.db` is refused by an exact-name check. Windows
+    `Path.resolve()` keeps the requested case, so a resolve comparison misses it.
+  - Evidence. `tests/services/test_project_discovery.py` covers a transfer A to B
+    (register twice, list, open, edit, export, delete, with A byte-identical), and eight
+    unsound folders (malformed slug, mismatched or case-variant file name, corrupt,
+    truncated, journal, two records, junction): each is refused with its reason, with
+    bytes unchanged. It also covers a registered name, including a case variant; two
+    copies; the create guard; a missing or corrupt registration; the touch-up only on
+    writable opens; and the race. The grid and window tests cover candidate cards having
+    no Open or Delete, keyboard focus, and registering from the card. The full suite gives
+    1,830 passed.
 
 **P5 Code and dependency identity** (evolving internal interface; no DB writes). Depends on
 P0; parallel to P4.

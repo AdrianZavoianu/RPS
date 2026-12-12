@@ -23,6 +23,14 @@ SORT_NAME = "name"
 # (label, key) in the order the sort control lists them; the first is the default.
 SORT_OPTIONS = (("Newest first", SORT_CREATED), ("Name", SORT_NAME))
 
+# One height for every card kind: room for title, badge row, two text lines, footer, buttons
+CARD_HEIGHT = 244
+
+# Card kinds (a row's "kind"; rows without one are projects, or unreadable if they hold an error)
+CARD_PROJECT = "project"  # registered and readable: Open and Delete
+CARD_UNREADABLE = "unreadable"  # registered, database missing or unreadable: Remove registration
+CARD_CANDIDATE = "candidate"  # unregistered folder: Register, or the reason it cannot be
+
 
 class ProjectGridWidget(QWidget):
     """Displays project summary cards in a responsive grid.
@@ -30,17 +38,25 @@ class ProjectGridWidget(QWidget):
     The grid shows the projects it was given, filtered by a text (case-insensitive
     substring of the name or description) and sorted by creation date (newest first) or
     name. Both happen on the held list; nothing is re-queried.
+
+    Only readable registered projects offer Open and Delete. An unreadable one offers
+    Remove registration (by name); an unregistered folder offers Register (by folder slug)
+    or shows why it cannot be registered.
     """
 
     def __init__(
         self,
         on_open: Callable[[str], None],
         on_delete: Callable[[str], None],
+        on_register: Callable[[str], None],
+        on_remove_registration: Callable[[str], None],
         parent: Optional[QWidget] = None,
     ):
         super().__init__(parent)
         self._on_open = on_open
         self._on_delete = on_delete
+        self._on_register = on_register
+        self._on_remove_registration = on_remove_registration
         self._projects: List[Dict] = []
         self._visible: List[Dict] = []
         self._needle = ""
@@ -89,14 +105,15 @@ class ProjectGridWidget(QWidget):
         return [project["name"] for project in self._visible]
 
     def focus_first_card(self) -> bool:
-        """Give keyboard focus to the first card's Open button; False when no card shows."""
-        if not self._visible:
-            return False
-        first = self._grid.itemAtPosition(0, 0)
-        first.widget().findChild(QPushButton, "cardPrimaryAction").setFocus(
-            Qt.FocusReason.OtherFocusReason
-        )
-        return True
+        """Focus the first action of the first card that has one; False when none does."""
+        for index in range(len(self._visible)):
+            columns = max(self._current_columns, 1)
+            item = self._grid.itemAtPosition(index // columns, index % columns)
+            button = item.widget().findChild(QPushButton) if item else None
+            if button is not None:
+                button.setFocus(Qt.FocusReason.OtherFocusReason)
+                return True
+        return False
 
     # ------------------------------------------------------------------
     # QWidget overrides
@@ -204,12 +221,23 @@ class ProjectGridWidget(QWidget):
         available -= margins.left() + margins.right()
         return max(available, 0)
 
+    @staticmethod
+    def _card_kind(data: Dict) -> str:
+        kind = data.get("kind")
+        if kind is None:
+            return CARD_UNREADABLE if data.get("error") else CARD_PROJECT
+        if kind not in (CARD_PROJECT, CARD_UNREADABLE, CARD_CANDIDATE):
+            raise ValueError(f"Unknown project card kind: {kind!r}")
+        return kind
+
     def _create_project_card(self, data: Dict) -> QWidget:
+        kind = self._card_kind(data)
         card = QFrame()
         card.setObjectName("projectCard")
+        card.setProperty("cardKind", kind)
         card.setFrameShape(QFrame.Shape.StyledPanel)
-        card.setMinimumSize(220, 220)
-        card.setFixedHeight(220)
+        card.setMinimumSize(220, CARD_HEIGHT)
+        card.setFixedHeight(CARD_HEIGHT)
         card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
         layout = QVBoxLayout(card)
@@ -219,6 +247,17 @@ class ProjectGridWidget(QWidget):
         title = QLabel(data["name"])
         title.setObjectName("cardTitle")
         layout.addWidget(title)
+
+        if kind == CARD_CANDIDATE:
+            badge_row = QHBoxLayout()
+            badge = QLabel("Not registered")
+            badge.setObjectName("cardBadge")
+            badge_row.addWidget(badge)
+            folder = QLabel(f"Folder {data['slug']}")
+            folder.setObjectName("cardFooterLabel")
+            badge_row.addWidget(folder)
+            badge_row.addStretch()
+            layout.addLayout(badge_row)
 
         body_text = data.get("description")
         if body_text:
@@ -234,14 +273,6 @@ class ProjectGridWidget(QWidget):
         stats_layout.setSpacing(8)
 
         error = data.get("error")
-        stats = (
-            []
-            if error
-            else [
-                ("Load cases", data.get("load_cases", 0)),
-                ("Stories", data.get("stories", 0)),
-            ]
-        )
         if error:
             error_label = QLabel(error)
             error_label.setObjectName("cardError")
@@ -249,6 +280,11 @@ class ProjectGridWidget(QWidget):
             error_label.setToolTip(error)
             stats_layout.addWidget(error_label)
 
+        stats = (
+            [("Load cases", data.get("load_cases", 0)), ("Stories", data.get("stories", 0))]
+            if kind == CARD_PROJECT
+            else []
+        )
         for label, value in stats:
             row = QHBoxLayout()
             row.setSpacing(8)
@@ -285,13 +321,43 @@ class ProjectGridWidget(QWidget):
 
         layout.addLayout(footer)
 
-        # Action buttons
+        buttons = self._card_actions(kind, data)
+        if buttons is not None:
+            layout.addLayout(buttons)
+
+        return card
+
+    def _card_actions(self, kind: str, data: Dict) -> Optional[QHBoxLayout]:
+        """The card's buttons; None when it has none (a folder that cannot be registered)."""
         button_layout = QHBoxLayout()
         button_layout.setSpacing(8)
+        name = data["name"]
+
+        if kind == CARD_CANDIDATE:
+            if data.get("error"):
+                return None
+            register_button = QPushButton("Register")
+            register_button.setObjectName("cardPrimaryAction")
+            register_button.setToolTip("Add this copied project folder to the project list")
+            register_button.clicked.connect(lambda _, slug=data["slug"]: self._on_register(slug))
+            button_layout.addWidget(register_button)
+            button_layout.addStretch()
+            return button_layout
+
+        if kind == CARD_UNREADABLE:
+            remove_button = QPushButton("Remove registration")
+            remove_button.setObjectName("cardSecondaryAction")
+            remove_button.setToolTip(
+                "Remove this project from the list; its folder and files are not deleted"
+            )
+            remove_button.clicked.connect(lambda _, name=name: self._on_remove_registration(name))
+            button_layout.addWidget(remove_button)
+            button_layout.addStretch()
+            return button_layout
 
         open_button = QPushButton("Open")
         open_button.setObjectName("cardPrimaryAction")
-        open_button.clicked.connect(lambda _, name=data["name"]: self._on_open(name))
+        open_button.clicked.connect(lambda _, name=name: self._on_open(name))
         button_layout.addWidget(open_button)
 
         button_layout.addStretch()
@@ -303,9 +369,6 @@ class ProjectGridWidget(QWidget):
         delete_button.setIcon(get_icon("core.delete"))
         delete_button.setIconSize(QSize(18, 18))
         delete_button.setFixedSize(32, 32)
-        delete_button.clicked.connect(lambda _, name=data["name"]: self._on_delete(name))
+        delete_button.clicked.connect(lambda _, name=name: self._on_delete(name))
         button_layout.addWidget(delete_button)
-
-        layout.addLayout(button_layout)
-
-        return card
+        return button_layout

@@ -58,20 +58,29 @@ def _get_or_create_engine(db_path: Path) -> Engine:
         poolclass=NullPool,  # No connection pooling - closes connections immediately
     )
     try:
-        with engine.begin() as connection:
-            inspector = inspect(connection)
-            if inspector.has_table("beam_rotations"):
-                columns = {column["name"] for column in inspector.get_columns("beam_rotations")}
-                if "frame_unique_name" not in columns:
-                    connection.execute(
-                        text("ALTER TABLE beam_rotations ADD COLUMN frame_unique_name VARCHAR(100)")
-                    )
-                    logger.info("Added source beam identifiers to project schema: %s", db_path)
+        if not paths().read_only:
+            _touch_up_schema(engine, db_path)
     except Exception:
         engine.dispose()
         raise
     _project_engines[db_path_str] = engine
     return engine
+
+
+def _touch_up_schema(engine: Engine, db_path: Path) -> None:
+    """Additive column fixes for older project databases, on writable opens only.
+
+    Listing and inspecting projects never get here (database/inspection.py reads them).
+    """
+    with engine.begin() as connection:
+        inspector = inspect(connection)
+        if inspector.has_table("beam_rotations"):
+            columns = {column["name"] for column in inspector.get_columns("beam_rotations")}
+            if "frame_unique_name" not in columns:
+                connection.execute(
+                    text("ALTER TABLE beam_rotations ADD COLUMN frame_unique_name VARCHAR(100)")
+                )
+                logger.info("Added source beam identifiers to project schema: %s", db_path)
 
 
 def dispose_project_engine(db_path: Path | str) -> None:

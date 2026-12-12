@@ -132,7 +132,11 @@ Paths under `src/`.
   (plot colours and paddings), `config/runtime_paths.py` (data and state roots)
 - **Data access**: `database/models/` (ORM models), `database/catalog_models.py`,
   `database/repositories/` (`base.py` holds `BaseRepository`), `services/data_access.py`
-  (`DataAccessService` for the GUI)
+  (`DataAccessService` for the GUI), `database/storage.py` (scoped data roots),
+  `database/inspection.py` (read-only project reads)
+- **Projects**: `services/project_service.py` (create, open, list, delete),
+  `services/project_discovery.py` (copied folders, registration),
+  `gui/controllers/project_controller.py`, `gui/project_grid_widget.py` (cards)
 - **Result service**: `services/result_service/` - `service.py` (`ResultDataService`),
   `providers.py`, `dataset_builder.py`, `transformers.py`, `comparison_builder.py`,
   `summary_builder.py`
@@ -187,6 +191,18 @@ the editor lease, then initialises the catalog.
   the slug under the active data root (`get_project_db_path`, `get_project_folder` in
   `database/base.py`), so a catalog copied from another data root cannot reach that root's
   files; delete refuses a slug that is not a folder directly inside `projects/`.
+- Create, open and inspect are separate. Create allocates a slug whose folder does not
+  exist yet. Open (writable) builds the engine, which adds missing columns
+  (`_touch_up_schema`, skipped under read-only binds), and renames a legacy `project.db`.
+  Listing and inspecting read through `database/inspection.py` (SQLite `mode=ro`): no
+  engine, no DDL, no `create_all`.
+- Copied folders (`services/project_discovery.py`): a folder in `projects/` without a
+  catalog row is a candidate. It is registrable when its name is a canonical slug, it is
+  not redirected, `<slug>.db` exists with that exact name and no `-journal`/`-wal`, it
+  passes `PRAGMA quick_check`, it holds exactly one `projects` row, and that name
+  (case-insensitive) is neither registered nor shared by another candidate. Registration
+  re-checks, inserts one catalog row (name, description and `created_at` from the project
+  database) and is idempotent. Remove registration deletes the catalog row only.
 
 ### Per-Project Database (`<data root>/projects/{slug}/{slug}.db`)
 

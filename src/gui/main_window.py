@@ -28,7 +28,13 @@ from datetime import datetime
 from .window_utils import enable_dark_title_bar
 from .window_chrome import install_window_chrome
 from .project_detail import ProjectDetailWindow
-from .project_grid_widget import SORT_OPTIONS, ProjectGridWidget
+from .project_grid_widget import (
+    CARD_CANDIDATE,
+    CARD_PROJECT,
+    CARD_UNREADABLE,
+    SORT_OPTIONS,
+    ProjectGridWidget,
+)
 from .design_tokens import FormStyles
 from .icons.qt_adapter import IconColors, get_icon
 from .styles import COLORS
@@ -257,6 +263,17 @@ class MainWindow(QMainWindow):
         import_project_button.clicked.connect(self._on_import_project)
         controls.addWidget(import_project_button)
 
+        # Shown only while copied project folders can be registered (_refresh_projects)
+        self.register_all_button = QPushButton("Register all")
+        self.register_all_button.setObjectName("secondaryAction")
+        self.register_all_button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self.register_all_button.setToolTip(
+            "Add every copied project folder that can be registered to the project list"
+        )
+        self.register_all_button.clicked.connect(self._register_all_projects)
+        self.register_all_button.hide()
+        controls.addWidget(self.register_all_button)
+
         controls.addStretch()
 
         # Filter: Ctrl+F focuses it; Esc clears it and moves to the first card; Enter or
@@ -297,6 +314,8 @@ class MainWindow(QMainWindow):
         self.project_grid = ProjectGridWidget(
             on_open=self._open_project_detail,
             on_delete=self._delete_project,
+            on_register=self._register_project,
+            on_remove_registration=self._remove_registration,
         )
         self.projects_scroll.setWidget(self.project_grid)
         outer_layout.addWidget(self.projects_scroll)
@@ -386,13 +405,14 @@ class MainWindow(QMainWindow):
         self._set_active_nav("Doc")
 
     def _refresh_projects(self):
-        """Load projects from catalog and render cards."""
+        """Load registered projects and copied project folders, and render their cards."""
         project_rows = []
         summaries = self.project_controller.list_summaries()
 
         for summary in summaries:
             context = summary.context
             row = {
+                "kind": CARD_UNREADABLE if summary.error else CARD_PROJECT,
                 "name": context.name,
                 "description": context.description,
                 "load_cases": summary.load_cases,
@@ -403,7 +423,63 @@ class MainWindow(QMainWindow):
             }
             project_rows.append(row)
 
+        candidates = self.project_controller.discover_folders()
+        for candidate in candidates:
+            project_rows.append(
+                {
+                    "kind": CARD_CANDIDATE,
+                    "slug": candidate.slug,
+                    "name": candidate.name or candidate.slug,
+                    "description": candidate.description,
+                    "error": candidate.reason,
+                    "created_at": candidate.created_at,
+                    "_formatted_created": self._format_date(candidate.created_at),
+                }
+            )
+        registrable = sum(1 for candidate in candidates if candidate.registrable)
+        self.register_all_button.setText(f"Register all ({registrable})")
+        self.register_all_button.setVisible(registrable > 0)
+
         self.project_grid.set_projects(project_rows)
+
+    def _register_project(self, slug: str) -> None:
+        """Add one copied project folder to the list; its card becomes a project card."""
+        try:
+            self.project_controller.register(slug)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Project Not Registered", str(exc))
+        self._refresh_projects()
+
+    def _register_all_projects(self) -> None:
+        result = self.project_controller.register_all()
+        if result.refused:
+            details = "\n".join(f"• {slug}: {reason}" for slug, reason in result.refused.items())
+            QMessageBox.warning(
+                self,
+                "Some Projects Not Registered",
+                f"Registered {len(result.registered)} project folder(s). "
+                f"These were not registered:\n\n{details}",
+            )
+        self._refresh_projects()
+
+    def _remove_registration(self, project_name: str) -> None:
+        """Drop an unreadable project from the list after confirmation; files are kept."""
+        reply = QMessageBox.question(
+            self,
+            "Remove Registration",
+            f"Remove '{project_name}' from the project list?\n\n"
+            "Only the list entry is removed. The project folder and its files are not "
+            "deleted; if the folder is restored, it shows again as a project to register.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            self.project_controller.remove_registration(project_name)
+        except Exception as exc:
+            QMessageBox.critical(self, "Registration Not Removed", str(exc))
+        self._refresh_projects()
 
     def _open_project_detail(self, project_name: str):
         """Open project detail window (the window itself is the feedback)."""

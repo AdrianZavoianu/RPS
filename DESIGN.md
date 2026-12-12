@@ -485,6 +485,18 @@ system menu. Buttons and tabs inside it keep their own clicks.
   "Name".
 - Empty states: "No projects imported yet. Use the Home page to import results." and, while
   filtering, `No projects match "<text>".`
+- Card kinds (`gui/project_grid_widget.py`), all the same size and filtered and sorted
+  together:
+  - **Project**: counts, **Open** (`cardPrimaryAction`) and the delete icon.
+  - **Unreadable** (registered, database missing or unreadable): the reason in the danger
+    colour (`cardError`) and only **Remove registration** (`cardSecondaryAction`, neutral
+    outline), confirmed in a message box that says the files are kept. No Open, no Delete.
+  - **Not registered** (a copied folder): a neutral `cardBadge` "Not registered" and the
+    folder name under the title; **Register** (`cardPrimaryAction`) when it can be
+    registered, else the reason (`cardError`) and no button.
+  - **Register all (N)** (`secondaryAction`) appears beside Import Project while N > 0
+    folders can be registered; refusals are listed in one warning box.
+  - Enter or Down from the filter focuses the first card that has a button.
 
 ### Plots
 - Every result plot has a context menu (right-click, Menu key or Shift+F10) with **Copy

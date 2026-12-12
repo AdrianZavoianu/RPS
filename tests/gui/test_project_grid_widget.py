@@ -6,9 +6,20 @@ A project whose database cannot be read shows the reason instead of zero counts 
 from datetime import datetime
 
 import pytest
-from PyQt6.QtWidgets import QLabel
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QLabel, QPushButton
 
-from gui.project_grid_widget import SORT_CREATED, SORT_NAME, ProjectGridWidget
+from gui.project_grid_widget import CARD_CANDIDATE, SORT_CREATED, SORT_NAME, ProjectGridWidget
+
+
+def _grid(**callbacks):
+    noop = {
+        "on_open": lambda _: None,
+        "on_delete": lambda _: None,
+        "on_register": lambda _: None,
+        "on_remove_registration": lambda _: None,
+    }
+    return ProjectGridWidget(**{**noop, **callbacks})
 
 
 def _card_texts(widget, name):
@@ -16,19 +27,78 @@ def _card_texts(widget, name):
 
 
 def test_card_shows_counts(qt_app):
-    grid = ProjectGridWidget(on_open=lambda _: None, on_delete=lambda _: None)
+    grid = _grid()
     grid.set_projects([{"name": "Tower", "load_cases": 3, "stories": 9, "error": None}])
 
     assert _card_texts(grid, "cardStatValue") == ["3", "9"]
     assert _card_texts(grid, "cardError") == []
 
 
-def test_card_shows_the_error_instead_of_counts(qt_app):
-    grid = ProjectGridWidget(on_open=lambda _: None, on_delete=lambda _: None)
+def _buttons(widget):
+    return {button.objectName(): button for button in widget.findChildren(QPushButton)}
+
+
+def test_unreadable_project_offers_only_remove_registration(qt_app):
+    removed = []
+    grid = _grid(on_remove_registration=removed.append)
     grid.set_projects([{"name": "Tower", "error": "Cannot read tower.db: file is not a database"}])
 
     assert _card_texts(grid, "cardStatValue") == []
     assert _card_texts(grid, "cardError") == ["Cannot read tower.db: file is not a database"]
+    buttons = _buttons(grid)
+    assert set(buttons) == {"cardSecondaryAction"}  # no Open, no Delete
+    assert buttons["cardSecondaryAction"].text() == "Remove registration"
+    buttons["cardSecondaryAction"].click()
+    assert removed == ["Tower"]
+
+
+CANDIDATES = [
+    {"kind": CARD_CANDIDATE, "slug": "tower-b", "name": "Tower B", "created_at": None},
+    {
+        "kind": CARD_CANDIDATE,
+        "slug": "Copy of tower",
+        "name": "Copy of tower",
+        "error": "Folder name 'Copy of tower' is not a project folder name",
+        "created_at": None,
+    },
+]
+
+
+def test_copied_folders_offer_register_or_say_why_not_never_open_or_delete(qt_app):
+    registered, opened, deleted = [], [], []
+    grid = _grid(on_register=registered.append, on_open=opened.append, on_delete=deleted.append)
+    grid.resize(1200, 800)
+    grid.set_projects(CANDIDATES)
+
+    assert _card_texts(grid, "cardBadge") == ["Not registered", "Not registered"]
+    assert _card_texts(grid, "cardError") == [CANDIDATES[1]["error"]]
+    buttons = grid.findChildren(QPushButton)
+    assert [button.text() for button in buttons] == ["Register"]  # the refused card has none
+    buttons[0].click()
+    assert registered == ["tower-b"]  # by folder, not by name
+    assert opened == deleted == []
+
+
+def test_keyboard_reaches_the_first_card_with_an_action(qt_app):
+    grid = _grid()
+    grid.resize(1200, 800)
+    grid.set_sort_key(SORT_NAME)
+    grid.set_projects(list(reversed(CANDIDATES)))  # "Copy of tower" (no action) sorts first
+    grid.show()
+
+    assert grid.focus_first_card()
+    assert grid.focusWidget().text() == "Register"
+    assert grid.focusWidget().focusPolicy() & Qt.FocusPolicy.TabFocus
+
+    grid.set_projects([CANDIDATES[1]])
+    assert not grid.focus_first_card()
+    grid.close()
+
+
+def test_unknown_card_kind_is_rejected(qt_app):
+    grid = _grid()
+    with pytest.raises(ValueError, match="Unknown project card kind"):
+        grid.set_projects([{"kind": "archived", "name": "Tower", "created_at": None}])
 
 
 # ---------------------------------------------------------------------------
@@ -45,7 +115,7 @@ PROJECTS = [
 
 @pytest.fixture
 def grid(qt_app):
-    widget = ProjectGridWidget(on_open=lambda _: None, on_delete=lambda _: None)
+    widget = _grid()
     widget.resize(1200, 800)
     widget.set_projects(PROJECTS)
     yield widget
@@ -95,7 +165,7 @@ def test_no_match_says_so_and_clearing_restores_the_cards(grid):
 
 
 def test_no_projects_at_all_keeps_the_empty_message_while_filtering(qt_app):
-    widget = ProjectGridWidget(on_open=lambda _: None, on_delete=lambda _: None)
+    widget = _grid()
     widget.set_projects([])
     widget.set_filter_text("tower")
 
@@ -143,7 +213,7 @@ def test_filtering_keeps_the_column_layout_so_cards_do_not_grow(qt_app):
 
     scroll = QScrollArea()
     scroll.setWidgetResizable(True)
-    widget = ProjectGridWidget(on_open=lambda _: None, on_delete=lambda _: None)
+    widget = _grid()
     scroll.setWidget(widget)
     scroll.resize(1400, 800)
     scroll.show()

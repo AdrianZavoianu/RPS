@@ -42,7 +42,16 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
 ## Functional requirements
 
 ### Project management
-- Maintain a catalog of projects with per-project SQLite databases under `data/projects/{slug}`.
+- Maintain a catalog of projects with per-project SQLite databases under
+  `<data root>/projects/{slug}`. The data root lives outside the program and source folders
+  (`RPS_DATA_DIR`, or `Documents\RPS` for the installed app), so code and project data are
+  updated and moved separately.
+- A project folder copied into `projects/` from another machine shows as "Not registered"
+  until the user registers it (Register, or Register all); a folder that cannot be
+  registered says why (malformed name, missing or unreadable database, interrupted copy,
+  a name already registered). Listing and inspecting never change a project file.
+- A registered project whose database is missing or unreadable shows the reason and offers
+  only "Remove registration", which drops the list entry and keeps the files.
 - Prevent duplicate windows for the same project (single-instance per project).
 - Support project deletion via catalog metadata.
 - Filter the project grid by name or description (Ctrl+F) and sort it newest first or by
@@ -178,7 +187,7 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
   workbook/sidecar pair on handled write failures.
 
 ### Diagnostics and logging
-- Write JSON logs to `data/logs/rps.log` with import lifecycle events.
+- Write JSON logs to `%LOCALAPPDATA%\RPS\logs\rps.log` with import lifecycle events.
 - Provide an in-app Diagnostics dialog to tail logs and open log folders, opened from
   the Doc page (Troubleshooting > Diagnostics & Logs).
 

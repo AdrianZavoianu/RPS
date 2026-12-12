@@ -264,3 +264,47 @@ def test_opening_a_project_shows_its_window_and_reopening_raises_it(window, monk
 
     assert shown == ["show", "raise", "activate"]
     assert window.statusBar().currentMessage() == ""
+
+
+# ---------------------------------------------------------------------------
+# Copied project folders (docs/PLAN-portable-data.md P4)
+# ---------------------------------------------------------------------------
+
+
+def test_a_copied_folder_is_registered_from_its_card(
+    qt_app, isolated_application_storage, boxes, tmp_path
+):
+    import shutil
+
+    from database.session import dispose_project_engine
+    from services.project_service import ensure_project_context
+
+    isolated_application_storage("source")
+    source = ensure_project_context("Willis St", "Copied from another machine")
+    dispose_project_engine(source.db_path)
+    root = isolated_application_storage("copy-target")
+    shutil.copytree(source.db_path.parent, root / "projects" / source.slug)
+
+    win = MainWindow()
+    win.resize(1200, 800)
+    win.show()
+    try:
+        win._show_projects()
+        assert win.register_all_button.isVisible()
+        assert win.register_all_button.text() == "Register all (1)"
+        (register,) = [
+            button
+            for button in win.project_grid.findChildren(QPushButton)
+            if button.text() == "Register"
+        ]
+        assert win.project_grid.findChildren(QPushButton, "cardDeleteAction") == []
+
+        register.click()
+
+        assert boxes == []
+        assert not win.register_all_button.isVisible()
+        assert win.project_grid.visible_project_names() == ["Willis St"]
+        assert len(win.project_grid.findChildren(QPushButton, "cardDeleteAction")) == 1
+    finally:
+        win.close()
+        win.deleteLater()

@@ -260,7 +260,7 @@ def test_project_delete_icon_keeps_callback_identity(qt_app, owned_widgets):
     from gui.project_grid_widget import ProjectGridWidget
 
     opened, deleted = [], []
-    grid = ProjectGridWidget(opened.append, deleted.append)
+    grid = ProjectGridWidget(opened.append, deleted.append, opened.append, opened.append)
     owned_widgets.append(grid)
     grid.set_projects([{"name": "◆ Engineer's project", "created_at": None}])
     button = grid.findChild(QPushButton, "cardDeleteAction")

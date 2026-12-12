@@ -1,5 +1,6 @@
 """Catalog repository helpers."""
 
+from datetime import datetime
 from pathlib import Path
 from typing import Optional, List
 
@@ -22,14 +23,22 @@ class CatalogProjectRepository:
         return self.session.query(CatalogProject).filter(CatalogProject.slug == slug).first()
 
     def create(
-        self, name: str, slug: str, db_path: Path, description: Optional[str] = None
+        self,
+        name: str,
+        slug: str,
+        db_path: Path,
+        description: Optional[str] = None,
+        created_at: Optional[datetime] = None,
     ) -> CatalogProject:
+        """Insert and commit one row; `created_at` None means now."""
         project = CatalogProject(
             name=name,
             slug=slug,
             db_path=str(db_path),
             description=description,
         )
+        if created_at is not None:
+            project.created_at = created_at
         self.session.add(project)
         self.session.commit()
         self.session.refresh(project)

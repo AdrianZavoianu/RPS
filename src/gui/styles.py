@@ -190,6 +190,27 @@ QMainWindow {{
     opacity: 0.7;
 }}
 
+#cardSecondaryAction {{
+    background-color: transparent;
+    color: {COLORS['text_secondary']};
+    border: 1px solid {COLORS['border']};
+    padding: 8px 14px;
+    border-radius: 8px;
+}}
+
+#cardSecondaryAction:hover {{
+    border-color: {COLORS['accent']};
+    color: {COLORS['text']};
+}}
+
+#cardBadge {{
+    color: {COLORS['muted']};
+    border: 1px solid {COLORS['border']};
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 12px;
+}}
+
 #cardDeleteAction {{
     background-color: transparent;
     border: none;
