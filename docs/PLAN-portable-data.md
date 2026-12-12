@@ -316,6 +316,26 @@ part after P4; full acceptance after P6.
 5. CLI-imported roots are not moved (their marker records the absolute root,
    `src/cli_sas.py:53-66`, `src/rps_sas_launch.py:309-325`); their native projects move by
    registration, or the CLI import is rerun for a new witnessed root.
+- **Done 2026-12-12.** No RPS process was running. Baseline (read-only, `mode=ro`): catalog
+  and 8 project databases pass `quick_check`, no `-journal`/`-wal`; 16 result sets,
+  4 comparison sets, 144 time-series cache rows, 68 pushover cases. The copy was staged in
+  `C:\SoftDev\RPS-projects.staging`, found identical to the baseline (file hashes,
+  `quick_check`, every table's row count), and renamed to `C:\SoftDev\RPS-projects`, which did
+  not exist. Single-folder rehearsal: `711-victoria-hamilton` copied alone into an empty
+  root was discovered as registrable and registered; its database hash was unchanged by
+  discovery and registration, and its 3 result sets show "Not recorded".
+  `settings.json` was copied to `%LOCALAPPDATA%\RPS`; `rps.db`, `rps.db.backup` and
+  `logs/rps.log` were copied (hashes checked) to
+  `C:\SoftDev\RPS_Data\archive\rps-data-legacy-2026-12-12\` with a README. `.env` (new,
+  ignored) sets `RPS_DATA_DIR=C:\SoftDev\RPS-projects`. Every project was then opened
+  through `build_project_runtime` in the new root and in a scratch copy of the original:
+  each table's contents and all 16 result set Summaries (271 governing values) are
+  identical; the only difference is the empty `result_materializations` table each writable
+  open adds. `main()` started offscreen resolves the new root, lists the 8 projects and logs
+  to `%LOCALAPPDATA%\RPS\logs`. The original `data/` was re-hashed afterwards and is
+  unchanged; it stays, with `data/migration_schema.db`, until the owner confirms removal.
+  No CLI-imported root exists under `C:\SoftDev` (no `.rps-cli-import.json`), so step 5
+  had nothing to move.
 
 **P8 Documentation, hardening, publication review** (release acceptance).
 - ARCHITECTURE.md (storage and portability, provenance), DEPLOYMENT.md (data location,
