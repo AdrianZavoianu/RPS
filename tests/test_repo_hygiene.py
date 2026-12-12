@@ -37,3 +37,11 @@ def test_repo_hygiene_script_passes_for_current_tree():
 def test_tracked_project_data_is_reported(path, is_data):
     mod = _load_hygiene_module()
     assert mod.find_tracked_data([path]) == ([path] if is_data else [])
+
+
+def test_history_folder_in_checkout_is_reported(tmp_path):
+    mod = _load_hygiene_module()
+    (tmp_path / "docs").mkdir()
+    assert mod.find_history_paths(tmp_path) == []
+    (tmp_path / "docs" / "archive").mkdir()
+    assert mod.find_history_paths(tmp_path) == ["docs/archive"]

@@ -338,8 +338,8 @@ an arrow or color does not establish the force sign or structural acceptance.
 
 The user approved the revised 12-concept pilot on 2026-10-15, retaining five
 initial directions and approving seven replacements. The review and rejected
-studies remain in `../RPS_Data/input/icon-review/pilot-review.html`. Generated rasters stay
-outside shipped resources; the native catalogue is `../RPS_Data/input/icon-review/native/catalogue.png`.
+studies remain in `../RPS-evidence/input/icon-review/pilot-review.html`. Generated rasters stay
+outside shipped resources; the native catalogue is `../RPS-evidence/input/icon-review/native/catalogue.png`.
 
 The registry contains 58 IDs: 55 native glyphs with 16/24 optical masters and
 three retained conventional vectors. All 47 current configured result keys resolve.

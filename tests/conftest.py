@@ -347,7 +347,7 @@ def sample_diaphragm_accelerations_df():
 # workbook read it from RPS_LOCAL_DATA and fail on a file whose bytes have drifted;
 # CI exercises the same parsers on the trimmed fixtures in tests/resources/
 # (tests/resources/build_*_fixture*.py build them from these workbooks).
-RPS_LOCAL_DATA = Path(os.environ.get("RPS_LOCAL_DATA", r"C:\SoftDev\RPS_Data"))
+RPS_LOCAL_DATA = Path(os.environ.get("RPS_LOCAL_DATA", r"C:\SoftDev\RPS-reference"))
 PROJECT_WORKBOOK_SHA256 = {
     "test_input/DER_FA.xlsx": "015829200c55fbaad9b16945fe56329ef1a6e6644be8e8cdddb4217be70746aa",
     "test_input/Joints Drifts/40QD_STR_Joint Drifts.xlsx": (

@@ -8,7 +8,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from processing.excel_parser import ExcelParser
 
-LOCAL_DATA = Path(os.environ.get("RPS_LOCAL_DATA", r"C:\SoftDev\RPS_Data"))
+LOCAL_DATA = Path(os.environ.get("RPS_LOCAL_DATA", r"C:\SoftDev\RPS-reference"))
 files = [
     LOCAL_DATA / "test_input" / "Typical NLTHA DES" / "160" / "160Wil_DES_Global.xlsx",
     LOCAL_DATA / "test_input" / "Typical NLTHA DES" / "160" / "160Wil_DES_Elem.xlsx",

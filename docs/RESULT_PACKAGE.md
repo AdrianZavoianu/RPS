@@ -1,8 +1,8 @@
 # Result package v0
 
 This is the authoritative producer/consumer contract for
-`rps.result-package.v0`. The [execution plan](RESULT_PACKAGE_PLAN.md) tracks phase
-completion; the [schema](contracts/result_package_v0.schema.json) describes the
+`rps.result-package.v0`. The execution plan, finished and kept in
+`RPS-evidence/docs/RESULT_PACKAGE_PLAN.md` (ADR-0002), records phase completion; the [schema](contracts/result_package_v0.schema.json) describes the
 complete document. The contract versions the existing `IMPORT_DATA` document;
 it does not introduce a separate payload or change existing keys or values.
 
@@ -117,8 +117,8 @@ properties; existing nested records retain their freedom.
 
 `src/services/result_package.py` provides the local contract helpers. It has no
 database, Excel, or third-party validation dependency. Export integration and
-import enforcement are implemented in R2/R3 of
-[the execution plan](RESULT_PACKAGE_PLAN.md).
+import enforcement are implemented in R2/R3 of the execution plan
+(`RPS-evidence/docs/RESULT_PACKAGE_PLAN.md`).
 
 - `attach_v0_fields(document, producer)` returns an independent copy with the v0
   fields and digest. The caller supplies the producer and export timestamp.

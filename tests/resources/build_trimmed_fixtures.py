@@ -1,7 +1,7 @@
 """Build the trimmed CI fixtures from the full project workbooks.
 
 The full ETABS exports are real-project results and stay outside the repository, under
-RPS_LOCAL_DATA (default C:\\SoftDev\\RPS_Data). Each fixture keeps a table's three header
+RPS_LOCAL_DATA (default C:\\SoftDev\\RPS-reference). Each fixture keeps a table's three header
 rows (title, column names, units) and only the rows of a few load cases and of the first
 row groups (stories, elements or joints) in sheet order. Every other sheet is dropped;
 Program Control carries the ETABS licence number.
@@ -17,7 +17,7 @@ from pathlib import Path
 
 import openpyxl
 
-DATA = Path(os.environ.get("RPS_LOCAL_DATA", r"C:\SoftDev\RPS_Data")) / "test_input"
+DATA = Path(os.environ.get("RPS_LOCAL_DATA", r"C:\SoftDev\RPS-reference")) / "test_input"
 RESOURCES = Path(__file__).parent
 
 PUSHOVER = DATA / "Typical Pushover Results" / "711Vic_Push_DES_All.xlsx"

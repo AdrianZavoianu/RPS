@@ -70,7 +70,7 @@ def test_parser_produces_expected_output(sample_nltha_file):
 ## Project Workbooks
 
 Full ETABS exports from real projects are not committed. They live in the data
-workspace `RPS_LOCAL_DATA` (default `C:\SoftDev\RPS_Data`) under `test_input/`, and
+workspace `RPS_LOCAL_DATA` (default `C:\SoftDev\RPS-reference`) under `test_input/`, and
 `tests/conftest.py` records their sha256 fingerprints. Tests that need a full workbook
 take the `project_workbook` fixture: it skips with the missing path when the file is
 absent and fails when its bytes no longer match the fingerprint.

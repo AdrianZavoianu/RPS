@@ -1,8 +1,11 @@
-"""Repository hygiene checks: unexpected top-level directories and tracked private data.
+"""Repository hygiene checks: unexpected top-level directories, tracked private data and
+historical material.
 
-Run manually or in CI. The checkout holds code only: project data lives under the data
-root (RPS_DATA_DIR) and private test workbooks under RPS_LOCAL_DATA, both outside the
-repository (docs/PLAN-portable-data.md). Committed test fixtures live in tests/resources/.
+Run manually or in CI. The checkout holds what git holds: project data lives under the
+data root (RPS_DATA_DIR), private test workbooks under RPS_LOCAL_DATA (RPS-reference),
+historical records in RPS-evidence and scratch in RPS-work, all outside the repository
+(docs/adr/0002-checkout-holds-what-git-holds.md). Committed test fixtures live in
+tests/resources/.
 """
 
 from __future__ import annotations
@@ -43,6 +46,8 @@ DATA_FILE = re.compile(
 )
 # Committed fixtures are the only data files allowed in the repository.
 FIXTURE_ROOT = "tests/resources/"
+# Historical material moved to RPS-evidence (ADR-0002); these paths must not come back.
+HISTORY_PATHS = ("docs/archive",)
 
 
 def _load_extra_allowed() -> Set[str]:
@@ -83,6 +88,11 @@ def find_tracked_data(paths: Iterable[str]) -> list[str]:
     ]
 
 
+def find_history_paths(root: Path) -> list[str]:
+    """History folders present in the checkout, tracked or not."""
+    return [path for path in HISTORY_PATHS if (root / path).exists()]
+
+
 def main() -> int:
     failed = False
     allowed_dirs = DEFAULT_ALLOWED_DIRS | _load_extra_allowed()
@@ -105,9 +115,20 @@ def main() -> int:
             f" committed fixtures under {FIXTURE_ROOT}."
         )
 
+    history = find_history_paths(ROOT)
+    if history:
+        failed = True
+        print("Historical material in the checkout:")
+        for path in history:
+            print(f" - {path}")
+        print("\nHistorical records belong in RPS-evidence beside the checkout (ADR-0002).")
+
     if failed:
         return 1
-    print("Repository hygiene check passed (no unexpected directories or tracked data).")
+    print(
+        "Repository hygiene check passed"
+        " (no unexpected directories, tracked data or historical material)."
+    )
     return 0
 
 

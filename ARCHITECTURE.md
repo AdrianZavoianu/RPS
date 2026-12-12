@@ -190,6 +190,32 @@ exit (the headless CLI import, tests). The test suite binds a temporary root in
 `tests/conftest.py` and never reads the owner's. `main.py` resolves the roots, then takes
 the editor lease, then initialises the catalog.
 
+### Code, data and machine layout
+
+[ADR-0002](docs/adr/0002-checkout-holds-what-git-holds.md). The checkout holds exactly what
+git holds: code, tests and their committed fixtures, contracts and the documents that
+describe current behaviour. What matters only to one machine, one project or the project's
+history sits in sibling folders beside it that git never sees, as in OPS and GEO.
+
+| Folder | Moves by | Holds | Variable |
+|---|---|---|---|
+| `RPS` (this checkout) | GitHub | what git holds; beside it only ignored build output (`build\`, `dist\`) and tool caches | — |
+| `RPS-projects` | copy or share | the data root: `catalog.db`, `projects/<slug>/` (ADR-0001) | `RPS_DATA_DIR` |
+| `RPS-reference` | copy | inputs read again: `test_input/` (private fingerprinted regression workbooks), `input/` (icon system handovers), `Book1.xlsx` (a full ETABS results export) | `RPS_LOCAL_DATA` (default `C:\SoftDev\RPS-reference`; unset or missing: tests that need a workbook skip and name it) |
+| `RPS-evidence` | copy | historical records: finished plans (`docs/`), old fix and implementation notes (`docs/archive/`), icon review evidence (`input/icon-review/`), refactor before/after captures and logs (`refactor-general/`), the pre-rewrite git bundle, commit map and legacy data (`archive/`) | — |
+| `RPS-work` | neither (each machine rebuilds it) | this machine's scratch: smoke and probe builds, tool and review outputs | — |
+
+Each sibling's `MOVED-2026-12-13.txt` lists what moved there with its SHA-256. A path in an
+older note resolves as follows: `RPS_Data/test_input/...`, `RPS_Data/input/RPS_Desktop_*`
+and `RPS_Data/Book1.xlsx` to the same path under `RPS-reference`;
+`RPS_Data/input/icon-review/`, `RPS_Data/archive/` and `RPS_Data/refactor-general/*.json|log`
+to `RPS-evidence`; `RPS_Data/refactor-general/{smoke,smoke-icons,probe-outside}` to
+`RPS-work/refactor-general/`; `docs/REFACTOR_PLAN.md`, `docs/RESULT_PACKAGE_PLAN.md`,
+`docs/STRUCTURE_GRAPH_PLAN.md` and `docs/archive/` to `RPS-evidence/docs/`. A plan moves to
+`RPS-evidence/docs/` once it is finished and nothing normative or in code cites it.
+`scripts/check_repo_hygiene.py` fails on an unexpected top-level folder, a tracked data file
+outside `tests/resources/`, or a `docs/archive/` folder in the checkout.
+
 ---
 
 ## 2. Data Model (33 per-project tables + 1 catalog table)
@@ -554,7 +580,7 @@ kept; the element importers fail as a whole and roll back.
 `scan_pushover_folder()` opens each workbook once and lets every kind's parser read it.
 `import_pushover_results()` runs the global importer, then the importers of `IMPORT_STEPS` in
 order, each its own transaction (a folder-wide one would lock out readers, see R8 in
-`docs/REFACTOR_PLAN.md`): one family's failure is added to `errors` and the others still
+`RPS-evidence/docs/REFACTOR_PLAN.md`): one family's failure is added to `errors` and the others still
 import. When the outcome has errors, the dialog shows a warning and stays open.
 
 ---
@@ -691,7 +717,7 @@ a title row automatically (see below).
 - The audit matches HEAD `487bf457`; the pre-existing local 2.24 working tree adds
   joint quantities and wall/brace hinge displacements absent from the 2.23 audit.
   These are mapped separately. The revised pilot family was approved on 2026-10-15;
-  extension provenance and rejected concepts are retained in `../RPS_Data/input/icon-review/`.
+  extension provenance and rejected concepts are retained in `../RPS-evidence/input/icon-review/`.
 
 Verification: `tests/gui/test_semantic_icons.py` exercises paint tokens, all Qt
 modes and checked states, fractional DPRs, missing/invalid assets, bounded caching,
@@ -707,7 +733,7 @@ frozen resources. `scripts/preview_icons.py --out <directory>` adds isolated
 project-card and result-tab fixtures. See `resources/icons/README.md` for packaging
 and verification commands. Physical monitor transfers remain a manual gate.
 Prompts, scans, rendering sheets, test logs and baseline snapshots in
-`../RPS_Data/input/icon-review/` are review evidence, not runtime assets or engineering validation.
+`../RPS-evidence/input/icon-review/` are review evidence, not runtime assets or engineering validation.
 
 Verified migration checkpoint (2026-10-15): 107 SVG policy checks; 7,040 renders
 of 55 IDs in source and in the actual PyInstaller Windows executable copied to a

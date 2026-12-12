@@ -14,20 +14,22 @@ Core documentation files remain in the project root for easy access:
 
 ## Documentation Folders
 
-### archive/
-Historical notes that may be out of date:
-- `archive/fixes/` - Bug fix documentation and debugging notes
-- `archive/implementation/` - Feature implementation guides and summaries
+### Historical material
+
+Finished plans and old fix and implementation notes are not kept here: they live in
+`RPS-evidence/docs/` beside the checkout (`REFACTOR_PLAN.md`, `RESULT_PACKAGE_PLAN.md`,
+`STRUCTURE_GRAPH_PLAN.md`, `archive/`), with the rest of the sibling layout in
+[ARCHITECTURE.md](../ARCHITECTURE.md#code-data-and-machine-layout) and
+[ADR-0002](adr/0002-checkout-holds-what-git-holds.md).
 
 ### Other Documentation
 
 - [Result package v0](RESULT_PACKAGE.md) - Authoritative producer contract, storage
   units, conventions, digest rule, workbook README rows and JSON sidecar behavior
-- [Result package plan](RESULT_PACKAGE_PLAN.md) - R1-R6 complete
-- [Refactor plan](REFACTOR_PLAN.md) - whole-codebase pass planned 2026-12-09 at `8a9fc77`;
-  implemented through R21 and merged to `main` (`508d3b4`)
 - [ADR-0001](adr/0001-portable-project-data.md) - project data outside the checkout,
   portable project folders, import provenance (accepted 2026-12-12)
+- [ADR-0002](adr/0002-checkout-holds-what-git-holds.md) - the checkout holds what git
+  holds; reference, evidence and scratch in sibling folders (accepted 2026-12-13)
 - [Portable data plan](PLAN-portable-data.md) - the stages and their evidence; planned
   2026-12-12 at `7dc2aa4`, P1–P8 done on `feat/portable-data`, not pushed
 - [Producer schema](contracts/result_package_v0.schema.json) - JSON Schema 2020-12

@@ -1,7 +1,7 @@
 """Build the trimmed joint-results fixture from the full project workbooks.
 
 The full ETABS exports are real-project results and stay outside the repository,
-under RPS_LOCAL_DATA (default C:\\SoftDev\\RPS_Data). This keeps each table's three
+under RPS_LOCAL_DATA (default C:\\SoftDev\\RPS-reference). This keeps each table's three
 header rows and the Max/Min step rows of its first two joints for TH01 and TH02.
 Every other sheet is dropped; Program Control carries the ETABS licence number.
 
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import openpyxl
 
-DATA = Path(os.environ.get("RPS_LOCAL_DATA", r"C:\SoftDev\RPS_Data"))
+DATA = Path(os.environ.get("RPS_LOCAL_DATA", r"C:\SoftDev\RPS-reference"))
 OUT = Path(__file__).parent / "nltha" / "joint_results_trimmed.xlsx"
 TABLES = {
     "Joint Drifts": DATA / "test_input" / "Joints Drifts" / "40QD_STR_Joint Drifts.xlsx",

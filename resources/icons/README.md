@@ -35,15 +35,14 @@ From the checkout:
 
 ```powershell
 pipenv run pytest tests/gui/test_semantic_icons.py tests/gui/test_icon_integration.py
-pipenv run python src/main.py --verify-icons ../RPS_Data/input/icon-review/native
-pipenv run python scripts/preview_icons.py --out ../RPS_Data/input/icon-review/native
-pipenv run python ../RPS_Data/input/RPS_Desktop_Semantic_Icon_Handover/tools/lint_svg.py resources/icons
-$env:RPS_HYGIENE_ALLOW = 'input'
+pipenv run python src/main.py --verify-icons ../RPS-work/icon-review/native
+pipenv run python scripts/preview_icons.py --out ../RPS-work/icon-review/native
+pipenv run python ../RPS-reference/input/RPS_Desktop_Semantic_Icon_Handover/tools/lint_svg.py resources/icons
 pipenv run pytest
 ```
 
-The hygiene override explicitly admits the user-supplied handover directory; it
-is not a test exemption. The icon diagnostic opens no databases and renders all
+New diagnostic output goes to `../RPS-work`; the approved review record stays in
+`../RPS-evidence/input/icon-review/`. The icon diagnostic opens no databases and renders all
 58 IDs at 16/18/20/24 logical pixels, DPR 1/1.25/1.5/2, and eight Qt mode/state
 combinations (7,424 renders), plus native mark fixtures and the multi-size brand.
 It writes `verification.json`, `catalogue.png` and paginated state sheets.
@@ -57,7 +56,7 @@ pipenv run pyinstaller --noconfirm RPS.spec
 
 Copy the entire `RPS` output directory to test without the checkout; the EXE
 requires its `_internal` directory. The spec includes QtSvg and all resources.
-`../RPS_Data/input/icon-review/verify_package.ps1` reproduces the isolated-copy diagnostic for
+`../RPS-evidence/input/icon-review/verify_package.ps1` reproduces the isolated-copy diagnostic for
 the review build and checks asset hashes. Moving the running app between physical
 monitors and a human review with engineering project data remain manual checks.
 
@@ -65,7 +64,7 @@ monitors and a human review with engineering project data remain manual checks.
 
 The approved raster pilot, rejected alternatives, exact generation prompts,
 family extension review, SVG reconstruction recipe, before/after source inventory,
-widget fixtures, test logs and baseline snapshots live in `../RPS_Data/input/icon-review/`.
+widget fixtures, test logs and baseline snapshots live in `../RPS-evidence/input/icon-review/`.
 They are not packaged. The original audit is for commit `487bf457` / version 2.23;
 this checkout already had local 2.24 changes, including additional joint and hinge
 quantities. Those have their own mappings and glyphs.
@@ -79,5 +78,5 @@ branding, not semantic quantity assets.
 When changing artwork, update its manifest revision and provenance, validate the
 SVG policy, and repeat native-size rendering. Keep code and manifest changes
 coherent. For rollback in this dirty checkout, use the earliest saved per-file
-baseline in `../RPS_Data/input/icon-review/baseline` or `integration-baseline` and review its
+baseline in `../RPS-evidence/input/icon-review/baseline` or `integration-baseline` and review its
 diff first; do not reset the repository or discard unrelated local changes.

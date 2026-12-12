@@ -1,6 +1,6 @@
 """Render registered runtime icons and isolated RPS widgets without opening a DB.
 
-Usage: pipenv run python scripts/preview_icons.py --out ../RPS_Data/input/icon-review/runtime
+Usage: pipenv run python scripts/preview_icons.py --out ../RPS-work/icon-review/runtime
 These are Qt widget fixtures, not a packaged-application or physical-monitor test.
 """
 
