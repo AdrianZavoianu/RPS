@@ -6,6 +6,10 @@ from typing import Callable, Dict, List, Optional, Set, TYPE_CHECKING
 
 from sqlalchemy.orm import Session
 
+from database.models import ResultSet
+from database.repositories import MaterializationRepository
+from utils.provenance import file_source
+
 from .excel_parser import ExcelParser
 from .base_importer import BaseImporter
 from .import_tasks import DEFAULT_IMPORT_TASKS, ImportTask
@@ -71,6 +75,8 @@ class DataImporter(BaseImporter):
         self._generate_cache_after_import = generate_cache
         self._project_id: Optional[int] = None
         self._import_tasks: tuple[ImportTask, ...] = DEFAULT_IMPORT_TASKS
+        # Task label -> load cases it imported (None: every case in its sheets), for provenance
+        self._imported_scope: Dict[str, Optional[List[str]]] = {}
         self.allowed_load_cases_by_task = allowed_load_cases_by_task
         self.foundation_joints = foundation_joints
 
@@ -120,6 +126,15 @@ class DataImporter(BaseImporter):
                 if self._generate_cache_after_import:
                     with self._phase_timer.measure("cache_generation"):
                         self._generate_cache(session, project_id, self.result_set_id)
+
+                # In the workbook's transaction: no data without its event, and vice versa
+                MaterializationRepository(session).record(
+                    result_set=session.get(ResultSet, self.result_set_id),
+                    operation="nltha_import",
+                    scope={"load_cases_by_family": self._imported_scope},
+                    sources=[file_source(self.file_path)],
+                    outcome="complete",
+                )
 
         except Exception as e:
             stats.setdefault("errors", []).append(str(e))
@@ -171,6 +186,7 @@ class DataImporter(BaseImporter):
             allowed = self.allowed_load_cases_by_task.get(task.label, set())
             if not allowed or not self._sheet_has_allowed_load_cases(task, allowed):
                 return {}
+        self._imported_scope[task.label] = sorted(allowed) if allowed is not None else None
 
         import_results = getattr(
             self._build_importer(task, session, project_id, allowed), task.method

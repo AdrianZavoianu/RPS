@@ -1,15 +1,28 @@
 """Tests for the pushover joint reactions importer."""
 
+import json
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from database.models import JointResultsCache, LoadCase
+from database.models import JointResultsCache, LoadCase, ResultMaterialization
 from processing.pushover.pushover_joint_reactions_importer import (
     PushoverJointReactionsImporter,
 )
+
+
+@pytest.fixture(autouse=True)
+def _no_source_hashing(monkeypatch):
+    """The importers' workbooks are mocked here; source hashing is tested in
+    tests/utils/test_provenance.py, events on real files in test_pushover_provenance.py."""
+    monkeypatch.setattr(
+        "processing.pushover.pushover_joint_base.file_source",
+        lambda path: {"name": Path(path).name, "sha256": "0" * 64},
+    )
+
+
 from processing.pushover.pushover_joint_reactions_parser import (
     PushoverJointReactionsResults,
 )
@@ -64,6 +77,12 @@ def test_import_all_creates_max_and_min_cache_entries(
     assert max_entry.unique_name == "1001"
     assert max_entry.results_matrix == {"Push_X+": 80.0}
     assert entries["JointReactions_Min"].results_matrix == {"Push_X+": -30.0}
+    [event] = db_session.query(ResultMaterialization).all()
+    assert (event.operation, event.outcome) == ("pushover_joint_import", "complete")
+    assert json.loads(event.scope) == {
+        "families": ["JointReactions"],
+        "load_cases": {"X": ["Push_X+"], "Y": []},
+    }
 
 
 def test_unselected_load_cases_skipped(db_session, sample_project, sample_result_set):

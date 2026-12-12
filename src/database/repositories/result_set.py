@@ -166,6 +166,11 @@ class ResultSetRepository(BaseRepository[ResultSet]):
         for pc in pushover_cases:
             self.session.delete(pc)
 
+        # Its import history goes with it (a later set may reuse the id)
+        from .materialization import MaterializationRepository
+
+        MaterializationRepository(self.session).delete_for_result_set(result_set_id)
+
         # Update or delete comparison sets referencing this result set
         comparison_sets = (
             self.session.query(ComparisonSet).filter(ComparisonSet.project_id == project_id).all()

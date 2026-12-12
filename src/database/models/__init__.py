@@ -58,7 +58,11 @@ from .cache import (
 # Pushover models
 from .pushover import PushoverCase, PushoverCurvePoint
 
+# Import provenance
+from .provenance import ResultMaterialization
+
 __all__ = [
+    "ResultMaterialization",
     # Base
     "Base",
     # Core

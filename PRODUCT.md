@@ -77,6 +77,11 @@ RPS is a desktop application for importing ETABS/SAP2000 Excel exports, persisti
   forces, wall shear hinges, and beam rotation hinges.
 - Import pushover curves (first) and pushover results (second) into existing result sets, including foundation joint reactions (FZ compression/tension envelopes). Sheets the scan cannot read are listed in the import dialog before the import.
 - Import time-series NLTHA data and associate with existing result sets.
+- Record every committed import into a result set (source file names and hashes, load cases
+  and families, outcome, RPS version, commit, uncommitted changes, lock hash, Python and
+  environment check) and show it per result set; results imported before this was recorded
+  are shown as "Not recorded", never as clean. Replaying an import automatically is out of
+  scope: the import choices are not recorded.
 - Provide progress updates and structured log events for each import phase.
 - End a folder import with its outcome: completed, completed with N errors, or nothing
   imported. List every non-zero record count, each skipped workbook with its reason, the

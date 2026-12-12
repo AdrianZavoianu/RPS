@@ -25,8 +25,10 @@ from .cache import (
 from .pushover import PushoverCaseRepository
 from .element_results import ElementResultQueryRepository
 from .time_series import TimeSeriesRepository
+from .materialization import MaterializationRepository
 
 __all__ = [
+    "MaterializationRepository",
     # Base
     "BaseRepository",
     # Project

@@ -22,9 +22,10 @@ Usage:
 
 from __future__ import annotations
 
+import json
 import logging
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Callable, Dict, List, Optional, TYPE_CHECKING
 
@@ -55,6 +56,47 @@ class AvailableResultTypes:
     global_types: List[str]  # base names: "Drifts", "Forces", ...
     element_types: List[str]  # full keys: "WallShears_V2", "BeamRotations_R3Plastic", ...
     joint_types: List[str]  # full keys: "SoilPressures_Min", "JointDrifts_X", ...
+
+
+@dataclass(frozen=True)
+class ImportEventInfo:
+    """One committed import into a result set, as recorded (None: not known)."""
+
+    recorded_at: datetime
+    operation: str
+    outcome: str
+    result_set_name: str  # the set's name when the import ran
+    scope: dict
+    sources: List[dict]
+    rps_version: str
+    code_commit: Optional[str]
+    code_dirty: Optional[bool]
+    lock_sha256: Optional[str]
+    python_version: str
+    environment_verified: Optional[bool]
+    # False when the event predates its set's creation time being recorded with it
+    verified_owner: bool = True
+
+    @property
+    def code_key(self) -> tuple:
+        return (self.rps_version, self.code_commit, self.code_dirty, self.lock_sha256)
+
+
+@dataclass(frozen=True)
+class ResultSetHistory:
+    """The import history of one result set.
+
+    `events` empty means not recorded: the results came from imports before provenance
+    existed (older RPS), and nothing about them is known. `orphaned` counts events written
+    under this id for an earlier, deleted set; they are not this set's history.
+    """
+
+    events: List[ImportEventInfo] = field(default_factory=list)
+    orphaned: int = 0
+
+    @property
+    def mixed_code(self) -> bool:
+        return len({event.code_key for event in self.events}) > 1
 
 
 @dataclass
@@ -315,6 +357,40 @@ class DataAccessService:
         with self._session_scope() as session:
             repo = ResultSetRepository(session)
             return repo.delete(result_set_id)
+
+    def get_result_set_history(self, result_set_id: int) -> ResultSetHistory:
+        """The recorded imports of a result set, read-only (docs/PLAN-portable-data.md P6)."""
+        from database.models import ResultSet
+        from database.repositories import MaterializationRepository
+
+        with self._session_scope() as session:
+            result_set = session.get(ResultSet, result_set_id)
+            if result_set is None:
+                raise ValueError(f"Result set {result_set_id} not found")
+            events, orphaned = [], 0
+            for row in MaterializationRepository(session).for_result_set(result_set_id):
+                owner_known = row.result_set_created_at is not None
+                if owner_known and row.result_set_created_at != result_set.created_at:
+                    orphaned += 1
+                    continue
+                events.append(
+                    ImportEventInfo(
+                        recorded_at=row.recorded_at,
+                        operation=row.operation,
+                        outcome=row.outcome,
+                        result_set_name=row.result_set_name,
+                        scope=json.loads(row.scope),
+                        sources=json.loads(row.sources),
+                        rps_version=row.rps_version,
+                        code_commit=row.code_commit,
+                        code_dirty=row.code_dirty,
+                        lock_sha256=row.lock_sha256,
+                        python_version=row.python_version,
+                        environment_verified=row.environment_verified,
+                        verified_owner=owner_known,
+                    )
+                )
+            return ResultSetHistory(events, orphaned)
 
     # =========================================================================
     # Projects

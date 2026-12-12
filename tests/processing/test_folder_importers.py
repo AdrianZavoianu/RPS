@@ -157,6 +157,7 @@ def test_a_task_missing_from_the_load_case_scope_imports_nothing():
     importer = DataImporter.__new__(DataImporter)
     importer.allowed_load_cases_by_task = {"Story Forces": {"LC1"}}
     importer.file_summary = None
+    importer._imported_scope = {}
     importer._build_importer = lambda task, session, project_id, allowed: built.append(
         (task.label, allowed)
     ) or types.SimpleNamespace(**{task.method: lambda: {"forces": 1}})
@@ -164,6 +165,7 @@ def test_a_task_missing_from_the_load_case_scope_imports_nothing():
     assert importer._run_task(tasks["Story Drifts"], None, 1) == {}
     assert importer._run_task(tasks["Story Forces"], None, 1) == {"forces": 1}
     assert built == [("Story Forces", {"LC1"})]
+    assert importer._imported_scope == {"Story Forces": ["LC1"]}  # provenance scope
 
 
 def test_enhanced_folder_importer_reads_nested_existing_resolution(tmp_path):

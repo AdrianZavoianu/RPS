@@ -17,6 +17,7 @@ from services.import_metadata import import_metadata as import_metadata_tables
 from services.import_preview import preview_import as build_import_preview
 from services.project_service import ProjectContext, ensure_project_context
 from services.result_package import LEGACY_WARNING, is_legacy, validate
+from utils.provenance import file_source, source_record
 from utils.timing import timed
 
 logger = logging.getLogger(__name__)
@@ -24,6 +25,33 @@ logger = logging.getLogger(__name__)
 
 class ImportService:
     """Service for importing Excel project files."""
+
+    def _record_restore(self, session, document: dict, path: Path, workbook) -> None:
+        """One provenance event per restored result set, in the import's transaction.
+
+        The package's own producer and digest are kept; its caches are restored, not rebuilt.
+        """
+        from database.models import ResultSet
+        from database.repositories import MaterializationRepository
+
+        source = source_record(path.name, workbook) if workbook is not None else file_source(path)
+        scope = {
+            "package": {
+                "schema_version": document.get("schema_version"),
+                "producer": document.get("producer"),
+                "digest": document.get("digest"),
+            },
+            "caches": "restored",
+        }
+        repository = MaterializationRepository(session)
+        for result_set_id in self._import_context.result_set_mapping.values():
+            repository.record(
+                result_set=session.get(ResultSet, result_set_id),
+                operation="package_restore",
+                scope=scope,
+                sources=[source],
+                outcome="complete",
+            )
 
     @timed
     def preview_import(self, excel_path: Path) -> ImportPreview:
@@ -114,6 +142,7 @@ class ImportService:
                     progress_callback(msg, 4 + curr, total_steps) if progress_callback else None
                 ),
             )
+            self._record_restore(session, import_metadata, options.excel_path, workbook)
             session.commit()
 
         if store is not None:

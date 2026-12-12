@@ -8,6 +8,23 @@ from processing.pushover.pushover_curve_importer import PushoverImporter
 from processing.pushover.pushover_curve_parser import PushoverCurveData
 
 
+@pytest.fixture
+def recorded_events(monkeypatch):
+    """MockSession has no database: capture provenance events instead of writing them.
+
+    Events written to a database are tested in tests/processing/test_pushover_provenance.py."""
+    recorder = MagicMock()
+    monkeypatch.setattr(
+        "processing.pushover.pushover_curve_importer.MaterializationRepository",
+        lambda session: recorder,
+    )
+    monkeypatch.setattr(
+        "processing.pushover.pushover_curve_importer.file_source",
+        lambda path: {"name": Path(path).name, "sha256": "0" * 64},
+    )
+    return recorder.record
+
+
 class MockSession:
     """Mock SQLAlchemy session for testing."""
 
@@ -118,6 +135,7 @@ class TestGetOrCreateResultSet:
                 assert result == mock_result_set
 
 
+@pytest.mark.usefixtures("recorded_events")
 class TestImportPushoverFile:
     """Tests for import_pushover_file method."""
 
@@ -228,7 +246,7 @@ class TestImportPushoverFile:
 
                         assert "No curves found for direction 'Y'" in str(exc_info.value)
 
-    def test_returns_correct_stats(self):
+    def test_returns_correct_stats(self, recorded_events):
         """Test that import returns correct statistics."""
         session = MockSession()
         mock_result_set = MockResultSet(id=5, name="Push_Test")
@@ -278,6 +296,13 @@ class TestImportPushoverFile:
                             assert stats["result_set_name"] == "Push_Test"
                             assert stats["curves_imported"] == 1
                             assert stats["total_points"] == 3
+                            recorded_events.assert_called_once()
+                            event = recorded_events.call_args.kwargs
+                            assert event["result_set"] is mock_result_set
+                            assert event["operation"] == "pushover_curve_import"
+                            assert event["scope"]["load_cases"] == ["Push_X+"]
+                            assert event["sources"] == [{"name": "test.xlsx", "sha256": "0" * 64}]
+                            assert event["outcome"] == "complete"
 
 
 def _curves(displacement: float, shear: float) -> dict:
@@ -300,12 +325,19 @@ def _import(session, workbook: Path, curves: dict, direction: str | None = None)
 
 
 def _committed_curves(session) -> list:
-    """Discard anything uncommitted, then read the cases and every stored curve point."""
-    from database.models import PushoverCase, PushoverCurvePoint, ResultSet
+    """Discard anything uncommitted, then read the cases, every stored curve point and the
+    provenance events (one per committed import)."""
+    from database.models import (
+        PushoverCase,
+        PushoverCurvePoint,
+        ResultMaterialization,
+        ResultSet,
+    )
 
     session.rollback()
     return [
         session.query(ResultSet).filter_by(name="PUSH").count(),
+        session.query(ResultMaterialization).count(),
         [(case.name, case.result_set_id) for case in session.query(PushoverCase).all()],
         [
             (point.pushover_case_id, point.displacement, point.base_shear)
@@ -327,9 +359,10 @@ class TestCurveImportTransaction:
         _import(db_session, workbook, _curves(10.0, 500.0))
         _import(db_session, workbook, _curves(20.0, 600.0))
 
-        result_sets, cases, points = _committed_curves(db_session)
+        result_sets, events, cases, points = _committed_curves(db_session)
 
         assert result_sets == 1
+        assert events == 2  # each committed import has its event
         assert len(cases) == 1
         assert [(displacement, shear) for _, displacement, shear in points] == [(20.0, 600.0)]
 
@@ -337,7 +370,7 @@ class TestCurveImportTransaction:
         with pytest.raises(ValueError, match="No curves found for direction 'Y'"):
             _import(db_session, workbook, _curves(10.0, 500.0), direction="Y")
 
-        assert _committed_curves(db_session) == [0, [], []]
+        assert _committed_curves(db_session) == [0, 0, [], []]
 
     def test_failed_reimport_keeps_the_previous_curves(self, db_session, workbook):
         _import(db_session, workbook, _curves(10.0, 500.0))

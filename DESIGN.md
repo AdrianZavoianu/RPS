@@ -401,7 +401,16 @@ system menu. Buttons and tabs inside it keep their own clicks.
 - **Inputs**: 1px border, 6px radius, `8px 12px` padding. Empty required fields
   are not highlighted; the disabled primary action marks what is missing.
 - **Select all / none**: small secondary buttons "All" / "None".
-- **Row actions**: `danger_outline` for a destructive action repeated per row.
+- **Row actions**: `danger_outline` for a destructive action repeated per row; other row
+  actions are `ghost` (Manage Results: History, Rename, Delete).
+- **Read-only tables in dialogs** use `FormStyles.table()` (framed `bg_secondary`
+  surface, quiet grid, muted 12px header), without selection or focus frame.
+- **Import history** (Manage Results → History): plain sentences first, stating what the
+  record does not say ("Not recorded" for imports before provenance, mixed code, orphaned
+  or unverifiable events), then one row per import: local time, import, outcome, source
+  file names (SHA-256 in the tooltip), code (version @ commit, "+ uncommitted changes",
+  or "unknown"), environment (matches lock, differs, or not checked). Unknown is never
+  shown as clean.
 - Size dialogs to their content; no explanatory text that repeats the title.
 
 ### Panel Layouts

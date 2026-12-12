@@ -27,6 +27,8 @@ from processing.pushover.pushover_base_importer import (
     pushover_category_id,
 )
 from processing.pushover.pushover_global_parser import PushoverGlobalParser
+from database.repositories import MaterializationRepository
+from utils.provenance import file_source
 
 logger = logging.getLogger(__name__)
 
@@ -159,6 +161,7 @@ class PushoverGlobalImporter:
 
             total_tasks = len(self.valid_files) * 2  # X and Y for each file
             current_task = 0
+            imported_files: List[Path] = []
 
             for file_path in self.valid_files:
                 try:
@@ -201,6 +204,7 @@ class PushoverGlobalImporter:
                         stats["y_forces"] += y_stats["forces"]
 
                     stats["files_processed"] += 1
+                    imported_files.append(Path(file_path))
 
                 except Exception as e:
                     error_msg = f"Failed to import {file_path.name}: {str(e)}"
@@ -217,6 +221,20 @@ class PushoverGlobalImporter:
             self._build_cache()
 
             self._log_progress("Import complete!", 100, 100)
+            # A workbook that failed is reported in errors and named by no source: partial
+            MaterializationRepository(self.session).record(
+                result_set=self.result_set,
+                operation="pushover_global_import",
+                scope={
+                    "families": ["Story Drifts", "Story Displacements", "Story Forces"],
+                    "load_cases": {
+                        "X": sorted(self.selected_load_cases_x),
+                        "Y": sorted(self.selected_load_cases_y),
+                    },
+                },
+                sources=[file_source(path) for path in imported_files],
+                outcome="partial" if stats["errors"] else "complete",
+            )
             self.session.commit()
 
             return stats

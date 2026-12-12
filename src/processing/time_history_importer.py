@@ -13,8 +13,9 @@ from typing import Callable, Dict, List, Optional, Set
 
 from sqlalchemy.orm import Session
 
-from database.models import Story, TimeSeriesGlobalCache
-from database.repositories import StoryRepository
+from database.models import ResultSet, Story, TimeSeriesGlobalCache
+from database.repositories import MaterializationRepository, StoryRepository
+from utils.provenance import file_source
 
 from .time_history_parser import TimeHistoryParser, TimeSeriesData
 
@@ -108,6 +109,20 @@ class TimeHistoryImporter:
         )
 
         self._report_progress(95, "Committing to database...")
+        scope = {
+            "load_cases": [result.load_case_name],
+            "families": ["Drifts", "Forces", "Displacements", "Accelerations"],
+            "directions": ["X", "Y"],
+        }
+        if self._dropped:
+            scope["series_not_imported_by_story"] = dict(self._dropped)
+        MaterializationRepository(self.session).record(
+            result_set=self.session.get(ResultSet, self.result_set_id),
+            operation="time_history_import",
+            scope=scope,
+            sources=[file_source(file_path)],
+            outcome="complete",
+        )
         self.session.commit()
 
         self._report_progress(

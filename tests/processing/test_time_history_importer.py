@@ -1,10 +1,24 @@
 """Tests for time_history_importer.py"""
 
+import json
+from pathlib import Path
+
+import pytest
 from unittest.mock import MagicMock, patch
 
 from processing.time_history_importer import TimeHistoryImporter
 from processing.time_history_parser import TimeSeriesData, TimeHistoryParseResult
-from database.models import Story, TimeSeriesGlobalCache
+from database.models import ResultMaterialization, Story, TimeSeriesGlobalCache
+
+
+@pytest.fixture(autouse=True)
+def _no_source_hashing(monkeypatch):
+    """The importers' workbooks are mocked here; source hashing is tested in
+    tests/utils/test_provenance.py, events on real files in test_pushover_provenance.py."""
+    monkeypatch.setattr(
+        "processing.time_history_importer.file_source",
+        lambda path: {"name": Path(path).name, "sha256": "0" * 64},
+    )
 
 
 class TestTimeHistoryImporterInit:
@@ -247,6 +261,10 @@ class TestImportFile:
         assert result.records == 8
         assert result.load_case_name == "TH01"
         assert result.dropped_stories == {}
+        [event] = db_session.query(ResultMaterialization).all()
+        assert (event.operation, event.outcome) == ("time_history_import", "complete")
+        assert json.loads(event.scope)["load_cases"] == ["TH01"]
+        assert json.loads(event.sources) == [{"name": "test.xlsx", "sha256": "0" * 64}]
 
     def test_reports_series_of_stories_outside_story_drifts(
         self, db_session, sample_project, sample_result_set

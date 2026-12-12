@@ -21,6 +21,7 @@ from PyQt6.QtWidgets import (
 from gui.design_tokens import FormStyles, PALETTE
 from gui.dialogs.comparison.comparison_set_dialog import ComparisonSetDialog
 from gui.dialogs.rename_dialog import RenameDialog
+from gui.dialogs.result_set_history_dialog import ResultSetHistoryDialog
 from gui.ui_helpers import apply_button_style, create_styled_button, show_dialog_with_blur
 from services.data_access import DataAccessService, ResultSetInfo, ComparisonSetInfo
 
@@ -117,28 +118,7 @@ class ManageResultsDialog(QDialog):
                 color: {PALETTE['text_primary']};
             }}
 
-            QTableWidget {{
-                background-color: {PALETTE['bg_secondary']};
-                border: 1px solid {PALETTE['border_default']};
-                border-radius: 4px;
-                gridline-color: rgba(255, 255, 255, 0.05);
-                font-size: 13px;
-                color: {PALETTE['text_primary']};
-                selection-background-color: transparent;
-            }}
-            QTableWidget::item {{
-                padding: 6px 10px;
-                border: none;
-            }}
-            QHeaderView::section {{
-                background-color: {PALETTE['bg_tertiary']};
-                color: {PALETTE['text_secondary']};
-                padding: 6px 10px;
-                border: none;
-                border-bottom: 1px solid {PALETTE['border_default']};
-                font-weight: 600;
-                font-size: 12px;
-            }}
+            {FormStyles.table()}
         """
 
     def _setup_ui(self, initial_tab: int):
@@ -201,7 +181,7 @@ class ManageResultsDialog(QDialog):
             2, QHeaderView.ResizeMode.ResizeToContents
         )
         self.rs_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)
-        self.rs_table.setColumnWidth(3, 190)
+        self.rs_table.setColumnWidth(3, 270)
         self.rs_table.verticalHeader().setVisible(False)
         # Rows tall enough for the small action buttons in the last column
         self.rs_table.verticalHeader().setDefaultSectionSize(ACTION_ROW_HEIGHT)
@@ -284,6 +264,11 @@ class ManageResultsDialog(QDialog):
             # Actions
             actions_widget, actions_layout = _actions_cell()
 
+            history_btn = create_styled_button("History", "ghost", "sm")
+            history_btn.setToolTip("Imports recorded for this result set: files, code, outcome")
+            history_btn.clicked.connect(lambda _, r=rs: self._show_history(r))
+            actions_layout.addWidget(history_btn)
+
             rename_btn = create_styled_button("Rename", "ghost", "sm")
             rename_btn.clicked.connect(lambda _, r=rs: self._rename_result_set(r))
             actions_layout.addWidget(rename_btn)
@@ -352,6 +337,15 @@ class ManageResultsDialog(QDialog):
     # =========================================================================
     # Result Set Actions
     # =========================================================================
+
+    def _show_history(self, rs: ResultSetInfo):
+        try:
+            history = self.data_service.get_result_set_history(rs.id)
+        except Exception as e:
+            logger.exception("Could not read the history of result set %s", rs.id)
+            QMessageBox.warning(self, "History Unavailable", str(e))
+            return
+        ResultSetHistoryDialog(rs.name, history, self).exec()
 
     def _rename_result_set(self, rs: ResultSetInfo):
         dialog = RenameDialog(

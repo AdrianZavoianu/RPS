@@ -20,6 +20,9 @@ import logging
 
 from sqlalchemy.orm import Session
 
+from database.repositories import MaterializationRepository
+from utils.provenance import file_source
+
 from database.models import (
     Element,
     ElementResultsCache,
@@ -84,6 +87,11 @@ def delete_scoped_rows(session: Session, model, category_id: int, project_id: in
     session.query(model).filter(
         model.result_category_id == category_id, model.load_case_id.in_(case_ids), *filters
     ).delete(synchronize_session=False)
+
+
+def pushover_family(importer) -> str:
+    """The result family an importer writes, from its class name (PushoverBeamImporter: Beam)."""
+    return type(importer).__name__.removeprefix("Pushover").removesuffix("Importer")
 
 
 class BasePushoverImporter(ABC):
@@ -184,8 +192,21 @@ class BasePushoverImporter(ABC):
             self._log_progress("Building cache...", 90, 100)
             self._build_cache()
 
-            # Step 5: Commit
+            # Step 5: Commit, with this file's provenance event
             self._log_progress("Import complete!", 100, 100)
+            MaterializationRepository(self.session).record(
+                result_set=self.result_set,
+                operation="pushover_element_import",
+                scope={
+                    "families": [pushover_family(self)],
+                    "load_cases": {
+                        "X": sorted(self.selected_load_cases_x),
+                        "Y": sorted(self.selected_load_cases_y),
+                    },
+                },
+                sources=[file_source(self.file_path)],
+                outcome="complete",
+            )
             self.session.commit()
 
             return stats

@@ -1,11 +1,22 @@
 """Tests for the pushover soil pressure importer."""
 
+import pytest
 from pathlib import Path
 import pandas as pd
 
 from database.models import JointResultsCache
 from processing.pushover.pushover_soil_pressure_importer import PushoverSoilPressureImporter
 from processing.pushover.pushover_soil_pressure_parser import PushoverSoilPressureResults
+
+
+@pytest.fixture(autouse=True)
+def _no_source_hashing(monkeypatch):
+    """The importers' workbooks are mocked here; source hashing is tested in
+    tests/utils/test_provenance.py, events on real files in test_pushover_provenance.py."""
+    monkeypatch.setattr(
+        "processing.pushover.pushover_joint_base.file_source",
+        lambda path: {"name": Path(path).name, "sha256": "0" * 64},
+    )
 
 
 def _soil_df(rows, cases) -> pd.DataFrame:

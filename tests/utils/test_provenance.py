@@ -13,6 +13,7 @@ from utils import provenance
 from utils.provenance import (
     checkout_state,
     environment_matches_lock,
+    file_source,
     frozen_identity,
     lock_sha256,
     source_identity,
@@ -200,3 +201,15 @@ def test_source_identity_of_a_checkout(checkout):
     assert identity.code_dirty is False
     assert identity.lock_sha256 == lock_sha256(checkout / "Pipfile.lock")
     assert identity.environment_verified is True  # empty default section
+
+
+def test_a_source_is_recorded_by_name_and_content_hash_without_its_folder(tmp_path):
+    workbook = tmp_path / "private" / "Tower DES.xlsx"
+    workbook.parent.mkdir()
+    workbook.write_bytes(b"abc")
+
+    assert file_source(workbook) == {
+        "name": "Tower DES.xlsx",
+        # SHA-256 of b"abc" (FIPS 180-2 test vector)
+        "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    }

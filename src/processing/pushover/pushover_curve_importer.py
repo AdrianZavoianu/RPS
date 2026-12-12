@@ -5,7 +5,12 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from database.models import ResultSet
-from database.repositories import ProjectRepository, ResultSetRepository
+from database.repositories import (
+    MaterializationRepository,
+    ProjectRepository,
+    ResultSetRepository,
+)
+from utils.provenance import file_source
 from .pushover_curve_parser import PushoverParser
 from .pushover_transformer import PushoverTransformer
 
@@ -106,6 +111,19 @@ class PushoverImporter:
         # Save to database
         logger.info("Saving to database...")
         transformer.save_pushover_cases(pushover_cases)
+
+        MaterializationRepository(self.session).record(
+            result_set=result_set,
+            operation="pushover_curve_import",
+            scope={
+                "families": ["Pushover Curves"],
+                "load_cases": sorted(curves),
+                "directions": [direction] if direction else ["all"],
+                "base_story": base_story,
+            },
+            sources=[file_source(file_path)],
+            outcome="complete",
+        )
 
         return {
             "result_set_id": result_set.id,

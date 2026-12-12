@@ -135,6 +135,8 @@ Paths under `src/`.
   after verifying the environment); receipts reuse it for their producer
 - **Input files**: `utils/excel_files.py` (`.xlsx` only: `find_excel_files` for folder
   scans, `require_xlsx` where a workbook is opened)
+- **Import provenance**: `database/repositories/materialization.py` (record, read, delete
+  events), `gui/dialogs/result_set_history_dialog.py` (read-only history view); see §2
 - **Data access**: `database/models/` (ORM models), `database/catalog_models.py`,
   `database/repositories/` (`base.py` holds `BaseRepository`), `services/data_access.py`
   (`DataAccessService` for the GUI), `database/storage.py` (scoped data roots),
@@ -188,7 +190,7 @@ the editor lease, then initialises the catalog.
 
 ---
 
-## 2. Data Model (32 per-project tables + 1 catalog table)
+## 2. Data Model (33 per-project tables + 1 catalog table)
 
 ### Catalog Database (`<data root>/catalog.db`)
 - `projects` (`CatalogProject`, `database/catalog_models.py`) - Project metadata + DB paths
@@ -221,6 +223,27 @@ the editor lease, then initialises the catalog.
 | **Joint Results** | soil_pressures, vertical_displacements, joint_drifts, joint_accelerations, joint_displacements |
 | **Pushover** | pushover_cases, pushover_curve_points |
 | **Cache** | global_results_cache, element_results_cache, joint_results_cache, absolute_maxmin_drifts, time_series_global_cache |
+| **Provenance** | result_materializations |
+
+**Import provenance** (`result_materializations`, `database/models/provenance.py`). Every
+committed import unit appends one event, in the transaction that commits its data, through
+`MaterializationRepository.record` (`database/repositories/materialization.py`): a failed
+event write rolls the data back and a rolled-back import leaves no event. An event holds the
+result set (id, its `created_at` and its name when written), the operation, the scope (JSON:
+families, load cases, directions), the source files (JSON name and SHA-256, never paths),
+the outcome (`partial` when the pushover global importer skipped a failed workbook) and the
+code identity from `utils/provenance.py`. The units are: one NLTHA workbook (folder or
+direct), one time-history file, one pushover curve file, one pushover global run, one
+pushover element or joint file, and one result set restored from a package (`package_restore`,
+keeping the package's producer and digest; caches restored, not rebuilt). Renaming keeps
+events; `ResultSetRepository.delete` deletes them with the set. An event whose
+`result_set_created_at` differs from its set's is a deleted set's (SQLite reuses the highest
+deleted id) and is reported as orphaned; a NULL one as unverifiable. Results imported before
+the table existed are "Not recorded": the table arrives empty through `create_all` on a
+writable open, nothing is backfilled. A database without the table refuses to record
+(`ProvenanceUnavailable`), which only an existing-only (SAS) session can meet.
+`DataAccessService.get_result_set_history` reads it for the Manage Results "History" view.
+Import choices needed to replay an import automatically (`import_options`) are not recorded.
 
 Joint reactions (foundation FZ envelopes) have no dedicated table - they are cached in `joint_results_cache` with `result_type='JointReactions_Max'` / `'JointReactions_Min'`.
 

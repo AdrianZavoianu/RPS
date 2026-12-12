@@ -281,6 +281,25 @@ table). Depends on P1, P4, P5.
   replay an import automatically, e.g. foundation joint selection,
   `processing/folder_importer.py:65-84`). Without them a result is traceable, and replay
   needs the user to repeat the choices.
+- **Done 2026-12-12.** Model `database/models/provenance.py`, Alembic revision
+  `a7d4e9c1b250` (upgrade, downgrade and re-upgrade rehearsed on the dev template;
+  `alembic check` clean), recorder `database/repositories/materialization.py`, source hashing
+  `utils.provenance.file_source`. Events are written before the commit of every unit in the
+  table above; the pushover folder's own commit only creates the set and writes none.
+  `ProvenanceUnavailable` refuses an import into a database without the table (only an
+  existing-only SAS session meets one). Read-only view: `DataAccessService.get_result_set_history`
+  and Manage Results → History (`gui/dialogs/result_set_history_dialog.py`; offscreen renders
+  checked with events, mixed code, an orphan, and none). Tests: the folder transaction suite
+  now compares events in every failure case, plus a failed event write, a replacement as a
+  second event with its exact scope, and an older database ("Not recorded", nothing
+  backfilled, new imports recorded); the package suite counts events in both failures and
+  checks one `package_restore` per set with the package's producer and digest;
+  `tests/services/test_result_set_history.py` covers rename, deletion, id reuse, orphaned
+  and unverifiable events, mixed code, the missing table and invalid values;
+  `tests/processing/test_pushover_provenance.py` covers the global `partial` outcome, an
+  element event and a failed element import; the time-history and joint tests check their
+  events; `tests/gui/test_result_set_history_dialog.py` covers the sentences, unknown values
+  and the History button. Full suite: 715 + 1,178 passed.
 
 **P7 Migration rehearsal and cutover** (operational acceptance; owner-approved). Storage
 part after P4; full acceptance after P6.

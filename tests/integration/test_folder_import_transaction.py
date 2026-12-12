@@ -6,18 +6,35 @@ injected after the replacement delete, during the insert, or during cache genera
 reopened database must hold the seeded rows and cache. A clean retry then replaces LC1 without
 duplicates, and in a three-workbook folder a failing middle workbook leaves the other two
 imported. Synthetic workbooks in the ETABS layout.
+
+Provenance (plan P6): each committed workbook has exactly one `result_materializations` event,
+written in its transaction; every failure above leaves no event, a failed event write rolls the
+workbook back, and an older database gains the empty table on open with nothing backfilled.
 """
 
 from __future__ import annotations
 
+import hashlib
+import sqlite3
+
 import pytest
 from openpyxl import Workbook
 
-from database.models import GlobalResultsCache, LoadCase, Story, StoryDrift
+from database.base import dispose_project_engine
+from database.models import (
+    GlobalResultsCache,
+    LoadCase,
+    ResultMaterialization,
+    ResultSet,
+    Story,
+    StoryDrift,
+)
+from database.repositories import MaterializationRepository
 from database.repositories.story import StoryDriftDataRepository
 from processing import cache_builder
 from processing.folder_importer import EnhancedFolderImporter
 from processing.data_importer import DataImporter
+from services.data_access import DataAccessService
 from services.project_service import ensure_project_context
 
 STORIES = ["L2", "L1"]
@@ -63,8 +80,20 @@ def _import(context, folder, resolution=None):
     ).import_all()
 
 
+def _events(session):
+    """Recorded imports: operation, outcome, scope and source files, oldest first."""
+    return [
+        (row.operation, row.outcome, row.scope, row.sources)
+        for row in session.query(ResultMaterialization).order_by(ResultMaterialization.id)
+    ]
+
+
+def _source(folder, name):
+    return {"name": name, "sha256": hashlib.sha256((folder / name).read_bytes()).hexdigest()}
+
+
 def _snapshot(context):
-    """Drift rows and drift cache, keyed by names so ids do not matter."""
+    """Drift rows, drift cache and import events, keyed by names so ids do not matter."""
     with context.session() as session:
         stories = {story.id: story.name for story in session.query(Story)}
         cases = {case.id: case.name for case in session.query(LoadCase)}
@@ -76,17 +105,22 @@ def _snapshot(context):
             (row.result_type, stories[row.story_id], sorted(row.results_matrix.items()))
             for row in session.query(GlobalResultsCache)
         )
-    return {"drifts": drifts, "cache": cache}
+        events = _events(session)
+    return {"drifts": drifts, "cache": cache, "events": events}
 
 
 @pytest.fixture
 def seeded(isolated_application_storage, tmp_path):
     isolated_application_storage("folder")
     context = ensure_project_context("Folder Transaction")
-    stats = _import(context, _folder(tmp_path, "seed", {"A.xlsx": {"LC1": 0.001, "LC2": 0.002}}))
+    seed = _folder(tmp_path, "seed", {"A.xlsx": {"LC1": 0.001, "LC2": 0.002}})
+    stats = _import(context, seed)
     assert stats.errors == [] and stats.files_processed == 1
     before = _snapshot(context)
     assert len(before["drifts"]) == 8 and before["cache"]
+    [(operation, outcome, _, sources)] = before["events"]
+    assert (operation, outcome) == ("nltha_import", "complete")
+    assert sources == f'[{{"name": "A.xlsx", "sha256": "{_source(seed, "A.xlsx")["sha256"]}"}}]'
     replacement = _folder(tmp_path, "replace", {"A2.xlsx": {"LC1": 0.005}})
     return context, before, replacement
 
@@ -196,3 +230,55 @@ def test_failed_middle_workbook_leaves_the_others_imported(
         assert {case.name for case in session.query(LoadCase)} == {"LCA", "LCC"}
     cached_cases = {key.split("_")[0] for _, _, matrix in snapshot["cache"] for key, _ in matrix}
     assert cached_cases == {"LCA", "LCC"}
+
+
+def test_failed_event_write_rolls_back_its_workbook(seeded, monkeypatch):
+    context, before, replacement = seeded
+
+    def refuse(self, **_kwargs):
+        raise RuntimeError("injected event failure")
+
+    monkeypatch.setattr(MaterializationRepository, "record", refuse)
+    stats = _import(context, replacement, REPLACE_LC1)
+
+    assert stats.files_processed == 0
+    assert any("injected event failure" in error.message for error in stats.errors)
+    assert _snapshot(context) == before
+
+
+def test_replacement_is_recorded_as_a_second_event(seeded):
+    context, before, replacement = seeded
+
+    _import(context, replacement, REPLACE_LC1)
+
+    events = _snapshot(context)["events"]
+    assert events[0] == before["events"][0]
+    operation, outcome, scope, sources = events[1]
+    assert (operation, outcome) == ("nltha_import", "complete")
+    assert scope == '{"load_cases_by_family": {"Story Drifts": ["LC1"]}}'
+    assert (
+        sources
+        == f'[{{"name": "A2.xlsx", "sha256": "{_source(replacement, "A2.xlsx")["sha256"]}"}}]'
+    )
+
+
+def test_an_older_database_shows_not_recorded_and_records_new_imports(seeded):
+    """A database written before P6 gains the empty table on open; nothing is backfilled."""
+    context, before, replacement = seeded
+    dispose_project_engine(context.db_path)
+    with sqlite3.connect(context.db_path) as connection:
+        connection.execute("DROP TABLE result_materializations")
+    dispose_project_engine(context.db_path)
+
+    with context.session() as session:
+        result_set_id = session.query(ResultSet).filter_by(name="DES").one().id
+    history = DataAccessService(context.session_factory()).get_result_set_history(result_set_id)
+
+    assert history.events == [] and history.orphaned == 0
+    assert {k: v for k, v in _snapshot(context).items() if k != "events"} == {
+        k: v for k, v in before.items() if k != "events"
+    }
+
+    _import(context, replacement, REPLACE_LC1)
+    history = DataAccessService(context.session_factory()).get_result_set_history(result_set_id)
+    assert [event.sources[0]["name"] for event in history.events] == ["A2.xlsx"]

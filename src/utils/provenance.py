@@ -152,6 +152,16 @@ def checkout_state(root: Path) -> tuple[Optional[str], Optional[bool]]:
     return commit, bool(status.strip())
 
 
+def source_record(name: str, data: bytes) -> dict:
+    """An import source as provenance records it: file name and SHA-256, no path."""
+    return {"name": name, "sha256": hashlib.sha256(data).hexdigest()}
+
+
+def file_source(path) -> dict:
+    path = Path(path)
+    return source_record(path.name, path.read_bytes())
+
+
 def lock_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 

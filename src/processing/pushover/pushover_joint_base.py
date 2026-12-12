@@ -17,7 +17,12 @@ from database.models import (
     LoadCase,
     JointResultsCache,
 )
-from processing.pushover.pushover_base_importer import get_or_create_pushover_load_case
+from database.repositories import MaterializationRepository
+from processing.pushover.pushover_base_importer import (
+    get_or_create_pushover_load_case,
+    pushover_family,
+)
+from utils.provenance import file_source
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +108,19 @@ class BasePushoverJointImporter(ABC):
             self._build_cache()
 
             self._log_progress("Import complete!", 100, 100)
+            MaterializationRepository(self.session).record(
+                result_set=self.result_set,
+                operation="pushover_joint_import",
+                scope={
+                    "families": [pushover_family(self)],
+                    "load_cases": {
+                        "X": sorted(self.selected_load_cases_x),
+                        "Y": sorted(self.selected_load_cases_y),
+                    },
+                },
+                sources=[file_source(self.file_path)],
+                outcome="complete",
+            )
             self.session.commit()
 
             return stats

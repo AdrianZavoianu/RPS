@@ -45,6 +45,35 @@ class FormStyles:
     """Helper methods for generating consistent form/dialog styles."""
 
     @staticmethod
+    def table() -> str:
+        """A read-only table in a dialog: framed surface, quiet grid, muted header."""
+        c = PALETTE
+        return f"""
+            QTableWidget {{
+                background-color: {c['bg_secondary']};
+                border: 1px solid {c['border_default']};
+                border-radius: 4px;
+                gridline-color: rgba(255, 255, 255, 0.05);
+                font-size: 13px;
+                color: {c['text_primary']};
+                selection-background-color: transparent;
+            }}
+            QTableWidget::item {{
+                padding: 6px 10px;
+                border: none;
+            }}
+            QHeaderView::section {{
+                background-color: {c['bg_tertiary']};
+                color: {c['text_secondary']};
+                padding: 6px 10px;
+                border: none;
+                border-bottom: 1px solid {c['border_default']};
+                font-weight: 600;
+                font-size: 12px;
+            }}
+        """
+
+    @staticmethod
     def dialog() -> str:
         c = PALETTE
         t = TYPOGRAPHY
