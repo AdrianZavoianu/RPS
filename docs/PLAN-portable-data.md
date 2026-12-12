@@ -16,10 +16,12 @@ dependencies that produced it.
   no Linux CI job.
 - SAS project launches keep settings and logs in the data root for now (no SAS change).
 
-**Still needing owner approval before the stage that needs it:** the provenance table
-(P6, schema change); `.xls` handling (P5); deferring import replay options (P6);
-moving the existing data, archiving `rps.db*` and untracking the workbooks (P2, P7);
-any push or history rewrite (P8).
+**Approved by the owner, 2026-12-12 (later the same day):** the provenance table (P6);
+`.xls` files are refused, no `xlrd` (P5); import replay options deferred (P6); untracking
+the workbooks (P2); copying the existing data to the new root and archiving `rps.db*` (P7;
+the original `data/` stays until the owner confirms its removal).
+**Still needing owner approval:** removing the original `data/` after P7; any push or
+history rewrite (P8).
 
 Each item is labelled **[parity]** (needed to match OPS), **[beyond]** (more than OPS
 records) or **[defect]** (an existing bug found while planning).
@@ -184,8 +186,8 @@ P0; parallel to P4.
   (`processing/import_preparation.py:68`) and lets pandas pick the engine
   (`processing/excel_parser.py:120-123`), but pandas needs `xlrd` for `.xls` and `xlrd` is not
   in the lock. A clean install fails on `.xls`; a machine with a stray `xlrd` succeeds while
-  reporting a verified environment. Either add `xlrd` to the Pipfile or refuse `.xls` with
-  a clear message.
+  reporting a verified environment. Owner decision 2026-12-12: refuse `.xls` (folder scans
+  skip it; a direct `.xls` import fails with a message to re-export as `.xlsx`); no `xlrd`.
 
 **P6 Provenance persistence** (settled persistence boundary; needs owner approval of the
 table). Depends on P1, P4, P5.
