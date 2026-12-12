@@ -58,13 +58,26 @@ class PushoverTransformer:
         return pushover_cases
 
     def save_pushover_cases(self, pushover_cases: List[PushoverCase]) -> None:
-        """Save pushover cases to database."""
+        """Add pushover cases to the session; the importer owns the commit."""
         self.session.add_all(pushover_cases)
-        self.session.commit()
+        self.session.flush()
 
     def delete_existing_cases(self, project_id: int, result_set_id: int) -> None:
-        """Delete existing pushover cases for a result set (for reimport)."""
-        self.session.query(PushoverCase).filter(
-            PushoverCase.project_id == project_id, PushoverCase.result_set_id == result_set_id
-        ).delete()
-        self.session.commit()
+        """Delete a result set's pushover cases and their curve points (for reimport).
+
+        Deleted through the ORM so the cascade removes curve points: a bulk query delete
+        skips it, and SQLite does not enforce the foreign key, which left old points behind
+        to be picked up by new cases. Flushed so the replacement names are free; the
+        importer owns the commit.
+        """
+        cases = (
+            self.session.query(PushoverCase)
+            .filter(
+                PushoverCase.project_id == project_id,
+                PushoverCase.result_set_id == result_set_id,
+            )
+            .all()
+        )
+        for case in cases:
+            self.session.delete(case)
+        self.session.flush()

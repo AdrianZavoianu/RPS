@@ -57,7 +57,6 @@ class PushoverCurveImportWorker(QThread):
                     direction=self.direction,
                     overwrite=self.overwrite,
                 )
-                session.commit()
             finally:
                 session.close()
 

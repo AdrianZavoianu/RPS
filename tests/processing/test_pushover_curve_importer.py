@@ -13,9 +13,13 @@ class MockSession:
 
     def __init__(self):
         self.committed = False
+        self.rolled_back = False
 
     def commit(self):
         self.committed = True
+
+    def rollback(self):
+        self.rolled_back = True
 
 
 class MockResultSet:
@@ -68,7 +72,8 @@ class TestGetOrCreateResultSet:
                 assert result == mock_result_set
                 assert result.analysis_type == "Pushover"
                 assert result.description == "Pushover analysis results"
-                assert session.committed
+                # The import commits once at its end, never the result set on its own
+                assert not session.committed
 
     def test_raises_error_when_exists_and_no_overwrite(self):
         """Test that error is raised when result set exists and overwrite is False."""
@@ -273,6 +278,79 @@ class TestImportPushoverFile:
                             assert stats["result_set_name"] == "Push_Test"
                             assert stats["curves_imported"] == 1
                             assert stats["total_points"] == 3
+
+
+def _curves(displacement: float, shear: float) -> dict:
+    curve = PushoverCurveData("Push_X+", "X")
+    curve.add_point(1, displacement, shear)
+    return {"Push_X+": curve}
+
+
+def _import(session, workbook: Path, curves: dict, direction: str | None = None) -> dict:
+    with patch("processing.pushover.pushover_curve_importer.PushoverParser") as MockParser:
+        MockParser.return_value.parse_curves.return_value = curves
+        return PushoverImporter(session).import_pushover_file(
+            file_path=workbook,
+            project_id=1,
+            result_set_name="PUSH",
+            base_story="Base",
+            direction=direction,
+            overwrite=True,
+        )
+
+
+def _committed_curves(session) -> list:
+    """Discard anything uncommitted, then read the cases and every stored curve point."""
+    from database.models import PushoverCase, PushoverCurvePoint, ResultSet
+
+    session.rollback()
+    return [
+        session.query(ResultSet).filter_by(name="PUSH").count(),
+        [(case.name, case.result_set_id) for case in session.query(PushoverCase).all()],
+        [
+            (point.pushover_case_id, point.displacement, point.base_shear)
+            for point in session.query(PushoverCurvePoint).all()
+        ],
+    ]
+
+
+class TestCurveImportTransaction:
+    """A curve import commits once: all of it, or nothing (real SQLite, parser mocked)."""
+
+    @pytest.fixture
+    def workbook(self, tmp_path, sample_project):
+        path = tmp_path / "curves.xlsx"
+        path.write_bytes(b"")
+        return path
+
+    def test_reimport_replaces_the_curve_points(self, db_session, workbook):
+        _import(db_session, workbook, _curves(10.0, 500.0))
+        _import(db_session, workbook, _curves(20.0, 600.0))
+
+        result_sets, cases, points = _committed_curves(db_session)
+
+        assert result_sets == 1
+        assert len(cases) == 1
+        assert [(displacement, shear) for _, displacement, shear in points] == [(20.0, 600.0)]
+
+    def test_import_without_matching_curves_leaves_nothing(self, db_session, workbook):
+        with pytest.raises(ValueError, match="No curves found for direction 'Y'"):
+            _import(db_session, workbook, _curves(10.0, 500.0), direction="Y")
+
+        assert _committed_curves(db_session) == [0, [], []]
+
+    def test_failed_reimport_keeps_the_previous_curves(self, db_session, workbook):
+        _import(db_session, workbook, _curves(10.0, 500.0))
+        before = _committed_curves(db_session)
+
+        with patch(
+            "processing.pushover.pushover_curve_importer.PushoverTransformer.transform_curves",
+            side_effect=RuntimeError("transform failed"),
+        ):
+            with pytest.raises(RuntimeError, match="transform failed"):
+                _import(db_session, workbook, _curves(20.0, 600.0))
+
+        assert _committed_curves(db_session) == before
 
 
 class TestGetAvailableStories:

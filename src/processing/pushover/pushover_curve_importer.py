@@ -42,6 +42,9 @@ class PushoverImporter:
 
         Returns:
             Dict with import statistics
+
+        The import is one transaction: the result set, the removal of replaced cases and the
+        new curves commit together, and any failure rolls all of them back.
         """
         logger.info(f"Starting pushover import: {file_path} (direction: {direction})")
         file_path = Path(file_path)
@@ -49,6 +52,27 @@ class PushoverImporter:
         if not file_path.exists():
             raise FileNotFoundError(f"File not found: {file_path}")
 
+        try:
+            stats = self._import(
+                file_path, project_id, result_set_name, base_story, direction, overwrite
+            )
+            self.session.commit()
+        except Exception:
+            self.session.rollback()
+            raise
+
+        logger.info(f"Pushover import completed: {stats}")
+        return stats
+
+    def _import(
+        self,
+        file_path: Path,
+        project_id: int,
+        result_set_name: str,
+        base_story: str,
+        direction: str | None,
+        overwrite: bool,
+    ) -> dict:
         # Get or create result set
         result_set = self._get_or_create_result_set(project_id, result_set_name, overwrite)
 
@@ -83,16 +107,13 @@ class PushoverImporter:
         logger.info("Saving to database...")
         transformer.save_pushover_cases(pushover_cases)
 
-        stats = {
+        return {
             "result_set_id": result_set.id,
             "result_set_name": result_set.name,
             "direction": direction,
             "curves_imported": len(curves),
             "total_points": sum(len(case.curve_points) for case in pushover_cases),
         }
-
-        logger.info(f"Pushover import completed: {stats}")
-        return stats
 
     def _get_or_create_result_set(
         self, project_id: int, result_set_name: str, overwrite: bool
@@ -115,7 +136,6 @@ class PushoverImporter:
         # Update analysis_type to Pushover
         result_set.analysis_type = "Pushover"
         result_set.description = "Pushover analysis results"
-        self.session.commit()
 
         return result_set
 

@@ -87,6 +87,9 @@ no ADR folder yet). Implementation runs on a branch off `main`.
   `tests/processing/test_pushover_curve_importer.py:71` asserts the early commit and changes.
 - Owner note: existing projects may hold stale curve points; per the 2026-12-11 decision,
   re-import is the remedy.
+- **Done 2026-12-12** (branch `fix/pushover-curve-reimport`): regression tests in
+  `tests/processing/test_pushover_curve_importer.py` (`TestCurveImportTransaction`) failed
+  on the old code for all three cases and pass now; full suite green.
 
 **P2 Test isolation and private workbooks** (settled interfaces). Before P3, so
 `RPS_DATA_DIR` never means the test-workbook folder.
