@@ -11,6 +11,7 @@ import shutil
 
 from database.session import (
     get_project_db_path,
+    get_project_folder,
     init_project_db,
     get_project_session,
     init_catalog_db,
@@ -256,11 +257,19 @@ def delete_project_context(name: str) -> bool:
     3. Delete the project's database file ({slug}.db)
     4. Remove the entire project folder (data/projects/{slug}/)
 
+    The folder comes from the slug under the active data root, as for opening a project.
+    The catalog's stored db_path is not used: a catalog copied from another data root
+    still names that root's folders.
+
     Args:
         name: Project name to delete
 
     Returns:
         True if project was deleted, False if project not found
+
+    Raises:
+        ValueError: the slug does not name a folder directly inside the projects folder;
+            nothing is deleted.
     """
     from database.session import dispose_project_engine
     import gc
@@ -274,9 +283,13 @@ def delete_project_context(name: str) -> bool:
         session.close()
         return False
 
-    # Store db_path before deleting the record
-    db_path = Path(record.db_path)
-    project_folder = db_path.parent
+    # Resolve and check the folder before the catalog row goes, so a refusal deletes nothing
+    try:
+        project_folder = get_project_folder(record.slug)
+    except ValueError:
+        session.close()
+        raise
+    db_path = get_project_db_path(record.slug)
 
     # Delete from catalog
     repo.delete(record)

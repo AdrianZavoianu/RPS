@@ -164,6 +164,10 @@ Paths under `src/`.
 
 ### Catalog Database (`data/catalog.db`)
 - `projects` (`CatalogProject`, `database/catalog_models.py`) - Project metadata + DB paths
+- The stored `db_path` is a record only. Opening and deleting a project derive its folder from
+  the slug under the active data root (`get_project_db_path`, `get_project_folder` in
+  `database/base.py`), so a catalog copied from another data root cannot reach that root's
+  files; delete refuses a slug that is not a folder directly inside `projects/`.
 
 ### Per-Project Database (`data/projects/{slug}/{slug}.db`)
 

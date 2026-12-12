@@ -117,6 +117,15 @@ def get_project_db_path(slug: str) -> Path:
     return PROJECTS_DIR / slug / f"{slug}.db"
 
 
+def get_project_folder(slug: str) -> Path:
+    """The folder a project owns, refused unless it sits directly inside PROJECTS_DIR."""
+    projects_dir = PROJECTS_DIR.resolve()
+    folder = get_project_db_path(slug).parent.resolve()
+    if folder.parent != projects_dir:
+        raise ValueError(f"Project slug {slug!r} is not a folder directly inside {projects_dir}")
+    return folder
+
+
 def get_project_session(db_path: Path) -> Session:
     engine = _get_or_create_engine(db_path)
     key = _normalize_db_path(db_path)
