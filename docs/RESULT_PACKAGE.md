@@ -9,7 +9,7 @@ it does not introduce a separate payload or change existing keys or values.
 ## Storage units (R1.1)
 
 The contract describes stored values, before display formatting. These units were
-derived from the named R1 modules at baseline commit `d1fb660`. The importer evidence points at
+derived from the named R1 modules at baseline commit `7cbfad0`. The importer evidence points at
 the live package importer, `src/services/import_database_json.py`, since the unused
 `import_results.py` was deleted (2026-12-09); `tests/services/test_result_package.py`
 (`test_unit_evidence_and_importer_preserve_values`) pins it:

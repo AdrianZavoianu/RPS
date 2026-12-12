@@ -1,10 +1,10 @@
 # Refactor plan: whole codebase (`/refactor general`)
 
 Status: **implemented through R21** (see [Results](#results)) and merged to `main` in
-`76f3b69`. Written 2026-12-09 against `main` @ `49cb2dc`
+`508d3b4`. Written 2026-12-09 against `main` @ `8a9fc77`
 ("Before refactor"). Produced by a `/partner-plan` run (two independent proposals, cross-critique,
 one reconciliation round; see [Partner record](#partner-record)). File and line references are
-valid at `49cb2dc` and shift once `ui/integration` is merged (stage S0).
+valid at `8a9fc77` and shift once `ui/integration` is merged (stage S0).
 
 Evidence marks used below: **(R)** reproduced by running code against disposable data,
 **(V)** read in the source by the coordinator or by Codex, **(A)** reported by a read-only audit
@@ -217,7 +217,7 @@ first because they are small, independently verifiable, and shrink everything af
   (`base.py:126-128`) (V). `get_result_sets()` issues 33 statements on each of two successive
   calls (R, measured independently twice).
 - Change: `create_all` runs in `_get_or_create_engine`; one cached `sessionmaker` per engine.
-- Measurement protocol: baseline `49cb2dc`; a disposable project database built from the
+- Measurement protocol: baseline `8a9fc77`; a disposable project database built from the
   committed Typical DES fixture through the real importer; count statements with a
   `before_cursor_execute` listener around `DataAccessService.get_result_sets()` and around
   `load_project_data`; oracle: identical DTOs, plus dispose/reopen and failed-initialisation
@@ -231,7 +231,7 @@ first because they are small, independently verifiable, and shrink everything af
   pixel in Python on every preview page (V), about 1.2 s per call; copies at
   `pdf_generator.py:59-81` and `main_window.py:120-132` (A).
 - Change: one cached helper used by all three.
-- Measurement protocol: baseline `49cb2dc`; time `ReportPreviewWidget.set_sections` with six
+- Measurement protocol: baseline `8a9fc77`; time `ReportPreviewWidget.set_sections` with six
   sections offscreen, median of 5 after one warm-up; oracle: the coloured logo is
   pixel-identical; cap 15 minutes; raw samples to new files.
 
@@ -498,7 +498,7 @@ R19 items. R21 travels with whichever stage changes the fact.
 
 ## 7. Sources
 
-- The repository at `49cb2dcf5516410d864b474d1fd82861a0ae7fa9`; `AGENTS.md`, `ARCHITECTURE.md`,
+- The repository at `8a9fc77628c7b97841e94a70d9326300e0e81ad0`; `AGENTS.md`, `ARCHITECTURE.md`,
   `CLAUDE.md`, `docs/RESULT_PACKAGE.md`, `docs/RESULT_PACKAGE_PLAN.md`, `docs/TESTING_GUIDE.md`,
   `pyproject.toml`, `Pipfile`, `RPS.spec`, `scripts/layering_audit.py`.
 - Commands run at that revision: `pipenv run pytest` (offscreen), `pipenv run flake8 src tests`,
@@ -508,7 +508,7 @@ R19 items. R21 travels with whichever stage changes the fact.
 - Read-only scans written for this plan (import reachability from `main`, unreferenced
   definitions, function-similarity over the tree builders and the report drawers) and the
   probes against in-memory or disposable SQLite databases described under each finding.
-- The June/July 2026 improvement pass, as recorded in commits `018559d`..`19b195f`.
+- The June/July 2026 improvement pass, as recorded in commits `425bd4f`..`487bf45`.
 
 ## Partner record
 
@@ -519,7 +519,7 @@ R19 items. R21 travels with whichever stage changes the fact.
 - Run directory (session scratchpad, not durable):
   `C:\Users\OEM\AppData\Local\Temp\claude\s\172149229027\scratchpad\partner-plan\rps-refactor-general\`
   with the brief, both proposals, both critiques, the register and the reconciliation turn.
-- Baseline at `49cb2dc`: pytest 1,183 passed / 1 failed in 7m45s
+- Baseline at `8a9fc77`: pytest 1,183 passed / 1 failed in 7m45s
   (`tests/test_repo_hygiene.py::test_repo_hygiene_script_passes_for_current_tree`, caused by the
   `.worktrees` folder); flake8 174 findings in `src tests`; black would reformat 1 file.
 
@@ -551,12 +551,12 @@ R19 items. R21 travels with whichever stage changes the fact.
 
 ## Lanes
 
-Ledger of the `/codex-team` run started 2026-12-09 on `refactor/general` (base `4ef3dc7`, which
+Ledger of the `/codex-team` run started 2026-12-09 on `refactor/general` (base `a726173`, which
 merges `ui/integration`). Lanes run in `.worktrees/RPS-<lane>` on branches `refactor/<lane>`.
 
 | Lane | Worktree | Branch | Thread id | Status | Verification | Acceptance |
 |---|---|---|---|---|---|---|
-| s1-gui-dead | `.worktrees/RPS-s1-gui-dead` | `refactor/s1-gui-dead` | `01a25606-6382-7720-8dda-316b676d982b` | stopped twice by the low-memory reaper; the partial edits were complete enough to review | coordinator: GUI+integration+root 402 passed, other packages 828 passed; flake8 adds no finding; black clean | accepted, merged `656f725` |
+| s1-gui-dead | `.worktrees/RPS-s1-gui-dead` | `refactor/s1-gui-dead` | `01a25606-6382-7720-8dda-316b676d982b` | stopped twice by the low-memory reaper; the partial edits were complete enough to review | coordinator: GUI+integration+root 402 passed, other packages 828 passed; flake8 adds no finding; black clean | accepted, merged `324e4f2` |
 | s1-proc-dead | | | | cancelled (reaper); done by the coordinator in the main checkout instead | see Results | n/a |
 | s1-svc-dead | | | | not launched (memory); done by the coordinator in the main checkout instead | see Results | n/a |
 
@@ -569,20 +569,20 @@ commit per change, with the gate run in the foreground.
 **S0** (2026-12-09). `ui/integration` merged into `refactor/general`; hygiene check allows
 `.worktrees`. Post-merge baseline: 1,256 passed, 0 failed.
 
-**S1** (2026-12-09), `4ef3dc7..41590a2`:
-- Deleted under the contract, one commit per area: GUI (`20d5008`), processing (`b0f0c38`,
-  `f335403`), utils/config/scripts (`a678757`), database and data access (`82314e9`), export
-  (`9bd76e0`), the sheet-based result importer (`e870e6a`), unreachable overrides and
-  parameters (`d43914a`), and the test-only wrappers a second name scan found (`c8f721f`).
+**S1** (2026-12-09), `a726173..73991ee`:
+- Deleted under the contract, one commit per area: GUI (`6da2569`), processing (`aadd35f`,
+  `040861f`), utils/config/scripts (`31451d2`), database and data access (`23d7d05`), export
+  (`d006fd9`), the sheet-based result importer (`c645a34`), unreachable overrides and
+  parameters (`93a963e`), and the test-only wrappers a second name scan found (`e516cd3`).
   Each commit message lists the deleted symbols and tests.
 - R13 removals: folder import needs a ticked load case and the legacy `FolderImporter` is gone
-  (`2423aea`); the Home-tab single-file import is gone (`2b76a0a`). Side fix: the import worker
+  (`15834fb`); the Home-tab single-file import is gone (`f1b5aef`). Side fix: the import worker
   now passes the imported result set id, so the
   project window invalidates that set instead of every cache.
 - Tooling: `pyqt6-tools` removed, `alembic` dev-only and out of `RPS.spec`, isort/mypy config
-  dropped (`387e5e4`); flake8 zero (`4310be0`); CI workflow (`4dce725`, not yet run: nothing
+  dropped (`657c887`); flake8 zero (`374aacb`); CI workflow (`84101bc`, not yet run: nothing
   pushed).
-- Gate at `4310be0`: pytest 1,112 passed, 0 failed (1,256 at S0; the difference is the deleted
+- Gate at `374aacb`: pytest 1,112 passed, 0 failed (1,256 at S0; the difference is the deleted
   tests named in the commits plus two new folder-import tests); `pipenv run flake8` 0 findings;
   `black --check src tests` clean; `pip check` clean after removing the dropped packages from
   the venv (pip warns about a leftover `~umpy` directory from an interrupted numpy install).
@@ -591,28 +591,28 @@ commit per change, with the gate run in the foreground.
   only Qt overrides, test accessors, `BaseRepository.list_all`, `rps_sas_launch.request_close`
   and `_show_diagnostics` (wired in S3).
 - Frozen build from `RPS.spec` in a disposable clone: builds; `RPS.exe --verify-icons` exits 0
-  with 44 images. **E2 confirmed and fixed** (`41590a2`): receipts could not be staged in any
+  with 44 images. **E2 confirmed and fixed** (`73991ee`): receipts could not be staged in any
   frozen build (`FileNotFoundError: dist/RPS/pyproject.toml`); the spec now copies the file
   beside the executable, and a frozen probe calling the real `_producer()` returns the version.
   **Not done:** the interactive frozen import of the OPS pilot workbook with a configured store;
   the owner should run it once.
 - Left as found: `services/result_package.py:17` (contract code) still names the deleted
-  `import_results` module in a comment. **Resolved** in `a88be18`: the comment names
+  `import_results` module in a comment. **Resolved** in `5c6214e`: the comment names
   `import_database_json`.
 
-**S2** (2026-12-09), `10dbe76..9d3647a`:
-- **R1** (`9cd3544`): Joint Displacements, Joint Reactions, Joint Accelerations, Joint Drifts
+**S2** (2026-12-09), `9dd83c2..a862ecd`:
+- **R1** (`f5377f5`): Joint Displacements, Joint Reactions, Joint Accelerations, Joint Drifts
   and Soil Pressures are read by header (`ExcelParser.read_fields`). All 48 reads of these
   sheets across `test_input/` and `RPS_Data` return identical frames, except the two `Step
   Number` workbooks (`711Vic_PushCurves_DES`, `TH02_Global`), which were read one column off.
   No new import errors.
-- **R7** (`0006a58`): a package import is one transaction after the project row; failures
+- **R7** (`76705fc`): a package import is one transaction after the project row; failures
   injected on the first drift insert and inside metadata leave only the project row.
-- **New finding, fixed** (`ed35c53`): existing-data detection never saw story-level results
+- **New finding, fixed** (`a2c0e3a`): existing-data detection never saw story-level results
   (cache keys are `{case}_{direction}`), so the dialog offered no keep/replace for drifts,
   accelerations, forces or floor displacements, and a re-import added a second set of rows.
   Found while writing R8's retry test; an existing test had pinned the defect.
-- **R8** (`5885d7a`, `ab2804c`): the savepoint fact was reproduced (released savepoint
+- **R8** (`b9f0d1e`, `63c19e3`): the savepoint fact was reproduced (released savepoint
   survives an outer rollback without an explicit `BEGIN`). **E1 ran and selected the
   alternative**: on `RPS_Data/test_input/Results/INI` (5 workbooks, 14 MB database) with a
   second process reading every second, pre-R8 failed 0/93 reads; the folder-wide transaction
@@ -622,8 +622,8 @@ commit per change, with the gate run in the foreground.
   0/96 (max wait 0.81 s), and 0/119 on `Results/STR` (max 0.15 s). Shipped: one commit per
   workbook, caches included; the cache ceiling is a deviation from the plan text, chosen on
   this evidence. Per-workbook cache rebuilds cost about 8 % of import time (10.6 s against
-  3.0 s). `write_transaction` from `5885d7a` was removed again in `ab2804c`.
-- **R9** (`9915d20`): pushover story drifts, displacements and forces carry the set's
+  3.0 s). `write_transaction` from `b9f0d1e` was removed again in `63c19e3`.
+- **R9** (`fc860de`): pushover story drifts, displacements and forces carry the set's
   ("Pushover", "Global") category; column rotations and column shears its ("Pushover",
   "Elements") category. Each import deletes its own rows of the selected cases first, and the
   caches read only the set's rows. `beam_rotation_scope` became
@@ -631,7 +631,7 @@ commit per change, with the gate run in the foreground.
   unscoped row in every set, and the pushover story export. The isolation test imports the
   711Vic workbook into two sets (B scaled ×1000): 7 of its 9 checks fail before the change.
   Wall, quad, brace and beam already scoped their rows; consolidating the helpers is R16.
-- **R5, processing half** (`9062217`, `9d3647a`): a pushover parser gives `None` only for an
+- **R5, processing half** (`cbfa6a2`, `a862ecd`): a pushover parser gives `None` only for an
   absent sheet; a present but unreadable sheet raises with the file and sheet named. The
   global importer parses every selected direction before adding a workbook's rows: before,
   a Y-parse failure left that workbook's X rows to be committed (regression test). A project
@@ -644,34 +644,34 @@ commit per change, with the gate run in the foreground.
   which the importer never does. No real pushover workbook changes outcome. Not run: the
   summary against the owner's real project catalog, because opening those databases runs
   the schema initialisation on them.
-- Gate at `9d3647a`: pytest 1,171 passed (827 + 344), 0 failed; flake8 0; black clean.
+- Gate at `a862ecd`: pytest 1,171 passed (827 + 344), 0 failed; flake8 0; black clean.
 
-**S3** (2026-12-09), `40f4f7d..d6930fc`:
-- **R4** (`5ddc98a`): comparison keys hold the ordered tuple of result set ids, both
+**S3** (2026-12-09), `c913050..0c80bc2`:
+- **R4** (`f512cb4`): comparison keys hold the ordered tuple of result set ids, both
   invalidators clear the load-case comparison cache and reload stories, and the targeted one
   matches only the id tuple (the old matcher also dropped keys whose element id equalled the
   set id). The tests import two sets through the real folder importer and go through the
   project runtime: reversed selection, re-import with each invalidator, story reload, and an
   unrelated comparison surviving. All five fail before the change.
-- **R5, config half** (`b9de8fc`): `get_config` and `get_transformer` raise on an unknown key.
+- **R5, config half** (`a7ab2ec`): `get_config` and `get_transformer` raise on an unknown key.
   The production fallback was per-pier quad rotations: the tree asks for direction "Rotation",
   and the cache holds `QuadRotations_Pier`. Fixed with a `Pier` variant, and by looking up the
   element config through the cache type the provider resolved. `MinAxialTransformer`, never
   requested and itself resolved to Drifts, is removed. On a scratch project imported from both
   NLTHA `test_input/` folders, 995 tree-shaped requests raise nothing.
-- **R5, workers and comparisons** (`9007b46`): the export worker separates failed items from
+- **R5, workers and comparisons** (`c00de5b`): the export worker separates failed items from
   "no data" and reports them; the pushover import runs each importer through `_run_importer`,
   so a failure becomes an error item instead of aborting the families after it unrefreshed;
   the time-history import fails instead of skipping a file whose prescan fails; comparison
   builders log the traceback of a failed set. A non-empty errors list gives a warning, and
   the dialog stays open.
-- **R5, inline messages** (`9ed0f81`): `ContentArea.show_message` replaces every project-detail
+- **R5, inline messages** (`dde6450`): `ContentArea.show_message` replaces every project-detail
   loader's write to the hidden status bar. "No data" is muted, a failure names what failed in
   the error colour, and the story selector stays. Combined Responses names a type that failed
   to load instead of logging it at debug level. 46 variables fed only the deleted "Loaded …"
   confirmations and went with them. The test makes a loader's service raise and checks the
   message is visible (DESIGN.md, Panel Layouts).
-- **R10** (`0ac1e94`, `bdc0ffe`, `ca8aff4`, `19341bb`), each with a test that fails on the
+- **R10** (`1a1d16e`, `37a923a`, `5939f54`, `d27793f`), each with a test that fails on the
   previous commit:
   - Global columns keep the whole load case name; only the trailing `_{direction}` of the cache
     key is removed. The plan's `removesuffix` alone would still have kept the last token and
@@ -687,19 +687,19 @@ commit per change, with the gate run in the foreground.
   - Layering: the folder import closes its session before the conflict dialog, the report view
     reads result sets through `DataAccessService`, and no GUI module imports `database`
     (enforced by a test). `ProjectDetailWindow` still hands `runtime.repos.cache` to its
-    controllers behind a Protocol. Closed in `d6930fc`: the pushover mapping reads
+    controllers behind a Protocol. Closed in `0c80bc2`: the pushover mapping reads
     `DataAccessService.get_global_load_cases` (a session per call), and a test keeps `src/gui`
     off `runtime.repos`. `layering_audit.py --strict --disallow gui:database` exits 0.
   - **Follow-up, not done:** `pushover_global_importer` caches `Push_X+Ecc+` as `Push-X+Ecc+`
     to dodge the old last-token split. It is redundant now, but removing it changes the keys
     new imports write while existing caches keep hyphens, so it waits for an owner decision.
-- **R6** (`5ecdd20`): the PDF prints every section the preview draws. Element types other than
+- **R6** (`fafd514`): the PDF prints every section the preview draws. Element types other than
   beam and column rotations, and joint types other than soil pressures, were dropped from the
   printed file; they now replay the preview's drawing through a `QPicture` scaled to the page
   (divided by the printer-to-picture DPI ratio, otherwise 3x too large). The report tree offers
   only the joint types the loader can build (`REPORTABLE_JOINT_TYPES`). The test reads the PDF
   text back with QtPdf.
-- **R13** (`8947c72`, `7bde944`, `b9221f3`), the remaining owner-approved behaviour changes:
+- **R13** (`98424a5`, `0651146`, `5dc3d3f`), the remaining owner-approved behaviour changes:
   - Pushover per-file CSV exports carry the Excel exports' columns (`ExportOptions.is_pushover`
     reaches the element, joint and standard dataset calls).
   - The tree shows only sections with data. A set without an availability entry has none;
@@ -712,7 +712,7 @@ commit per change, with the gate run in the foreground.
   - `tests/gui/test_sas_launch.py` receipt child: returning with `app` and `window` as locals
     released `app` first, and the window's later destruction crashed the child at exit
     (`0xC0000005`). Latent on `HEAD` (0 of 27 runs); the R13 tree made it fire in about a
-    third of runs. Deleting the window first: 0 of 12 (`e32c06a`). **Finding, not fixed:**
+    third of runs. Deleting the window first: 0 of 12 (`bde24ac`). **Finding, not fixed:**
     `rps_sas_launch.run` and `main.main` hold the window and app the same way; no crash has
     been observed through them, but the order is the same.
   - `tests/gui/test_widgets.py` alone ends with a Qt access violation in about 1 run of 3 on
@@ -721,32 +721,32 @@ commit per change, with the gate run in the foreground.
     test functions instead.
   - `tests/test_sas_launch.py::test_two_native_jobs_same_checkout_are_isolated` intermittently
     sees a child exit with `0xC0000005` after it closes its window. It failed twice in full
-    chunk runs and never alone. Three-way parallel runs: 1 of 9 failed on `9ed0f81` (before
-    R10), 0 of 9 on `19341bb`. It is the same exit-time teardown class as above.
+    chunk runs and never alone. Three-way parallel runs: 1 of 9 failed on `dde6450` (before
+    R10), 0 of 9 on `d27793f`. It is the same exit-time teardown class as above.
 - **Finding, not fixed:** the pushover joint displacement tree items
   (`pushover_joint_displacement_result`) have no click handler. On the 711Vic workbook,
   `PushoverJointParser` returns empty frames, because its `[_/]X[+-]` pattern does not match
   "Push Modal X", so the section never appears today.
-- Gate at `9007b46`: pytest 1,185 passed (831 + 354), 0 failed; flake8 0; black clean.
-- Gate at `19341bb`: pytest 1,202 passed (835 + 367) plus the intermittent SAS launch exit
+- Gate at `c00de5b`: pytest 1,185 passed (831 + 354), 0 failed; flake8 0; black clean.
+- Gate at `d27793f`: pytest 1,202 passed (835 + 367) plus the intermittent SAS launch exit
   crash above (passes alone and under load); flake8 0; black clean.
 - **Finding, not fixed:** the vertical displacements report table (preview and PDF) shows the
   source `Average`/`Maximum` columns next to `Avg`/`Max`/`Min`.
-- Gate at `b9221f3`: pytest 1,210 passed (836 + 374), 0 failed; flake8 0; black clean. The
-  SAS launch module passed 12 three-way parallel runs after `e32c06a`.
-- Gate at `d6930fc` (end of S3): pytest 1,212 passed (837 + 375), 0 failed; flake8 0; black
+- Gate at `5dc3d3f`: pytest 1,210 passed (836 + 374), 0 failed; flake8 0; black clean. The
+  SAS launch module passed 12 three-way parallel runs after `bde24ac`.
+- Gate at `0c80bc2` (end of S3): pytest 1,212 passed (837 + 375), 0 failed; flake8 0; black
   clean; strict layering audit clean.
 
-**S4** (2026-12-09), `c544439..57fb82f`. Each measurement ran on a disposable project built
+**S4** (2026-12-09), `67eaa66..3264f97`. Each measurement ran on a disposable project built
 from `test_input/Typical NLTHA DES/711Vic_DES180_all.xlsx` through the real importer; raw
 samples are new files under `..\RPS_Data\refactor-general\` (`r11-*`, `r12-*`, `e3-*`). The
-baseline is the commit before each change, not `49cb2dc`: S1 to S3 had changed the measured
+baseline is the commit before each change, not `8a9fc77`: S1 to S3 had changed the measured
 code since.
-- **R11** (`c544439`): `create_all` runs once per engine, with one cached `sessionmaker`;
+- **R11** (`67eaa66`): `create_all` runs once per engine, with one cached `sessionmaker`;
   dispose forgets both, and a failed `create_all` is retried. `get_result_sets` 33 → 1
   statements (median 9.2 → 3.2 ms); `load_project_data` 297 → 9 statements, 288 of them
   `PRAGMA table_info` (median 113.0 → 57.6 ms). DTOs identical after dispose and reopen.
-- **R12** (`f8211cd`): `icon_utils.colored_logo_image` colours the logo once per colour with
+- **R12** (`b756fb0`): `icon_utils.colored_logo_image` colours the logo once per colour with
   numpy; the main window, preview pages and PDF generator use it. `set_sections` with six
   sections (three pages): median 1,816 → 1.3 ms. The drawn logo is byte-identical, and a test
   compares the image with the old per-pixel loop. The main window now finds the logo through
@@ -755,7 +755,7 @@ code since.
 - **E3 ran; the rule says act.** Prescan plus import of the 711Vic workbook: median 39.9 s,
   of which 18.3 s (46 %) is full re-parses of a sheet already parsed. openpyxl parses the
   whole sheet on every read, whatever `usecols` asks for. Breakdown:
-  - The prescan read Joint Displacements in full twice. **Fixed** (`57fb82f`):
+  - The prescan read Joint Displacements in full twice. **Fixed** (`3264f97`):
     `get_load_cases_only` keeps its result per sheet; 39.9 → 36.9 s, prescan 17.1 → 14.2 s.
   - **Owner decision, about 35 %:** the import re-parses every sheet the prescan read (Soil
     Pressures 7.2 s, Joint Displacements 2.9 s, column forces 2.3 s, both hinge sheets about
@@ -766,84 +766,84 @@ code since.
   - **Not done, about 3.6 %:** the import parses Hinge States three times (beam, wall and
     brace columns). One read of the column union is possible, but the frames must first be
     shown to be identical (duplicate-header mangling depends on which columns are read).
-- Gate at `57fb82f`: pytest 1,220 passed (841 + 379), 0 failed; flake8 0; black clean; strict
+- Gate at `3264f97`: pytest 1,220 passed (841 + 379), 0 failed; flake8 0; black clean; strict
   layering audit clean.
-- Test harness (`e32c06a`, `6c10484`): both SAS test-child return paths now delete the window
+- Test harness (`bde24ac`, `87a2408`): both SAS test-child return paths now delete the window
   before the app; the two-jobs test had started failing in every run.
 
-**S5** (2026-12-09). Characterization `c3ace23`: `tests/gui/test_tree_contract.py` against
+**S5** (2026-12-09). Characterization `36d5b2c`: `tests/gui/test_tree_contract.py` against
 `tests/gui/golden/tree_contract.json` (612 nodes, 91 node types, 5 scenarios; text, payload,
 flags, expansion, icon and the signals each click emits).
-- **R14** (`8311d99..49a1b0f`), all seven families, one commit each, golden unchanged
+- **R14** (`b79e4c2..305b128`), all seven families, one commit each, golden unchanged
   throughout. NLTHA/pushover brace axials, shears and column axials (five builders), soil
   pressure and vertical displacement (four), and beam rotations now live in
   `gui/tree_browser/element_builders.py`, keyed by category or by a small family table; wall
   and brace hinges share one NLTHA function; comparison walls and columns share only
   `_add_shears_subtree`; joint drifts call the story-scoped helper. The five builder
-  modules went from 3,564 to 2,785 lines (`c3ace23` → `49a1b0f`). The contract has no pushover set with beam rotations but no
+  modules went from 3,564 to 2,785 lines (`36d5b2c` → `305b128`). The contract has no pushover set with beam rotations but no
   beams, so `test_pushover_beam_rotations_without_beams_show_a_placeholder` pins that
   branch; it passes on the previous builder too.
-- Gate at `49a1b0f`: pytest 1,224 passed (842 + 382), 0 failed; flake8 0; black clean; strict
+- Gate at `305b128`: pytest 1,224 passed (842 + 382), 0 failed; flake8 0; black clean; strict
   layering audit clean.
-- **R18** (`444f9b9..57a8089`). Characterization first: `tests/gui/test_report_drawers_contract.py`
+- **R18** (`6cae156..babff90`). Characterization first: `tests/gui/test_report_drawers_contract.py`
   records every painter call of both rotation sections in both stacks with a fake painter
   (typical, single-series, long names, stories without data, empty, plus the generic element
   plot); the drawers use fixed coordinates and no font metrics, so the golden does not depend
-  on installed fonts. It exposed a **defect**, fixed on its own (`de47311`): the preview's
+  on installed fonts. It exposed a **defect**, fixed on its own (`aba552c`): the preview's
   column rotations table advanced its header twice per load case, so load-case labels drifted
   and Avg/Max/Min headers were drawn past the table; only those header positions changed in
-  the golden. Then one function per kind-pair in each stack (`144633b` preview, `57a8089` PDF),
+  the golden. Then one function per kind-pair in each stack (`c7d64dc` preview, `babff90` PDF),
   golden unchanged; `reporting/constants.ROTATION_KINDS` holds what the kinds differ in. Two
   dispatch tests cover the result-type routing above the contract. The six reporting modules
-  went from 3,517 to 2,847 lines (`de47311` → `57a8089`). Not done: a look at the preview and the PDF on Windows.
-- **R15** (`f317506..53066df`), four commits. `LoadCaseDataDeleter` got its tests first
+  went from 3,517 to 2,847 lines (`aba552c` → `babff90`). Not done: a look at the preview and the PDF on Windows.
+- **R15** (`06c4ccf..6069d8c`), four commits. `LoadCaseDataDeleter` got its tests first
   (every result table in two result sets). `FoundationImporter` takes `allowed_load_cases`
   and the shared foundation joints, and the selective importer's five copies of it went;
-  they had diverged: **defect fixed** (`6d6fe55`), re-importing a vertical-displacement load
+  they had diverged: **defect fixed** (`9d05e54`), re-importing a vertical-displacement load
   case without an existing-data resolution failed the workbook on the table's unique
   constraint, as the copy never deleted first. Then one `DataImporter` runs every task with
-  an optional per-task load-case filter (`e10a9e7`; `selective_data_importer.py` removed);
-  `ImportTask` names the importer and method, and (`53066df`) the result table and cache
+  an optional per-task load-case filter (`7b0c848`; `selective_data_importer.py` removed);
+  `ImportTask` names the importer and method, and (`6069d8c`) the result table and cache
   result types, from which `TARGET_SHEETS`, `TASK_CACHE_RESULT_TYPES` and the deleter
   derive. Real-data check: both Typical NLTHA folders through the folder importer give
-  identical stats and rows (61,853 per folder, ids mapped to names) on `6d6fe55`, after the
+  identical stats and rows (61,853 per folder, ids mapped to names) on `9d05e54`, after the
   merge and after the derivation (`..\RPS_Data\refactor-general\r15-*.json`); those
   workbooks hold no hinge, brace, quad, joint drift or joint acceleration sheets, which only
   the unit tests cover. Visible changes: three error nouns follow the task label ("floors
   displacements", "column axials", "brace axials"), and the per-handler parse/process/db
   timing sub-phases are gone. The eight import modules went from 2,792 to 1,922 lines
-  (`564a62f` → `53066df`). The plan's fifth table, `metadata_importer.py`, holds no
+  (`354d1a7` → `6069d8c`). The plan's fifth table, `metadata_importer.py`, holds no
   per-task data today.
-- Gate at `53066df`: pytest 1,238 passed (850 + 388), 0 failed; flake8 0; black clean; strict
+- Gate at `6069d8c`: pytest 1,238 passed (850 + 388), 0 failed; flake8 0; black clean; strict
   layering audit clean.
-- **R16** (`ffcad18..cb7cd3c`), four commits. First an ordering test with stub importers
+- **R16** (`dd5d090..0a3ee45`), four commits. First an ordering test with stub importers
   (call order, files and load cases per importer, progress messages, stats merge, a failed
   importer reported while the rest run) and a cache characterisation on seeded rows for walls,
   quads, column shears, column rotations and braces (no real pushover workbook holds walls or
-  braces). Then (`07daa80`) `processing/pushover/pushover_folder.py`: `scan_pushover_folder()`
+  braces). Then (`efd76a4`) `processing/pushover/pushover_folder.py`: `scan_pushover_folder()`
   opens each workbook once for all seven parsers (they accept an opened workbook), and
   `import_pushover_results()` runs the global importer and the `IMPORT_STEPS` table. The
   workers call one function each (598 → 106 lines); gui → processing import edges 27 → 12.
   **Deviation:** each importer run stays its own transaction, not one per import, on R8's
-  evidence that a folder-wide transaction locks out readers. Then (`cb7cd3c`) one load-case
+  evidence that a folder-wide transaction locks out readers. Then (`0a3ee45`) one load-case
   helper for the three importer bases, the wall and brace copies of the category helper
   removed, one result-set helper, and `_cache_element_values` for five cache builders (the
   beam cache keeps its own max-of-absolute rule). Real-data check: scanning, importing and
   re-importing the 711Vic pushover workbook plus Piles Reactions gives an identical scan
-  result, outcome and every table on `471b527` and after each change (`..\RPS_Data\refactor-general\r16-*.json`). Visible changes:
+  result, outcome and every table on `5555b49` and after each change (`..\RPS_Data\refactor-general\r16-*.json`). Visible changes:
   a workbook the scan cannot open logs one warning instead of seven debug lines; the global
   importer marks an existing set as pushover itself. Worker plus package: 5,804 → 5,268
   lines. Removed test: `test_worker_outcomes::test_pushover_import_keeps_going_past_a_failed_importer`
   (covered by the ordering test's failure case).
-- Gate at `cb7cd3c`: pytest 1,244 passed (857 + 387), 0 failed; flake8 0; black clean; strict
+- Gate at `0a3ee45`: pytest 1,244 passed (857 + 387), 0 failed; flake8 0; black clean; strict
   layering audit clean.
-- **R17** (`8eff13e..9e2b6eb`), four commits. First a characterisation of the worker's three
+- **R17** (`0fd4ac0..1226ce2`), four commits. First a characterisation of the worker's three
   modes (combined workbook, per-file Excel, per-file CSV) over a fake data layer. Then
-  (`5ec245d`) `ExportService.get_export_frame()` and `get_curve_frames()` are the one frame
+  (`0680c70`) `ExportService.get_export_frame()` and `get_curve_frames()` are the one frame
   provider; the worker is a loop over `_tables()` plus a writer per mode (566 → 273 lines).
-  Then (`97ff9e6`) `services/export/beam_rotations.py` builds the beam rotation export table
+  Then (`5c40550`) `services/export/beam_rotations.py` builds the beam rotation export table
   for the per-type export and the project workbook; the table view's beam table stays
-  separate (it scales x100, always summarises and filters its own scope). Then (`9e2b6eb`) one
+  separate (it scales x100, always summarises and filters its own scope). Then (`1226ce2`) one
   `DataAccessService.get_available_types(result_set_ids)` replaces five methods and export
   discovery's own three queries. Real-data check: every file of the three modes for the
   Typical NLTHA DES and 711Vic pushover sets, and the types offered, compared after each change
@@ -852,49 +852,49 @@ flags, expansion, icon and the signals each click emits).
   lists a pushover set's curves as skipped when it has none; the per-type pushover beam
   rotation sheet lists X cases before Y cases (import order, as every other sheet) instead of
   alphabetically. Worker, export package and `data_access.py`: 2,406 → 1,900 lines.
-- Gate at `9e2b6eb`: pytest 1,252 passed (860 + 392), 0 failed; flake8 0; black clean; strict
+- Gate at `1226ce2`: pytest 1,252 passed (860 + 392), 0 failed; flake8 0; black clean; strict
   layering audit clean.
-- **R19** (`b70421a..4b8b5ed`), ten commits, each family characterised first:
-  - Comparison builders (`b70421a`, `eefdbb9`): one `_compare()` loop behind the three
+- **R19** (`fd8f4ea..6da46fa`), ten commits, each family characterised first:
+  - Comparison builders (`fd8f4ea`, `85345e0`): one `_compare()` loop behind the three
     `build_*_comparison` wrappers (682 → 418 lines). The test covers a missing set id, a set
     with no data and a set missing the metric or joint. Visible change: a set that fails
     part-way no longer contributes the rows it read before failing. Real data: the Typical
     NLTHA comparisons are identical before and after (`..\RPS_Data\refactor-general\r19-cmp-*.json`).
-  - Loader families (`34f7acc`, `616b149`): `tests/gui/test_view_routes.py` pins what 85 tree
+  - Loader families (`110252d`, `d36fc77`): `tests/gui/test_view_routes.py` pins what 85 tree
     selections show; then `POINT_VIEWS`, `COMPARISON_POINT_VIEWS` and `JOINT_VIEWS` with one
     loader each, and `view_loaders.SELECTION_VIEWS` replaces the event handler's if-chain
     (loaders, `view_loaders.py` and `event_handlers.py`: 1,788 → 1,057 lines). Visible changes:
     error messages name the view ("Error loading all quad rotations: …"), the empty quad
     comparison is titled "All Quad Rotations Comparison", and the "> " title prefix is gone.
-  - Import dialogs (`2bc0ec3`, `d5c3711`): `gui/components/load_case_checklist.py` replaces the
+  - Import dialogs (`1de69b0`, `79a4efc`): `gui/components/load_case_checklist.py` replaces the
     four checklists, and the pushover-global and time-history dialogs no longer paint checkmark
     PNGs into `%TEMP%` (checkboxes use `FormStyles.checkbox()`). `CloseGuard` keeps all five
     import dialogs open while their scan or import worker runs ("Still working"). Dialogs plus
     checklist: 3,647 → 3,379 lines.
-  - Scatter widgets (`faf22a0`, `86a06cb`): each part existed twice, not three or four times (the
+  - Scatter widgets (`973b84c`, `aaaeb34`): each part existed twice, not three or four times (the
     legend card three times, counting the averaged comparison plot).
     `gui/components/scatter_parts.py` holds `HoverCrosshair`, `ResultSetLegend`, the scatter
     palette and `joint_value_label()` (widgets plus parts: 2,108 → 1,932 lines). Visible changes:
     the joint comparison legend uses the square swatch and type of the others; an unknown joint
     type raises instead of labelling the axis "Value". The scatter palette (orange first) still
     differs from the line comparisons' (blue first): left to the owner, marked `TODO`.
-  - Moves (`e8d4701`, `4b8b5ed`): `services/result_service/transformers.py` and
+  - Moves (`2ede80c`, `6da46fa`): `services/result_service/transformers.py` and
     `database/repositories/time_series.py`; `services` no longer imports `processing`. The
     pushover importers use `Session.get`. No behaviour change.
   - In all: `src` 2,416 lines removed, 988 added; tests 1,232 added, 102 removed.
-- Gate at `4b8b5ed`: pytest 1,374 passed (865 + 509), 0 failed, 0 skipped; flake8 0; black clean;
+- Gate at `6da46fa`: pytest 1,374 passed (865 + 509), 0 failed, 0 skipped; flake8 0; black clean;
   strict layering audit clean, with no services→processing edge left.
-- **R20** landed in S1 (`387e5e4`): `alembic` is a dev package and `RPS.spec` bundles neither
+- **R20** landed in S1 (`657c887`): `alembic` is a dev package and `RPS.spec` bundles neither
   the folder nor its imports. `docs/DEPLOYMENT.md` still listed them in the bundle; corrected
   with R21. Not verified: no frozen build was made on this branch (§4's frozen-build smoke).
-  **Resolved** in `a88be18`: `build.bat` step 4 smoke-tests every frozen build
+  **Resolved** in `5c6214e`: `build.bat` step 4 smoke-tests every frozen build
   (`pyproject.toml` beside `RPS.exe`, `RPS.exe --verify-icons` exits 0 and writes its report).
 - **R21**: `ARCHITECTURE.md` now states the GUI-worker rule (§1), 32 per-project tables (§2),
   transformers as display-time code with the generic registry (§4, §5, §11), import without
   transformers (§6), the shared scatter and import-dialog parts (§8), `SELECTION_VIEWS` for new
   views (§11), current test counts (§10) and the provider cache size (§12); "element results
   limited to piers" is gone from §13. `CLAUDE.md` gets the build script and the table count with
-  the two hinge tables; `dev_watch.py` (deleted in `98b712c`) leaves `CLAUDE.md`, `AGENTS.md`,
+  the two hinge tables; `dev_watch.py` (deleted in `23caa91`) leaves `CLAUDE.md`, `AGENTS.md`,
   `README.md` and `CONTRIBUTING.md`. `docs/DEPLOYMENT.md`: no alembic in the bundle,
   `pyproject.toml` beside `RPS.exe`, the icon is set, and the data folder is next to `RPS.exe`
   (`config/runtime_paths.py`), not `%APPDATA%`. The audit's §8 step 4 item did not hold

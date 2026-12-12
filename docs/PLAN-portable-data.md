@@ -1,6 +1,6 @@
 # Portable project data, separate from the code
 
-Planned 2026-12-12 by `/partner-plan` (Claude + Codex) against RPS `3e1cfe7`, with OPS
+Planned 2026-12-12 by `/partner-plan` (Claude + Codex) against RPS `7dc2aa4`, with OPS
 `54ccfcc` as the reference (OPS ADR-0050 project data folder, ADR-0051 portable projects
 and code provenance). Implemented on `feat/portable-data` (P1–P8); each stage records its
 evidence below it. Decisions: [ADR-0001](adr/0001-portable-project-data.md).
@@ -360,7 +360,7 @@ part after P4; full acceptance after P6.
   were updated in P2–P6. Gate: the full suite after P6 (715 + 1,178 passed), flake8, black,
   layering, hygiene, `alembic check`; P7 and P8 changed docs only. Frozen build
   (`pipenv sync --dev`, `pyinstaller --clean RPS.spec`): `build-identity.json` names
-  `b373b3b`, clean, environment verified; `--verify-icons` exit 0, 0 failures, no data
+  `b7bac7f`, clean, environment verified; `--verify-icons` exit 0, 0 failures, no data
   folder created. Offscreen launches of `RPS.exe`: with `RPS_DATA_DIR` on a disposable root
   holding one copied project, the app ran, created its catalog there, registered nothing,
   and left the project database byte-identical; without it, the app created
@@ -396,7 +396,7 @@ P0 ─┬─ P1 ─────────────────────�
   frozen `Documents\RPS` → refuse (source checkout). State: SAS binds unchanged; standalone
   `%LOCALAPPDATA%\RPS`.
 - **Catalog.** No schema change. New rows from registration take name, description and
-  `created_at` from the project DB. `db_path` stays a record (3e1cfe7).
+  `created_at` from the project DB. `db_path` stays a record (7dc2aa4).
 - **Project folder contract.** `projects/<slug>/<slug>.db`, one `projects` row; nothing else
   is required; a copied folder must not carry `-journal`/`-wal` files.
 - **`result_materializations` (proposed; owner approval required).**
@@ -484,7 +484,7 @@ reproduction within the tested scope. Neither is physical validation.
 
 - OPS `docs/adr/0050-project-data-folder.md`, `docs/adr/0051-portable-projects-and-code-provenance.md`,
   `docs/USER_GUIDE.md` (moving a project), at OPS `54ccfcc`.
-- RPS code and docs at `3e1cfe7`, cited inline.
+- RPS code and docs at `7dc2aa4`, cited inline.
 - Measurements 2026-12-12: SHA-256 of a 178.6 MB workbook in 0.42 s; `pipenv run` loads a
   dotenv file (pipenv 2026.0.3).
 - Codex experiments (read-only checkout, in-memory SQLite): import-time root resolution,

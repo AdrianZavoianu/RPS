@@ -37,7 +37,7 @@ step names.
   ```
 
   Owner clarification, 2026-10-19: "clean" means no lint findings beyond `main`;
-  new files must have zero findings. The R1 baseline at `d1fb660` is 214 findings
+  new files must have zero findings. The R1 baseline at `7cbfad0` is 214 findings
   across 97 existing files. Compare findings, not only counts. Baseline cleanup
   is outside this lane. Format only touched Python files; do not run Black over
   the whole tree. The whole-tree Black stall is an environment issue.
@@ -57,12 +57,12 @@ step names.
 
 | Phase | State / handoff |
 |---|---|
-| R1 | Accepted: `fa7f926`, schema and local contract helpers. |
-| R2 | Accepted: `14e2c4e`, sidecar-first follow-up `16b6649`. |
-| R3 | Accepted: `1065f1d`, validation before import writes and preview fields. |
-| R4 | Complete: `0ce284a` approved association recovery; `fa47051` strict round trip and committed workbook/JSON/source pair. |
+| R1 | Accepted: `3e805ef`, schema and local contract helpers. |
+| R2 | Accepted: `bb17585`, sidecar-first follow-up `b43d914`. |
+| R3 | Accepted: `d148595`, validation before import writes and preview fields. |
+| R4 | Complete: `263a27b` approved association recovery; `d684d21` strict round trip and committed workbook/JSON/source pair. |
 | R6 | Complete on `package/r6-docs`: contract home, architecture/import/export guidance, requirements and v2.25 documentation. |
-| R5 | Complete on `package/r5-ops-fixture`: `27c0ec2` applies the sheet check to legacy documents only (owner decision), then the OPS pilot pair, receipt and import/re-export test. |
+| R5 | Complete on `package/r5-ops-fixture`: `49d7426` applies the sheet check to legacy documents only (owner decision), then the OPS pilot pair, receipt and import/re-export test. |
 
 The R4 pair supplies the RPS fixture input for OPS lanes 2.1 and 2.2; R5 vendors the OPS
 pilot pair in return. No branches were merged or pushed.

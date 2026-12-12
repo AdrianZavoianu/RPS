@@ -1,7 +1,7 @@
 # SAS native launch implementation
 
 Scope: lane `rps-launch`, worktree `RPS-ui-launch`, branch `ui/launch`,
-integration base `4f2668370968569bcca0a9776650e8d1fbd3a848`. Implementation is
+integration base `245d064582b893d4976e8222d87357a997b12c2a`. Implementation is
 ready for coordinator review only; native Windows acceptance remains separate.
 
 ## Contract and differences from phase 0

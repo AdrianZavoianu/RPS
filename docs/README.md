@@ -24,12 +24,12 @@ Historical notes that may be out of date:
 - [Result package v0](RESULT_PACKAGE.md) - Authoritative producer contract, storage
   units, conventions, digest rule, workbook README rows and JSON sidecar behavior
 - [Result package plan](RESULT_PACKAGE_PLAN.md) - R1-R6 complete
-- [Refactor plan](REFACTOR_PLAN.md) - whole-codebase pass planned 2026-12-09 at `49cb2dc`;
-  implemented through R21 and merged to `main` (`76f3b69`)
+- [Refactor plan](REFACTOR_PLAN.md) - whole-codebase pass planned 2026-12-09 at `8a9fc77`;
+  implemented through R21 and merged to `main` (`508d3b4`)
 - [ADR-0001](adr/0001-portable-project-data.md) - project data outside the checkout,
   portable project folders, import provenance (accepted 2026-12-12)
 - [Portable data plan](PLAN-portable-data.md) - the stages and their evidence; planned
-  2026-12-12 at `3e1cfe7`, P1–P8 done on `feat/portable-data`, not pushed
+  2026-12-12 at `7dc2aa4`, P1–P8 done on `feat/portable-data`, not pushed
 - [Producer schema](contracts/result_package_v0.schema.json) - JSON Schema 2020-12
 - [Typical DES workbook](../tests/resources/result_package/typical-des-v0.xlsx),
   [JSON](../tests/resources/result_package/typical-des-v0.json) and

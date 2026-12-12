@@ -66,7 +66,7 @@ monitors and a human review with engineering project data remain manual checks.
 The approved raster pilot, rejected alternatives, exact generation prompts,
 family extension review, SVG reconstruction recipe, before/after source inventory,
 widget fixtures, test logs and baseline snapshots live in `../RPS_Data/input/icon-review/`.
-They are not packaged. The original audit is for commit `19b195fd` / version 2.23;
+They are not packaged. The original audit is for commit `487bf457` / version 2.23;
 this checkout already had local 2.24 changes, including additional joint and hinge
 quantities. Those have their own mappings and glyphs.
 

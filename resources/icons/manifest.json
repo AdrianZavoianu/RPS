@@ -3,8 +3,8 @@
   "icons": [
     {
       "id": "core.plot",
-      "revision": "existing-19b195f",
-      "provenance": "Existing RPS chart.svg at 19b195fd; retained conventional control, geometry unchanged.",
+      "revision": "existing-487bf45",
+      "provenance": "Existing RPS chart.svg at 487bf457; retained conventional control, geometry unchanged.",
       "paint": "currentColor",
       "status": "retained",
       "variants": {
@@ -13,8 +13,8 @@
     },
     {
       "id": "core.table",
-      "revision": "existing-19b195f",
-      "provenance": "Existing RPS table.svg at 19b195fd; retained conventional control, geometry unchanged.",
+      "revision": "existing-487bf45",
+      "provenance": "Existing RPS table.svg at 487bf457; retained conventional control, geometry unchanged.",
       "paint": "currentColor",
       "status": "retained",
       "variants": {
@@ -23,8 +23,8 @@
     },
     {
       "id": "core.delete",
-      "revision": "existing-19b195f",
-      "provenance": "Existing RPS trash.svg at 19b195fd; retained conventional control, geometry unchanged.",
+      "revision": "existing-487bf45",
+      "provenance": "Existing RPS trash.svg at 487bf457; retained conventional control, geometry unchanged.",
       "paint": "currentColor",
       "status": "retained",
       "variants": {

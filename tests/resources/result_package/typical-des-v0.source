@@ -1,6 +1,6 @@
 Input: test_input/Typical NLTHA DES
 Workbook: 711Vic_DES180_all.xlsx (nonrecursive application folder import)
 Input SHA256: 7bba9c677a9dd8ae5900de2619026e3954dada5e6f3477612830335798bfaf67
-Application commit: 91bf7baad424803221a595eb3f8d4e3961c17f34
+Application commit: b63eaceda68d29e3c57ff76c623140a1de58e03f
 Command: pipenv run pytest tests/integration/test_result_package_round_trip.py -q --write-result-package-fixture
 Fixture JSON is the unchanged application sidecar, named typical-des-v0.json.

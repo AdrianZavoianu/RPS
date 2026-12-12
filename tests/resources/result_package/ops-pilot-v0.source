@@ -23,7 +23,7 @@
   "digest": "37bf340642ce48b5559f19f2fcc256090b32a9aa9b86b88f1620126e55f0a675",
   "run_manifest": "runs/result-package-2026-10-19/TH01/manifest.json",
   "run_manifest_sha256": "0b193a72d7daf86aa3442101e5965f9438d98b48c32f88471840d6039cde151b",
-  "rps_contract_commit": "fa47051c7d72cdf493d8158f5119a0e1cd360bc1",
+  "rps_contract_commit": "d684d218ccd78948c0d9e2b9e4c8a343be228a7c",
   "fidelity": null,
   "fidelity_note": "No import report is stored in the committed Pilot example.",
   "analysis_warnings": [

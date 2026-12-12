@@ -77,7 +77,7 @@ Every digest in a reference names its **digest contract**. Native identities are
 |---|---|---|
 | `d5` | `cgk.jsonio.digest` of the parsed JSON value | CGK |
 | `raw-sha256` | SHA-256 of a file's bytes | CGK |
-| `rps-package-v0` | D5 of an `rps.result-package.v0` document **without its top-level `digest` key** (RPS `src/services/result_package.py:42-61` @ `30a1c93`; the document's own `digest` field holds it) | CGK, when the package file is an artefact |
+| `rps-package-v0` | D5 of an `rps.result-package.v0` document **without its top-level `digest` key** (RPS `src/services/result_package.py:42-61` @ `fc18031`; the document's own `digest` field holds it) | CGK, when the package file is an artefact |
 | `ops-content-hash` | OPS `AnalyticalModel.content_hash()` | OPS (recorded, not recomputed) |
 | `vla-frozen` | VLA's frozen `vla_digest` encoder | VLA (recorded, not recomputed) |
 | `dex-manifest` | SHA-256 of a DEX artefact's `manifest.json` bytes (a frozen revision is identified this way) | DEX (recorded, not recomputed) |

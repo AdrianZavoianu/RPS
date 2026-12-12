@@ -1,6 +1,6 @@
 # Lane l6-receipt: import receipts
 
-Baseline: `30a1c93ac342a00bfbe5b7b600375211e0110177`, branch
+Baseline: `fc180311957392ece017eaab843950d0283fada9`, branch
 `structure-graph/l6-receipt`. Scope is the assigned receipt service, import hooks,
 row accounting, two new test modules, vendored CGK inputs and specified docs.
 The CGK contract and ten digest cases were copied first, with verified SHA-256

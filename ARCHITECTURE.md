@@ -688,7 +688,7 @@ a title row automatically (see below).
   labels/icons; its timing and position logic is preserved. `icon_utils.py` handles
   the existing brand separately, including the multi-size `RPS.ico`. No database,
   processing, result configuration or export computation is changed by this work.
-- The audit matches HEAD `19b195fd`; the pre-existing local 2.24 working tree adds
+- The audit matches HEAD `487bf457`; the pre-existing local 2.24 working tree adds
   joint quantities and wall/brace hinge displacements absent from the 2.23 audit.
   These are mapped separately. The revised pilot family was approved on 2026-10-15;
   extension provenance and rejected concepts are retained in `../RPS_Data/input/icon-review/`.
