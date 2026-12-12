@@ -1,4 +1,4 @@
-import os
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -18,14 +18,14 @@ from processing.excel_parser import ExcelParser
 from processing.foundation_importer import FoundationImporter
 from services.result_service import ResultDataService
 
-SOURCE = os.path.join("test_input", "Typical NLTHA DES", "711Vic_DES180_all.xlsx")
+SOURCE = "test_input/Typical NLTHA DES/711Vic_DES180_all.xlsx"  # full workbook under RPS_LOCAL_DATA
+TRIMMED = (
+    Path(__file__).resolve().parents[1] / "resources" / "nltha" / "joint_displacements_trimmed.xlsx"
+)
 
 
-def test_excel_parser_get_joint_displacements():
-    if not os.path.exists(SOURCE):
-        pytest.skip(f"Test input file not found: {SOURCE}")
-
-    df, load_cases, unique_joints = ExcelParser(SOURCE).get_joint_displacements()
+def test_excel_parser_get_joint_displacements(project_workbook):
+    df, load_cases, unique_joints = ExcelParser(project_workbook(SOURCE)).get_joint_displacements()
 
     assert not df.empty
     assert len(load_cases) == 11
@@ -48,10 +48,7 @@ def test_excel_parser_get_joint_displacements():
 
 def test_joint_and_floor_displacements_read_the_same_sheet_differently():
     """Per-joint rows vs the story-level view used by "Floors Displacements"."""
-    if not os.path.exists(SOURCE):
-        pytest.skip(f"Test input file not found: {SOURCE}")
-
-    parser = ExcelParser(SOURCE)
+    parser = ExcelParser(str(TRIMMED))
     joints, _, unique_joints = parser.get_joint_displacements()
     floors, _, stories = parser.get_floor_displacements()
 
@@ -164,9 +161,8 @@ def test_importer_and_cache_joint_displacements():
     session.close()
 
 
-def test_data_importer_e2e_joint_displacements():
-    if not os.path.exists(SOURCE):
-        pytest.skip(f"Test input file not found: {SOURCE}")
+def test_data_importer_e2e_joint_displacements(project_workbook):
+    source = project_workbook(SOURCE)
 
     from processing.data_importer import DataImporter
 
@@ -175,7 +171,7 @@ def test_data_importer_e2e_joint_displacements():
     SessionLocal = sessionmaker(bind=engine)
 
     stats = DataImporter(
-        file_path=SOURCE,
+        file_path=source,
         project_name="E2E_Disp_Proj",
         result_set_name="NLTHA_Set",
         result_types=["Joint Displacements"],

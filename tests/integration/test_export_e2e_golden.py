@@ -1,9 +1,11 @@
 """Tracked ETABS workbooks -> folder import -> comprehensive export -> values read back.
 
-Three tracked workbooks go through the desktop folder import into a disposable project (the
-brace sheet cut to its first three story/brace row groups, copied verbatim, to keep the test
-fast); the comprehensive export worker then writes them in its three modes (one workbook per
-result set, one CSV per type, one combined workbook). Every exported load-case value is
+Three workbooks go through the desktop folder import into a disposable project; the
+comprehensive export worker then writes them in its three modes (one workbook per result
+set, one CSV per type, one combined workbook). On CI the global workbook is the committed
+trimmed extract; with RPS_LOCAL_DATA the full 160Wil workbook runs too. The brace workbook
+is the committed extract of its first three story/brace row groups (built by
+tests/resources/build_trimmed_fixtures.py). Every exported load-case value is
 compared with a value computed here, independently of the parser, from the source rows:
 
 - Drifts (global, `Story Drifts`): the larger |Drift| of the Max/Min rows, rounded to 4
@@ -32,12 +34,13 @@ from processing.folder_importer import EnhancedFolderImporter
 from services.project_runtime import build_project_runtime
 from services.project_service import ensure_project_context
 
-ROOT = Path(__file__).resolve().parents[2]
-GLOBAL_WORKBOOK = ROOT / "test_input" / "Typical NLTHA DES" / "160" / "160Wil_DES_Global.xlsx"
-BRACE_WORKBOOK = ROOT / "test_input" / "7Bryce_DES_Braces_it3.xlsx"
-JOINT_WORKBOOK = ROOT / "tests" / "resources" / "nltha" / "joint_results_trimmed.xlsx"
+RESOURCES = Path(__file__).resolve().parents[1] / "resources" / "nltha"
+GLOBAL_TRIMMED = RESOURCES / "global_trimmed.xlsx"
+GLOBAL_FULL = "test_input/Typical NLTHA DES/160/160Wil_DES_Global.xlsx"  # under RPS_LOCAL_DATA
+BRACE_WORKBOOK = RESOURCES / "braces_trimmed.xlsx"
+JOINT_WORKBOOK = RESOURCES / "joint_results_trimmed.xlsx"
 BRACE_SHEET = "Element Forces - Braces"
-BRACE_GROUPS = 3  # leading (Story, Brace) row groups kept; ETABS writes each one contiguously
+BRACE_GROUPS = 3  # (Story, Brace) row groups in the trimmed brace workbook
 
 GRAVITY_MM_S2 = 9810
 TYPES = ("Drifts_X", "Drifts_Y", "BraceAxials_Max", "BraceAxials_Min", "JointAccelerations_X")
@@ -68,47 +71,19 @@ def source_rows(workbook: Path, sheet: str) -> list[dict]:
     return [dict(zip(header, row)) for row in rows[3:] if any(v is not None for v in row)]
 
 
-def write_trimmed_braces(path: Path) -> None:
-    """The brace sheet's three header rows and its first BRACE_GROUPS row groups, unchanged.
-
-    Reading stops at the first row of the next group, so every kept group is complete.
-    """
-    source = openpyxl.load_workbook(BRACE_WORKBOOK, read_only=True, data_only=True)
-    book = openpyxl.Workbook()
-    sheet = book.active
-    sheet.title = BRACE_SHEET
-    try:
-        rows = source[BRACE_SHEET].iter_rows(values_only=True)
-        for _ in range(3):
-            sheet.append(next(rows))
-        groups = []
-        for row in rows:
-            if row[:2] not in groups:  # Story, Brace
-                if len(groups) == BRACE_GROUPS:
-                    break
-                groups.append(row[:2])
-            sheet.append(row)
-        else:
-            raise AssertionError("the brace sheet has no row after the kept groups")
-    finally:
-        source.close()
-    book.save(path)
-    book.close()
-
-
-def expected_values(brace_workbook: Path) -> dict[str, dict[tuple, dict[str, float]]]:
+def expected_values(global_workbook: Path) -> dict[str, dict[tuple, dict[str, float]]]:
     """{result type: {row key: {load case: value}}} from the source sheets."""
     expected: dict[str, dict] = {name: defaultdict(dict) for name in TYPES}
 
     drifts: dict[tuple, float] = defaultdict(float)
-    for row in source_rows(GLOBAL_WORKBOOK, "Story Drifts"):
+    for row in source_rows(global_workbook, "Story Drifts"):
         key = (row["Direction"], row["Story"], row["Output Case"])
         drifts[key] = max(drifts[key], abs(row["Drift"]))
     for (direction, story, case), value in drifts.items():
         expected[f"Drifts_{direction}"][(story,)][case] = round(value, 4)
 
     axials: dict[tuple, list] = defaultdict(list)
-    for row in source_rows(brace_workbook, BRACE_SHEET):
+    for row in source_rows(BRACE_WORKBOOK, BRACE_SHEET):
         axials[(row["Brace"], row["Story"], row["Output Case"])].append(row["P"])
     for (brace, story, case), values in axials.items():
         expected["BraceAxials_Max"][(brace, story)][case] = round(max(values), 1)
@@ -168,14 +143,18 @@ def tables_written(out: Path) -> dict[str, pd.DataFrame]:
     return tables
 
 
-def test_exported_values_match_source_workbooks(isolated_application_storage, tmp_path):
+@pytest.mark.parametrize("global_source", ["trimmed", "full"])
+def test_exported_values_match_source_workbooks(
+    isolated_application_storage, tmp_path, project_workbook, global_source
+):
+    global_workbook = (
+        GLOBAL_TRIMMED if global_source == "trimmed" else Path(project_workbook(GLOBAL_FULL))
+    )
     isolated_application_storage("storage")
     folder = tmp_path / "input"
     folder.mkdir()
-    shutil.copy(GLOBAL_WORKBOOK, folder)
-    shutil.copy(JOINT_WORKBOOK, folder)
-    brace_workbook = folder / BRACE_WORKBOOK.name
-    write_trimmed_braces(brace_workbook)
+    for workbook in (global_workbook, JOINT_WORKBOOK, BRACE_WORKBOOK):
+        shutil.copy(workbook, folder)
 
     context = ensure_project_context("Export E2E")
     stats = EnhancedFolderImporter(
@@ -208,7 +187,7 @@ def test_exported_values_match_source_workbooks(isolated_application_storage, tm
         "csv": lambda t: f"DES_NLTHA_{t}_TS.csv",
         "combined": lambda t: f"combined.xlsx/DES_{t}",
     }
-    expected = expected_values(brace_workbook)
+    expected = expected_values(global_workbook)
     assert len(expected["BraceAxials_Max"]) == BRACE_GROUPS
     for mode, location in locations.items():
         tables = tables_written(tmp_path / mode)

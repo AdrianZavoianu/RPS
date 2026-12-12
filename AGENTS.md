@@ -20,7 +20,7 @@ Other docs are indexed in [docs/README.md](docs/README.md) (deployment, testing 
 - `src/config/` holds runtime settings and result type configuration; `src/utils/` holds shared helpers.
 - `alembic/` and `alembic.ini` track schema history against the dev template `data/migration_schema.db`; runtime DBs are created from the models via `create_all`, so migrations are only needed when changing models.
 - `tests/` mirrors core modules with pytest suites and shared fixtures in `tests/conftest.py`.
-- `data/` holds local databases (catalog.db, per-project DBs under `data/projects/`, the migration template) and logs; `resources/` stores bundled assets, and `test_input/` contains reference Excel folders for tests.
+- `data/` holds local databases (catalog.db, per-project DBs under `data/projects/`, the migration template) and logs; `resources/` stores bundled assets. Private real-project workbooks for tests live outside the checkout under `RPS_LOCAL_DATA` (default `C:\SoftDev\RPS_Data\test_input`); committed trimmed fixtures live in `tests/resources/` ([tests/resources/README.md](tests/resources/README.md)).
 - File-level map: [ARCHITECTURE.md, Code Map](ARCHITECTURE.md#code-map).
 
 ## Build, Test, and Development Commands
@@ -43,7 +43,7 @@ Other docs are indexed in [docs/README.md](docs/README.md) (deployment, testing 
 ## Testing Guidelines
 - Name test modules `test_<feature>.py` and keep them aligned with the feature under test (see `tests/processing/test_cache_builder_config.py` mirroring `processing/cache_builder_config.py`).
 - Reuse fixtures from `tests/conftest.py` for temporary SQLite databases; place new shared fixtures there.
-- For parsers or plotting logic, add regression samples under `test_input/` or `resources/` and assert dataframe shape and key metrics.
+- For parsers or plotting logic, add small trimmed or synthetic regression samples under `tests/resources/` (never full project workbooks) and assert dataframe shape and key metrics.
 - Aim for coverage parity with touched modules and include at least one failure-mode test for new ETABS data transforms.
 
 ## Doc-First Checklist

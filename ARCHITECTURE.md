@@ -862,7 +862,7 @@ Feature-level suites worth knowing about:
 - `tests/gui/test_comparison_set_dialog.py` - result types offered vs greyed out
 - `tests/gui/test_comparison_load_case_grid.py`, `tests/services/test_load_case_comparison.py` - per-load-case mode
 
-Tests needing real workbooks skip when `test_input/` is absent, so the suite runs on a clean checkout.
+Tests needing full real-project workbooks take the `project_workbook` fixture (`tests/conftest.py`): they read `RPS_LOCAL_DATA/test_input/...`, skip when it is absent and fail when a file's fingerprint changes, so the suite runs on a clean checkout; CI covers the same behaviours with the trimmed fixtures in `tests/resources/`.
 
 ---
 

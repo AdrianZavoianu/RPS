@@ -71,7 +71,7 @@ Automated testing is crucial to prevent regressions, especially when working wit
 * **Test Suite:** We use **pytest** for unit and integration testing.
 * **File Naming:** Test modules must be named `test_<feature>.py` and reside under a directory mirroring `src/` (e.g., tests of `src/processing/cache_builder_config.py` live in `tests/processing/test_cache_builder_config.py`).
 * **Shared Fixtures:** Re-use fixtures defined in `tests/conftest.py` for temporary SQLite database sessions rather than instantiating raw DB connections.
-* **Coverage:** Keep test coverage at parity with the touched modules. For parser updates or new data transforms, add regression Excel samples under `test_input/` or `resources/` and assert dataframe shape and metric validity.
+* **Coverage:** Keep test coverage at parity with the touched modules. For parser updates or new data transforms, add small trimmed or synthetic Excel samples under `tests/resources/` (never full project workbooks) and assert dataframe shape and metric validity.
 * **Executing Tests:**
    ```bash
    pipenv run pytest

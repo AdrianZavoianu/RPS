@@ -7,7 +7,6 @@ sheet is absent.
 
 from __future__ import annotations
 
-from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -219,46 +218,37 @@ class TestDetectFoundationJoints:
 
 
 class TestIntegrationWithRealFiles:
-    """Integration tests using actual ETABS Excel outputs from test_input/."""
+    """Integration tests using full ETABS exports under RPS_LOCAL_DATA (skipped without)."""
 
     PUSHOVER_FILE = "test_input/Typical Pushover Results/711Vic_Push_DES_All.xlsx"
     FOUNDATION_ONLY_FILE = "test_input/Typical NLTHA DES/160/160Will_Foundation Displacements.xlsx"
     TALLER_FILE = "test_input/Typical NLTHA DES/Taller/141Ter_Results_DES.xlsx"
 
     @pytest.fixture()
-    def pushover_parser(self):
+    def pushover_parser(self, project_workbook):
         from processing.excel_parser import ExcelParser
 
-        path = Path(__file__).resolve().parents[2] / self.PUSHOVER_FILE
-        if not path.exists():
-            pytest.skip(f"Reference workbook unavailable: {path}")
-        parser = ExcelParser(str(path))
+        parser = ExcelParser(project_workbook(self.PUSHOVER_FILE))
         try:
             yield parser
         finally:
             parser.close()
 
     @pytest.fixture()
-    def foundation_only_parser(self):
+    def foundation_only_parser(self, project_workbook):
         from processing.excel_parser import ExcelParser
 
-        path = Path(__file__).resolve().parents[2] / self.FOUNDATION_ONLY_FILE
-        if not path.exists():
-            pytest.skip(f"Reference workbook unavailable: {path}")
-        parser = ExcelParser(str(path))
+        parser = ExcelParser(project_workbook(self.FOUNDATION_ONLY_FILE))
         try:
             yield parser
         finally:
             parser.close()
 
     @pytest.fixture()
-    def taller_parser(self):
+    def taller_parser(self, project_workbook):
         from processing.excel_parser import ExcelParser
 
-        path = Path(__file__).resolve().parents[2] / self.TALLER_FILE
-        if not path.exists():
-            pytest.skip(f"Reference workbook unavailable: {path}")
-        parser = ExcelParser(str(path))
+        parser = ExcelParser(project_workbook(self.TALLER_FILE))
         try:
             yield parser
         finally:

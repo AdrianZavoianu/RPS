@@ -70,7 +70,7 @@ def test_global_import_keeps_no_rows_of_a_workbook_that_fails(db_session, sample
     from database.models import ResultSet, StoryDrift
     from processing.pushover.pushover_global_importer import PushoverGlobalImporter
 
-    workbook = Path("test_input/Typical Pushover Results/711Vic_Push_DES_All.xlsx")
+    workbook = Path(__file__).resolve().parents[1] / "resources" / "pushover" / "push_trimmed.xlsx"
     parse_direction = PushoverGlobalParser._parse_direction
 
     def failing_y(self, direction):

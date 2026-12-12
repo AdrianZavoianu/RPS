@@ -70,12 +70,23 @@ def test_parser_produces_expected_output(sample_nltha_file):
 ## Project Workbooks
 
 Full ETABS exports from real projects are not committed. They live in the data
-workspace `RPS_DATA_DIR` (default `C:\SoftDev\RPS_Data`) under `test_input/`, and
+workspace `RPS_LOCAL_DATA` (default `C:\SoftDev\RPS_Data`) under `test_input/`, and
 `tests/conftest.py` records their sha256 fingerprints. Tests that need a full workbook
 take the `project_workbook` fixture: it skips with the missing path when the file is
 absent and fails when its bytes no longer match the fingerprint.
 
-`nltha/joint_results_trimmed.xlsx` is the committed CI fixture for joint drifts and
-joint accelerations: the three header rows plus the Max/Min rows of two joints for
-TH01 and TH02 from each workbook, without the Program Control sheet. Rebuild it with
-`pipenv run python tests/resources/build_joint_results_fixture.py`.
+Committed CI fixtures are trimmed from those workbooks: each keeps a table's three header
+rows and the rows of a few load cases and of its first stories, elements or joints, and
+drops every other sheet (Program Control carries the ETABS licence number).
+
+| Fixture | Source | Builder |
+|---|---|---|
+| `nltha/joint_results_trimmed.xlsx` | Joint Drifts (40QD), Joint Accelerations (DER_FA): two joints, TH01-TH02 | `build_joint_results_fixture.py` |
+| `nltha/global_trimmed.xlsx` | 160Wil Story Drifts: four stories, TH01-TH02 | `build_trimmed_fixtures.py` |
+| `nltha/joint_displacements_trimmed.xlsx` | 711Vic DES180 Joint Displacements: six joints, TH01-TH02 | `build_trimmed_fixtures.py` |
+| `nltha/braces_trimmed.xlsx` | 7Bryce brace forces: first three story/brace groups, all cases | `build_trimmed_fixtures.py` |
+| `pushover/push_trimmed.xlsx` | 711Vic pushover Story Drifts/Forces (four stories), Fiber Hinge States and column forces (three elements): Push Modal X, Push Uniform X, Push Modal Y | `build_trimmed_fixtures.py` |
+
+Rebuild with `pipenv run python tests/resources/<builder>`. `nltha/sample_des.xlsx` and
+`pushover/sample_push.xlsx` are synthetic and not in the ETABS table layout (read with
+pandas only).

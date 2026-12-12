@@ -9,6 +9,7 @@ venv/
 env/
 ENV/
 .env/
+.env
 .python-version
 
 # Pipenv
@@ -51,11 +52,9 @@ Thumbs.db
 Desktop.ini
 ehthumbs.db
 
-# Local databases and caches
-data/*.db
-data/*.sqlite
-data/projects/**/*.db
-data/projects/**/*.sqlite
+# Local databases and caches. Project data lives under RPS_DATA_DIR, outside the checkout;
+# data/ is the pre-move location (docs/PLAN-portable-data.md).
+/data/
 catalog.db
 
 # PyQt UI compiler cache
@@ -70,9 +69,9 @@ catalog.db
 *.backup
 *.orig
 
-# Test data (user-specific local files)
-# Keep test resources in tests/resources/ tracked
-/test_input/Piles Reactions.xlsx
+# Private project workbooks live under RPS_LOCAL_DATA, outside the checkout.
+# Committed fixtures live in tests/resources/.
+/test_input/
 /Typical NLTHA DES/
 /Typical NLTHA MCE/
 /Typical Pushover Results/

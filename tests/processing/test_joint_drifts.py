@@ -17,7 +17,7 @@ from processing.foundation_importer import FoundationImporter
 from processing.cache_builder import CacheBuilder
 from services.result_service import ResultDataService
 
-SOURCE = "test_input/Joints Drifts/40QD_STR_Joint Drifts.xlsx"  # full workbook under RPS_DATA_DIR
+SOURCE = "test_input/Joints Drifts/40QD_STR_Joint Drifts.xlsx"  # full workbook under RPS_LOCAL_DATA
 TRIMMED = Path(__file__).resolve().parents[1] / "resources" / "nltha" / "joint_results_trimmed.xlsx"
 
 

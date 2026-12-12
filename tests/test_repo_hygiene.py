@@ -1,6 +1,8 @@
 from importlib import util
 from pathlib import Path
 
+import pytest
+
 
 def _load_hygiene_module():
     root = Path(__file__).parent.parent
@@ -15,3 +17,23 @@ def _load_hygiene_module():
 def test_repo_hygiene_script_passes_for_current_tree():
     mod = _load_hygiene_module()
     assert mod.main() == 0
+
+
+@pytest.mark.parametrize(
+    ("path", "is_data"),
+    [
+        ("test_input/Typical NLTHA DES/711Vic_DES180_all.xlsx", True),
+        ("data/settings.json", True),
+        ("data/projects/tower/tower.db", True),
+        ("data/rps.db.backup", True),
+        ("exports/results.CSV", True),
+        ("project.db-journal", True),
+        ("tests/resources/nltha/global_trimmed.xlsx", False),
+        ("tests/resources/result_package/typical-des-v0.json", False),
+        ("src/database/base.py", False),
+        ("docs/README.md", False),
+    ],
+)
+def test_tracked_project_data_is_reported(path, is_data):
+    mod = _load_hygiene_module()
+    assert mod.find_tracked_data([path]) == ([path] if is_data else [])

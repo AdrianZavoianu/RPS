@@ -119,6 +119,15 @@ no ADR folder yet). Implementation runs on a branch off `main`.
    drops `test_input` and also checks tracked paths (runtime DBs, backups, settings,
    journals, workbooks outside `tests/resources`). The ignored `test_input/Piles Reactions.xlsx`
    moves with them. Update AGENTS.md, CONTRIBUTING.md, `tests/resources/README.md`.
+- **Done 2026-12-12** (branch `feat/portable-data`): the 13 workbooks and the ignored Piles
+  Reactions file copied to `C:\SoftDev\RPS_Data\test_input` (hashes verified), untracked
+  and removed from the checkout; `data/settings.json` untracked; `.gitignore` ignores
+  `/data/`, `/test_input/` and `.env`. Trimmed fixtures from
+  `tests/resources/build_trimmed_fixtures.py`: `pushover/push_trimmed.xlsx`,
+  `nltha/global_trimmed.xlsx`, `nltha/joint_displacements_trimmed.xlsx`,
+  `nltha/braces_trimmed.xlsx`. The hygiene check also rejects tracked data files outside
+  `tests/resources/`. Evidence: with `RPS_LOCAL_DATA` 1,799 passed, 0 skipped; without it
+  the workbook tests give 115 passed and 12 skipped, each naming the variable.
 
 **P3 Runtime roots** (settled storage contract). Depends on P2.
 - `config/runtime_paths.py` becomes the single resolver with an explicit bind at each

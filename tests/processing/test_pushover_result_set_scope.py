@@ -37,12 +37,8 @@ from processing.pushover.pushover_global_importer import PushoverGlobalImporter
 from services.export.discovery import ExportDiscovery
 from services.result_service.service import ResultDataService
 
-WORKBOOK = (
-    Path(__file__).resolve().parents[2]
-    / "test_input"
-    / "Typical Pushover Results"
-    / "711Vic_Push_DES_All.xlsx"
-)
+# Trimmed from 711Vic_Push_DES_All.xlsx by tests/resources/build_trimmed_fixtures.py
+WORKBOOK = Path(__file__).resolve().parents[1] / "resources" / "pushover" / "push_trimmed.xlsx"
 CASES_X = ["Push Modal X", "Push Uniform X"]
 SCALE_B = 1000.0
 

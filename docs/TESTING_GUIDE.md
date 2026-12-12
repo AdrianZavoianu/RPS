@@ -9,7 +9,7 @@ Quick guide for testing the RPS application on a clean computer without developm
 ### What You'll Need
 - A Windows 10/11 computer (64-bit)
 - The distribution ZIP file (e.g., `RPS_Build_YYYYMMDD_HHMM.zip`)
-- Sample Excel files from ETABS/SAP2000 (or use `test_input/` samples)
+- Sample Excel files from ETABS/SAP2000 (or the private samples under `RPS_LOCAL_DATA\test_input`)
 
 ### Installation Steps
 
@@ -108,7 +108,7 @@ Quick guide for testing the RPS application on a clean computer without developm
 
 1. Launch RPS.exe (first time)
 2. Create a new project: "TestBuilding"
-3. Import sample Excel files from `test_input/`
+3. Import sample Excel files from `RPS_LOCAL_DATA\test_input`
 4. Browse through available results:
    - Story Drifts (X and Y directions)
    - Max/Min Drifts
@@ -202,7 +202,7 @@ sheet, column and row of the failure, and lists skipped workbooks and unread she
 **Solution**:
 1. Verify Excel file is from ETABS/SAP2000
 2. Check sheet names match expected format and that number columns hold numbers
-3. Try importing sample files from `test_input/`
+3. Try importing sample files from `RPS_LOCAL_DATA\test_input`
 
 ### Issue: Plots don't display
 **Possible causes**:

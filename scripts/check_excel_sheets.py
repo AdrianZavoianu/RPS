@@ -1,4 +1,5 @@
-"""Check what sheets are in sample Excel files."""
+"""Check what sheets are in sample Excel files (private workbooks under RPS_LOCAL_DATA)."""
+import os
 import sys
 from pathlib import Path
 
@@ -7,9 +8,10 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from processing.excel_parser import ExcelParser
 
+LOCAL_DATA = Path(os.environ.get("RPS_LOCAL_DATA", r"C:\SoftDev\RPS_Data"))
 files = [
-    ROOT / "test_input" / "Typical NLTHA DES" / "160" / "160Wil_DES_Global.xlsx",
-    ROOT / "test_input" / "Typical NLTHA DES" / "160" / "160Wil_DES_Elem.xlsx",
+    LOCAL_DATA / "test_input" / "Typical NLTHA DES" / "160" / "160Wil_DES_Global.xlsx",
+    LOCAL_DATA / "test_input" / "Typical NLTHA DES" / "160" / "160Wil_DES_Elem.xlsx",
 ]
 
 for file_path in files:

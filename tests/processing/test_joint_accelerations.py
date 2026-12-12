@@ -18,7 +18,7 @@ from processing.excel_parser import ExcelParser
 from processing.foundation_importer import FoundationImporter
 from services.result_service import ResultDataService
 
-SOURCE = "test_input/DER_FA.xlsx"  # full workbook under RPS_DATA_DIR
+SOURCE = "test_input/DER_FA.xlsx"  # full workbook under RPS_LOCAL_DATA
 TRIMMED = Path(__file__).resolve().parents[1] / "resources" / "nltha" / "joint_results_trimmed.xlsx"
 
 

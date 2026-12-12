@@ -1,4 +1,8 @@
-"""Real DES folder -> application export -> workbook import -> export parity."""
+"""DES folder -> application export -> workbook import -> export parity.
+
+CI runs the round trip on committed fixtures; the Typical DES reference (a real project
+workbook under RPS_LOCAL_DATA) also runs it and pins the committed package fixture.
+"""
 
 from copy import deepcopy
 import hashlib
@@ -19,9 +23,17 @@ from services.project_runtime import build_project_runtime
 from services.project_service import ensure_project_context
 from services.result_package import digest, validate
 
+from tests.conftest import RPS_LOCAL_DATA
+
 ROOT = Path(__file__).resolve().parents[2]
-INPUT = ROOT / "test_input" / "Typical NLTHA DES"
-FIXTURE = ROOT / "tests" / "resources" / "result_package" / "typical-des-v0.xlsx"
+RESOURCES = ROOT / "tests" / "resources"
+TYPICAL_WORKBOOK = "test_input/Typical NLTHA DES/711Vic_DES180_all.xlsx"  # under RPS_LOCAL_DATA
+CI_WORKBOOKS = (
+    RESOURCES / "nltha" / "global_trimmed.xlsx",
+    RESOURCES / "nltha" / "braces_trimmed.xlsx",
+    RESOURCES / "nltha" / "joint_results_trimmed.xlsx",
+)
+FIXTURE = RESOURCES / "result_package" / "typical-des-v0.xlsx"
 COMMAND = (
     "pipenv run pytest tests/integration/test_result_package_round_trip.py "
     "-q --write-result-package-fixture"
@@ -112,20 +124,22 @@ def database_rows(context) -> dict:
         return result
 
 
-def test_typical_des_round_trip(isolated_application_storage, tmp_path, request):
-    isolated_application_storage("source")
+def round_trip(storage, folder: Path, tmp_path: Path):
+    """Import `folder`, export it, import the export into a fresh catalog, export again.
+
+    Returns the first export's document, its workbook and the folder importer.
+    """
+    storage("source")
     context_a = ensure_project_context("Typical NLTHA DES", "Typical NLTHA DES reference input")
     importer = EnhancedFolderImporter(
-        folder_path=str(INPUT),
+        folder_path=str(folder),
         project_name=context_a.name,
         result_set_name="DES",
         session_factory=context_a.session_factory(),
     )
-    # Folder import in the desktop is deliberately nonrecursive.
-    assert [path.name for path in importer.excel_files] == ["711Vic_DES180_all.xlsx"]
     stats = importer.import_all()
     assert stats.errors == []
-    assert stats.files_processed == stats.files_total == 1
+    assert stats.files_processed == stats.files_total == len(importer.excel_files)
     assert stats.project_stories > 0
     assert stats.project_load_cases > 0
     rows_a = database_rows(context_a)
@@ -135,7 +149,7 @@ def test_typical_des_round_trip(isolated_application_storage, tmp_path, request)
     assert masked_document_bytes(document_a) == masked_document_bytes(repeated)
 
     # A fresh catalog permits the original name/slug; neither is masked.
-    isolated_application_storage("restored")
+    storage("restored")
     service = ImportService()
     preview = service.preview_import(workbook_a)
     assert preview.can_import
@@ -152,6 +166,33 @@ def test_typical_des_round_trip(isolated_application_storage, tmp_path, request)
         "Round-trip documents differ; result_sheet_mapping before/after: "
         f"{document_a['result_sheet_mapping']} / {document_b['result_sheet_mapping']}"
     )
+    return document_a, workbook_a, importer, rows_a
+
+
+def test_round_trip_on_committed_fixtures(isolated_application_storage, tmp_path):
+    folder = tmp_path / "input"
+    folder.mkdir()
+    for workbook in CI_WORKBOOKS:
+        shutil.copy(workbook, folder)
+
+    _, _, _, rows = round_trip(isolated_application_storage, folder, tmp_path)
+
+    for table_name in (
+        "story_drifts",
+        "global_results_cache",
+        "element_results_cache",
+        "joint_results_cache",
+    ):
+        assert rows[table_name], table_name
+
+
+def test_typical_des_round_trip(isolated_application_storage, tmp_path, request, project_workbook):
+    input_dir = Path(project_workbook(TYPICAL_WORKBOOK)).parent
+    document_a, workbook_a, importer, _ = round_trip(
+        isolated_application_storage, input_dir, tmp_path
+    )
+    # Folder import in the desktop is deliberately nonrecursive.
+    assert [path.name for path in importer.excel_files] == ["711Vic_DES180_all.xlsx"]
 
     if request.config.getoption("--write-result-package-fixture"):
         FIXTURE.parent.mkdir(parents=True, exist_ok=True)
@@ -166,7 +207,7 @@ def test_typical_des_round_trip(isolated_application_storage, tmp_path, request)
         ).strip()
         input_file = importer.excel_files[0]
         FIXTURE.with_suffix(".source").write_text(
-            f"Input: {INPUT.relative_to(ROOT).as_posix()}\n"
+            f"Input: {input_dir.relative_to(RPS_LOCAL_DATA).as_posix()}\n"
             f"Workbook: {input_file.name} (nonrecursive application folder import)\n"
             f"Input SHA256: {hashlib.sha256(input_file.read_bytes()).hexdigest()}\n"
             f"Application commit: {commit}\n"

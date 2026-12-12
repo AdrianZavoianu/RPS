@@ -321,25 +321,65 @@ def sample_diaphragm_accelerations_df():
 # ---------------------------------------------------------------------------
 
 # Real-project ETABS exports stay outside the repository. Tests that need a full
-# workbook read it from RPS_DATA_DIR and fail on a file whose bytes have drifted;
-# CI exercises the same parsers on tests/resources/nltha/joint_results_trimmed.xlsx.
-RPS_DATA_DIR = Path(os.environ.get("RPS_DATA_DIR", r"C:\SoftDev\RPS_Data"))
+# workbook read it from RPS_LOCAL_DATA and fail on a file whose bytes have drifted;
+# CI exercises the same parsers on the trimmed fixtures in tests/resources/
+# (tests/resources/build_*_fixture*.py build them from these workbooks).
+RPS_LOCAL_DATA = Path(os.environ.get("RPS_LOCAL_DATA", r"C:\SoftDev\RPS_Data"))
 PROJECT_WORKBOOK_SHA256 = {
     "test_input/DER_FA.xlsx": "015829200c55fbaad9b16945fe56329ef1a6e6644be8e8cdddb4217be70746aa",
     "test_input/Joints Drifts/40QD_STR_Joint Drifts.xlsx": (
         "82daeb8b014ee3e88377d7f1c0a22944930bcf32e9106d9ff376d03145aeb3c3"
+    ),
+    "test_input/711Vic_PushCurves_DES.xlsx": (
+        "2863a267bc47a12c1d8fca43771345a461cf959f4bbc351d3c55986675267e0c"
+    ),
+    "test_input/7Bryce_DES_Braces_it3.xlsx": (
+        "2ee3e2e89d6348cba82de878e74f032d0e02ff094fd78754b09202693be9cb07"
+    ),
+    "test_input/Typical NLTHA DES/160/160Wil_DES_Elem.xlsx": (
+        "29a0dda836511e68cc728b06d7a00fac8d65de4902324af567e9c60a2057cdf9"
+    ),
+    "test_input/Typical NLTHA DES/160/160Wil_DES_Global.xlsx": (
+        "7ebb320ef7cdd2ba7fa24e9590c609021ea8a60d32998e20b4027b24d64c707a"
+    ),
+    "test_input/Typical NLTHA DES/160/160Will_Foundation Displacements.xlsx": (
+        "05bd7ac4c7976c82f5cfc3a4e2fdbc41cabeada0eac3c98e2334cbb532c01cfd"
+    ),
+    "test_input/Typical NLTHA DES/160/160Will_Joints Displacements.xlsx": (
+        "92eb8e26df8d003b388ec2158529bd632798ef09d205406f19950aa24b4cacbf"
+    ),
+    "test_input/Typical NLTHA DES/160/160Will_Piles Reactions.xlsx": (
+        "8908208b2c287f45161437ba7c85b9d2f3dd0ae5f4eedcf0421a56b80505c87e"
+    ),
+    "test_input/Typical NLTHA DES/711 130/711Vic_DES_all.xlsx": (
+        "4bc63a927a694344fce4e330304c1a7619424fb17c167ad5641805f2322c96f9"
+    ),
+    "test_input/Typical NLTHA DES/711Vic_DES180_all.xlsx": (
+        "7bba9c677a9dd8ae5900de2619026e3954dada5e6f3477612830335798bfaf67"
+    ),
+    "test_input/Typical NLTHA DES/Taller/141Ter_Results_DES.xlsx": (
+        "d1eef538c7eaa0c15f24714842d4c6022083b2d23457ad864f17422f574c79fc"
+    ),
+    "test_input/Typical NLTHA MCE/711Vic_MCE_All.xlsx": (
+        "0316d3b6a3e30bce6f205674b9eeab480983704e5c3af81804dbe76dd7fdee3a"
+    ),
+    "test_input/Typical Pushover Results/711Vic_Push_DES_All.xlsx": (
+        "cd4eb0279dab54de507972252fdc02429bdb1c19ba2a38e08d18edda5a762b3d"
+    ),
+    "test_input/Typical TH Data/TH02_Global.xlsx": (
+        "dbd9db8e80951c30cd47202ff3b0841819abc5c9b97cff64c7829e01d24bd4f1"
     ),
 }
 
 
 @pytest.fixture
 def project_workbook():
-    """Return a fingerprinted project workbook's path; skip when RPS_DATA_DIR lacks it."""
+    """Return a fingerprinted project workbook's path; skip when RPS_LOCAL_DATA lacks it."""
 
     def resolve(relative: str) -> str:
-        path = RPS_DATA_DIR / relative
+        path = RPS_LOCAL_DATA / relative
         if not path.is_file():
-            pytest.skip(f"Project workbook not available: {path} (set RPS_DATA_DIR)")
+            pytest.skip(f"Project workbook not available: {path} (set RPS_LOCAL_DATA)")
         expected = PROJECT_WORKBOOK_SHA256[relative]
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         if digest != expected:
